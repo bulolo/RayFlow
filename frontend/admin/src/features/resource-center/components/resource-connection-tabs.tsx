@@ -11,6 +11,7 @@ export const resourceTabs: Array<{ icon: typeof Database; key: ConnectionTab; la
   { key: 'starrocks', label: 'StarRocks 仓', icon: Server },
   { key: 'debezium', label: 'Debezium CDC', icon: Cable },
   { key: 'kafka', label: 'Kafka 集群', icon: RadioTower },
+  { key: 'servers', label: '服务器', icon: Server },
 ];
 
 export function ResourceConnectionTabs({

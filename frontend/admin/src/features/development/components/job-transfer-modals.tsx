@@ -3,9 +3,9 @@
 import { AlertTriangle, CheckCircle2, FileJson2, Loader2, Upload } from 'lucide-react';
 import type {
   FlinkRuntimeResponse,
-  FlinkJobCopyRequest,
-  FlinkJobImportValidationResponse,
-  FlinkJobResponse,
+  JobCopyRequest,
+  JobImportValidationResponse,
+  JobResponse,
   NotificationChannelResponse,
 } from '@/shared/api';
 import { Field, Modal, SelectField } from '@/components/ui';
@@ -44,10 +44,10 @@ export function JobTransferModals({
   validateImportPending,
 }: {
   clusterList: FlinkRuntimeResponse[];
-  copyDraft: FlinkJobCopyRequest;
+  copyDraft: JobCopyRequest;
   copyOpen: boolean;
   copyPending: boolean;
-  copySource: FlinkJobResponse | null;
+  copySource: JobResponse | null;
   importError: string;
   importFileName: string;
   importGroupMode: ImportGroupMode;
@@ -59,9 +59,9 @@ export function JobTransferModals({
   importRuntimeMappings: Record<string, number>;
   importRuntimeNames: string[];
   importTargetGroup: string;
-  importValidation: FlinkJobImportValidationResponse | null;
+  importValidation: JobImportValidationResponse | null;
   notificationChannels: NotificationChannelResponse[];
-  onCopyDraftChange: (value: FlinkJobCopyRequest) => void;
+  onCopyDraftChange: (value: JobCopyRequest) => void;
   onCopyOpenChange: (open: boolean) => void;
   onCopySubmit: () => Promise<void>;
   onImportFile: (file?: File) => Promise<void>;

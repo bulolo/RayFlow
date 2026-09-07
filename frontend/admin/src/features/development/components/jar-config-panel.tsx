@@ -3,7 +3,7 @@
 import { ArrowRight, BookOpen, BugPlay, ExternalLink, FileCode2, PackagePlus, Play, Rocket, Save, Square } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo } from 'react';
-import { type FlinkJobRequest, useListFlinkJarResources } from '@/shared/api';
+import { type JobRequest, useListFlinkJarResources } from '@/shared/api';
 import { Button, SelectField, Tooltip } from '@/components/ui';
 import { EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';
@@ -17,12 +17,12 @@ import { ACTION_TOOLTIP_CLASS_NAME, type PublishAttentionTone } from '@/features
 interface JarConfigPanelProps {
   cancelDisabled: boolean;
   clusterName?: string;
-  draft: FlinkJobRequest;
+  draft: JobRequest;
   docUrl?: string;
   flinkJobId?: string;
   flinkUiUrl?: string;
   onCancel: () => void;
-  onChange: (value: FlinkJobRequest) => void;
+  onChange: (value: JobRequest) => void;
   onPublish: () => void;
   onRun: () => void;
   onRunVersion?: () => void;

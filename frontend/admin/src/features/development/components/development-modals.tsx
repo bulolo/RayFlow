@@ -2,18 +2,21 @@
 
 import { Copy } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   type FlinkRuntimeResponse,
-  type FlinkJobResponse,
-  type FlinkJobRequest,
+  type JobResponse,
+  type JobRequest,
   type FlinkSavepointRecordResponse,
   type FlinkJobTemplateResponse,
+  listServerConnections,
+  getListServerConnectionsQueryKey,
 } from '@/shared/api';
 import { useDevelopmentJobTemplates, useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
 import { ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
-import type { ExtendedFlinkJob } from '@/types/extended';
+import type { ExtendedJob } from '@/types/extended';
 import { useAuthStore } from '@/stores/auth-store';
 import { buildSubmitTypeOptions, isK8sApplicationJob, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
 import { FLINK_JOB_ALERT_RULE_OPTIONS } from '@/features/development/lib/job-alerts';
@@ -79,7 +82,7 @@ export function DevelopmentModals({
   triggerSavepointPending,
   updatePending,
 }: {
-  batchSavepointJobs: ExtendedFlinkJob[];
+  batchSavepointJobs: ExtendedJob[];
   cancelDeletePending: boolean;
   clusterList: FlinkRuntimeResponse[];
   confirmDialog: DevelopmentConfirmDialogState | null;
@@ -93,7 +96,7 @@ export function DevelopmentModals({
   groupOptions: string[];
   newGroupName: string;
   newGroupParent: string;
-  newJob: FlinkJobRequest;
+  newJob: JobRequest;
   renameJobName: string;
   renameJobOpen: boolean;
   onConfirmDialogOpenChange: (open: boolean) => void;
@@ -107,7 +110,7 @@ export function DevelopmentModals({
   onNewGroupNameChange: (value: string) => void;
   onNewGroupOpenChange: (open: boolean) => void;
   onNewGroupParentChange: (value: string) => void;
-  onNewJobChange: (value: FlinkJobRequest) => void;
+  onNewJobChange: (value: JobRequest) => void;
   onNewJobOpenChange: (open: boolean) => void;
   onRenameJobNameChange: (value: string) => void;
   onRenameJobOpenChange: (open: boolean) => void;
@@ -121,14 +124,14 @@ export function DevelopmentModals({
   onStopJobOpenChange: (open: boolean) => void;
   onStopJobSubmit: () => void;
   onStopWithSavepointChange: (checked: boolean) => void;
-  runJob: FlinkJobResponse | null;
+  runJob: JobResponse | null;
   runSavepointPath: string;
   runSavepoints: FlinkSavepointRecordResponse[];
   runSavepointsLoading: boolean;
   runSubmitting: boolean;
-  savepointJob: FlinkJobResponse | null;
+  savepointJob: JobResponse | null;
   savepointTarget: string;
-  stopJobs: FlinkJobResponse[];
+  stopJobs: JobResponse[];
   stopWithSavepoint: boolean;
   submitPending: boolean;
   triggerSavepointPending: boolean;
@@ -139,6 +142,11 @@ export function DevelopmentModals({
   const [selectedTemplateCategory, setSelectedTemplateCategory] = useState('');
   const channels = useDevelopmentNotificationChannels(hasToken);
   const templates = useDevelopmentJobTemplates(hasToken && createOpen);
+  const serverConnections = useQuery({
+    queryKey: getListServerConnectionsQueryKey(),
+    queryFn: listServerConnections,
+    enabled: hasToken && createOpen,
+  });
   const channelOptions = useMemo(
     () => [
       { label: '不启用告警渠道', value: '' },
@@ -185,8 +193,9 @@ export function DevelopmentModals({
   const previewLines = useMemo(() => previewSql.split(/\r?\n/), [previewSql]);
   const previewLineCount = previewSql ? previewLines.length : 0;
   const newJobNameError = createOpen && !newJob.jobName?.trim() ? '请输入作业名称' : undefined;
-  const newJobClusterError = createOpen && !newJob.clusterId ? '请选择 Flink 运行时' : undefined;
-  const canCreateJob = Boolean(newJob.jobName?.trim() && newJob.clusterId);
+  const newJobClusterError = createOpen && newJob.jobType !== 'SHELL' && !newJob.clusterId ? '请选择 Flink 运行时' : undefined;
+  const canCreateJob = Boolean(newJob.jobName?.trim()
+    && (newJob.jobType === 'SHELL' ? newJob.serverConnectionId && newJob.content?.trim() : newJob.clusterId));
   const canEditGroup = Boolean(editGroupName.trim());
   const canCreateGroup = Boolean(newGroupName.trim());
 
@@ -239,7 +248,7 @@ export function DevelopmentModals({
         }}
         open={createOpen}
         submitLabel="创建"
-        title="新建 Flink 作业"
+        title="新建作业"
         onSubmit={onCreateJob}
         disabled={submitPending}
         submitDisabled={submitPending || !canCreateJob}
@@ -275,15 +284,18 @@ export function DevelopmentModals({
             onValueChange={(value) => {
               onNewJobChange({
                 ...newJob,
-                executionMode: newJob.executionMode ?? 'standalone',
+                content: value === 'SHELL' ? '#!/usr/bin/env bash\nset -euo pipefail\n\n' : newJob.content,
+                executionMode: value === 'SHELL' ? 'remote-shell' : (newJob.executionMode ?? 'standalone'),
                 jobType: value,
                 runtimeMode: value === 'SQL' || value === 'JAR' ? (newJob.runtimeMode || 'STREAMING') : undefined,
-                submitType: normalizeSubmitType(value, newJob.executionMode ?? 'standalone', newJob.submitType),
+                submitType: value === 'SHELL' ? 'SSH' : normalizeSubmitType(value, newJob.executionMode ?? 'standalone', newJob.submitType),
+                clusterId: value === 'SHELL' ? undefined : newJob.clusterId,
               });
             }}
             options={[
               { label: 'SQL', value: 'SQL' },
               { label: 'JAR', value: 'JAR' },
+              { label: 'Shell', value: 'SHELL' },
             ]}
           />
           {newJob.jobType === 'SQL' || newJob.jobType === 'JAR' ? (
@@ -298,7 +310,7 @@ export function DevelopmentModals({
               ]}
             />
           ) : null}
-          <SelectField
+          {newJob.jobType !== 'SHELL' ? <SelectField
             label="部署模式"
             value={newJob.executionMode ?? 'standalone'}
             required
@@ -316,25 +328,41 @@ export function DevelopmentModals({
               { label: 'Standalone Session', value: 'standalone' },
               { label: 'K8s Application', value: 'k8s-application' },
             ]}
-          />
+          /> : null}
           </div>
           <div className="grid gap-3 md:grid-cols-3">
-          <SelectField
+          {newJob.jobType !== 'SHELL' ? <SelectField
             label="提交通道"
             value={normalizeSubmitType(newJob.jobType ?? 'SQL', newJob.executionMode ?? 'standalone', newJob.submitType)}
             disabled={submitTypeOptions.length === 1}
             required
             onValueChange={(value) => onNewJobChange({ ...newJob, submitType: value })}
             options={submitTypeOptions}
-          />
-          <SelectField
+          /> : null}
+          {newJob.jobType !== 'SHELL' ? <SelectField
             label="Flink 运行时"
             value={String(newJob.clusterId ?? '')}
             onValueChange={(value) => onNewJobChange({ ...newJob, clusterId: Number(value) || undefined })}
             options={[{ label: '选择 Flink 运行时', value: '' }, ...availableClusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') }))]}
             required
             error={newJobClusterError}
-          />
+          /> : (
+            <SelectField
+              label="目标服务器"
+              value={String(newJob.serverConnectionId ?? '')}
+              onValueChange={(value) => onNewJobChange({ ...newJob, serverConnectionId: Number(value) || undefined })}
+              options={[
+                { label: '选择服务器连接', value: '' },
+                ...(serverConnections.data?.list ?? []).map((server) => ({
+                  label: `${server.connectionName} (${server.username}@${server.host}:${server.port})`,
+                  value: String(server.id),
+                })),
+              ]}
+              required
+              error={createOpen && !newJob.serverConnectionId ? '请选择目标服务器' : undefined}
+              hint="没有可选服务器？请先到资源中心 → 服务器完成连接配置与检测。"
+            />
+          )}
           <SelectField
             label="告警通知渠道"
             value={String(newJob.alertChannelId ?? '')}
@@ -370,7 +398,7 @@ export function DevelopmentModals({
               </p>
             </div>
           ) : null}
-          <div className="border-t border-border-subtle pt-3">
+          {newJob.jobType === 'SQL' ? <div className="border-t border-border-subtle pt-3">
             <div className="mb-2 flex items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold text-foreground">
@@ -484,7 +512,7 @@ export function DevelopmentModals({
                 暂无启用 SQL 模板，可在平台管理的 SQL 模板中维护。
               </div>
             )}
-          </div>
+          </div> : null}
         </div>
       </Modal>
 

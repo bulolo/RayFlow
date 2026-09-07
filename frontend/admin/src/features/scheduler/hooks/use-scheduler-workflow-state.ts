@@ -25,12 +25,14 @@ interface UseSchedulerWorkflowStateOptions {
   selectedWorkflow: Workflow | null;
   setSelectedWorkflow: (workflow: Workflow | null) => void;
   showToast: (message: string) => void;
+  onWorkflowCreated?: (workflow: Workflow) => void | Promise<void>;
 }
 
 export function useSchedulerWorkflowState({
   selectedWorkflow,
   setSelectedWorkflow,
   showToast,
+  onWorkflowCreated,
 }: UseSchedulerWorkflowStateOptions) {
   const queryClient = useQueryClient();
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -122,10 +124,11 @@ export function useSchedulerWorkflowState({
     };
 
     try {
-      await createWorkflowMutation.mutateAsync({ data: toWorkflowRequest(newWorkflow) });
+      const created = toWorkflow(await createWorkflowMutation.mutateAsync({ data: toWorkflowRequest(newWorkflow) }));
       invalidateWorkflows();
       setCreateModalOpen(false);
       showToast('新建工作流成功');
+      await onWorkflowCreated?.(created);
     } catch (error) {
       showToast(getErrorMessage(error, '新建工作流失败'));
     }

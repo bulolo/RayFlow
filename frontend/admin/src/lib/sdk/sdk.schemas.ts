@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.2.6
+ * OpenAPI spec version: 1.2.7
  */
 export interface VariableRequest {
   /**
@@ -152,6 +152,40 @@ export interface StarRocksConnectionRequest {
   description?: string;
 }
 
+export interface ServerConnectionRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  connectionName: string;
+  /**
+     * @minLength 0
+     * @maxLength 255
+     */
+  host: string;
+  /**
+     * @minimum 1
+     * @maximum 65535
+     */
+  port?: number;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  username: string;
+  /** @pattern PASSWORD|PRIVATE_KEY */
+  authType: string;
+  password?: string;
+  privateKey?: string;
+  passphrase?: string;
+  knownHosts?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  description?: string;
+}
+
 export interface SchedulerWorkflowRequest {
   /**
      * @minLength 0
@@ -218,7 +252,9 @@ export interface SchedulerNodeRequest {
      * @maxLength 64
      */
   nodeKey: string;
-  flinkJobId: number;
+  /** @pattern FLINK|SHELL */
+  nodeType?: string;
+  jobId?: number;
   /** @minimum 0 */
   maxRetries?: number;
   /** @minimum 1 */
@@ -268,12 +304,17 @@ export interface SchedulerDefinitionRequest {
 export interface SchedulerNodeResponse {
   id?: number;
   nodeKey?: string;
-  flinkJobId?: number;
+  nodeType?: string;
+  jobId?: number;
+  serverConnectionId?: number;
+  serverConnectionName?: string;
+  shellScript?: string;
+  shellWorkingDirectory?: string;
   jobName?: string;
   jobType?: string;
-  flinkJobPublishStatus?: string;
-  flinkJobLatestVersion?: string;
-  flinkJobLatestVersionImagePublishStatus?: string;
+  jobPublishStatus?: string;
+  jobLatestVersion?: string;
+  jobLatestVersionImagePublishStatus?: string;
   maxRetries?: number;
   retryInterval?: number;
   timeoutMinutes?: number;
@@ -551,6 +592,122 @@ export interface KafkaClusterRequest {
   description?: string;
 }
 
+export interface JobRequest {
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  jobName: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  jobGroup?: string;
+  /** @pattern JAR|SQL|SHELL */
+  jobType?: string;
+  /** @pattern BATCH|STREAMING */
+  runtimeMode?: string;
+  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH */
+  submitType?: string;
+  /** @pattern standalone|k8s-application|remote-shell */
+  executionMode?: string;
+  clusterId?: number;
+  serverConnectionId?: number;
+  content?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1024
+     */
+  shellWorkingDirectory?: string;
+  mainClass?: string;
+  args?: string;
+  flinkConfig?: string;
+  /**
+     * @minimum 1
+     * @maximum 1024
+     */
+  parallelism?: number;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  jobManagerMemory?: string;
+  /**
+     * @minimum 0.001
+     * @maximum 1024
+     */
+  jobManagerCpu?: number;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  taskManagerMemory?: string;
+  /**
+     * @minimum 0.001
+     * @maximum 1024
+     */
+  taskManagerCpu?: number;
+  /**
+     * @minimum 1
+     * @maximum 1024
+     */
+  taskSlots?: number;
+  description?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  jobTags?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1024
+     */
+  docUrl?: string;
+  savepointPath?: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  applicationImage?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  jarUri?: string;
+  dependencyRefs?: string;
+  alertChannelId?: number;
+  alertRule?: string;
+}
+
+export interface JobNameRequest {
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  jobName: string;
+}
+
+export interface JobGroupRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  jobGroup?: string;
+}
+
+export interface JobGroupMoveRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  sourceGroup: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  targetGroup?: string;
+}
+
 export interface ImageRegistryConfigRequest {
   /**
      * @minLength 0
@@ -727,116 +884,6 @@ export interface FlinkRuntimeRequest {
   /** @pattern UNKNOWN|RUNTIME_MANAGED */
   jarBaseline?: string;
   description?: string;
-}
-
-export interface FlinkJobRequest {
-  /**
-     * @minLength 0
-     * @maxLength 256
-     */
-  jobName: string;
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  jobGroup?: string;
-  /** @pattern JAR|SQL */
-  jobType?: string;
-  /** @pattern BATCH|STREAMING */
-  runtimeMode?: string;
-  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION */
-  submitType?: string;
-  /** @pattern standalone|k8s-application */
-  executionMode?: string;
-  clusterId?: number;
-  content?: string;
-  mainClass?: string;
-  args?: string;
-  flinkConfig?: string;
-  /**
-     * @minimum 1
-     * @maximum 1024
-     */
-  parallelism?: number;
-  /**
-     * @minLength 0
-     * @maxLength 64
-     */
-  jobManagerMemory?: string;
-  /**
-     * @minimum 0.001
-     * @maximum 1024
-     */
-  jobManagerCpu?: number;
-  /**
-     * @minLength 0
-     * @maxLength 64
-     */
-  taskManagerMemory?: string;
-  /**
-     * @minimum 0.001
-     * @maximum 1024
-     */
-  taskManagerCpu?: number;
-  /**
-     * @minimum 1
-     * @maximum 1024
-     */
-  taskSlots?: number;
-  description?: string;
-  /**
-     * @minLength 0
-     * @maxLength 512
-     */
-  jobTags?: string;
-  /**
-     * @minLength 0
-     * @maxLength 1024
-     */
-  docUrl?: string;
-  savepointPath?: string;
-  /**
-     * @minLength 0
-     * @maxLength 256
-     */
-  applicationImage?: string;
-  /**
-     * @minLength 0
-     * @maxLength 512
-     */
-  jarUri?: string;
-  dependencyRefs?: string;
-  alertChannelId?: number;
-  alertRule?: string;
-}
-
-export interface FlinkJobNameRequest {
-  /**
-     * @minLength 0
-     * @maxLength 256
-     */
-  jobName: string;
-}
-
-export interface FlinkJobGroupRequest {
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  jobGroup?: string;
-}
-
-export interface FlinkJobGroupMoveRequest {
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  sourceGroup: string;
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  targetGroup?: string;
 }
 
 export interface FlinkJobTemplateRequest {
@@ -1154,7 +1201,7 @@ export interface StreamParkMigrationResultResponse {
   jobNames?: string[];
 }
 
-export interface FlinkJobResponse {
+export interface JobResponse {
   id?: number;
   jobName?: string;
   jobGroup?: string;
@@ -1163,12 +1210,14 @@ export interface FlinkJobResponse {
   submitType?: string;
   executionMode?: string;
   clusterId?: number;
+  serverConnectionId?: number;
   currentExecutionId?: number;
   flinkJobId?: string;
   k8sDeploymentName?: string;
   status?: string;
   publishStatus?: string;
   content?: string;
+  shellWorkingDirectory?: string;
   mainClass?: string;
   args?: string;
   flinkConfig?: string;
@@ -1252,6 +1301,213 @@ export interface KafkaTopicRequest {
   configs?: KafkaTopicRequestConfigs;
 }
 
+export interface AlertReference {
+  name: string;
+  type?: string;
+}
+
+export interface ResourceReference {
+  name: string;
+  version?: string;
+  checksum?: string;
+  /** @pattern USER_LIB|FLINK_LIB|PLUGIN */
+  loadTarget?: string;
+}
+
+export interface RuntimeReference {
+  name: string;
+  clusterType?: string;
+  deploymentMode?: string;
+}
+
+export interface ServerReference {
+  name: string;
+}
+
+export interface JobDefinition {
+  id?: number;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  jobName: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  jobGroup?: string;
+  /** @pattern JAR|SQL|SHELL */
+  jobType?: string;
+  /** @pattern BATCH|STREAMING */
+  runtimeMode?: string;
+  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH */
+  submitType?: string;
+  /** @pattern standalone|k8s-application|remote-shell */
+  executionMode?: string;
+  content?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1024
+     */
+  shellWorkingDirectory?: string;
+  mainClass?: string;
+  args?: string;
+  flinkConfig?: string;
+  /**
+     * @minimum 1
+     * @maximum 1024
+     */
+  parallelism?: number;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  jobManagerMemory?: string;
+  /**
+     * @minimum 0.001
+     * @maximum 1024
+     */
+  jobManagerCpu?: number;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  taskManagerMemory?: string;
+  /**
+     * @minimum 0.001
+     * @maximum 1024
+     */
+  taskManagerCpu?: number;
+  /**
+     * @minimum 1
+     * @maximum 1024
+     */
+  taskSlots?: number;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  jarUri?: string;
+  mainJar?: ResourceReference;
+  description?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  jobTags?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1024
+     */
+  docUrl?: string;
+  alertRule?: string;
+  runtime?: RuntimeReference;
+  server?: ServerReference;
+  dependencies?: ResourceReference[];
+  alertChannel?: AlertReference;
+}
+
+export interface JobExportDocument {
+  schemaVersion: number;
+  kind: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  sourceWorkspaceName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  sourceWorkspaceSlug?: string;
+  /**
+     * @minItems 0
+     * @maxItems 100
+     */
+  jobs: JobDefinition[];
+}
+
+export interface JobImportRequest {
+  document: JobExportDocument;
+}
+
+export interface JobImportResponse {
+  importedCount?: number;
+  jobs?: JobResponse[];
+}
+
+export interface Item {
+  index?: number;
+  jobName?: string;
+  resolvedJobName?: string;
+  clusterId?: number;
+  clusterName?: string;
+  errors?: string[];
+  warnings?: string[];
+}
+
+export interface JobImportValidationResponse {
+  valid?: boolean;
+  items?: Item[];
+}
+
+export interface JobExportRequest {
+  /**
+     * @minItems 0
+     * @maxItems 100
+     */
+  ids: number[];
+}
+
+export interface SavepointRequest {
+  targetDirectory?: string;
+  cancelJob?: boolean;
+}
+
+export interface FlinkSavepointResponse {
+  recordId?: number;
+  requestId?: string;
+  location?: string;
+  status?: string;
+  flinkJobId?: string;
+  targetDirectory?: string;
+  cancelJob?: boolean;
+}
+
+export interface JobVersionRequest {
+  remark?: string;
+}
+
+export interface JobVersionResponse {
+  id?: number;
+  jobId?: number;
+  versionNo?: number;
+  versionName?: string;
+  remark?: string;
+  imageUri?: string;
+  imageDigest?: string;
+  imagePublishStatus?: string;
+  imagePublishLog?: string;
+  imageBuildTaskId?: string;
+  currentRunning?: boolean;
+  createdBy?: number;
+  creatorName?: string;
+  createdAt?: string;
+}
+
+export interface JobCopyRequest {
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  jobName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  jobGroup?: string;
+}
+
 export interface FlinkSqlValidateRequest {
   clusterId: number;
   sql: string;
@@ -1316,203 +1572,6 @@ export interface FlinkRuntimeCheckResponse {
   gatewayStatus?: string;
   flinkVersion?: string;
   failureReason?: string;
-}
-
-export interface AlertReference {
-  name: string;
-  type?: string;
-}
-
-export interface ResourceReference {
-  name: string;
-  version?: string;
-  checksum?: string;
-  /** @pattern USER_LIB|FLINK_LIB|PLUGIN */
-  loadTarget?: string;
-}
-
-export interface RuntimeReference {
-  name: string;
-  clusterType?: string;
-  deploymentMode?: string;
-}
-
-export interface JobDefinition {
-  id?: number;
-  /**
-     * @minLength 0
-     * @maxLength 256
-     */
-  jobName: string;
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  jobGroup?: string;
-  /** @pattern JAR|SQL */
-  jobType?: string;
-  /** @pattern BATCH|STREAMING */
-  runtimeMode?: string;
-  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION */
-  submitType?: string;
-  /** @pattern standalone|k8s-application */
-  executionMode?: string;
-  content?: string;
-  mainClass?: string;
-  args?: string;
-  flinkConfig?: string;
-  /**
-     * @minimum 1
-     * @maximum 1024
-     */
-  parallelism?: number;
-  /**
-     * @minLength 0
-     * @maxLength 64
-     */
-  jobManagerMemory?: string;
-  /**
-     * @minimum 0.001
-     * @maximum 1024
-     */
-  jobManagerCpu?: number;
-  /**
-     * @minLength 0
-     * @maxLength 64
-     */
-  taskManagerMemory?: string;
-  /**
-     * @minimum 0.001
-     * @maximum 1024
-     */
-  taskManagerCpu?: number;
-  /**
-     * @minimum 1
-     * @maximum 1024
-     */
-  taskSlots?: number;
-  /**
-     * @minLength 0
-     * @maxLength 512
-     */
-  jarUri?: string;
-  mainJar?: ResourceReference;
-  description?: string;
-  /**
-     * @minLength 0
-     * @maxLength 512
-     */
-  jobTags?: string;
-  /**
-     * @minLength 0
-     * @maxLength 1024
-     */
-  docUrl?: string;
-  alertRule?: string;
-  runtime: RuntimeReference;
-  dependencies?: ResourceReference[];
-  alertChannel?: AlertReference;
-}
-
-export interface FlinkJobExportDocument {
-  schemaVersion: number;
-  kind: string;
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  sourceWorkspaceName?: string;
-  /**
-     * @minLength 0
-     * @maxLength 64
-     */
-  sourceWorkspaceSlug?: string;
-  /**
-     * @minItems 0
-     * @maxItems 100
-     */
-  jobs: JobDefinition[];
-}
-
-export interface FlinkJobImportRequest {
-  document: FlinkJobExportDocument;
-}
-
-export interface FlinkJobImportResponse {
-  importedCount?: number;
-  jobs?: FlinkJobResponse[];
-}
-
-export interface Item {
-  index?: number;
-  jobName?: string;
-  resolvedJobName?: string;
-  clusterId?: number;
-  clusterName?: string;
-  errors?: string[];
-  warnings?: string[];
-}
-
-export interface FlinkJobImportValidationResponse {
-  valid?: boolean;
-  items?: Item[];
-}
-
-export interface FlinkJobExportRequest {
-  /**
-     * @minItems 0
-     * @maxItems 100
-     */
-  ids: number[];
-}
-
-export interface SavepointRequest {
-  targetDirectory?: string;
-  cancelJob?: boolean;
-}
-
-export interface FlinkSavepointResponse {
-  recordId?: number;
-  requestId?: string;
-  location?: string;
-  status?: string;
-  flinkJobId?: string;
-  targetDirectory?: string;
-  cancelJob?: boolean;
-}
-
-export interface FlinkJobVersionRequest {
-  remark?: string;
-}
-
-export interface FlinkJobVersionResponse {
-  id?: number;
-  jobId?: number;
-  versionNo?: number;
-  versionName?: string;
-  remark?: string;
-  imageUri?: string;
-  imageDigest?: string;
-  imagePublishStatus?: string;
-  imagePublishLog?: string;
-  imageBuildTaskId?: string;
-  currentRunning?: boolean;
-  createdBy?: number;
-  creatorName?: string;
-  createdAt?: string;
-}
-
-export interface FlinkJobCopyRequest {
-  /**
-     * @minLength 0
-     * @maxLength 256
-     */
-  jobName?: string;
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  jobGroup?: string;
 }
 
 export interface FlinkJarResourceResponse {
@@ -1706,6 +1765,28 @@ export interface StarRocksCatalogResponse {
   comment?: string;
 }
 
+export interface ServerConnectionResponse {
+  id?: number;
+  connectionName?: string;
+  host?: string;
+  port?: number;
+  username?: string;
+  authType?: string;
+  passwordConfigured?: boolean;
+  privateKeyConfigured?: boolean;
+  passphraseConfigured?: boolean;
+  knownHosts?: string;
+  description?: string;
+  connectionStatus?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PageResponseServerConnectionResponse {
+  list?: ServerConnectionResponse[];
+  pagination?: Pagination;
+}
+
 export interface PageResponseSchedulerWorkflowResponse {
   list?: SchedulerWorkflowResponse[];
   pagination?: Pagination;
@@ -1721,7 +1802,9 @@ export interface SchedulerNodeExecutionResponse {
   executionId?: number;
   workflowId?: number;
   nodeKey?: string;
-  flinkJobId?: number;
+  nodeType?: string;
+  jobId?: number;
+  serverConnectionId?: number;
   flinkRuntimeJobId?: string;
   status?: string;
   retryIndex?: number;
@@ -2151,6 +2234,167 @@ export interface PageResponseKafkaBrokerResponse {
   pagination?: Pagination;
 }
 
+export interface PageResponseJobResponse {
+  list?: JobResponse[];
+  pagination?: Pagination;
+}
+
+export interface JobVersionDetailResponse {
+  id?: number;
+  jobId?: number;
+  versionNo?: number;
+  versionName?: string;
+  remark?: string;
+  currentRunning?: boolean;
+  createdBy?: number;
+  creatorName?: string;
+  createdAt?: string;
+  snapshot?: JobResponse;
+}
+
+export interface FlinkJobVersionImageBuildResponse {
+  versionId?: number;
+  versionNo?: number;
+  versionName?: string;
+  imageUri?: string;
+  imageDigest?: string;
+  imagePublishStatus?: string;
+  imagePublishLog?: string;
+  imageBuildTaskId?: string;
+}
+
+export interface FlinkSavepointRecordResponse {
+  id?: number;
+  jobId?: number;
+  jobName?: string;
+  flinkJobId?: string;
+  requestId?: string;
+  location?: string;
+  targetDirectory?: string;
+  cancelJob?: boolean;
+  status?: string;
+  triggerMessage?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PodStatus {
+  name?: string;
+  phase?: string;
+  ready?: boolean;
+  restartCount?: number;
+  reason?: string;
+  message?: string;
+  nodeName?: string;
+  startTime?: string;
+}
+
+export interface K8sEvent {
+  type?: string;
+  reason?: string;
+  message?: string;
+  involvedObjectKind?: string;
+  involvedObjectName?: string;
+  timestamp?: string;
+  count?: number;
+}
+
+export interface FlinkK8sDiagnosticsResponse {
+  available?: boolean;
+  message?: string;
+  namespaceName?: string;
+  deploymentName?: string;
+  operatorStatus?: string;
+  jobState?: string;
+  lifecycleState?: string;
+  jobManagerDeploymentStatus?: string;
+  error?: string;
+  image?: string;
+  jarUri?: string;
+  entryClass?: string;
+  parallelism?: number;
+  upgradeMode?: string;
+  jobManagerMemory?: string;
+  jobManagerCpu?: string;
+  taskManagerMemory?: string;
+  taskManagerCpu?: string;
+  taskSlots?: string;
+  pods?: PodStatus[];
+  events?: K8sEvent[];
+  jobManagerLog?: string;
+  manifest?: string;
+}
+
+export interface JobExecutionResponse {
+  id?: number;
+  jobId?: number;
+  versionId?: number;
+  versionName?: string;
+  flinkJobId?: string;
+  k8sDeploymentName?: string;
+  status?: string;
+  submitPayload?: string;
+  errorLog?: string;
+  runtimeClusterId?: number;
+  operatorStatusSnapshot?: string;
+  cleanupStatus?: string;
+  cleanupAfter?: string;
+  cleanupAttempts?: number;
+  cleanupCompletedAt?: string;
+  cleanupError?: string;
+  startTime?: string;
+  endTime?: string;
+  duration?: number;
+  createdBy?: number;
+  creatorName?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type FlinkCheckpointResponseCounts = {[key: string]: { [key: string]: unknown }};
+
+export type FlinkCheckpointResponseSummary = {[key: string]: { [key: string]: unknown }};
+
+export type FlinkCheckpointResponseLatest = {[key: string]: { [key: string]: unknown }};
+
+export type FlinkCheckpointResponseHistoryItem = {[key: string]: { [key: string]: unknown }};
+
+export type FlinkCheckpointResponseRaw = {[key: string]: { [key: string]: unknown }};
+
+export interface FlinkCheckpointResponse {
+  flinkJobId?: string;
+  counts?: FlinkCheckpointResponseCounts;
+  summary?: FlinkCheckpointResponseSummary;
+  latest?: FlinkCheckpointResponseLatest;
+  history?: FlinkCheckpointResponseHistoryItem[];
+  raw?: FlinkCheckpointResponseRaw;
+}
+
+export interface JobSummaryResponse {
+  id?: number;
+  jobName?: string;
+  jobGroup?: string;
+  jobType?: string;
+  runtimeMode?: string;
+  submitType?: string;
+  parallelism?: number;
+  clusterId?: number;
+  status?: string;
+  publishStatus?: string;
+  flinkJobId?: string;
+  description?: string;
+  jobTags?: string;
+  latestVersionName?: string;
+  latestVersionImagePublishStatus?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PageResponseJobSummaryResponse {
+  list?: JobSummaryResponse[];
+  pagination?: Pagination;
+}
+
 export interface HealthResponse {
   status?: string;
   app?: string;
@@ -2268,167 +2512,6 @@ export interface FlinkRuntimeLogContentResponse {
   fileName?: string;
   content?: string;
   truncated?: boolean;
-}
-
-export interface PageResponseFlinkJobResponse {
-  list?: FlinkJobResponse[];
-  pagination?: Pagination;
-}
-
-export interface FlinkJobVersionDetailResponse {
-  id?: number;
-  jobId?: number;
-  versionNo?: number;
-  versionName?: string;
-  remark?: string;
-  currentRunning?: boolean;
-  createdBy?: number;
-  creatorName?: string;
-  createdAt?: string;
-  snapshot?: FlinkJobResponse;
-}
-
-export interface FlinkJobVersionImageBuildResponse {
-  versionId?: number;
-  versionNo?: number;
-  versionName?: string;
-  imageUri?: string;
-  imageDigest?: string;
-  imagePublishStatus?: string;
-  imagePublishLog?: string;
-  imageBuildTaskId?: string;
-}
-
-export interface FlinkSavepointRecordResponse {
-  id?: number;
-  jobId?: number;
-  jobName?: string;
-  flinkJobId?: string;
-  requestId?: string;
-  location?: string;
-  targetDirectory?: string;
-  cancelJob?: boolean;
-  status?: string;
-  triggerMessage?: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export interface PodStatus {
-  name?: string;
-  phase?: string;
-  ready?: boolean;
-  restartCount?: number;
-  reason?: string;
-  message?: string;
-  nodeName?: string;
-  startTime?: string;
-}
-
-export interface K8sEvent {
-  type?: string;
-  reason?: string;
-  message?: string;
-  involvedObjectKind?: string;
-  involvedObjectName?: string;
-  timestamp?: string;
-  count?: number;
-}
-
-export interface FlinkK8sDiagnosticsResponse {
-  available?: boolean;
-  message?: string;
-  namespaceName?: string;
-  deploymentName?: string;
-  operatorStatus?: string;
-  jobState?: string;
-  lifecycleState?: string;
-  jobManagerDeploymentStatus?: string;
-  error?: string;
-  image?: string;
-  jarUri?: string;
-  entryClass?: string;
-  parallelism?: number;
-  upgradeMode?: string;
-  jobManagerMemory?: string;
-  jobManagerCpu?: string;
-  taskManagerMemory?: string;
-  taskManagerCpu?: string;
-  taskSlots?: string;
-  pods?: PodStatus[];
-  events?: K8sEvent[];
-  jobManagerLog?: string;
-  manifest?: string;
-}
-
-export interface FlinkJobExecutionResponse {
-  id?: number;
-  jobId?: number;
-  versionId?: number;
-  versionName?: string;
-  flinkJobId?: string;
-  k8sDeploymentName?: string;
-  status?: string;
-  submitPayload?: string;
-  errorLog?: string;
-  runtimeClusterId?: number;
-  operatorStatusSnapshot?: string;
-  cleanupStatus?: string;
-  cleanupAfter?: string;
-  cleanupAttempts?: number;
-  cleanupCompletedAt?: string;
-  cleanupError?: string;
-  startTime?: string;
-  endTime?: string;
-  duration?: number;
-  createdBy?: number;
-  creatorName?: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export type FlinkCheckpointResponseCounts = {[key: string]: { [key: string]: unknown }};
-
-export type FlinkCheckpointResponseSummary = {[key: string]: { [key: string]: unknown }};
-
-export type FlinkCheckpointResponseLatest = {[key: string]: { [key: string]: unknown }};
-
-export type FlinkCheckpointResponseHistoryItem = {[key: string]: { [key: string]: unknown }};
-
-export type FlinkCheckpointResponseRaw = {[key: string]: { [key: string]: unknown }};
-
-export interface FlinkCheckpointResponse {
-  flinkJobId?: string;
-  counts?: FlinkCheckpointResponseCounts;
-  summary?: FlinkCheckpointResponseSummary;
-  latest?: FlinkCheckpointResponseLatest;
-  history?: FlinkCheckpointResponseHistoryItem[];
-  raw?: FlinkCheckpointResponseRaw;
-}
-
-export interface FlinkJobSummaryResponse {
-  id?: number;
-  jobName?: string;
-  jobGroup?: string;
-  jobType?: string;
-  runtimeMode?: string;
-  submitType?: string;
-  parallelism?: number;
-  clusterId?: number;
-  status?: string;
-  publishStatus?: string;
-  flinkJobId?: string;
-  description?: string;
-  jobTags?: string;
-  latestVersionName?: string;
-  latestVersionImagePublishStatus?: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export interface PageResponseFlinkJobSummaryResponse {
-  list?: FlinkJobSummaryResponse[];
-  pagination?: Pagination;
 }
 
 export interface FlinkJobTemplateResponse {
@@ -2638,6 +2721,26 @@ export type DeleteStarRocksConnection405 = { [key: string]: unknown };
 
 export type DeleteStarRocksConnection500 = { [key: string]: unknown };
 
+export type UpdateServerConnection200 = { [key: string]: unknown };
+
+export type UpdateServerConnection400 = { [key: string]: unknown };
+
+export type UpdateServerConnection404 = { [key: string]: unknown };
+
+export type UpdateServerConnection405 = { [key: string]: unknown };
+
+export type UpdateServerConnection500 = { [key: string]: unknown };
+
+export type DeleteServerConnection200 = { [key: string]: unknown };
+
+export type DeleteServerConnection400 = { [key: string]: unknown };
+
+export type DeleteServerConnection404 = { [key: string]: unknown };
+
+export type DeleteServerConnection405 = { [key: string]: unknown };
+
+export type DeleteServerConnection500 = { [key: string]: unknown };
+
 export type GetSchedulerWorkflow400 = { [key: string]: unknown };
 
 export type GetSchedulerWorkflow404 = { [key: string]: unknown };
@@ -2842,6 +2945,64 @@ export type DeleteKafkaCluster405 = { [key: string]: unknown };
 
 export type DeleteKafkaCluster500 = { [key: string]: unknown };
 
+export type GetJob400 = { [key: string]: unknown };
+
+export type GetJob404 = { [key: string]: unknown };
+
+export type GetJob405 = { [key: string]: unknown };
+
+export type GetJob500 = { [key: string]: unknown };
+
+export type UpdateJob200 = { [key: string]: unknown };
+
+export type UpdateJob400 = { [key: string]: unknown };
+
+export type UpdateJob404 = { [key: string]: unknown };
+
+export type UpdateJob405 = { [key: string]: unknown };
+
+export type UpdateJob500 = { [key: string]: unknown };
+
+export type DeleteJob200 = { [key: string]: unknown };
+
+export type DeleteJob400 = { [key: string]: unknown };
+
+export type DeleteJob404 = { [key: string]: unknown };
+
+export type DeleteJob405 = { [key: string]: unknown };
+
+export type DeleteJob500 = { [key: string]: unknown };
+
+export type RenameJob200 = { [key: string]: unknown };
+
+export type RenameJob400 = { [key: string]: unknown };
+
+export type RenameJob404 = { [key: string]: unknown };
+
+export type RenameJob405 = { [key: string]: unknown };
+
+export type RenameJob500 = { [key: string]: unknown };
+
+export type UpdateJobGroup200 = { [key: string]: unknown };
+
+export type UpdateJobGroup400 = { [key: string]: unknown };
+
+export type UpdateJobGroup404 = { [key: string]: unknown };
+
+export type UpdateJobGroup405 = { [key: string]: unknown };
+
+export type UpdateJobGroup500 = { [key: string]: unknown };
+
+export type MoveJobGroup200 = { [key: string]: unknown };
+
+export type MoveJobGroup400 = { [key: string]: unknown };
+
+export type MoveJobGroup404 = { [key: string]: unknown };
+
+export type MoveJobGroup405 = { [key: string]: unknown };
+
+export type MoveJobGroup500 = { [key: string]: unknown };
+
 export type GetImageRegistryConfig400 = { [key: string]: unknown };
 
 export type GetImageRegistryConfig404 = { [key: string]: unknown };
@@ -2941,64 +3102,6 @@ export type DeleteFlinkRuntime404 = { [key: string]: unknown };
 export type DeleteFlinkRuntime405 = { [key: string]: unknown };
 
 export type DeleteFlinkRuntime500 = { [key: string]: unknown };
-
-export type GetFlinkJob400 = { [key: string]: unknown };
-
-export type GetFlinkJob404 = { [key: string]: unknown };
-
-export type GetFlinkJob405 = { [key: string]: unknown };
-
-export type GetFlinkJob500 = { [key: string]: unknown };
-
-export type UpdateFlinkJob200 = { [key: string]: unknown };
-
-export type UpdateFlinkJob400 = { [key: string]: unknown };
-
-export type UpdateFlinkJob404 = { [key: string]: unknown };
-
-export type UpdateFlinkJob405 = { [key: string]: unknown };
-
-export type UpdateFlinkJob500 = { [key: string]: unknown };
-
-export type DeleteFlinkJob200 = { [key: string]: unknown };
-
-export type DeleteFlinkJob400 = { [key: string]: unknown };
-
-export type DeleteFlinkJob404 = { [key: string]: unknown };
-
-export type DeleteFlinkJob405 = { [key: string]: unknown };
-
-export type DeleteFlinkJob500 = { [key: string]: unknown };
-
-export type RenameFlinkJob200 = { [key: string]: unknown };
-
-export type RenameFlinkJob400 = { [key: string]: unknown };
-
-export type RenameFlinkJob404 = { [key: string]: unknown };
-
-export type RenameFlinkJob405 = { [key: string]: unknown };
-
-export type RenameFlinkJob500 = { [key: string]: unknown };
-
-export type UpdateFlinkJobGroup200 = { [key: string]: unknown };
-
-export type UpdateFlinkJobGroup400 = { [key: string]: unknown };
-
-export type UpdateFlinkJobGroup404 = { [key: string]: unknown };
-
-export type UpdateFlinkJobGroup405 = { [key: string]: unknown };
-
-export type UpdateFlinkJobGroup500 = { [key: string]: unknown };
-
-export type MoveFlinkJobGroup200 = { [key: string]: unknown };
-
-export type MoveFlinkJobGroup400 = { [key: string]: unknown };
-
-export type MoveFlinkJobGroup404 = { [key: string]: unknown };
-
-export type MoveFlinkJobGroup405 = { [key: string]: unknown };
-
-export type MoveFlinkJobGroup500 = { [key: string]: unknown };
 
 export type GetFlinkJobTemplate400 = { [key: string]: unknown };
 
@@ -3323,6 +3426,32 @@ export type ExecuteStarRocksDdl405 = { [key: string]: unknown };
 
 export type ExecuteStarRocksDdl500 = { [key: string]: unknown };
 
+export type ListServerConnections400 = { [key: string]: unknown };
+
+export type ListServerConnections404 = { [key: string]: unknown };
+
+export type ListServerConnections405 = { [key: string]: unknown };
+
+export type ListServerConnections500 = { [key: string]: unknown };
+
+export type CreateServerConnection200 = { [key: string]: unknown };
+
+export type CreateServerConnection400 = { [key: string]: unknown };
+
+export type CreateServerConnection404 = { [key: string]: unknown };
+
+export type CreateServerConnection405 = { [key: string]: unknown };
+
+export type CreateServerConnection500 = { [key: string]: unknown };
+
+export type CheckServerConnection400 = { [key: string]: unknown };
+
+export type CheckServerConnection404 = { [key: string]: unknown };
+
+export type CheckServerConnection405 = { [key: string]: unknown };
+
+export type CheckServerConnection500 = { [key: string]: unknown };
+
 export type ListSchedulerWorkflowsParams = {
 isPager?: number;
 page?: number;
@@ -3492,23 +3621,23 @@ export type CheckPaimonCatalog405 = { [key: string]: unknown };
 
 export type CheckPaimonCatalog500 = { [key: string]: unknown };
 
-export type OpenStartFlinkJob400 = { [key: string]: unknown };
+export type OpenStartJob400 = { [key: string]: unknown };
 
-export type OpenStartFlinkJob404 = { [key: string]: unknown };
+export type OpenStartJob404 = { [key: string]: unknown };
 
-export type OpenStartFlinkJob405 = { [key: string]: unknown };
+export type OpenStartJob405 = { [key: string]: unknown };
 
-export type OpenStartFlinkJob500 = { [key: string]: unknown };
+export type OpenStartJob500 = { [key: string]: unknown };
 
-export type OpenCancelFlinkJob200 = { [key: string]: unknown };
+export type OpenCancelJob200 = { [key: string]: unknown };
 
-export type OpenCancelFlinkJob400 = { [key: string]: unknown };
+export type OpenCancelJob400 = { [key: string]: unknown };
 
-export type OpenCancelFlinkJob404 = { [key: string]: unknown };
+export type OpenCancelJob404 = { [key: string]: unknown };
 
-export type OpenCancelFlinkJob405 = { [key: string]: unknown };
+export type OpenCancelJob405 = { [key: string]: unknown };
 
-export type OpenCancelFlinkJob500 = { [key: string]: unknown };
+export type OpenCancelJob500 = { [key: string]: unknown };
 
 export type CreateOpenApiKey400 = { [key: string]: unknown };
 
@@ -3638,6 +3767,153 @@ export type CheckKafkaCluster405 = { [key: string]: unknown };
 
 export type CheckKafkaCluster500 = { [key: string]: unknown };
 
+export type ListJobsParams = {
+isPager?: number;
+page?: number;
+size?: number;
+keyword?: string;
+jobName?: string;
+jobTags?: string;
+status?: string;
+k8sStatus?: string;
+jobType?: string;
+runtimeMode?: string;
+sort?: string;
+order?: string;
+};
+
+export type ListJobs400 = { [key: string]: unknown };
+
+export type ListJobs404 = { [key: string]: unknown };
+
+export type ListJobs405 = { [key: string]: unknown };
+
+export type ListJobs500 = { [key: string]: unknown };
+
+export type CreateJob400 = { [key: string]: unknown };
+
+export type CreateJob404 = { [key: string]: unknown };
+
+export type CreateJob405 = { [key: string]: unknown };
+
+export type CreateJob500 = { [key: string]: unknown };
+
+export type ImportJobs400 = { [key: string]: unknown };
+
+export type ImportJobs404 = { [key: string]: unknown };
+
+export type ImportJobs405 = { [key: string]: unknown };
+
+export type ImportJobs500 = { [key: string]: unknown };
+
+export type ValidateJobImport400 = { [key: string]: unknown };
+
+export type ValidateJobImport404 = { [key: string]: unknown };
+
+export type ValidateJobImport405 = { [key: string]: unknown };
+
+export type ValidateJobImport500 = { [key: string]: unknown };
+
+export type ExportJobs400 = { [key: string]: unknown };
+
+export type ExportJobs404 = { [key: string]: unknown };
+
+export type ExportJobs405 = { [key: string]: unknown };
+
+export type ExportJobs500 = { [key: string]: unknown };
+
+export type TriggerFlinkSavepoint400 = { [key: string]: unknown };
+
+export type TriggerFlinkSavepoint404 = { [key: string]: unknown };
+
+export type TriggerFlinkSavepoint405 = { [key: string]: unknown };
+
+export type TriggerFlinkSavepoint500 = { [key: string]: unknown };
+
+export type StartJobParams = {
+savepointPath?: string;
+};
+
+export type StartJob400 = { [key: string]: unknown };
+
+export type StartJob404 = { [key: string]: unknown };
+
+export type StartJob405 = { [key: string]: unknown };
+
+export type StartJob500 = { [key: string]: unknown };
+
+export type RecoverJobRuntime400 = { [key: string]: unknown };
+
+export type RecoverJobRuntime404 = { [key: string]: unknown };
+
+export type RecoverJobRuntime405 = { [key: string]: unknown };
+
+export type RecoverJobRuntime500 = { [key: string]: unknown };
+
+export type PublishJob400 = { [key: string]: unknown };
+
+export type PublishJob404 = { [key: string]: unknown };
+
+export type PublishJob405 = { [key: string]: unknown };
+
+export type PublishJob500 = { [key: string]: unknown };
+
+export type ForceCancelJob200 = { [key: string]: unknown };
+
+export type ForceCancelJob400 = { [key: string]: unknown };
+
+export type ForceCancelJob404 = { [key: string]: unknown };
+
+export type ForceCancelJob405 = { [key: string]: unknown };
+
+export type ForceCancelJob500 = { [key: string]: unknown };
+
+export type DebugJob400 = { [key: string]: unknown };
+
+export type DebugJob404 = { [key: string]: unknown };
+
+export type DebugJob405 = { [key: string]: unknown };
+
+export type DebugJob500 = { [key: string]: unknown };
+
+export type CopyJob400 = { [key: string]: unknown };
+
+export type CopyJob404 = { [key: string]: unknown };
+
+export type CopyJob405 = { [key: string]: unknown };
+
+export type CopyJob500 = { [key: string]: unknown };
+
+export type CancelJob200 = { [key: string]: unknown };
+
+export type CancelJob400 = { [key: string]: unknown };
+
+export type CancelJob404 = { [key: string]: unknown };
+
+export type CancelJob405 = { [key: string]: unknown };
+
+export type CancelJob500 = { [key: string]: unknown };
+
+export type StartJobVersionParams = {
+savepointPath?: string;
+};
+
+export type StartJobVersion400 = { [key: string]: unknown };
+
+export type StartJobVersion404 = { [key: string]: unknown };
+
+export type StartJobVersion405 = { [key: string]: unknown };
+
+export type StartJobVersion500 = { [key: string]: unknown };
+
+export type RetryJobVersionImageBuild400 = { [key: string]: unknown };
+
+export type RetryJobVersionImageBuild404 = { [key: string]: unknown };
+
+export type RetryJobVersionImageBuild405 = { [key: string]: unknown };
+
+export type RetryJobVersionImageBuild500 = { [key: string]: unknown };
+
 export type TestImageRegistryConfig400 = { [key: string]: unknown };
 
 export type TestImageRegistryConfig404 = { [key: string]: unknown };
@@ -3750,153 +4026,6 @@ export type CheckFlinkRuntime404 = { [key: string]: unknown };
 export type CheckFlinkRuntime405 = { [key: string]: unknown };
 
 export type CheckFlinkRuntime500 = { [key: string]: unknown };
-
-export type ListFlinkJobsParams = {
-isPager?: number;
-page?: number;
-size?: number;
-keyword?: string;
-jobName?: string;
-jobTags?: string;
-status?: string;
-k8sStatus?: string;
-jobType?: string;
-runtimeMode?: string;
-sort?: string;
-order?: string;
-};
-
-export type ListFlinkJobs400 = { [key: string]: unknown };
-
-export type ListFlinkJobs404 = { [key: string]: unknown };
-
-export type ListFlinkJobs405 = { [key: string]: unknown };
-
-export type ListFlinkJobs500 = { [key: string]: unknown };
-
-export type CreateFlinkJob400 = { [key: string]: unknown };
-
-export type CreateFlinkJob404 = { [key: string]: unknown };
-
-export type CreateFlinkJob405 = { [key: string]: unknown };
-
-export type CreateFlinkJob500 = { [key: string]: unknown };
-
-export type ImportFlinkJobs400 = { [key: string]: unknown };
-
-export type ImportFlinkJobs404 = { [key: string]: unknown };
-
-export type ImportFlinkJobs405 = { [key: string]: unknown };
-
-export type ImportFlinkJobs500 = { [key: string]: unknown };
-
-export type ValidateFlinkJobImport400 = { [key: string]: unknown };
-
-export type ValidateFlinkJobImport404 = { [key: string]: unknown };
-
-export type ValidateFlinkJobImport405 = { [key: string]: unknown };
-
-export type ValidateFlinkJobImport500 = { [key: string]: unknown };
-
-export type ExportFlinkJobs400 = { [key: string]: unknown };
-
-export type ExportFlinkJobs404 = { [key: string]: unknown };
-
-export type ExportFlinkJobs405 = { [key: string]: unknown };
-
-export type ExportFlinkJobs500 = { [key: string]: unknown };
-
-export type TriggerFlinkSavepoint400 = { [key: string]: unknown };
-
-export type TriggerFlinkSavepoint404 = { [key: string]: unknown };
-
-export type TriggerFlinkSavepoint405 = { [key: string]: unknown };
-
-export type TriggerFlinkSavepoint500 = { [key: string]: unknown };
-
-export type StartFlinkJobParams = {
-savepointPath?: string;
-};
-
-export type StartFlinkJob400 = { [key: string]: unknown };
-
-export type StartFlinkJob404 = { [key: string]: unknown };
-
-export type StartFlinkJob405 = { [key: string]: unknown };
-
-export type StartFlinkJob500 = { [key: string]: unknown };
-
-export type RecoverFlinkJobRuntime400 = { [key: string]: unknown };
-
-export type RecoverFlinkJobRuntime404 = { [key: string]: unknown };
-
-export type RecoverFlinkJobRuntime405 = { [key: string]: unknown };
-
-export type RecoverFlinkJobRuntime500 = { [key: string]: unknown };
-
-export type PublishFlinkJob400 = { [key: string]: unknown };
-
-export type PublishFlinkJob404 = { [key: string]: unknown };
-
-export type PublishFlinkJob405 = { [key: string]: unknown };
-
-export type PublishFlinkJob500 = { [key: string]: unknown };
-
-export type ForceCancelFlinkJob200 = { [key: string]: unknown };
-
-export type ForceCancelFlinkJob400 = { [key: string]: unknown };
-
-export type ForceCancelFlinkJob404 = { [key: string]: unknown };
-
-export type ForceCancelFlinkJob405 = { [key: string]: unknown };
-
-export type ForceCancelFlinkJob500 = { [key: string]: unknown };
-
-export type DebugFlinkJob400 = { [key: string]: unknown };
-
-export type DebugFlinkJob404 = { [key: string]: unknown };
-
-export type DebugFlinkJob405 = { [key: string]: unknown };
-
-export type DebugFlinkJob500 = { [key: string]: unknown };
-
-export type CopyFlinkJob400 = { [key: string]: unknown };
-
-export type CopyFlinkJob404 = { [key: string]: unknown };
-
-export type CopyFlinkJob405 = { [key: string]: unknown };
-
-export type CopyFlinkJob500 = { [key: string]: unknown };
-
-export type CancelFlinkJob200 = { [key: string]: unknown };
-
-export type CancelFlinkJob400 = { [key: string]: unknown };
-
-export type CancelFlinkJob404 = { [key: string]: unknown };
-
-export type CancelFlinkJob405 = { [key: string]: unknown };
-
-export type CancelFlinkJob500 = { [key: string]: unknown };
-
-export type StartFlinkJobVersionParams = {
-savepointPath?: string;
-};
-
-export type StartFlinkJobVersion400 = { [key: string]: unknown };
-
-export type StartFlinkJobVersion404 = { [key: string]: unknown };
-
-export type StartFlinkJobVersion405 = { [key: string]: unknown };
-
-export type StartFlinkJobVersion500 = { [key: string]: unknown };
-
-export type RetryFlinkJobVersionImageBuild400 = { [key: string]: unknown };
-
-export type RetryFlinkJobVersionImageBuild404 = { [key: string]: unknown };
-
-export type RetryFlinkJobVersionImageBuild405 = { [key: string]: unknown };
-
-export type RetryFlinkJobVersionImageBuild500 = { [key: string]: unknown };
 
 export type ListFlinkJobTemplatesParams = {
 isPager?: number;
@@ -4562,17 +4691,17 @@ export type GetPaimonTableDefinition405 = { [key: string]: unknown };
 
 export type GetPaimonTableDefinition500 = { [key: string]: unknown };
 
-export type OpenListFlinkJobsParams = {
+export type OpenListJobsParams = {
 jobType?: string;
 };
 
-export type OpenListFlinkJobs400 = { [key: string]: unknown };
+export type OpenListJobs400 = { [key: string]: unknown };
 
-export type OpenListFlinkJobs404 = { [key: string]: unknown };
+export type OpenListJobs404 = { [key: string]: unknown };
 
-export type OpenListFlinkJobs405 = { [key: string]: unknown };
+export type OpenListJobs405 = { [key: string]: unknown };
 
-export type OpenListFlinkJobs500 = { [key: string]: unknown };
+export type OpenListJobs500 = { [key: string]: unknown };
 
 export type GetOpenApiConfig400 = { [key: string]: unknown };
 
@@ -4628,6 +4757,98 @@ export type ListKafkaBrokers404 = { [key: string]: unknown };
 export type ListKafkaBrokers405 = { [key: string]: unknown };
 
 export type ListKafkaBrokers500 = { [key: string]: unknown };
+
+export type ListJobVersions400 = { [key: string]: unknown };
+
+export type ListJobVersions404 = { [key: string]: unknown };
+
+export type ListJobVersions405 = { [key: string]: unknown };
+
+export type ListJobVersions500 = { [key: string]: unknown };
+
+export type GetJobVersion400 = { [key: string]: unknown };
+
+export type GetJobVersion404 = { [key: string]: unknown };
+
+export type GetJobVersion405 = { [key: string]: unknown };
+
+export type GetJobVersion500 = { [key: string]: unknown };
+
+export type DeleteJobVersion200 = { [key: string]: unknown };
+
+export type DeleteJobVersion400 = { [key: string]: unknown };
+
+export type DeleteJobVersion404 = { [key: string]: unknown };
+
+export type DeleteJobVersion405 = { [key: string]: unknown };
+
+export type DeleteJobVersion500 = { [key: string]: unknown };
+
+export type GetJobVersionImageBuild400 = { [key: string]: unknown };
+
+export type GetJobVersionImageBuild404 = { [key: string]: unknown };
+
+export type GetJobVersionImageBuild405 = { [key: string]: unknown };
+
+export type GetJobVersionImageBuild500 = { [key: string]: unknown };
+
+export type ListFlinkSavepoints400 = { [key: string]: unknown };
+
+export type ListFlinkSavepoints404 = { [key: string]: unknown };
+
+export type ListFlinkSavepoints405 = { [key: string]: unknown };
+
+export type ListFlinkSavepoints500 = { [key: string]: unknown };
+
+export type GetFlinkK8sDiagnosticsParams = {
+executionId?: number;
+};
+
+export type GetFlinkK8sDiagnostics400 = { [key: string]: unknown };
+
+export type GetFlinkK8sDiagnostics404 = { [key: string]: unknown };
+
+export type GetFlinkK8sDiagnostics405 = { [key: string]: unknown };
+
+export type GetFlinkK8sDiagnostics500 = { [key: string]: unknown };
+
+export type ListJobExecutions400 = { [key: string]: unknown };
+
+export type ListJobExecutions404 = { [key: string]: unknown };
+
+export type ListJobExecutions405 = { [key: string]: unknown };
+
+export type ListJobExecutions500 = { [key: string]: unknown };
+
+export type GetJobExecution400 = { [key: string]: unknown };
+
+export type GetJobExecution404 = { [key: string]: unknown };
+
+export type GetJobExecution405 = { [key: string]: unknown };
+
+export type GetJobExecution500 = { [key: string]: unknown };
+
+export type GetFlinkCheckpoints400 = { [key: string]: unknown };
+
+export type GetFlinkCheckpoints404 = { [key: string]: unknown };
+
+export type GetFlinkCheckpoints405 = { [key: string]: unknown };
+
+export type GetFlinkCheckpoints500 = { [key: string]: unknown };
+
+export type ListJobSummariesParams = {
+page?: number;
+size?: number;
+keyword?: string;
+};
+
+export type ListJobSummaries400 = { [key: string]: unknown };
+
+export type ListJobSummaries404 = { [key: string]: unknown };
+
+export type ListJobSummaries405 = { [key: string]: unknown };
+
+export type ListJobSummaries500 = { [key: string]: unknown };
 
 export type GetHealth400 = { [key: string]: unknown };
 
@@ -4702,98 +4923,6 @@ export type GetFlinkRuntimeLogContent404 = { [key: string]: unknown };
 export type GetFlinkRuntimeLogContent405 = { [key: string]: unknown };
 
 export type GetFlinkRuntimeLogContent500 = { [key: string]: unknown };
-
-export type ListFlinkJobVersions400 = { [key: string]: unknown };
-
-export type ListFlinkJobVersions404 = { [key: string]: unknown };
-
-export type ListFlinkJobVersions405 = { [key: string]: unknown };
-
-export type ListFlinkJobVersions500 = { [key: string]: unknown };
-
-export type GetFlinkJobVersion400 = { [key: string]: unknown };
-
-export type GetFlinkJobVersion404 = { [key: string]: unknown };
-
-export type GetFlinkJobVersion405 = { [key: string]: unknown };
-
-export type GetFlinkJobVersion500 = { [key: string]: unknown };
-
-export type DeleteFlinkJobVersion200 = { [key: string]: unknown };
-
-export type DeleteFlinkJobVersion400 = { [key: string]: unknown };
-
-export type DeleteFlinkJobVersion404 = { [key: string]: unknown };
-
-export type DeleteFlinkJobVersion405 = { [key: string]: unknown };
-
-export type DeleteFlinkJobVersion500 = { [key: string]: unknown };
-
-export type GetFlinkJobVersionImageBuild400 = { [key: string]: unknown };
-
-export type GetFlinkJobVersionImageBuild404 = { [key: string]: unknown };
-
-export type GetFlinkJobVersionImageBuild405 = { [key: string]: unknown };
-
-export type GetFlinkJobVersionImageBuild500 = { [key: string]: unknown };
-
-export type ListFlinkSavepoints400 = { [key: string]: unknown };
-
-export type ListFlinkSavepoints404 = { [key: string]: unknown };
-
-export type ListFlinkSavepoints405 = { [key: string]: unknown };
-
-export type ListFlinkSavepoints500 = { [key: string]: unknown };
-
-export type GetFlinkK8sDiagnosticsParams = {
-executionId?: number;
-};
-
-export type GetFlinkK8sDiagnostics400 = { [key: string]: unknown };
-
-export type GetFlinkK8sDiagnostics404 = { [key: string]: unknown };
-
-export type GetFlinkK8sDiagnostics405 = { [key: string]: unknown };
-
-export type GetFlinkK8sDiagnostics500 = { [key: string]: unknown };
-
-export type ListFlinkJobExecutions400 = { [key: string]: unknown };
-
-export type ListFlinkJobExecutions404 = { [key: string]: unknown };
-
-export type ListFlinkJobExecutions405 = { [key: string]: unknown };
-
-export type ListFlinkJobExecutions500 = { [key: string]: unknown };
-
-export type GetFlinkJobExecution400 = { [key: string]: unknown };
-
-export type GetFlinkJobExecution404 = { [key: string]: unknown };
-
-export type GetFlinkJobExecution405 = { [key: string]: unknown };
-
-export type GetFlinkJobExecution500 = { [key: string]: unknown };
-
-export type GetFlinkCheckpoints400 = { [key: string]: unknown };
-
-export type GetFlinkCheckpoints404 = { [key: string]: unknown };
-
-export type GetFlinkCheckpoints405 = { [key: string]: unknown };
-
-export type GetFlinkCheckpoints500 = { [key: string]: unknown };
-
-export type ListFlinkJobSummariesParams = {
-page?: number;
-size?: number;
-keyword?: string;
-};
-
-export type ListFlinkJobSummaries400 = { [key: string]: unknown };
-
-export type ListFlinkJobSummaries404 = { [key: string]: unknown };
-
-export type ListFlinkJobSummaries405 = { [key: string]: unknown };
-
-export type ListFlinkJobSummaries500 = { [key: string]: unknown };
 
 export type ListFlinkJobTemplateCategories400 = { [key: string]: unknown };
 

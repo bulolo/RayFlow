@@ -35,11 +35,13 @@ export function jobTypeLabel(type?: string, variant: 'short' | 'long' = 'short')
         SQL: 'SQL 作业',
         JAR: 'JAR 作业',
         PYTHON: 'Python 作业',
+        SHELL: 'Shell 作业',
       }
     : {
         SQL: 'SQL',
         JAR: 'JAR',
         PYTHON: 'Python',
+        SHELL: 'Shell',
       };
   return type ? labels[type] ?? (variant === 'long' ? '其他作业' : '其他') : (variant === 'long' ? '未分类作业' : '未分类');
 }
@@ -51,12 +53,14 @@ export function submitTypeLabel(type?: string, variant: 'short' | 'long' = 'shor
         SQL_GATEWAY: 'SQL Gateway',
         RUNNER: 'Runner 提交',
         K8S_APPLICATION: 'K8s Operator',
+        SSH: 'SSH',
       }
     : {
         REST: 'REST',
         SQL_GATEWAY: 'SQL Gateway',
         RUNNER: 'Runner',
         K8S_APPLICATION: 'K8s Operator',
+        SSH: 'SSH',
       };
   return type ? labels[type] ?? (variant === 'long' ? '其他提交' : '其他') : (variant === 'long' ? '未配置提交' : '未配置');
 }
@@ -65,6 +69,7 @@ export function executionModeLabel(mode?: string) {
   const labels: Record<string, string> = {
     standalone: 'Standalone',
     'k8s-application': 'K8s Application',
+    'remote-shell': '远程 Shell',
   };
   return mode ? labels[mode] ?? mode : '-';
 }

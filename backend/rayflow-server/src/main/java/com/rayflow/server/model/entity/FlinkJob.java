@@ -6,10 +6,10 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * Flink 作业实体
+ * 通用作业定义实体，统一承载 Flink 与 Shell 作业。
  */
 @Data
-@TableName("rf_flink_job")
+@TableName("rf_job")
 public class FlinkJob {
 
     @TableId(type = IdType.AUTO)
@@ -21,21 +21,24 @@ public class FlinkJob {
     /** 作业目录/分组 */
     private String jobGroup;
 
-    /** 作业类型: JAR / SQL */
+    /** 作业类型: JAR / SQL / SHELL */
     @TableField("job_type")
     private String jobType;
 
-    /** SQL 运行模式: BATCH / STREAMING */
+    /** Flink 运行模式: BATCH / STREAMING；Shell 作业为空 */
     private String runtimeMode;
 
-    /** 提交方式: REST / SQL_GATEWAY / K8S_APPLICATION */
+    /** 提交方式: REST / SQL_GATEWAY / K8S_APPLICATION / SSH */
     private String submitType;
 
-    /** 执行模式: standalone / k8s-application */
+    /** 执行模式: standalone / k8s-application / remote-shell */
     private String executionMode;
 
     /** Flink 运行时 ID */
     private Long clusterId;
+
+    /** Shell 作业目标服务器连接 ID */
+    private Long serverConnectionId;
 
     /** 告警通知渠道 ID */
     private Long alertChannelId;
@@ -58,8 +61,11 @@ public class FlinkJob {
     /** 发布状态: UNPUBLISHED / OUTDATED / PUBLISHED */
     private String publishStatus;
 
-    /** JAR 路径或 SQL 内容 */
+    /** SQL、Shell 内容；JAR 作业保留兼容用途 */
     private String content;
+
+    /** Shell 作业远端工作目录 */
+    private String shellWorkingDirectory;
 
     /** JAR 入口类 */
     private String mainClass;

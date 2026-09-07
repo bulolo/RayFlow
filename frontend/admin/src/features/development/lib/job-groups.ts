@@ -1,4 +1,4 @@
-import type { ExtendedFlinkJob } from '@/types/extended';
+import type { ExtendedJob } from '@/types/extended';
 
 export const DEFAULT_JOB_GROUP = '未分组';
 export const CUSTOM_GROUPS_KEY = 'rayflow_flink_job_groups';
@@ -11,12 +11,12 @@ export type GroupTreeNode = {
   children: GroupTreeNode[];
   key: string;
   label: string;
-  rows: ExtendedFlinkJob[];
+  rows: ExtendedJob[];
   total: number;
 };
 
-export function normalizeJobs(data: { list?: ExtendedFlinkJob[] } | undefined) {
-  return (data?.list ?? []) as ExtendedFlinkJob[];
+export function normalizeJobs(data: { list?: ExtendedJob[] } | undefined) {
+  return (data?.list ?? []) as ExtendedJob[];
 }
 
 export function normalizeGroupPath(value?: string): string {
@@ -27,7 +27,7 @@ export function normalizeGroupPath(value?: string): string {
     .join('/');
 }
 
-export function buildGroupTree(groups: Array<{ key: string; rows: ExtendedFlinkJob[] }>): GroupTreeNode[] {
+export function buildGroupTree(groups: Array<{ key: string; rows: ExtendedJob[] }>): GroupTreeNode[] {
   const nodeByPath = new Map<string, GroupTreeNode>();
 
   function ensureNode(path: string): GroupTreeNode {
@@ -79,7 +79,7 @@ export function buildGroupTree(groups: Array<{ key: string; rows: ExtendedFlinkJ
   return sortAndCount(Array.from(nodeByPath.values()).filter((node) => !node.key.includes('/')));
 }
 
-export function collectGroupRows(node: GroupTreeNode): ExtendedFlinkJob[] {
+export function collectGroupRows(node: GroupTreeNode): ExtendedJob[] {
   return [...node.rows, ...node.children.flatMap((child) => collectGroupRows(child))];
 }
 

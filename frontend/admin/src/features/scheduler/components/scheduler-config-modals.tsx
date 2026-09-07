@@ -431,15 +431,16 @@ export function NodeConfigModal({
 }) {
   if (!open || !node) return null;
 
-  const selectedJob = atomicJobs.find((job) => job.id === node.flinkJobId);
+  const compatibleJobs = atomicJobs.filter((job) => node.nodeType === 'SHELL' ? job.type === 'SHELL' : job.type !== 'SHELL');
+  const selectedJob = compatibleJobs.find((job) => job.id === node.jobId);
   const jobOptions = [
     ...(selectedJob
       ? []
       : [{
           label: `${node.jobName} (${node.type})`,
-          value: String(node.flinkJobId),
+          value: String(node.jobId),
         }]),
-    ...atomicJobs.map((job) => ({
+    ...compatibleJobs.map((job) => ({
       label: `${job.name} (${job.type})`,
       value: String(job.id),
     })),
@@ -454,7 +455,7 @@ export function NodeConfigModal({
       title="节点运行策略配置"
       titleExtra={(
         <Tooltip asChild content={`节点标识: ${node.id}`}>
-          <Badge tone="info" className="shrink-0 text-xs font-bold">作业 ID: {node.flinkJobId || '-'}</Badge>
+          <Badge tone="info" className="shrink-0 text-xs font-bold">{node.nodeType === 'SHELL' ? `服务器 ID: ${node.serverConnectionId ?? '-'}` : `作业 ID: ${node.jobId || '-'}`}</Badge>
         </Tooltip>
       )}
       submitLabel={saving ? '保存中' : '保存配置'}
@@ -464,19 +465,55 @@ export function NodeConfigModal({
       bodyClassName="p-6"
     >
       <div className="space-y-4">
+        {node.nodeType === 'SHELL' ? (
+          <>
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">绑定 Shell 作业</span>
+              <Select
+                value={node.jobId ? String(node.jobId) : ''}
+                onValueChange={(value) => {
+                  const nextJob = compatibleJobs.find((job) => String(job.id) === value);
+                  if (!nextJob) return;
+                  onNodeChange({
+                    ...node,
+                    jobId: nextJob.id,
+                    jobPublishStatus: nextJob.publishStatus,
+                    jobLatestVersion: nextJob.latestVersion,
+                    jobName: nextJob.name,
+                    jobDescription: nextJob.desc,
+                    type: 'SHELL',
+                  });
+                }}
+                options={jobOptions}
+                placeholder="请选择已发布 Shell 作业"
+                searchValue={jobKeyword}
+                onSearchChange={onJobSearchChange}
+                searchPlaceholder="搜索 Shell 作业名称、描述或 ID"
+                loading={jobsLoading}
+                emptyText="暂无 Shell 作业，请先到开发运维创建并发布"
+              />
+            </div>
+            <SchedulerRunVersionBadge
+              className="text-xs"
+              publishStatus={selectedJob?.publishStatus ?? node.jobPublishStatus}
+              latestVersion={selectedJob?.latestVersion ?? node.jobLatestVersion}
+            />
+            <p className="text-xs leading-5 text-muted-foreground">目标服务器、工作目录和脚本由 Shell 作业的发布版本决定；请在开发运维中修改并重新发布。</p>
+          </>
+        ) : (
           <div>
             <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">绑定原子作业</span>
             <Select
-              value={String(node.flinkJobId)}
+              value={String(node.jobId)}
               onValueChange={(value) => {
                 const nextJob = atomicJobs.find((job) => String(job.id) === value);
                 if (!nextJob) return;
                 onNodeChange({
                   ...node,
-                  flinkJobId: nextJob.id,
-                  flinkJobPublishStatus: nextJob.publishStatus,
-                  flinkJobLatestVersion: nextJob.latestVersion,
-                  flinkJobLatestVersionImagePublishStatus: nextJob.latestVersionImagePublishStatus,
+                  jobId: nextJob.id,
+                  jobPublishStatus: nextJob.publishStatus,
+                  jobLatestVersion: nextJob.latestVersion,
+                  jobLatestVersionImagePublishStatus: nextJob.latestVersionImagePublishStatus,
                   jobName: nextJob.name,
                   jobDescription: nextJob.desc,
                   type: nextJob.type,
@@ -499,12 +536,13 @@ export function NodeConfigModal({
             <div className="mt-2">
               <SchedulerRunVersionBadge
                 className="text-xs"
-                publishStatus={selectedJob?.publishStatus ?? node.flinkJobPublishStatus}
-                latestVersion={selectedJob?.latestVersion ?? node.flinkJobLatestVersion}
-                latestVersionImagePublishStatus={selectedJob?.latestVersionImagePublishStatus ?? node.flinkJobLatestVersionImagePublishStatus}
+                publishStatus={selectedJob?.publishStatus ?? node.jobPublishStatus}
+                latestVersion={selectedJob?.latestVersion ?? node.jobLatestVersion}
+                latestVersionImagePublishStatus={selectedJob?.latestVersionImagePublishStatus ?? node.jobLatestVersionImagePublishStatus}
               />
             </div>
           </div>
+        )}
           <div>
             <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">节点执行状态</span>
             <Select
@@ -540,7 +578,9 @@ export function NodeConfigModal({
               <Select
                 value={node.onTimeout}
                 onValueChange={(value) => onNodeChange({ ...node, onTimeout: value as WorkflowNode['onTimeout'] })}
-                options={[
+                options={node.nodeType === 'SHELL' ? [
+                  { label: '超时后断开 Shell 会话', value: 'KILL_AND_ALARM' },
+                ] : [
                   { label: '仅标记节点超时', value: 'ALARM_ONLY' },
                   { label: '超时后取消 Flink 作业', value: 'KILL_AND_ALARM' },
                 ]}
@@ -575,6 +615,7 @@ export function CreateWorkflowModal({
     <Modal open={open} onOpenChange={onClose} title="新建调度工作流" submitLabel="创建" onSubmit={onConfirm} submitDisabled={!canConfirm}>
       <div className="space-y-4">
         <Field label="工作流名称" placeholder="例如：user_log_analysis_workflow" value={name} onChange={(event) => onNameChange(event.target.value)} required error={!name.trim() ? '请输入工作流名称' : undefined} />
+        <p className="text-xs text-muted-foreground">创建后从左侧拖入已在开发运维定义并发布的 Flink 或 Shell 作业。</p>
         <Textarea label="描述说明" placeholder="请输入此数据调度工作流的具体业务背景和上下游职责..." value={description} onChange={(event) => onDescriptionChange(event.target.value)} />
       </div>
     </Modal>

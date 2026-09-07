@@ -3,7 +3,7 @@
 import { Tooltip } from '@/components/ui';
 import { CheckCircle2, CircleAlert, Loader2, Terminal, XCircle } from 'lucide-react';
 import { useState } from 'react';
-import type { FlinkJobExecutionResponse, FlinkJobResponse } from '@/shared/api';
+import type { JobExecutionResponse, JobResponse } from '@/shared/api';
 import { Modal } from '@/components/ui';
 import { Badge, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
 import {
@@ -20,7 +20,7 @@ import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 
 type ExecutionLogTab = 'overview' | 'flink' | 'rayflow';
 
-function executionOverviewMeta(row: FlinkJobExecutionResponse | null) {
+function executionOverviewMeta(row: JobExecutionResponse | null, isShell: boolean) {
   if (row?.status === 'FINISHED') {
     return {
       icon: CheckCircle2,
@@ -31,6 +31,15 @@ function executionOverviewMeta(row: FlinkJobExecutionResponse | null) {
     };
   }
   if (row?.status === 'FAILED' || row?.status === 'ERROR') {
+    if (isShell) {
+      return {
+        icon: XCircle,
+        title: 'Shell 执行失败',
+        description: '远程 Shell 命令执行失败，请查看终端输出和 RayFlow 信息。',
+        className: 'border-rose-200 bg-rose-50 text-rose-700',
+        iconClassName: 'text-rose-600',
+      };
+    }
     return {
       icon: XCircle,
       title: row.flinkJobId ? 'Flink 运行失败' : '提交失败',
@@ -67,17 +76,18 @@ export function ExecutionLogModal({
   open,
   row,
 }: {
-  job: FlinkJobResponse | null;
+  job: JobResponse | null;
   onClose: () => void;
   open: boolean;
-  row: FlinkJobExecutionResponse | null;
+  row: JobExecutionResponse | null;
 }) {
   const statusMeta = getJobStatusMeta(row?.status);
   const [activeTab, setActiveTab] = useState<ExecutionLogTab>('flink');
   const flinkLog = row?.errorLog?.trim() || '';
   const rayFlowInfo = buildRayFlowExecutionInfo(row, job);
   const runtimeSummary = parseExecutionRuntimeSummary(row);
-  const overviewMeta = executionOverviewMeta(row);
+  const isShell = job?.jobType === 'SHELL';
+  const overviewMeta = executionOverviewMeta(row, isShell);
   const OverviewIcon = overviewMeta.icon;
   const logLabel = executionLogLabel(row);
 
@@ -116,10 +126,16 @@ export function ExecutionLogModal({
             <div className="mt-1 font-semibold text-slate-700">{formatExecutionDuration(row?.duration)}</div>
           </div>
           <div className="min-w-0 rounded-md bg-white px-3 py-2">
-            <div className="text-[10px] font-bold uppercase text-muted-foreground">Flink Job ID</div>
-            <Tooltip asChild content={row?.flinkJobId || '-'}><div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700">
-              <FlinkJobIdLink jobId={job?.id} flinkJobId={row?.flinkJobId} status={row?.status} />
-            </div></Tooltip>
+            <div className="text-[10px] font-bold uppercase text-muted-foreground">{isShell ? '目标服务器' : 'Flink Job ID'}</div>
+            {isShell ? (
+              <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700">
+                {runtimeSummary.serverConnectionId ? `服务器连接 #${runtimeSummary.serverConnectionId}` : '-'}
+              </div>
+            ) : (
+              <Tooltip asChild content={row?.flinkJobId || '-'}><div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700">
+                <FlinkJobIdLink jobId={job?.id} flinkJobId={row?.flinkJobId} status={row?.status} />
+              </div></Tooltip>
+            )}
           </div>
           {row?.k8sDeploymentName ? (
             <div className="min-w-0 rounded-md bg-white px-3 py-2">
@@ -129,18 +145,29 @@ export function ExecutionLogModal({
               </div></Tooltip>
             </div>
           ) : null}
-          <div className="min-w-0 rounded-md bg-white px-3 py-2 sm:col-span-2">
-            <div className="text-[10px] font-bold uppercase text-muted-foreground">运行配置</div>
-            <Tooltip asChild content={runtimeResourceText(runtimeSummary)}><div className="mt-1 truncate text-[11px] font-semibold text-slate-700">
-              {runtimeSummary.versionName || row?.versionName || '草稿'} · 并行度 {runtimeSummary.parallelism ?? '-'} · {runtimeResourceText(runtimeSummary)}
-            </div></Tooltip>
-          </div>
-          <div className="min-w-0 rounded-md bg-white px-3 py-2 sm:col-span-2">
-            <div className="text-[10px] font-bold uppercase text-muted-foreground">镜像</div>
-            <Tooltip asChild content={runtimeSummary.applicationImage || '-'}><div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700">
-              {runtimeSummary.applicationImage || '-'}
-            </div></Tooltip>
-          </div>
+          {isShell ? (
+            <div className="min-w-0 rounded-md bg-white px-3 py-2 sm:col-span-4">
+              <div className="text-[10px] font-bold uppercase text-muted-foreground">运行版本</div>
+              <div className="mt-1 truncate text-[11px] font-semibold text-slate-700">
+                {runtimeSummary.versionName || row?.versionName || '草稿'} · SSH 远程执行
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="min-w-0 rounded-md bg-white px-3 py-2 sm:col-span-2">
+                <div className="text-[10px] font-bold uppercase text-muted-foreground">运行配置</div>
+                <Tooltip asChild content={runtimeResourceText(runtimeSummary)}><div className="mt-1 truncate text-[11px] font-semibold text-slate-700">
+                  {runtimeSummary.versionName || row?.versionName || '草稿'} · 并行度 {runtimeSummary.parallelism ?? '-'} · {runtimeResourceText(runtimeSummary)}
+                </div></Tooltip>
+              </div>
+              <div className="min-w-0 rounded-md bg-white px-3 py-2 sm:col-span-2">
+                <div className="text-[10px] font-bold uppercase text-muted-foreground">镜像</div>
+                <Tooltip asChild content={runtimeSummary.applicationImage || '-'}><div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700">
+                  {runtimeSummary.applicationImage || '-'}
+                </div></Tooltip>
+              </div>
+            </>
+          )}
         </div>
         <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle bg-white px-4">
           <div className="flex items-center gap-1 rounded-md bg-slate-100 p-1">
@@ -173,7 +200,7 @@ export function ExecutionLogModal({
                 </div>
                 <div className="mt-2 text-base font-bold text-slate-900">{executionStageLabel(row)}</div>
                 <div className="mt-2 text-sm font-medium leading-6 text-muted-foreground">
-                  当前执行的生命周期阶段，用来区分提交失败、Flink 运行失败、成功完成和执行中。
+                  {isShell ? '当前 Shell 作业的执行生命周期阶段。' : '当前执行的生命周期阶段，用来区分提交失败、Flink 运行失败、成功完成和执行中。'}
                 </div>
               </div>
               <div className="rounded-lg border border-border bg-slate-50 p-4">

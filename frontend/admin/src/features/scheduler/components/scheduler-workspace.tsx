@@ -10,11 +10,11 @@ import { FloatingMenu } from '@/components/ui/floating-menu';
 import {
   getListSchedulerWorkflowsQueryKey,
   getSchedulerWorkflowDefinition,
-  listFlinkJobSummaries,
+  listJobSummaries,
   listSchedulerExecutionLogs,
   listSchedulerExecutions,
   listSchedulerNodeExecutions,
-  useListFlinkJobs,
+  useListJobs,
   useListNotificationChannels,
   useCancelSchedulerExecution,
   useRunSchedulerWorkflow,
@@ -62,7 +62,7 @@ export function SchedulerWorkspace() {
   const flinkJobsQuery = useQuery({
     queryKey: ['scheduler-job-summaries', tenantSlug],
     queryFn: () => collectAllPages(
-      (page, size) => listFlinkJobSummaries({ page, size }),
+      (page, size) => listJobSummaries({ page, size }),
       (job) => job.id,
     ),
   });
@@ -125,7 +125,7 @@ export function SchedulerWorkspace() {
     selectedWorkflow,
     showToast,
   });
-  const nodeFlinkJobsQuery = useListFlinkJobs({
+  const nodeFlinkJobsQuery = useListJobs({
     isPager: 1,
     page: 1,
     size: 100,
@@ -141,10 +141,10 @@ export function SchedulerWorkspace() {
   );
   const nodeModalJobs = useMemo(() => {
     if (!nodeJobKeyword.trim()) return atomicJobs;
-    const selectedJob = atomicJobs.find((job) => job.id === nodeToConfig?.flinkJobId);
+    const selectedJob = atomicJobs.find((job) => job.id === nodeToConfig?.jobId);
     if (!selectedJob || nodeAtomicJobs.some((job) => job.id === selectedJob.id)) return nodeAtomicJobs;
     return [selectedJob, ...nodeAtomicJobs];
-  }, [atomicJobs, nodeAtomicJobs, nodeJobKeyword, nodeToConfig?.flinkJobId]);
+  }, [atomicJobs, nodeAtomicJobs, nodeJobKeyword, nodeToConfig?.jobId]);
   const {
     closeExecutionLogs,
     executionDetailsError,
@@ -827,7 +827,7 @@ export function SchedulerWorkspace() {
             setDebouncedNodeJobKeyword('');
             setNodeToConfig({
               ...node,
-              jobDescription: node.jobDescription ?? atomicJobById.get(node.flinkJobId)?.desc,
+              jobDescription: node.jobDescription ?? (node.jobId ? atomicJobById.get(node.jobId)?.desc : undefined),
             });
             setNodeConfigModalOpen(true);
           }}

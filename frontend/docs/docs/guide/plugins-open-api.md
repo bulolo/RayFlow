@@ -51,7 +51,7 @@ X-RayFlow-API-Key: rfk_xxx
 ```bash
 curl -fsS \
   -H 'X-RayFlow-API-Key: rfk_xxx' \
-  'https://rayflow.example.com/api/open/v1/flink/jobs?jobType=SQL'
+  'https://rayflow.example.com/api/open/v1/jobs?jobType=SQL'
 ```
 
 返回的是带 `kind` 和 `schemaVersion` 的作业导出文档，不是普通分页列表。
@@ -61,11 +61,11 @@ curl -fsS \
 ```bash
 curl -fsS -X POST \
   -H 'X-RayFlow-API-Key: rfk_xxx' \
-  'https://rayflow.example.com/api/open/v1/flink/jobs/123:start'
+  'https://rayflow.example.com/api/open/v1/jobs/123:start'
 
 curl -fsS -X POST \
   -H 'X-RayFlow-API-Key: rfk_xxx' \
-  'https://rayflow.example.com/api/open/v1/flink/jobs/123:cancel'
+  'https://rayflow.example.com/api/open/v1/jobs/123:cancel'
 ```
 
 服务端根据访问密钥自动确定工作空间，无需在 URL 中传入工作空间标识。

@@ -4,16 +4,16 @@ Base URL: `/api`
 
 ## 开放 API
 
-开放 API 用于第三方系统受控读取或操作密钥所属工作空间的 Flink 作业。工作空间管理员需要先在“设置 → 开放 API”中开启功能，并为不同第三方系统创建独立密钥；每把密钥的明文仅在生成时显示一次。
+开放 API 用于第三方系统受控读取或操作密钥所属工作空间的作业。工作空间管理员需要先在“设置 → 开放 API”中开启功能，并为不同第三方系统创建独立密钥；每把密钥的明文仅在生成时显示一次。
 
 ```bash
 curl -H 'X-RayFlow-API-Key: rfk_xxx' \
-  'https://rayflow.example.com/api/open/v1/flink/jobs?jobType=SQL'
+  'https://rayflow.example.com/api/open/v1/jobs?jobType=SQL'
 ```
 
-- `GET /open/v1/flink/jobs`
-- `POST /open/v1/flink/jobs/{jobId}:start`
-- `POST /open/v1/flink/jobs/{jobId}:cancel`
+- `GET /open/v1/jobs`
+- `POST /open/v1/jobs/{jobId}:start`
+- `POST /open/v1/jobs/{jobId}:cancel`
 - 请求头：`X-RayFlow-API-Key`
 - 可选参数：`jobType=SQL` 或 `jobType=JAR`
 - 密钥只对生成它的工作空间有效；服务端根据密钥自动确定工作空间
@@ -21,17 +21,19 @@ curl -H 'X-RayFlow-API-Key: rfk_xxx' \
 - 每个工作空间最多可创建 20 把密钥，密钥可单独吊销
 - 关闭开放 API 后，该工作空间的所有密钥立即暂停生效；重新开启后，未吊销的密钥恢复使用
 
-## Flink
+## 作业管理
 
-- `GET /flink/jobs`
-- `GET /flink/jobs/{id}`
-- `POST /flink/jobs`
-- `POST /flink/jobs:submit`
-- `POST /flink/jobs/{id}:start`
-- `PUT /flink/jobs/{id}`
-- `POST /flink/jobs/{id}:cancel`
-- `POST /flink/jobs/{id}:triggerSavepoint`
-- `DELETE /flink/jobs/{id}`
+- `GET /jobs`
+- `GET /jobs/{id}`
+- `POST /jobs`
+- `POST /jobs/{id}:start`
+- `PUT /jobs/{id}`
+- `POST /jobs/{id}:cancel`
+- `POST /jobs/{id}:triggerSavepoint`
+- `DELETE /jobs/{id}`
+
+## Flink 专属能力
+
 - `GET /flink/runtimes`
 - `POST /flink/runtimes`
 - `POST /flink/runtimes/{id}:check`
@@ -54,6 +56,11 @@ curl -H 'X-RayFlow-API-Key: rfk_xxx' \
 - `GET /scheduler/executions`
 - `GET /scheduler/executions/{id}/logs`
 - `POST /scheduler/executions/{id}:cancel`
+- `GET /server-connections`
+- `POST /server-connections`
+- `PUT /server-connections/{id}`
+- `DELETE /server-connections/{id}`
+- `POST /server-connections/{id}:check`
 
 ## 资源中心
 

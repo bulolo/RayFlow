@@ -89,10 +89,11 @@ export function useSchedulerDesignerState({
 
       const newNode: WorkflowNode = {
         id: String(Date.now()),
-        flinkJobId: job.id,
-        flinkJobPublishStatus: job.publishStatus,
-        flinkJobLatestVersion: job.latestVersion,
-        flinkJobLatestVersionImagePublishStatus: job.latestVersionImagePublishStatus,
+        nodeType: job.type === 'SHELL' ? 'SHELL' : 'FLINK',
+        jobId: job.id,
+        jobPublishStatus: job.publishStatus,
+        jobLatestVersion: job.latestVersion,
+        jobLatestVersionImagePublishStatus: job.latestVersionImagePublishStatus,
         jobName: job.name,
         jobDescription: job.desc,
         type: job.type as WorkflowNode['type'],
@@ -102,8 +103,8 @@ export function useSchedulerDesignerState({
         y,
         maxRetries: 0,
         retryInterval: 60,
-        timeoutMinutes: 0,
-        onTimeout: 'ALARM_ONLY',
+        timeoutMinutes: job.type === 'SHELL' ? 30 : 0,
+        onTimeout: job.type === 'SHELL' ? 'KILL_AND_ALARM' : 'ALARM_ONLY',
         executionEnabled: true,
       };
 

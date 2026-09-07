@@ -46,6 +46,7 @@ class FlinkJobServiceTenantTest {
                 mock(NotificationChannelService.class),
                 mock(UserService.class),
                 dependencyValidator,
+                mock(ServerConnectionService.class),
                 mock(SchedulerWorkflowMapper.class),
                 mock(SchedulerWorkflowNodeMapper.class),
                 new ObjectMapper());
@@ -98,6 +99,7 @@ class FlinkJobServiceTenantTest {
                 mock(NotificationChannelService.class),
                 mock(UserService.class),
                 mock(FlinkJobDependencyValidator.class),
+                mock(ServerConnectionService.class),
                 mock(SchedulerWorkflowMapper.class),
                 mock(SchedulerWorkflowNodeMapper.class),
                 new ObjectMapper());

@@ -15,7 +15,7 @@ import {
 } from '@/features/development/lib/job-groups';
 import { getErrorMessage } from '@/lib/error-message';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
-import type { ExtendedFlinkJob } from '@/types/extended';
+import type { ExtendedJob } from '@/types/extended';
 import { useTenantStore } from '@/stores/tenant-store';
 
 type UpdateJobGroupInput = {
@@ -29,11 +29,11 @@ type MoveJobGroupInput = {
 
 interface UseDevelopmentJobGroupsOptions {
   confirmDialog: DevelopmentConfirmDialogState | null;
-  currentJobs: ExtendedFlinkJob[];
+  currentJobs: ExtendedJob[];
   groupKeys: string[];
   jobsRefetch: () => Promise<unknown>;
-  deleteJobImmediately: (job: ExtendedFlinkJob, options?: { notify?: boolean; refetch?: boolean }) => Promise<void>;
-  onDeleteJob: (job: ExtendedFlinkJob) => Promise<void>;
+  deleteJobImmediately: (job: ExtendedJob, options?: { notify?: boolean; refetch?: boolean }) => Promise<void>;
+  onDeleteJob: (job: ExtendedJob) => Promise<void>;
   onOpenCreateJob: (group?: string) => void;
   selectedJobId: number | null;
   setConfirmDialog: Dispatch<SetStateAction<DevelopmentConfirmDialogState | null>>;
@@ -145,7 +145,7 @@ export function useDevelopmentJobGroups({
     setCreateGroupOpen(true);
   }
 
-  function openJobContextMenu(event: React.MouseEvent, job: ExtendedFlinkJob) {
+  function openJobContextMenu(event: React.MouseEvent, job: ExtendedJob) {
     event.preventDefault();
     event.stopPropagation();
     setGroupContextMenu(null);
@@ -157,7 +157,7 @@ export function useDevelopmentJobGroups({
     });
   }
 
-  function openGroupContextMenu(event: React.MouseEvent, group: string, rows: ExtendedFlinkJob[]) {
+  function openGroupContextMenu(event: React.MouseEvent, group: string, rows: ExtendedJob[]) {
     event.preventDefault();
     setJobContextMenu(null);
     setGroupContextMenu({
@@ -232,7 +232,7 @@ export function useDevelopmentJobGroups({
     setCreateGroupOpen(false);
   }
 
-  async function moveJobToGroup(job: ExtendedFlinkJob, group: string) {
+  async function moveJobToGroup(job: ExtendedJob, group: string) {
     if (!job.id) return;
     const nextGroup = group === DEFAULT_JOB_GROUP ? '' : group;
     if ((job.jobGroup ?? '') === nextGroup) {

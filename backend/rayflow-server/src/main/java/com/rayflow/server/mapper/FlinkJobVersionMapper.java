@@ -17,7 +17,7 @@ public interface FlinkJobVersionMapper extends BaseMapper<FlinkJobVersion> {
             SELECT DISTINCT ON (job_id)
                    id, job_id, version_no, version_name,
                    image_uri, image_publish_status, image_build_task_id
-            FROM rf_flink_job_version
+            FROM rf_job_version
             WHERE tenant_id = #{tenantId}
               AND deleted = 0
               AND job_id IN

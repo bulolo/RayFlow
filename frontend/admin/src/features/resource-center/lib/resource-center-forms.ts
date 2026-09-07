@@ -12,7 +12,7 @@ import type {
   StarRocksConnectionRequest,
 } from '@/shared/api';
 
-export type ConnectionTab = 'paimon' | 'fluss' | 'kafka' | 'starrocks' | 'debezium' | 'flink' | 'flink-jars';
+export type ConnectionTab = 'paimon' | 'fluss' | 'kafka' | 'starrocks' | 'debezium' | 'flink' | 'flink-jars' | 'servers';
 
 export type DebeziumConnectorFormState = {
   connectorName: string;

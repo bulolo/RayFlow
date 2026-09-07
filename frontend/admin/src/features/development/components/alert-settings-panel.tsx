@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import type { FlinkJobRequest } from '@/shared/api';
+import type { JobRequest } from '@/shared/api';
 import { useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
 import { SelectField } from '@/components/ui';
 import { InfoRow } from '@/features/development/components/job-editor-shared';
@@ -15,8 +15,8 @@ export function AlertSettingsPanel({
   draft,
   onChange,
 }: {
-  draft: FlinkJobRequest;
-  onChange: (value: FlinkJobRequest) => void;
+  draft: JobRequest;
+  onChange: (value: JobRequest) => void;
 }) {
   const hasToken = useAuthStore((state) => state.authenticated);
   const channels = useDevelopmentNotificationChannels(hasToken);

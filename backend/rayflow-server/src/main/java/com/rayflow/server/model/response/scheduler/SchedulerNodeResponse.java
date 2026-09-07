@@ -14,12 +14,17 @@ public class SchedulerNodeResponse {
 
     private Long id;
     private String nodeKey;
-    private Long flinkJobId;
+    private String nodeType;
+    private Long jobId;
+    private Long serverConnectionId;
+    private String serverConnectionName;
+    private String shellScript;
+    private String shellWorkingDirectory;
     private String jobName;
     private String jobType;
-    private String flinkJobPublishStatus;
-    private String flinkJobLatestVersion;
-    private String flinkJobLatestVersionImagePublishStatus;
+    private String jobPublishStatus;
+    private String jobLatestVersion;
+    private String jobLatestVersionImagePublishStatus;
     private Integer maxRetries;
     private Integer retryInterval;
     private Integer timeoutMinutes;
@@ -32,7 +37,11 @@ public class SchedulerNodeResponse {
         return SchedulerNodeResponse.builder()
                 .id(node.getId())
                 .nodeKey(node.getNodeKey())
-                .flinkJobId(node.getFlinkJobId())
+                .nodeType(node.getNodeType())
+                .jobId(node.getJobId())
+                .serverConnectionId(node.getServerConnectionId())
+                .shellScript(node.getShellScript())
+                .shellWorkingDirectory(node.getShellWorkingDirectory())
                 .jobName(node.getJobName())
                 .jobType(node.getJobType())
                 .maxRetries(node.getMaxRetries())

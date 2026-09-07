@@ -2,7 +2,6 @@ package com.rayflow.server.model.request.scheduler;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -10,6 +9,8 @@ import lombok.Data;
 import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_ALARM_ONLY;
 import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_PATTERN;
 import static com.rayflow.server.model.enums.SchedulerConstants.NODE_EXECUTION_ENABLED_DEFAULT;
+import static com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_FLINK;
+import static com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_PATTERN;
 
 @Data
 public class SchedulerNodeRequest {
@@ -18,8 +19,10 @@ public class SchedulerNodeRequest {
     @Size(max = 64, message = "节点标识不能超过 64 字符")
     private String nodeKey;
 
-    @NotNull(message = "Flink 作业 ID 不能为空")
-    private Long flinkJobId;
+    @Pattern(regexp = NODE_TYPE_PATTERN, message = "节点类型不合法")
+    private String nodeType = NODE_TYPE_FLINK;
+
+    private Long jobId;
 
     @Min(value = 0, message = "最大重试次数不能小于 0")
     private Integer maxRetries = 0;

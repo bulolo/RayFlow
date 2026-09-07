@@ -1,6 +1,6 @@
 import type {
-  FlinkJobResponse,
-  FlinkJobSummaryResponse,
+  JobResponse,
+  JobSummaryResponse,
   SchedulerDefinitionRequest,
   SchedulerDefinitionResponse,
   SchedulerEdgeResponse,
@@ -16,7 +16,7 @@ import { formatBackendUtcDateTime } from '@/lib/date';
 export type AtomicSchedulerJob = {
   id: number;
   name: string;
-  type: 'SQL' | 'JAR';
+  type: 'SQL' | 'JAR' | 'SHELL';
   publishStatus: string;
   latestVersion: string;
   latestVersionImagePublishStatus: string;
@@ -95,12 +95,12 @@ export function toWorkflowFromDefinition(definition: SchedulerDefinitionResponse
   };
 }
 
-export function toAtomicJob(job: FlinkJobResponse | FlinkJobSummaryResponse): AtomicSchedulerJob | null {
+export function toAtomicJob(job: JobResponse | JobSummaryResponse): AtomicSchedulerJob | null {
   if (!job.id || !job.jobName) return null;
   return {
     id: job.id,
     name: job.jobName,
-    type: job.jobType === 'JAR' ? 'JAR' : 'SQL',
+    type: job.jobType === 'SHELL' ? 'SHELL' : job.jobType === 'JAR' ? 'JAR' : 'SQL',
     publishStatus: job.publishStatus ?? '',
     latestVersion: job.latestVersionName ?? '',
     latestVersionImagePublishStatus: job.latestVersionImagePublishStatus ?? '',
@@ -112,15 +112,28 @@ export function toAtomicJob(job: FlinkJobResponse | FlinkJobSummaryResponse): At
 }
 
 export function toNode(response: SchedulerNodeResponse): WorkflowNode {
+  const shellResponse = response as SchedulerNodeResponse & {
+    nodeType?: string;
+    serverConnectionId?: number;
+    serverConnectionName?: string;
+    shellScript?: string;
+    shellWorkingDirectory?: string;
+  };
+  const shell = shellResponse.nodeType === 'SHELL';
   return {
     id: response.nodeKey ?? String(response.id ?? Date.now()),
     recordId: response.id,
-    flinkJobId: response.flinkJobId ?? 0,
-    flinkJobPublishStatus: response.flinkJobPublishStatus,
-    flinkJobLatestVersion: response.flinkJobLatestVersion,
-    flinkJobLatestVersionImagePublishStatus: response.flinkJobLatestVersionImagePublishStatus,
+    nodeType: shell ? 'SHELL' : 'FLINK',
+    jobId: response.jobId,
+    serverConnectionId: shellResponse.serverConnectionId,
+    serverConnectionName: shellResponse.serverConnectionName,
+    shellScript: shellResponse.shellScript,
+    shellWorkingDirectory: shellResponse.shellWorkingDirectory,
+    jobPublishStatus: response.jobPublishStatus,
+    jobLatestVersion: response.jobLatestVersion,
+    jobLatestVersionImagePublishStatus: response.jobLatestVersionImagePublishStatus,
     jobName: response.jobName ?? '',
-    type: response.jobType === 'JAR' ? 'JAR' : 'SQL',
+    type: shell ? 'SHELL' : response.jobType === 'JAR' ? 'JAR' : 'SQL',
     status: 'IDLE',
     duration: '-',
     x: response.positionX ?? 40,
@@ -145,7 +158,8 @@ export function toDefinitionRequest(workflow: Workflow, nodes: WorkflowNode[], e
   return {
     nodes: nodes.map((node) => ({
       nodeKey: node.id,
-      flinkJobId: node.flinkJobId,
+      nodeType: node.nodeType,
+      jobId: node.jobId,
       maxRetries: node.maxRetries,
       retryInterval: node.retryInterval,
       timeoutMinutes: node.timeoutMinutes,
@@ -153,7 +167,7 @@ export function toDefinitionRequest(workflow: Workflow, nodes: WorkflowNode[], e
       executionEnabled: node.executionEnabled,
       positionX: Math.round(node.x),
       positionY: Math.round(node.y),
-    })),
+    })) as SchedulerDefinitionRequest['nodes'],
     edges: edges.map((edge) => ({
       fromNodeKey: edge.from,
       toNodeKey: edge.to,

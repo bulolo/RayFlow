@@ -6,6 +6,7 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.NotificationChannel;
+import com.rayflow.server.model.entity.ServerConnection;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.enums.FlinkJarLoadTarget;
 import com.rayflow.server.model.enums.ResourceStatus;
@@ -37,6 +38,7 @@ public class FlinkJobTransferService {
     private final FlinkClusterService flinkClusterService;
     private final FlinkJarResourceService flinkJarResourceService;
     private final NotificationChannelService notificationChannelService;
+    private final ServerConnectionService serverConnectionService;
     private final TenantAccessService tenantAccessService;
 
     @Transactional
@@ -65,9 +67,10 @@ public class FlinkJobTransferService {
         List<FlinkCluster> clusters = flinkClusterService.listCurrentTenantClusters();
         List<FlinkJarResource> resources = flinkJarResourceService.listCurrentTenantResources();
         List<NotificationChannel> channels = notificationChannelService.listCurrentTenantChannelEntities();
+        List<ServerConnection> servers = serverConnectionService.listCurrentTenantConnections();
         List<FlinkJobExportDocument.JobDefinition> definitions = new ArrayList<>();
         for (FlinkJob job : jobs) {
-            definitions.add(toExportDefinition(job, clusters, resources, channels));
+            definitions.add(toExportDefinition(job, clusters, resources, channels, servers));
         }
         return FlinkJobExportDocument.builder()
                 .schemaVersion(SCHEMA_VERSION)
@@ -83,14 +86,16 @@ public class FlinkJobTransferService {
         List<FlinkCluster> clusters = flinkClusterService.listCurrentTenantClusters();
         List<FlinkJarResource> resources = flinkJarResourceService.listCurrentTenantResources();
         List<NotificationChannel> channels = notificationChannelService.listCurrentTenantChannelEntities();
-        return validateImport(document, clusters, resources, channels);
+        List<ServerConnection> servers = serverConnectionService.listCurrentTenantConnections();
+        return validateImport(document, clusters, resources, channels, servers);
     }
 
     private FlinkJobImportValidationResponse validateImport(
             FlinkJobExportDocument document,
             List<FlinkCluster> clusters,
             List<FlinkJarResource> resources,
-            List<NotificationChannel> channels) {
+            List<NotificationChannel> channels,
+            List<ServerConnection> servers) {
         Set<String> reservedNames = new LinkedHashSet<>();
         Set<String> existingNames = flinkJobService.listCurrentTenantJobNames();
         List<FlinkJobImportValidationResponse.Item> items = new ArrayList<>();
@@ -103,6 +108,9 @@ public class FlinkJobTransferService {
             if (definition.getRuntime() != null) {
                 validateSupportedFields("作业 " + (index + 1) + " 的运行时", definition.getRuntime().getUnsupportedFields(), errors);
             }
+            if (definition.getServer() != null) {
+                validateSupportedFields("作业 " + (index + 1) + " 的服务器连接", definition.getServer().getUnsupportedFields(), errors);
+            }
             if (definition.getMainJar() != null) {
                 validateSupportedFields("作业 " + (index + 1) + " 的主 JAR", definition.getMainJar().getUnsupportedFields(), errors);
             }
@@ -114,8 +122,12 @@ public class FlinkJobTransferService {
             if (definition.getAlertChannel() != null) {
                 validateSupportedFields("作业 " + (index + 1) + " 的告警渠道", definition.getAlertChannel().getUnsupportedFields(), errors);
             }
-            FlinkCluster cluster = resolveCluster(definition.getRuntime(), clusters);
-            if (cluster == null) {
+            boolean shellJob = "SHELL".equalsIgnoreCase(definition.getJobType());
+            FlinkCluster cluster = shellJob ? null : resolveCluster(definition.getRuntime(), clusters);
+            ServerConnection server = shellJob ? resolveServer(definition.getServer(), servers) : null;
+            if (shellJob && server == null) {
+                errors.add("未找到匹配的服务器连接: " + serverName(definition));
+            } else if (!shellJob && cluster == null) {
                 errors.add("未找到匹配的 Flink 运行时: " + runtimeName(definition));
             }
             for (FlinkJobExportDocument.ResourceReference dependency : safeList(definition.getDependencies())) {
@@ -148,9 +160,9 @@ public class FlinkJobTransferService {
                 warnings.add("名称已存在，导入后将重命名为 " + resolvedName);
             }
 
-            if (cluster != null) {
+            if (cluster != null || server != null) {
                 try {
-                    FlinkJob candidate = fromImportDefinition(definition, cluster, resources, channels);
+                    FlinkJob candidate = fromImportDefinition(definition, cluster, server, resources, channels);
                     flinkJobService.validateAndNormalizeDefinition(candidate, cluster);
                 } catch (BusinessException exception) {
                     errors.add(exception.getMessage());
@@ -161,7 +173,9 @@ public class FlinkJobTransferService {
                     .jobName(definition.getJobName())
                     .resolvedJobName(resolvedName)
                     .clusterId(cluster == null ? null : cluster.getId())
-                    .clusterName(cluster == null ? runtimeName(definition) : cluster.getClusterName())
+                    .clusterName(shellJob
+                            ? server == null ? serverName(definition) : server.getConnectionName()
+                            : cluster == null ? runtimeName(definition) : cluster.getClusterName())
                     .errors(errors)
                     .warnings(warnings)
                     .build());
@@ -178,7 +192,8 @@ public class FlinkJobTransferService {
         List<FlinkCluster> clusters = flinkClusterService.listCurrentTenantClusters();
         List<FlinkJarResource> resources = flinkJarResourceService.listCurrentTenantResources();
         List<NotificationChannel> channels = notificationChannelService.listCurrentTenantChannelEntities();
-        FlinkJobImportValidationResponse validation = validateImport(document, clusters, resources, channels);
+        List<ServerConnection> servers = serverConnectionService.listCurrentTenantConnections();
+        FlinkJobImportValidationResponse validation = validateImport(document, clusters, resources, channels, servers);
         if (!validation.isValid()) {
             String firstError = validation.getItems().stream()
                     .flatMap(item -> item.getErrors().stream())
@@ -190,7 +205,8 @@ public class FlinkJobTransferService {
         for (FlinkJobImportValidationResponse.Item item : validation.getItems()) {
             FlinkJobExportDocument.JobDefinition definition = document.getJobs().get(item.getIndex());
             FlinkCluster cluster = resolveCluster(definition.getRuntime(), clusters);
-            FlinkJob job = fromImportDefinition(definition, Objects.requireNonNull(cluster), resources, channels);
+            ServerConnection server = resolveServer(definition.getServer(), servers);
+            FlinkJob job = fromImportDefinition(definition, cluster, server, resources, channels);
             job.setJobName(item.getResolvedJobName());
             imported.add(FlinkJobResponse.from(flinkJobService.createJob(job)));
         }
@@ -204,8 +220,14 @@ public class FlinkJobTransferService {
             FlinkJob job,
             List<FlinkCluster> clusters,
             List<FlinkJarResource> resources,
-            List<NotificationChannel> channels) {
-        FlinkCluster cluster = findById(clusters, job.getClusterId(), FlinkCluster::getId, "Flink 运行时不存在");
+            List<NotificationChannel> channels,
+            List<ServerConnection> servers) {
+        boolean shellJob = "SHELL".equalsIgnoreCase(job.getJobType());
+        FlinkCluster cluster = shellJob ? null
+                : findById(clusters, job.getClusterId(), FlinkCluster::getId, "Flink 运行时不存在");
+        ServerConnection server = shellJob
+                ? findById(servers, job.getServerConnectionId(), ServerConnection::getId, "服务器连接不存在")
+                : null;
         List<FlinkJobExportDocument.ResourceReference> dependencies = parseDependencyIds(job.getDependencyRefs()).stream()
                 .map(id -> findById(resources, id, FlinkJarResource::getId, "依赖资源不存在"))
                 .map(FlinkJobTransferService::toResourceReference)
@@ -242,6 +264,7 @@ public class FlinkJobTransferService {
                 .submitType(job.getSubmitType())
                 .executionMode(job.getExecutionMode())
                 .content(job.getContent())
+                .shellWorkingDirectory(shellJob ? job.getShellWorkingDirectory() : null)
                 .mainClass(sqlJob ? null : job.getMainClass())
                 .args(sqlJob ? FlinkJobVersionService.portableSqlArgs(job.getArgs()) : job.getArgs())
                 .flinkConfig(job.getFlinkConfig())
@@ -257,11 +280,14 @@ public class FlinkJobTransferService {
                 .jobTags(job.getJobTags())
                 .docUrl(job.getDocUrl())
                 .alertRule(job.getAlertRule())
-                .runtime(FlinkJobExportDocument.RuntimeReference.builder()
+                .runtime(shellJob ? null : FlinkJobExportDocument.RuntimeReference.builder()
                         .name(cluster.getClusterName())
                         .clusterType(cluster.getClusterType())
                         .deploymentMode(cluster.getDeploymentMode())
                         .build())
+                .server(shellJob ? FlinkJobExportDocument.ServerReference.builder()
+                        .name(server.getConnectionName())
+                        .build() : null)
                 .dependencies(dependencies)
                 .alertChannel(alert)
                 .build();
@@ -270,6 +296,7 @@ public class FlinkJobTransferService {
     private FlinkJob fromImportDefinition(
             FlinkJobExportDocument.JobDefinition definition,
             FlinkCluster cluster,
+            ServerConnection server,
             List<FlinkJarResource> resources,
             List<NotificationChannel> channels) {
         FlinkJob job = new FlinkJob();
@@ -279,8 +306,10 @@ public class FlinkJobTransferService {
         job.setRuntimeMode(definition.getRuntimeMode());
         job.setSubmitType(definition.getSubmitType());
         job.setExecutionMode(definition.getExecutionMode());
-        job.setClusterId(cluster.getId());
+        job.setClusterId(cluster == null ? null : cluster.getId());
+        job.setServerConnectionId(server == null ? null : server.getId());
         job.setContent(definition.getContent());
+        job.setShellWorkingDirectory(definition.getShellWorkingDirectory());
         boolean sqlJob = "SQL".equalsIgnoreCase(definition.getJobType());
         job.setMainClass(sqlJob ? null : definition.getMainClass());
         job.setArgs(sqlJob ? FlinkJobVersionService.portableSqlArgs(definition.getArgs()) : definition.getArgs());
@@ -320,10 +349,12 @@ public class FlinkJobTransferService {
         copy.setSubmitType(source.getSubmitType());
         copy.setExecutionMode(source.getExecutionMode());
         copy.setClusterId(source.getClusterId());
+        copy.setServerConnectionId(source.getServerConnectionId());
         copy.setAlertChannelId(source.getAlertChannelId());
         copy.setAlertRule(source.getAlertRule());
         copy.setJobTags(source.getJobTags());
         copy.setContent(source.getContent());
+        copy.setShellWorkingDirectory(source.getShellWorkingDirectory());
         copy.setMainClass(source.getMainClass());
         copy.setArgs(source.getArgs());
         copy.setFlinkConfig(source.getFlinkConfig());
@@ -350,6 +381,18 @@ public class FlinkJobTransferService {
                         || reference.getClusterType().equalsIgnoreCase(cluster.getClusterType()))
                 .filter(cluster -> !StringUtils.hasText(reference.getDeploymentMode())
                         || reference.getDeploymentMode().equalsIgnoreCase(cluster.getDeploymentMode()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static ServerConnection resolveServer(
+            FlinkJobExportDocument.ServerReference reference,
+            List<ServerConnection> servers) {
+        if (reference == null || !StringUtils.hasText(reference.getName())) {
+            return null;
+        }
+        return servers.stream()
+                .filter(server -> reference.getName().trim().equals(server.getConnectionName()))
                 .findFirst()
                 .orElse(null);
     }
@@ -497,6 +540,10 @@ public class FlinkJobTransferService {
 
     private static String runtimeName(FlinkJobExportDocument.JobDefinition definition) {
         return definition.getRuntime() == null ? "-" : definition.getRuntime().getName();
+    }
+
+    private static String serverName(FlinkJobExportDocument.JobDefinition definition) {
+        return definition.getServer() == null ? "-" : definition.getServer().getName();
     }
 
     private static String resourceLabel(FlinkJobExportDocument.ResourceReference reference) {

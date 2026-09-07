@@ -1,4 +1,4 @@
-import type { FlinkJarResourceResponse, FlinkJobRequest } from '@/shared/api';
+import type { FlinkJarResourceResponse, JobRequest } from '@/shared/api';
 
 export type FlinkConfigEntry = {
   key: string;
@@ -282,7 +282,7 @@ export function parseFlinkConfigObject(rawConfig?: string): { config: Record<str
   }
 }
 
-export function buildFlinkRunCommand(draft: FlinkJobRequest, dependencyUris: string[], flinkConfig: Record<string, string>) {
+export function buildFlinkRunCommand(draft: JobRequest, dependencyUris: string[], flinkConfig: Record<string, string>) {
   const parts = ['flink run'];
   Object.entries(flinkConfig).forEach(([key, value]) => {
     parts.push(`-D${key}=${shellQuote(value)}`);
@@ -315,7 +315,7 @@ export function buildFlinkRunCommand(draft: FlinkJobRequest, dependencyUris: str
   return commandLine(parts);
 }
 
-export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: FlinkJarResourceResponse[]) {
+export function buildSqlGatewayCommand(draft: JobRequest, dependencies: FlinkJarResourceResponse[]) {
   const sessionName = `rayflow-submit-session-${normalizedJobName(draft.jobName)}`;
   const statements = splitSqlStatements(draft.content);
   const preStatements = statements.filter((statement) => statementType(statement) !== 'INSERT');

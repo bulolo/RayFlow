@@ -1,16 +1,16 @@
 import { Tooltip } from '@/components/ui';
 import { Activity, FileCode2, Layers3 } from 'lucide-react';
-import type { ExtendedFlinkJob } from '@/types/extended';
+import type { ExtendedJob } from '@/types/extended';
 import { jobTypeLabel, runtimeModeLabel } from '@/shared/domain/job-labels';
 
 type JobTreeItemProps = {
   active: boolean;
-  job: ExtendedFlinkJob;
+  job: ExtendedJob;
   level: number;
-  onContextMenu: (event: React.MouseEvent, job: ExtendedFlinkJob) => void;
+  onContextMenu: (event: React.MouseEvent, job: ExtendedJob) => void;
   onDragEnd: () => void;
-  onDragStart: (event: React.DragEvent, job: ExtendedFlinkJob) => void;
-  onSelect: (job: ExtendedFlinkJob) => void;
+  onDragStart: (event: React.DragEvent, job: ExtendedJob) => void;
+  onSelect: (job: ExtendedJob) => void;
 };
 
 export function JobTreeItem({

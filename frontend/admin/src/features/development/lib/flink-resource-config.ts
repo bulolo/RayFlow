@@ -1,4 +1,4 @@
-import type { FlinkJobRequest } from '@/shared/api';
+import type { JobRequest } from '@/shared/api';
 
 export const K8S_RESOURCE_FLINK_CONFIG_LABELS = {
   'pipeline.name': '作业名称',
@@ -68,8 +68,8 @@ export function findStandaloneControlledFlinkConfig(rawConfig?: string) {
     .map((key) => ({ key, label: STANDALONE_CONTROLLED_FLINK_CONFIG_LABELS[key], value: config[key] }));
 }
 
-export function migrateStandaloneControlledFlinkConfig(draft: FlinkJobRequest): {
-  draft: FlinkJobRequest;
+export function migrateStandaloneControlledFlinkConfig(draft: JobRequest): {
+  draft: JobRequest;
   invalidKeys: string[];
   migratedKeys: string[];
 } {
@@ -105,7 +105,7 @@ export function migrateStandaloneControlledFlinkConfig(draft: FlinkJobRequest): 
   }, invalidKeys, migratedKeys };
 }
 
-export function removeK8sRuntimeStorageConfig(draft: FlinkJobRequest): FlinkJobRequest {
+export function removeK8sRuntimeStorageConfig(draft: JobRequest): JobRequest {
   const config = parseConfig(draft.flinkConfig);
   if (!config) return draft;
   for (const key of Object.keys(K8S_RUNTIME_STORAGE_CONFIG_LABELS)) {
@@ -154,8 +154,8 @@ function normalizeKubernetesMemory(value: unknown): string | undefined {
   return undefined;
 }
 
-export function migrateK8sResourceFlinkConfig(draft: FlinkJobRequest): {
-  draft: FlinkJobRequest;
+export function migrateK8sResourceFlinkConfig(draft: JobRequest): {
+  draft: JobRequest;
   invalidKeys: K8sResourceFlinkConfigKey[];
   migratedKeys: K8sResourceFlinkConfigKey[];
 } {

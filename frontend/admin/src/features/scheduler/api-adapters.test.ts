@@ -9,7 +9,7 @@ describe('toVersionSnapshot', () => {
       snapshotJson: JSON.stringify({
         nodes: [{
           nodeKey: 'node_a',
-          flinkJobId: 20,
+          jobId: 20,
           maxRetries: 2,
           executionEnabled: false,
           positionX: 120,
@@ -24,7 +24,7 @@ describe('toVersionSnapshot', () => {
     expect(snapshot.version).toBe('V3');
     expect(snapshot.nodes[0]).toMatchObject({
       id: 'node_a',
-      flinkJobId: 20,
+      jobId: 20,
       maxRetries: 2,
       executionEnabled: false,
       x: 120,

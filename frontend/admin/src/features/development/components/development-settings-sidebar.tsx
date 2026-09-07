@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import type { FlinkRuntimeResponse, FlinkJobResponse, FlinkJobRequest } from '@/shared/api';
+import type { FlinkRuntimeResponse, JobResponse, JobRequest } from '@/shared/api';
 import { AlertSettingsPanel } from '@/features/development/components/alert-settings-panel';
 import { CommandPreviewPanel } from '@/features/development/components/command-preview-panel';
 import { JobInfoPanel } from '@/features/development/components/job-info-panel';
@@ -29,17 +29,17 @@ const VersionsPanel = dynamic(
 interface DevelopmentSettingsSidebarProps {
   clusterAddress?: string;
   clusterList: FlinkRuntimeResponse[];
-  draft: FlinkJobRequest;
+  draft: JobRequest;
   groupOptions: string[];
   hasUnsavedChanges: boolean;
   isRunning: boolean;
-  onChangeDraft: (value: FlinkJobRequest) => void;
+  onChangeDraft: (value: JobRequest) => void;
   onPublish: (remark?: string) => void | Promise<void>;
   onTriggerSavepoint: () => void;
   onToggle: () => void;
   onVersionsChanged?: () => void | Promise<void>;
   rightPanelTab: RightPanelTab;
-  selectedJob: FlinkJobResponse | null;
+  selectedJob: JobResponse | null;
   setRightPanelTab: (tab: RightPanelTab) => void;
   settingsCollapsed: boolean;
   settingsWidth: number;
@@ -79,6 +79,11 @@ export function DevelopmentSettingsSidebar({
   publishStatusDot,
   publishTooltip,
 }: DevelopmentSettingsSidebarProps) {
+  const shellJob = draft.jobType === 'SHELL';
+  const allowedTabs: RightPanelTab[] = shellJob
+    ? ['config', 'alerts', 'versions', 'history', 'info']
+    : ['config', 'alerts', 'command', 'versions', 'savepoints', 'history', 'info'];
+  const visibleTab = allowedTabs.includes(rightPanelTab) ? rightPanelTab : 'config';
   return (
     <aside
       className="flex min-h-0 border-l border-slate-200 bg-zinc-50/50"
@@ -87,15 +92,15 @@ export function DevelopmentSettingsSidebar({
       {!settingsCollapsed ? (
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex h-12 shrink-0 items-center border-b border-slate-200 bg-slate-50/50 px-3 backdrop-blur-sm">
-            <div className="text-xs font-semibold text-slate-500">{rightPanelTitle(rightPanelTab)}</div>
+            <div className="text-xs font-semibold text-slate-500">{rightPanelTitle(visibleTab)}</div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
-            {rightPanelTab === 'config' ? (
+            {visibleTab === 'config' ? (
               <SettingsPanel draft={draft} clusterList={clusterList} groupOptions={groupOptions} onChange={onChangeDraft} />
             ) : null}
-            {rightPanelTab === 'alerts' ? <AlertSettingsPanel draft={draft} onChange={onChangeDraft} /> : null}
-            {rightPanelTab === 'command' ? <CommandPreviewPanel draft={draft} /> : null}
-            {rightPanelTab === 'versions' ? (
+            {visibleTab === 'alerts' ? <AlertSettingsPanel draft={draft} onChange={onChangeDraft} /> : null}
+            {visibleTab === 'command' ? <CommandPreviewPanel draft={draft} /> : null}
+            {visibleTab === 'versions' ? (
               <VersionsPanel
                 job={selectedJob}
                 draft={draft}
@@ -108,7 +113,7 @@ export function DevelopmentSettingsSidebar({
                 publishTooltip={publishTooltip}
               />
             ) : null}
-            {rightPanelTab === 'savepoints' ? (
+            {visibleTab === 'savepoints' ? (
               <SavepointsPanel
                 isRunning={isRunning}
                 job={selectedJob}
@@ -117,13 +122,14 @@ export function DevelopmentSettingsSidebar({
                 clusterAddress={clusterAddress}
               />
             ) : null}
-            {rightPanelTab === 'history' ? <HistoryPanel job={selectedJob} /> : null}
-            {rightPanelTab === 'info' ? <JobInfoPanel job={selectedJob} clusterAddress={clusterAddress} /> : null}
+            {visibleTab === 'history' ? <HistoryPanel job={selectedJob} /> : null}
+            {visibleTab === 'info' ? <JobInfoPanel job={selectedJob} clusterAddress={clusterAddress} /> : null}
           </div>
         </div>
       ) : null}
       <RightPanelTabs
-        activeTab={rightPanelTab}
+        activeTab={visibleTab}
+        allowedTabs={allowedTabs}
         collapsed={settingsCollapsed}
         onChange={(tab) => {
           setRightPanelTab(tab);

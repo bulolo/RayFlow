@@ -14,6 +14,7 @@ import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.SchedulerWorkflowVariable;
+import com.rayflow.server.model.entity.ServerConnection;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerEdgeRequest;
@@ -36,6 +37,8 @@ import java.util.stream.Collectors;
 
 import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WAIT_SUCCESS;
 import static com.rayflow.server.model.enums.SchedulerConstants.NODE_EXECUTION_ENABLED_DEFAULT;
+import static com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_FLINK;
+import static com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_SHELL;
 import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_ALARM_ONLY;
 
 @Service
@@ -46,6 +49,8 @@ public class SchedulerWorkflowDefinitionService {
     private final FlinkJobService flinkJobService;
     private final FlinkJobMapper flinkJobMapper;
     private final FlinkJobVersionMapper flinkJobVersionMapper;
+    private final FlinkJobVersionService flinkJobVersionService;
+    private final ServerConnectionService serverConnectionService;
     private final SchedulerWorkflowNodeMapper nodeMapper;
     private final SchedulerWorkflowEdgeMapper edgeMapper;
     private final SchedulerWorkflowVariableMapper variableMapper;
@@ -74,13 +79,33 @@ public class SchedulerWorkflowDefinitionService {
         deleteDefinition(workflow);
         Long tenantId = workflow.getTenantId();
         for (SchedulerNodeRequest nodeRequest : safeNodes(request)) {
-            FlinkJob job = flinkJobService.getRequired(nodeRequest.getFlinkJobId());
             SchedulerWorkflowNode node = new SchedulerWorkflowNode();
             node.setWorkflowId(workflow.getId());
             node.setNodeKey(nodeRequest.getNodeKey().trim());
-            node.setFlinkJobId(job.getId());
-            node.setJobName(job.getJobName());
-            node.setJobType(job.getJobType());
+            node.setNodeType(defaultString(nodeRequest.getNodeType(), NODE_TYPE_FLINK));
+            if (NODE_TYPE_SHELL.equals(node.getNodeType())) {
+                FlinkJob job = flinkJobService.getRequired(nodeRequest.getJobId());
+                if (!NODE_TYPE_SHELL.equalsIgnoreCase(job.getJobType())) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 节点只能绑定 Shell 作业");
+                }
+                FlinkJobVersion version = flinkJobVersionService.latestVersionRequired(job.getId(), tenantId);
+                FlinkJob snapshot = flinkJobVersionService.readSnapshot(version, job);
+                ServerConnection connection = serverConnectionService.getRequiredForTenant(snapshot.getServerConnectionId(), tenantId);
+                node.setJobId(job.getId());
+                node.setServerConnectionId(connection.getId());
+                node.setShellScript(snapshot.getContent());
+                node.setShellWorkingDirectory(defaultString(snapshot.getShellWorkingDirectory(), null));
+                node.setJobName(job.getJobName());
+                node.setJobType(NODE_TYPE_SHELL);
+            } else {
+                FlinkJob job = flinkJobService.getRequired(nodeRequest.getJobId());
+                if (NODE_TYPE_SHELL.equalsIgnoreCase(job.getJobType())) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 节点不能绑定 Shell 作业");
+                }
+                node.setJobId(job.getId());
+                node.setJobName(job.getJobName());
+                node.setJobType(job.getJobType());
+            }
             node.setMaxRetries(defaultInt(nodeRequest.getMaxRetries(), 0));
             node.setRetryInterval(defaultInt(nodeRequest.getRetryInterval(), 60));
             node.setTimeoutMinutes(defaultInt(nodeRequest.getTimeoutMinutes(), 0));
@@ -159,7 +184,7 @@ public class SchedulerWorkflowDefinitionService {
         Map<Long, NodeJobSummary> summaries = loadNodeJobSummaries(safeNodes, tenantId);
         List<String> errors = safeNodes.stream()
                 .filter(node -> defaultBoolean(node.getExecutionEnabled(), NODE_EXECUTION_ENABLED_DEFAULT))
-                .map(node -> publishedJobError(node, summaries.get(node.getFlinkJobId()), action))
+                .map(node -> publishedJobError(node, summaries.get(node.getJobId()), action))
                 .filter(Objects::nonNull)
                 .toList();
         if (!errors.isEmpty()) {
@@ -222,12 +247,22 @@ public class SchedulerWorkflowDefinitionService {
         Map<Long, NodeJobSummary> summaries = loadNodeJobSummaries(nodes, tenantId);
         return nodes.stream().map(node -> {
             SchedulerNodeResponse response = SchedulerNodeResponse.from(node);
-            NodeJobSummary summary = summaries.get(node.getFlinkJobId());
+            if (NODE_TYPE_SHELL.equals(node.getNodeType()) && node.getServerConnectionId() != null) {
+                try {
+                    response.setServerConnectionName(serverConnectionService
+                            .getRequiredForTenant(node.getServerConnectionId(), tenantId).getConnectionName());
+                } catch (BusinessException ignored) {
+                    response.setServerConnectionName(node.getJobName());
+                }
+            }
+            NodeJobSummary summary = node.getJobId() == null
+                    ? null
+                    : summaries.get(node.getJobId());
             if (summary != null) {
                 FlinkJobVersion latestVersion = summary.latestVersion();
-                response.setFlinkJobPublishStatus(summary.job().getPublishStatus());
-                response.setFlinkJobLatestVersion(latestVersion == null ? null : latestVersion.getVersionName());
-                response.setFlinkJobLatestVersionImagePublishStatus(latestVersion == null ? null : latestVersion.getImagePublishStatus());
+                response.setJobPublishStatus(summary.job().getPublishStatus());
+                response.setJobLatestVersion(latestVersion == null ? null : latestVersion.getVersionName());
+                response.setJobLatestVersionImagePublishStatus(latestVersion == null ? null : latestVersion.getImagePublishStatus());
             }
             return response;
         }).toList();
@@ -235,7 +270,7 @@ public class SchedulerWorkflowDefinitionService {
 
     private String publishedJobError(SchedulerWorkflowNode node, NodeJobSummary summary, String action) {
         if (summary == null) {
-            return "节点 " + node.getNodeKey() + " 绑定的 Flink 作业不存在或无权限访问";
+            return "节点 " + node.getNodeKey() + " 绑定的作业不存在或无权限访问";
         }
         FlinkJob job = summary.job();
         FlinkJobVersion latestVersion = summary.latestVersion();
@@ -260,7 +295,7 @@ public class SchedulerWorkflowDefinitionService {
 
     private Map<Long, NodeJobSummary> loadNodeJobSummaries(List<SchedulerWorkflowNode> nodes, Long tenantId) {
         List<Long> jobIds = nodes.stream()
-                .map(SchedulerWorkflowNode::getFlinkJobId)
+                .map(SchedulerWorkflowNode::getJobId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
@@ -269,7 +304,7 @@ public class SchedulerWorkflowDefinitionService {
         }
         Map<Long, FlinkJob> jobsById = flinkJobMapper.selectList(new LambdaQueryWrapper<FlinkJob>()
                         .select(FlinkJob::getId, FlinkJob::getJobName, FlinkJob::getPublishStatus,
-                                FlinkJob::getSubmitType, FlinkJob::getExecutionMode)
+                                FlinkJob::getJobType, FlinkJob::getSubmitType, FlinkJob::getExecutionMode)
                         .in(FlinkJob::getId, jobIds)
                         .eq(FlinkJob::getTenantId, tenantId))
                 .stream()
@@ -290,7 +325,8 @@ public class SchedulerWorkflowDefinitionService {
     private SchedulerNodeRequest toNodeRequest(SchedulerWorkflowNode node) {
         SchedulerNodeRequest request = new SchedulerNodeRequest();
         request.setNodeKey(node.getNodeKey());
-        request.setFlinkJobId(node.getFlinkJobId());
+        request.setNodeType(node.getNodeType());
+        request.setJobId(node.getJobId());
         request.setMaxRetries(node.getMaxRetries());
         request.setRetryInterval(node.getRetryInterval());
         request.setTimeoutMinutes(node.getTimeoutMinutes());
@@ -319,7 +355,8 @@ public class SchedulerWorkflowDefinitionService {
     private SchedulerNodeRequest toNodeRequest(SchedulerNodeResponse node) {
         SchedulerNodeRequest request = new SchedulerNodeRequest();
         request.setNodeKey(node.getNodeKey());
-        request.setFlinkJobId(node.getFlinkJobId());
+        request.setNodeType(node.getNodeType());
+        request.setJobId(node.getJobId());
         request.setMaxRetries(node.getMaxRetries());
         request.setRetryInterval(node.getRetryInterval());
         request.setTimeoutMinutes(node.getTimeoutMinutes());

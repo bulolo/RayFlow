@@ -75,17 +75,17 @@ export function OpenApiSettings() {
   }
   const endpoints = currentConfig ? [{
     method: 'GET',
-    path: '/api/open/v1/flink/jobs',
+    path: '/api/open/v1/jobs',
     name: 'Flink 作业定义',
     description: '读取当前工作空间的 SQL 和 JAR 作业定义及作业 ID；可使用 jobType 查询参数筛选类型。',
   }, {
     method: 'POST',
-    path: '/api/open/v1/flink/jobs/{jobId}:start',
+    path: '/api/open/v1/jobs/{jobId}:start',
     name: '启动 Flink 作业',
     description: '按作业 ID 启动最新已发布版本。',
   }, {
     method: 'POST',
-    path: '/api/open/v1/flink/jobs/{jobId}:cancel',
+    path: '/api/open/v1/jobs/{jobId}:cancel',
     name: '取消 Flink 作业',
     description: '按作业 ID 取消当前运行实例。',
   }] : [];

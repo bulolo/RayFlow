@@ -12,7 +12,6 @@ import com.rayflow.server.mapper.SchedulerWorkflowVersionMapper;
 import com.rayflow.server.model.entity.SchedulerExecution;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowVersion;
-import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerNodeResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
@@ -60,7 +59,6 @@ class SchedulerWorkflowExecutionServiceTest {
         SchedulerWorkflowRunner runner = mock(SchedulerWorkflowRunner.class);
         SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
                 mock(TenantAccessService.class),
-                mock(TenantService.class),
                 mock(SchedulerWorkflowService.class),
                 workflowMapper,
                 mock(SchedulerWorkflowNodeMapper.class),
@@ -109,7 +107,6 @@ class SchedulerWorkflowExecutionServiceTest {
         JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
         SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
                 mock(TenantAccessService.class),
-                mock(TenantService.class),
                 mock(SchedulerWorkflowService.class),
                 workflowMapper,
                 mock(SchedulerWorkflowNodeMapper.class),
@@ -138,45 +135,6 @@ class SchedulerWorkflowExecutionServiceTest {
     }
 
     @Test
-    void scheduledRunDoesNotCreateExecutionWhenTenantIsLocked() {
-        SchedulerWorkflowMapper workflowMapper = mock(SchedulerWorkflowMapper.class);
-        SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
-        TenantService tenantService = mock(TenantService.class);
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-        SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
-                mock(TenantAccessService.class),
-                tenantService,
-                mock(SchedulerWorkflowService.class),
-                workflowMapper,
-                mock(SchedulerWorkflowNodeMapper.class),
-                mock(SchedulerWorkflowEdgeMapper.class),
-                mock(SchedulerWorkflowVersionMapper.class),
-                executionMapper,
-                mock(SchedulerNodeExecutionMapper.class),
-                mock(SchedulerWorkflowRunner.class),
-                mock(SchedulerExecutionLogService.class),
-                mock(SchedulerWorkflowDefinitionService.class),
-                mock(SchedulerCronService.class),
-                mock(SchedulerWorkflowAlertService.class),
-                mock(UserService.class),
-                jdbcTemplate,
-                new RayflowSchedulerProperties("test", 900000),
-                new ObjectMapper());
-        LocalDateTime dueTime = LocalDateTime.of(2026, 7, 17, 12, 0);
-        SchedulerWorkflow workflow = workflow(1L, dueTime);
-        Tenant tenant = new Tenant();
-        tenant.setId(10L);
-        tenant.setLocked(true);
-
-        when(jdbcTemplate.queryForList(anyString(), any(Object.class))).thenReturn(List.of());
-        when(workflowMapper.selectOne(any())).thenReturn(workflow);
-        when(tenantService.getById(10L)).thenReturn(tenant);
-
-        assertNull(service.runWorkflowBySchedule(workflow, dueTime));
-        verify(executionMapper, never()).insert(any(SchedulerExecution.class));
-    }
-
-    @Test
     void scheduledRunRequiresPublishedVersion() {
         SchedulerWorkflowMapper workflowMapper = mock(SchedulerWorkflowMapper.class);
         SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
@@ -184,7 +142,6 @@ class SchedulerWorkflowExecutionServiceTest {
         JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
         SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
                 mock(TenantAccessService.class),
-                mock(TenantService.class),
                 mock(SchedulerWorkflowService.class),
                 workflowMapper,
                 mock(SchedulerWorkflowNodeMapper.class),
@@ -226,7 +183,6 @@ class SchedulerWorkflowExecutionServiceTest {
         ObjectMapper objectMapper = new ObjectMapper();
         SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
                 mock(TenantAccessService.class),
-                mock(TenantService.class),
                 mock(SchedulerWorkflowService.class),
                 workflowMapper,
                 mock(SchedulerWorkflowNodeMapper.class),
@@ -267,7 +223,7 @@ class SchedulerWorkflowExecutionServiceTest {
                         .build())
                 .nodes(List.of(SchedulerNodeResponse.builder()
                         .nodeKey("node_a")
-                        .flinkJobId(20L)
+                        .jobId(20L)
                         .jobName("job-a")
                         .jobType("SQL")
                         .build()))
@@ -314,7 +270,7 @@ class SchedulerWorkflowExecutionServiceTest {
     }
 
     @Test
-    void publishedRunFallsBackToCurrentSettingsForOldSnapshotWithoutWorkflowFields() throws Exception {
+    void publishedRunFallsBackToCurrentSettingsWhenSnapshotOmitsWorkflowFields() throws Exception {
         SchedulerWorkflowMapper workflowMapper = mock(SchedulerWorkflowMapper.class);
         SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
         SchedulerNodeExecutionMapper nodeExecutionMapper = mock(SchedulerNodeExecutionMapper.class);
@@ -326,7 +282,6 @@ class SchedulerWorkflowExecutionServiceTest {
         ObjectMapper objectMapper = new ObjectMapper();
         SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
                 mock(TenantAccessService.class),
-                mock(TenantService.class),
                 mock(SchedulerWorkflowService.class),
                 workflowMapper,
                 mock(SchedulerWorkflowNodeMapper.class),
@@ -363,7 +318,7 @@ class SchedulerWorkflowExecutionServiceTest {
         version.setSnapshotJson("""
                 {
                   "workflow": {"workflowName": "old-snapshot"},
-                  "nodes": [{"nodeKey":"node_a","flinkJobId":20,"jobName":"job-a","jobType":"SQL"}],
+                  "nodes": [{"nodeKey":"node_a","jobId":20,"jobName":"job-a","jobType":"SQL"}],
                   "edges": [],
                   "variables": []
                 }
@@ -408,7 +363,6 @@ class SchedulerWorkflowExecutionServiceTest {
         ObjectMapper objectMapper = new ObjectMapper();
         SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
                 mock(TenantAccessService.class),
-                mock(TenantService.class),
                 mock(SchedulerWorkflowService.class),
                 workflowMapper,
                 mock(SchedulerWorkflowNodeMapper.class),

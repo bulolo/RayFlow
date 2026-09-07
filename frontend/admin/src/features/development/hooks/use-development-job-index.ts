@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { listFlinkJobSummaries, type FlinkJobSummaryResponse } from '@/shared/api';
+import { listJobSummaries, type JobSummaryResponse } from '@/shared/api';
 import { collectAllPages } from '@/shared/api/pagination';
 import { getStoredTenantSlug } from '@/shared/tenant/storage';
 
@@ -13,8 +13,8 @@ export function useDevelopmentJobIndex(enabled: boolean, keyword?: string) {
   return useQuery({
     queryKey: ['development-job-index', tenantSlug, normalizedKeyword],
     enabled,
-    queryFn: (): Promise<FlinkJobSummaryResponse[]> => collectAllPages(
-      (page, size) => listFlinkJobSummaries({ page, size, keyword: normalizedKeyword }),
+    queryFn: (): Promise<JobSummaryResponse[]> => collectAllPages(
+      (page, size) => listJobSummaries({ page, size, keyword: normalizedKeyword }),
       (job) => job.id,
       INDEX_PAGE_SIZE,
     ),

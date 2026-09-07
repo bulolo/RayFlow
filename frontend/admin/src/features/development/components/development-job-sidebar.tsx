@@ -5,7 +5,7 @@ import { Button, Tooltip } from '@/components/ui';
 import { JobGroupNode } from '@/features/development/components/job-group-node';
 import { JobTreeItem } from '@/features/development/components/job-tree-item';
 import type { GroupTreeNode } from '@/features/development/lib/job-groups';
-import type { ExtendedFlinkJob } from '@/types/extended';
+import type { ExtendedJob } from '@/types/extended';
 
 const treeSkeletonRows = Array.from({ length: 8 });
 
@@ -26,21 +26,21 @@ interface DevelopmentJobSidebarProps {
   onDragStartGroup: (event: React.DragEvent, groupKey: string) => void;
   onDropGroup: (event: React.DragEvent, groupKey: string) => void;
   onDropRoot: (event: React.DragEvent) => void;
-  onGroupContextMenu: (event: React.MouseEvent, group: string, rows: ExtendedFlinkJob[]) => void;
-  onJobContextMenu: (event: React.MouseEvent, job: ExtendedFlinkJob) => void;
+  onGroupContextMenu: (event: React.MouseEvent, group: string, rows: ExtendedJob[]) => void;
+  onJobContextMenu: (event: React.MouseEvent, job: ExtendedJob) => void;
   onJobSearchChange: (value: string) => void;
   onImportJobs: () => void;
   onRefresh: () => void;
   onRootDragOver: () => void;
   onRootDragLeave: (event: React.DragEvent<HTMLDivElement>) => void;
-  onSelectJob: (job: ExtendedFlinkJob) => void;
+  onSelectJob: (job: ExtendedJob) => void;
   onToggleGroup: (key: string) => void;
   selectedJobId?: number;
   setDraggingGroupKey: (value: string | null) => void;
   setDraggingJobId: (value: number | null) => void;
   setDragOverGroupKey: (value: string | null | ((prev: string | null) => string | null)) => void;
   setDragOverRoot: (value: boolean) => void;
-  ungroupedJobs: ExtendedFlinkJob[];
+  ungroupedJobs: ExtendedJob[];
 }
 
 export function DevelopmentJobSidebar({

@@ -4,8 +4,8 @@ import { Tooltip } from '@/components/ui';
 import { Boxes, Loader2, RefreshCw, Terminal } from 'lucide-react';
 import { useState } from 'react';
 import {
-  type FlinkJobExecutionResponse,
-  type FlinkJobResponse,
+  type JobExecutionResponse,
+  type JobResponse,
   type FlinkK8sDiagnosticsResponse,
   useGetFlinkK8sDiagnostics,
 } from '@/shared/api';
@@ -17,10 +17,10 @@ import { formatBackendUtcDateTime } from '@/lib/date';
 type DiagnosticsTab = 'overview' | 'pods' | 'events' | 'logs' | 'manifest';
 
 export function K8sDiagnosticsModal({ job, onClose, open, row }: {
-  job: FlinkJobResponse | null;
+  job: JobResponse | null;
   onClose: () => void;
   open: boolean;
-  row: FlinkJobExecutionResponse | null;
+  row: JobExecutionResponse | null;
 }) {
   const [activeTab, setActiveTab] = useState<DiagnosticsTab>('overview');
   const diagnostics = useGetFlinkK8sDiagnostics(job?.id ?? 0, { executionId: row?.id }, {

@@ -7,6 +7,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.ServerConnection;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.request.flink.FlinkJobCopyRequest;
@@ -35,6 +36,7 @@ class FlinkJobTransferServiceTest {
     private final FlinkClusterService flinkClusterService = mock(FlinkClusterService.class);
     private final FlinkJarResourceService flinkJarResourceService = mock(FlinkJarResourceService.class);
     private final NotificationChannelService notificationChannelService = mock(NotificationChannelService.class);
+    private final ServerConnectionService serverConnectionService = mock(ServerConnectionService.class);
     private final TenantAccessService tenantAccessService = mock(TenantAccessService.class);
     private FlinkJobTransferService service;
 
@@ -56,6 +58,7 @@ class FlinkJobTransferServiceTest {
                 flinkClusterService,
                 flinkJarResourceService,
                 notificationChannelService,
+                serverConnectionService,
                 tenantAccessService);
     }
 
@@ -74,6 +77,22 @@ class FlinkJobTransferServiceTest {
         assertThat(copied.getClusterId()).isEqualTo(source.getClusterId());
         assertThat(copied.getExecutionMode()).isEqualTo("k8s-application");
         assertThat(copied.getSubmitType()).isEqualTo("K8S_APPLICATION");
+    }
+
+    @Test
+    void copyPreservesShellExecutionTarget() {
+        FlinkJob source = job(1L, "cleanup", "SHELL", null);
+        source.setClusterId(null);
+        source.setServerConnectionId(9L);
+        source.setShellWorkingDirectory("/opt/rayflow");
+        when(flinkJobService.getRequired(1L)).thenReturn(source);
+        when(flinkJobService.createJob(any(FlinkJob.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        FlinkJob copied = service.copy(1L, new FlinkJobCopyRequest());
+
+        assertThat(copied.getClusterId()).isNull();
+        assertThat(copied.getServerConnectionId()).isEqualTo(9L);
+        assertThat(copied.getShellWorkingDirectory()).isEqualTo("/opt/rayflow");
     }
 
     @Test
@@ -141,6 +160,35 @@ class FlinkJobTransferServiceTest {
     }
 
     @Test
+    void shellExportUsesPortableServerNameAndPassesImportPreflight() {
+        FlinkJob shellJob = job(3L, "cleanup", "SHELL", null);
+        shellJob.setClusterId(null);
+        shellJob.setSubmitType("SSH");
+        shellJob.setExecutionMode("remote-shell");
+        shellJob.setServerConnectionId(9L);
+        shellJob.setShellWorkingDirectory("/opt/rayflow");
+        shellJob.setContent("hostname");
+        ServerConnection server = new ServerConnection();
+        server.setId(9L);
+        server.setConnectionName("learning-worker");
+        when(flinkJobService.listDefinitionsRequired(List.of(3L))).thenReturn(List.of(shellJob));
+        when(flinkClusterService.listCurrentTenantClusters()).thenReturn(List.of());
+        when(flinkJarResourceService.listCurrentTenantResources()).thenReturn(List.of());
+        when(notificationChannelService.listCurrentTenantChannelEntities()).thenReturn(List.of());
+        when(serverConnectionService.listCurrentTenantConnections()).thenReturn(List.of(server));
+
+        FlinkJobExportDocument document = service.exportJobs(List.of(3L));
+        FlinkJobImportValidationResponse validation = service.validateImport(document);
+
+        FlinkJobExportDocument.JobDefinition exported = document.getJobs().get(0);
+        assertThat(exported.getRuntime()).isNull();
+        assertThat(exported.getServer().getName()).isEqualTo("learning-worker");
+        assertThat(exported.getShellWorkingDirectory()).isEqualTo("/opt/rayflow");
+        assertThat(validation.isValid()).isTrue();
+        verify(flinkJobService).validateAndNormalizeDefinition(any(FlinkJob.class), org.mockito.ArgumentMatchers.isNull());
+    }
+
+    @Test
     void sqlRunnerUriIsPlatformRuntimeDetailRatherThanPortableJobDefinition() {
         FlinkJobExportDocument.JobDefinition definition = sqlDefinition("orders", "prod");
         definition.setJarUri("local:///opt/flink/usrlib/rayflow-flink-sql-runner.jar");
@@ -162,6 +210,7 @@ class FlinkJobTransferServiceTest {
                 "fromImportDefinition",
                 definition,
                 targetCluster,
+                null,
                 List.of(),
                 List.of());
 
@@ -222,6 +271,7 @@ class FlinkJobTransferServiceTest {
                 "fromImportDefinition",
                 definition,
                 cluster(17L, "prod"),
+                null,
                 List.of(productionMainJar),
                 List.of());
 

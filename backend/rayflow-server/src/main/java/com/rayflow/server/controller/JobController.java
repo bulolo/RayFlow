@@ -50,13 +50,13 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * Flink 作业管理
+ * 通用作业管理
  */
-@Tag(name = "Flink Job Management")
+@Tag(name = "Job Management")
 @RestController
-@RequestMapping("/api/flink")
+@RequestMapping("/api")
 @RequiredArgsConstructor
-public class FlinkJobController {
+public class JobController {
 
     private final FlinkJobService flinkJobService;
     private final FlinkJobTransferService flinkJobTransferService;
@@ -64,7 +64,7 @@ public class FlinkJobController {
     private final FlinkJobVersionService flinkJobVersionService;
     private final FlinkSavepointService flinkSavepointService;
 
-    @Operation(summary = "分页查询开发目录作业摘要", operationId = "listFlinkJobSummaries")
+    @Operation(summary = "分页查询开发目录作业摘要", operationId = "listJobSummaries")
     @GetMapping("/jobs/summaries")
     public R<PageResponse<FlinkJobSummaryResponse>> listSummaries(
             @RequestParam(name = "page", defaultValue = "1") int page,
@@ -75,28 +75,28 @@ public class FlinkJobController {
         return R.ok(PageResponse.fromPage(result, FlinkJobSummaryResponse::from));
     }
 
-    @Operation(summary = "更新作业目录", operationId = "updateFlinkJobGroup")
+    @Operation(summary = "更新作业目录", operationId = "updateJobGroup")
     @PutMapping("/jobs/{id}/group")
     public R<Void> updateJobGroup(@PathVariable Long id, @Valid @RequestBody FlinkJobGroupRequest request) {
         flinkJobService.updateJobGroup(id, request.getJobGroup());
         return R.ok();
     }
 
-    @Operation(summary = "重命名作业", operationId = "renameFlinkJob")
+    @Operation(summary = "重命名作业", operationId = "renameJob")
     @PutMapping("/jobs/{id}/name")
     public R<Void> renameJob(@PathVariable Long id, @Valid @RequestBody FlinkJobNameRequest request) {
         flinkJobService.renameJob(id, request.getJobName());
         return R.ok();
     }
 
-    @Operation(summary = "移动作业目录", operationId = "moveFlinkJobGroup")
+    @Operation(summary = "移动作业目录", operationId = "moveJobGroup")
     @PutMapping("/jobs/groups:move")
     public R<Void> moveJobGroup(@Valid @RequestBody FlinkJobGroupMoveRequest request) {
         flinkJobService.moveJobGroup(request.getSourceGroup(), request.getTargetGroup());
         return R.ok();
     }
 
-    @Operation(summary = "分页查询作业列表", operationId = "listFlinkJobs")
+    @Operation(summary = "分页查询作业列表", operationId = "listJobs")
     @GetMapping("/jobs")
     public R<PageResponse<FlinkJobResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "1") int isPager,
@@ -117,19 +117,19 @@ public class FlinkJobController {
         return R.ok(PageResponse.fromPage(result, FlinkJobResponse::from));
     }
 
-    @Operation(summary = "获取作业详情", operationId = "getFlinkJob")
+    @Operation(summary = "获取作业详情", operationId = "getJob")
     @GetMapping("/jobs/{id}")
     public R<FlinkJobResponse> detail(@PathVariable Long id) {
         return R.ok(FlinkJobResponse.from(flinkJobService.getRequired(id)));
     }
 
-    @Operation(summary = "创建作业", operationId = "createFlinkJob")
+    @Operation(summary = "创建作业", operationId = "createJob")
     @PostMapping("/jobs")
     public R<FlinkJobResponse> submit(@Valid @RequestBody FlinkJobRequest request) {
         return R.ok(FlinkJobResponse.from(flinkJobService.createJob(FlinkJobConverter.toEntity(request))));
     }
 
-    @Operation(summary = "复制作业", operationId = "copyFlinkJob")
+    @Operation(summary = "复制作业", operationId = "copyJob")
     @PostMapping("/jobs/{id}:copy")
     public R<FlinkJobResponse> copy(
             @PathVariable Long id,
@@ -137,25 +137,25 @@ public class FlinkJobController {
         return R.ok(FlinkJobResponse.from(flinkJobTransferService.copy(id, request)));
     }
 
-    @Operation(summary = "导出作业", operationId = "exportFlinkJobs")
+    @Operation(summary = "导出作业", operationId = "exportJobs")
     @PostMapping("/jobs:export")
     public R<FlinkJobExportDocument> exportJobs(@Valid @RequestBody FlinkJobExportRequest request) {
         return R.ok(flinkJobTransferService.exportJobs(request.getIds()));
     }
 
-    @Operation(summary = "校验导入作业", operationId = "validateFlinkJobImport")
+    @Operation(summary = "校验导入作业", operationId = "validateJobImport")
     @PostMapping("/jobs:import/validate")
     public R<FlinkJobImportValidationResponse> validateImport(@Valid @RequestBody FlinkJobImportRequest request) {
         return R.ok(flinkJobTransferService.validateImport(request.getDocument()));
     }
 
-    @Operation(summary = "导入作业", operationId = "importFlinkJobs")
+    @Operation(summary = "导入作业", operationId = "importJobs")
     @PostMapping("/jobs:import")
     public R<FlinkJobImportResponse> importJobs(@Valid @RequestBody FlinkJobImportRequest request) {
         return R.ok(flinkJobTransferService.importJobs(request.getDocument()));
     }
 
-    @Operation(summary = "启动作业", operationId = "startFlinkJob")
+    @Operation(summary = "启动作业", operationId = "startJob")
     @PostMapping("/jobs/{id}:start")
     public R<FlinkJobResponse> start(
             @PathVariable Long id,
@@ -163,31 +163,31 @@ public class FlinkJobController {
         return R.ok(FlinkJobResponse.from(flinkJobRuntimeService.startJob(id, savepointPath)));
     }
 
-    @Operation(summary = "调试作业草稿", operationId = "debugFlinkJob")
+    @Operation(summary = "调试作业草稿", operationId = "debugJob")
     @PostMapping("/jobs/{id}:debug")
     public R<FlinkJobResponse> debug(@PathVariable Long id) {
         return R.ok(FlinkJobResponse.from(flinkJobRuntimeService.debugJob(id)));
     }
 
-    @Operation(summary = "发布作业版本", operationId = "publishFlinkJob")
+    @Operation(summary = "发布作业版本", operationId = "publishJob")
     @PostMapping("/jobs/{id}:publish")
     public R<FlinkJobVersionResponse> publish(@PathVariable Long id, @RequestBody(required = false) FlinkJobVersionRequest request) {
         return R.ok(flinkJobVersionService.publishVersion(id, request == null ? null : request.getRemark()));
     }
 
-    @Operation(summary = "查询作业版本列表", operationId = "listFlinkJobVersions")
+    @Operation(summary = "查询作业版本列表", operationId = "listJobVersions")
     @GetMapping("/jobs/{id}/versions")
     public R<List<FlinkJobVersionResponse>> listVersions(@PathVariable Long id) {
         return R.ok(flinkJobVersionService.listVersions(id));
     }
 
-    @Operation(summary = "查询作业版本详情", operationId = "getFlinkJobVersion")
+    @Operation(summary = "查询作业版本详情", operationId = "getJobVersion")
     @GetMapping("/jobs/{id}/versions/{versionId}")
     public R<FlinkJobVersionDetailResponse> getVersion(@PathVariable Long id, @PathVariable Long versionId) {
         return R.ok(flinkJobVersionService.getVersionDetail(id, versionId));
     }
 
-    @Operation(summary = "查询作业版本镜像构建状态", operationId = "getFlinkJobVersionImageBuild")
+    @Operation(summary = "查询作业版本镜像构建状态", operationId = "getJobVersionImageBuild")
     @GetMapping("/jobs/{id}/versions/{versionId}/image-build")
     public R<FlinkJobVersionImageBuildResponse> getVersionImageBuild(
             @PathVariable Long id,
@@ -195,13 +195,13 @@ public class FlinkJobController {
         return R.ok(flinkJobVersionService.getVersionImageBuild(id, versionId));
     }
 
-    @Operation(summary = "重试 K8s 作业版本镜像构建", operationId = "retryFlinkJobVersionImageBuild")
+    @Operation(summary = "重试 K8s 作业版本镜像构建", operationId = "retryJobVersionImageBuild")
     @PostMapping("/jobs/{id}/versions/{versionId}:retryImageBuild")
     public R<FlinkJobVersionResponse> retryVersionImageBuild(@PathVariable Long id, @PathVariable Long versionId) {
         return R.ok(flinkJobVersionService.retryVersionImageBuild(id, versionId));
     }
 
-    @Operation(summary = "启动指定作业版本", operationId = "startFlinkJobVersion")
+    @Operation(summary = "启动指定作业版本", operationId = "startJobVersion")
     @PostMapping("/jobs/{id}/versions/{versionId}:start")
     public R<FlinkJobResponse> startVersion(
             @PathVariable Long id,
@@ -210,20 +210,20 @@ public class FlinkJobController {
         return R.ok(FlinkJobResponse.from(flinkJobRuntimeService.startJobVersion(id, versionId, savepointPath)));
     }
 
-    @Operation(summary = "删除作业版本", operationId = "deleteFlinkJobVersion")
+    @Operation(summary = "删除作业版本", operationId = "deleteJobVersion")
     @DeleteMapping("/jobs/{id}/versions/{versionId}")
     public R<Void> deleteVersion(@PathVariable Long id, @PathVariable Long versionId) {
         flinkJobVersionService.deleteVersion(id, versionId);
         return R.ok();
     }
 
-    @Operation(summary = "查询作业执行历史", operationId = "listFlinkJobExecutions")
+    @Operation(summary = "查询作业执行历史", operationId = "listJobExecutions")
     @GetMapping("/jobs/{id}/executions")
     public R<List<FlinkJobExecutionResponse>> listExecutions(@PathVariable Long id) {
         return R.ok(flinkJobService.listExecutionResponses(id));
     }
 
-    @Operation(summary = "查询作业执行详情", operationId = "getFlinkJobExecution")
+    @Operation(summary = "查询作业执行详情", operationId = "getJobExecution")
     @GetMapping("/jobs/{id}/executions/{executionId}")
     public R<FlinkJobExecutionResponse> getExecution(@PathVariable Long id, @PathVariable Long executionId) {
         return R.ok(flinkJobService.getExecutionResponse(id, executionId));
@@ -237,28 +237,28 @@ public class FlinkJobController {
         return R.ok(flinkJobService.getK8sDiagnostics(id, executionId));
     }
 
-    @Operation(summary = "更新作业", operationId = "updateFlinkJob")
+    @Operation(summary = "更新作业", operationId = "updateJob")
     @PutMapping("/jobs/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlinkJobRequest request) {
         flinkJobService.updateJob(id, FlinkJobConverter.toEntity(request));
         return R.ok();
     }
 
-    @Operation(summary = "取消作业", operationId = "cancelFlinkJob")
+    @Operation(summary = "取消作业", operationId = "cancelJob")
     @PostMapping("/jobs/{id}:cancel")
     public R<Void> cancel(@PathVariable Long id) {
         flinkJobRuntimeService.cancelJob(id);
         return R.ok();
     }
 
-    @Operation(summary = "强制取消作业本地运行状态", operationId = "forceCancelFlinkJob")
+    @Operation(summary = "强制取消作业本地运行状态", operationId = "forceCancelJob")
     @PostMapping("/jobs/{id}:forceCancel")
     public R<Void> forceCancel(@PathVariable Long id) {
         flinkJobRuntimeService.forceCancelJob(id);
         return R.ok();
     }
 
-    @Operation(summary = "恢复并重新关联运行中的 K8s Application 作业实例", operationId = "recoverFlinkJobRuntime")
+    @Operation(summary = "恢复并重新关联运行中的 K8s Application 作业实例", operationId = "recoverJobRuntime")
     @PostMapping("/jobs/{id}:recoverRuntime")
     public R<FlinkJobResponse> recoverRuntime(@PathVariable Long id) {
         return R.ok(FlinkJobResponse.from(flinkJobRuntimeService.recoverRuntimeJob(id)));
@@ -288,7 +288,7 @@ public class FlinkJobController {
         return R.ok(flinkSavepointService.getCheckpoints(id));
     }
 
-    @Operation(summary = "删除作业", operationId = "deleteFlinkJob")
+    @Operation(summary = "删除作业", operationId = "deleteJob")
     @DeleteMapping("/jobs/{id}")
     public R<Void> delete(@PathVariable Long id) {
         flinkJobService.deleteJob(id);

@@ -12,6 +12,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@io.swagger.v3.oas.annotations.media.Schema(name = "JobImportValidationResponse")
 public class FlinkJobImportValidationResponse {
     private boolean valid;
     @Builder.Default

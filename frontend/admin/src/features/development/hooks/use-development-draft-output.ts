@@ -2,33 +2,33 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  type FlinkJobExecutionResponse,
-  type FlinkJobResponse,
-  useGetFlinkJobExecution,
-  useListFlinkJobExecutions,
+  type JobExecutionResponse,
+  type JobResponse,
+  useGetJobExecution,
+  useListJobExecutions,
 } from '@/shared/api';
 import {
   buildExecutionOutputText,
   buildFallbackExecutionOutputText,
   isActiveExecutionStatus,
 } from '@/features/development/lib/job-executions';
-import type { ExtendedFlinkJob } from '@/types/extended';
+import type { ExtendedJob } from '@/types/extended';
 
 type DraftRunResult = {
   errorMessage: string | null;
-  job: FlinkJobResponse | null;
+  job: JobResponse | null;
 };
 
-function latestExecutionId(rows: FlinkJobExecutionResponse[] | undefined) {
+function latestExecutionId(rows: JobExecutionResponse[] | undefined) {
   return Math.max(0, ...(rows ?? []).map((row) => row.id ?? 0));
 }
 
-function findDraftRunExecution(rows: FlinkJobExecutionResponse[] | undefined, executionId: number | null, baselineExecutionId: number) {
+function findDraftRunExecution(rows: JobExecutionResponse[] | undefined, executionId: number | null, baselineExecutionId: number) {
   if (!rows?.length) return null;
   if (executionId) {
     return rows.find((row) => row.id === executionId) ?? null;
   }
-  return rows.reduce<FlinkJobExecutionResponse | null>((latest, row) => {
+  return rows.reduce<JobExecutionResponse | null>((latest, row) => {
     const rowId = row.id ?? 0;
     if (rowId <= baselineExecutionId) return latest;
     if (!latest || rowId > (latest.id ?? 0)) return row;
@@ -41,7 +41,7 @@ export function useDevelopmentDraftOutput({
   selectedJob,
 }: {
   enabled: boolean;
-  selectedJob: ExtendedFlinkJob | null;
+  selectedJob: ExtendedJob | null;
 }) {
   const [executionId, setExecutionId] = useState<number | null>(null);
   const [baselineExecutionId, setBaselineExecutionId] = useState(0);
@@ -49,7 +49,7 @@ export function useDevelopmentDraftOutput({
   const [syncing, setSyncing] = useState(false);
   const [fallbackErrorText, setFallbackErrorText] = useState('');
 
-  const executions = useListFlinkJobExecutions(selectedJob?.id ?? 0, {
+  const executions = useListJobExecutions(selectedJob?.id ?? 0, {
     query: {
       enabled: enabled && Boolean(selectedJob?.id),
       refetchInterval: (query) => {
@@ -73,7 +73,7 @@ export function useDevelopmentDraftOutput({
   const shouldFetchExecutionDetail = enabled
     && Boolean(selectedJob?.id && draftRunExecution?.id)
     && !isActiveExecutionStatus(draftRunExecution?.status);
-  const executionDetail = useGetFlinkJobExecution(selectedJob?.id ?? 0, draftRunExecution?.id ?? 0, {
+  const executionDetail = useGetJobExecution(selectedJob?.id ?? 0, draftRunExecution?.id ?? 0, {
     query: {
       enabled: shouldFetchExecutionDetail,
     },

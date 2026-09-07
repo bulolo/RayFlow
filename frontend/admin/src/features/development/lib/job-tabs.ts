@@ -1,16 +1,16 @@
-import type { FlinkJobResponse } from '@/shared/api';
+import type { JobResponse } from '@/shared/api';
 
-export function jobIdsFromTabs(jobs: FlinkJobResponse[]) {
+export function jobIdsFromTabs(jobs: JobResponse[]) {
   return jobs
     .map((job) => job.id)
     .filter((id): id is number => Boolean(id));
 }
 
-export function otherJobTabIds(jobs: FlinkJobResponse[], jobId: number) {
+export function otherJobTabIds(jobs: JobResponse[], jobId: number) {
   return jobIdsFromTabs(jobs).filter((id) => id !== jobId);
 }
 
-export function jobTabIdsByIndex(jobs: FlinkJobResponse[], predicate: (index: number) => boolean) {
+export function jobTabIdsByIndex(jobs: JobResponse[], predicate: (index: number) => boolean) {
   return jobs
     .map((job, index) => (job.id && predicate(index) ? job.id : null))
     .filter((id): id is number => Boolean(id));

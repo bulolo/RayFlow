@@ -14,7 +14,9 @@ public class SchedulerNodeExecutionResponse {
     private Long executionId;
     private Long workflowId;
     private String nodeKey;
-    private Long flinkJobId;
+    private String nodeType;
+    private Long jobId;
+    private Long serverConnectionId;
     private String flinkRuntimeJobId;
     private String status;
     private Integer retryIndex;
@@ -29,7 +31,9 @@ public class SchedulerNodeExecutionResponse {
                 .executionId(execution.getExecutionId())
                 .workflowId(execution.getWorkflowId())
                 .nodeKey(execution.getNodeKey())
-                .flinkJobId(execution.getFlinkJobId())
+                .nodeType(execution.getNodeType())
+                .jobId(execution.getJobId())
+                .serverConnectionId(execution.getServerConnectionId())
                 .flinkRuntimeJobId(execution.getFlinkRuntimeJobId())
                 .status(execution.getStatus())
                 .retryIndex(execution.getRetryIndex())

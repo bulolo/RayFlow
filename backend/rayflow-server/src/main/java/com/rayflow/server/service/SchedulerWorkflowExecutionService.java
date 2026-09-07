@@ -23,7 +23,6 @@ import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.SchedulerWorkflowVersion;
-import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
@@ -77,7 +76,6 @@ import static com.rayflow.server.model.enums.SchedulerConstants.WORKFLOW_STATUS_
 public class SchedulerWorkflowExecutionService {
 
     private final TenantAccessService tenantAccessService;
-    private final TenantService tenantService;
     private final SchedulerWorkflowService workflowService;
     private final SchedulerWorkflowMapper workflowMapper;
     private final SchedulerWorkflowNodeMapper nodeMapper;
@@ -169,6 +167,7 @@ public class SchedulerWorkflowExecutionService {
 
     @Transactional
     public SchedulerExecutionResponse runWorkflowBySchedule(SchedulerWorkflow workflow, LocalDateTime scheduledRunTime) {
+        // 工作空间锁只约束经 HTTP 发起的人工变更；系统定时触发继续运行已发布版本。
         return runWorkflowInternal(claimScheduledWorkflow(workflow, scheduledRunTime), "SCHEDULE", workflow.getCreatedBy(), true);
     }
 
@@ -231,7 +230,9 @@ public class SchedulerWorkflowExecutionService {
             nodeExecution.setExecutionId(execution.getId());
             nodeExecution.setWorkflowId(workflow.getId());
             nodeExecution.setNodeKey(node.getNodeKey());
-            nodeExecution.setFlinkJobId(node.getFlinkJobId());
+            nodeExecution.setNodeType(node.getNodeType());
+            nodeExecution.setJobId(node.getJobId());
+            nodeExecution.setServerConnectionId(node.getServerConnectionId());
             nodeExecution.setStatus(EXECUTION_STATUS_PENDING);
             nodeExecution.setRetryIndex(0);
             nodeExecution.setTenantId(workflow.getTenantId());
@@ -321,19 +322,7 @@ public class SchedulerWorkflowExecutionService {
         if (scheduledRunTime != null && lockedWorkflow.getNextRunTime().isAfter(scheduledRunTime)) {
             return null;
         }
-        if (isTenantLocked(lockedWorkflow.getTenantId())) {
-            log.info("Skip scheduled workflow because tenant is locked: workflowId={}, tenantId={}", lockedWorkflow.getId(), lockedWorkflow.getTenantId());
-            return null;
-        }
         return lockedWorkflow;
-    }
-
-    private boolean isTenantLocked(Long tenantId) {
-        if (tenantId == null) {
-            return false;
-        }
-        Tenant tenant = tenantService.getById(tenantId);
-        return tenant != null && Boolean.TRUE.equals(tenant.getLocked());
     }
 
     private LocalDateTime nextRunTime(SchedulerWorkflow workflow, LocalDateTime baseTime) {
@@ -694,7 +683,11 @@ public class SchedulerWorkflowExecutionService {
         SchedulerWorkflowNode node = new SchedulerWorkflowNode();
         node.setWorkflowId(workflow.getId());
         node.setNodeKey(response.getNodeKey());
-        node.setFlinkJobId(response.getFlinkJobId());
+        node.setNodeType(response.getNodeType());
+        node.setJobId(response.getJobId());
+        node.setServerConnectionId(response.getServerConnectionId());
+        node.setShellScript(response.getShellScript());
+        node.setShellWorkingDirectory(response.getShellWorkingDirectory());
         node.setJobName(response.getJobName());
         node.setJobType(response.getJobType());
         node.setMaxRetries(defaultInt(response.getMaxRetries(), 0));

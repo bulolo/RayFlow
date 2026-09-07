@@ -1,14 +1,14 @@
-import type { ExtendedFlinkJob } from '@/types/extended';
+import type { ExtendedJob } from '@/types/extended';
 
 export interface DevelopmentJobContextMenuState {
-  job: ExtendedFlinkJob;
+  job: ExtendedJob;
   x: number;
   y: number;
 }
 
 export interface DevelopmentGroupContextMenuState {
   group: string;
-  rows: ExtendedFlinkJob[];
+  rows: ExtendedJob[];
   x: number;
   y: number;
 }

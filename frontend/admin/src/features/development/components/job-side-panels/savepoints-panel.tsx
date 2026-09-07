@@ -4,8 +4,8 @@ import { Camera, Loader2, Play, RefreshCw } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  startFlinkJob,
-  type FlinkJobResponse,
+  startJob,
+  type JobResponse,
   useGetFlinkCheckpoints,
   useListFlinkSavepoints,
 } from '@/shared/api';
@@ -113,7 +113,7 @@ export function SavepointsPanel({
 }: {
   clusterAddress?: string;
   isRunning: boolean;
-  job: FlinkJobResponse | null;
+  job: JobResponse | null;
   onStarted?: () => void | Promise<void>;
   onTrigger: () => void;
 }) {
@@ -153,7 +153,7 @@ export function SavepointsPanel({
     if (!job?.id || !restorePath) return;
     setStartingRestorePath(restorePath);
     try {
-      await startFlinkJob(job.id, { savepointPath: restorePath });
+      await startJob(job.id, { savepointPath: restorePath });
       toast.success(`作业「${job.jobName ?? job.id}」已从 ${snapshotType} 启动`);
       await onStarted?.();
     } catch (error) {

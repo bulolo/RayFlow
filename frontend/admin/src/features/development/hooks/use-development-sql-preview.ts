@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
-import type { ColumnInfo, FlinkJobRequest, FlinkSqlPreviewRequest } from '@/shared/api';
+import type { ColumnInfo, JobRequest, FlinkSqlPreviewRequest } from '@/shared/api';
 import type { PreviewData } from '@/features/development/components/job-editor-panels';
 import { SQL_PREVIEW_LIMIT } from '@/features/development/lib/job-forms';
 import { getErrorMessage } from '@/lib/error-message';
@@ -34,7 +34,7 @@ type PreviewSession = {
 
 interface UseDevelopmentSqlPreviewOptions {
   contextKey?: number | null;
-  draft: FlinkJobRequest;
+  draft: JobRequest;
   previewSql: PreviewMutation;
   setPreviewHeight: React.Dispatch<React.SetStateAction<number>>;
 }

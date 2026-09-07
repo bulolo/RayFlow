@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.2.6
+ * OpenAPI spec version: 1.2.7
  */
 import {
   useMutation,
@@ -37,11 +37,11 @@ import type {
   FlinkJobComparisonResponse,
   FlinkJobComparisonSourceRequest,
   FlinkJobComparisonSourceResponse,
-  FlinkJobExportDocument,
   GetFlinkJobComparisonSource400,
   GetFlinkJobComparisonSource404,
   GetFlinkJobComparisonSource405,
   GetFlinkJobComparisonSource500,
+  JobExportDocument,
   SaveFlinkJobComparisonSource400,
   SaveFlinkJobComparisonSource404,
   SaveFlinkJobComparisonSource405,
@@ -326,9 +326,9 @@ export const useDeleteFlinkJobComparisonSource = <TError = DeleteFlinkJobCompari
 /**
  * @summary 测试作业差异对比来源
  */
-export const testFlinkJobComparisonSource = async ( options?: RequestInit): Promise<FlinkJobExportDocument> => {
+export const testFlinkJobComparisonSource = async ( options?: RequestInit): Promise<JobExportDocument> => {
 
-  return customFetch<FlinkJobExportDocument>(getTestFlinkJobComparisonSourceUrl(),
+  return customFetch<JobExportDocument>(getTestFlinkJobComparisonSourceUrl(),
   {
     ...options,
     method: 'POST'

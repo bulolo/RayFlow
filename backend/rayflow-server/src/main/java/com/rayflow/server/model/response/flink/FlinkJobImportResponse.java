@@ -12,6 +12,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@io.swagger.v3.oas.annotations.media.Schema(name = "JobImportResponse")
 public class FlinkJobImportResponse {
     private int importedCount;
     @Builder.Default

@@ -1,7 +1,7 @@
 'use client';
 
 import { Activity, Layers3 } from 'lucide-react';
-import { type FlinkJobResponse } from '@/shared/api';
+import { type JobResponse } from '@/shared/api';
 import { Badge, Tooltip } from '@/components/ui';
 import { isActiveJobStatus, jobStatusLabel, jobStatusTone, runtimeModeLabel } from '@/shared/domain/job-labels';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
@@ -44,7 +44,7 @@ function formatCpu(value?: number) {
   return `${value}C`;
 }
 
-export function RuntimeResourceCell({ job }: { job: FlinkJobResponse }) {
+export function RuntimeResourceCell({ job }: { job: JobResponse }) {
   const parallelism = formatResourceValue(job.parallelism ?? 1);
   const jobManager = `${formatResourceValue(job.jobManagerMemory)} / ${formatCpu(job.jobManagerCpu)}`;
   const taskManager = `${formatResourceValue(job.taskManagerMemory)} / ${formatCpu(job.taskManagerCpu)} / Slots ${formatResourceValue(job.taskSlots)}`;
@@ -134,7 +134,7 @@ export function actionTooltip(base: string, enabled: boolean, reason: string) {
   return enabled ? base : `${base}不可用：${reason}`;
 }
 
-export function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
+export function K8sOpsSummary({ job }: { job: JobResponse }) {
   if (!isK8sApplicationJob(job)) {
     return <span className="text-xs font-semibold text-slate-300 select-none">-</span>;
   }
@@ -173,11 +173,11 @@ const ALERT_RULE_TONES: Record<string, string> = {
   FINISHED: 'border-emerald-200 bg-emerald-50 text-emerald-600',
 };
 
-export function isLatestK8sImageBuilding(job: FlinkJobResponse) {
+export function isLatestK8sImageBuilding(job: JobResponse) {
   return isK8sApplicationJob(job) && job.latestVersionImagePublishStatus === 'BUILDING';
 }
 
-export function AlertCell({ channelName, job }: { channelName?: string; job: FlinkJobResponse }) {
+export function AlertCell({ channelName, job }: { channelName?: string; job: JobResponse }) {
   if (!job.alertChannelId) {
     return <span className="text-xs font-semibold text-slate-300">未配置</span>;
   }

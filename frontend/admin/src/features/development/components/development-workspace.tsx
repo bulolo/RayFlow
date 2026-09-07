@@ -3,24 +3,24 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { PlayCircle } from 'lucide-react';
 import {
-  type FlinkJobResponse,
-  type FlinkJobRequest,
-  useCancelFlinkJob,
-  useCreateFlinkJob,
-  useDeleteFlinkJob,
+  type JobResponse,
+  type JobRequest,
+  useCancelJob,
+  useCreateJob,
+  useDeleteJob,
   useExecuteFlinkSqlPreview,
-  useForceCancelFlinkJob,
-  useGetFlinkJob,
+  useForceCancelJob,
+  useGetJob,
   useListFlinkRuntimes,
-  useListFlinkJobs,
-  useMoveFlinkJobGroup,
-  usePublishFlinkJob,
-  useDebugFlinkJob,
-  useStartFlinkJob,
+  useListJobs,
+  useMoveJobGroup,
+  usePublishJob,
+  useDebugJob,
+  useStartJob,
   useTriggerFlinkSavepoint,
-  useUpdateFlinkJobGroup,
-  useUpdateFlinkJob,
-  useRenameFlinkJob,
+  useUpdateJobGroup,
+  useUpdateJob,
+  useRenameJob,
 } from '@/shared/api';
 import { ConfirmModal, Tooltip } from '@/components/ui';
 import { DevelopmentContextMenus } from '@/features/development/components/development-context-menus';
@@ -67,10 +67,10 @@ import {
   opsTypeFilterLabel,
   opsTypeFilters,
 } from '@/features/development/lib/ops-filters';
-import type { ExtendedFlinkJob } from '@/types/extended';
+import type { ExtendedJob } from '@/types/extended';
 import { toast } from 'sonner';
 
-function normalizeDraftForCompare(draft: FlinkJobRequest) {
+function normalizeDraftForCompare(draft: JobRequest) {
   return {
     ...draft,
     applicationImage: '',
@@ -78,9 +78,9 @@ function normalizeDraftForCompare(draft: FlinkJobRequest) {
 }
 
 type DraftWorkspaceState = {
-  baselineByJobId: Record<number, FlinkJobRequest>;
-  cacheByJobId: Record<number, FlinkJobRequest>;
-  current: FlinkJobRequest;
+  baselineByJobId: Record<number, JobRequest>;
+  cacheByJobId: Record<number, JobRequest>;
+  current: JobRequest;
 };
 
 export function DevelopmentWorkspace({
@@ -145,7 +145,7 @@ export function DevelopmentWorkspace({
   } = useDevelopmentOpsState();
   const [jobGroupOverrides, setJobGroupOverrides] = useState<Record<number, string>>({});
   const [confirmDialog, setConfirmDialog] = useState<DevelopmentConfirmDialogState | null>(null);
-  const [renameJob, setRenameJob] = useState<ExtendedFlinkJob | null>(null);
+  const [renameJob, setRenameJob] = useState<ExtendedJob | null>(null);
   const [renameJobName, setRenameJobName] = useState('');
 
   const setSelectedJobId = useCallback((jobId: number | null) => {
@@ -176,7 +176,7 @@ export function DevelopmentWorkspace({
     hasToken && viewMode === 'develop' && Boolean(debouncedJobSearch.trim()),
     debouncedJobSearch,
   );
-  const opsJobs = useListFlinkJobs(
+  const opsJobs = useListJobs(
     {
       isPager: 1,
       page: opsPage,
@@ -196,17 +196,17 @@ export function DevelopmentWorkspace({
   const refetchJobs = jobs.refetch;
   const refetchSearchedJobs = searchedJobs.refetch;
   const refetchOpsJobs = opsJobs.refetch;
-  const createJob = useCreateFlinkJob();
-  const updateJob = useUpdateFlinkJob();
-  const renameJobMutation = useRenameFlinkJob();
-  const updateJobGroup = useUpdateFlinkJobGroup();
-  const moveJobGroup = useMoveFlinkJobGroup();
-  const deleteJob = useDeleteFlinkJob();
-  const cancelJob = useCancelFlinkJob();
-  const forceCancelJob = useForceCancelFlinkJob();
-  const startJob = useStartFlinkJob();
-  const debugJob = useDebugFlinkJob();
-  const publishJob = usePublishFlinkJob();
+  const createJob = useCreateJob();
+  const updateJob = useUpdateJob();
+  const renameJobMutation = useRenameJob();
+  const updateJobGroup = useUpdateJobGroup();
+  const moveJobGroup = useMoveJobGroup();
+  const deleteJob = useDeleteJob();
+  const cancelJob = useCancelJob();
+  const forceCancelJob = useForceCancelJob();
+  const startJob = useStartJob();
+  const debugJob = useDebugJob();
+  const publishJob = usePublishJob();
   const triggerSavepoint = useTriggerFlinkSavepoint();
   const previewSql = useExecuteFlinkSqlPreview();
   const {
@@ -238,7 +238,7 @@ export function DevelopmentWorkspace({
   const firstClusterId = clusterList.find((cluster) => (
     isRuntimeAvailableForExecutionMode(cluster, 'standalone')
   ))?.id;
-  const baseJobs = useMemo(() => (hasToken ? (jobs.data ?? []) as ExtendedFlinkJob[] : []), [hasToken, jobs.data]);
+  const baseJobs = useMemo(() => (hasToken ? (jobs.data ?? []) as ExtendedJob[] : []), [hasToken, jobs.data]);
   const currentJobs = useMemo(
     () => baseJobs.map((job) => {
       if (!job.id || !(job.id in jobGroupOverrides)) return job;
@@ -263,12 +263,12 @@ export function DevelopmentWorkspace({
     () => currentJobs.find((job) => job.id === selectedJobId) ?? currentJobs[0] ?? null,
     [currentJobs, selectedJobId],
   );
-  const selectedJobQuery = useGetFlinkJob(selectedJobSummary?.id ?? 0, {
+  const selectedJobQuery = useGetJob(selectedJobSummary?.id ?? 0, {
     query: { enabled: hasToken && viewMode === 'develop' && Boolean(selectedJobSummary?.id) },
   });
   const selectedJob = useMemo(
     () => selectedJobQuery.data
-      ? { ...selectedJobQuery.data, ...selectedJobSummary } as ExtendedFlinkJob
+      ? { ...selectedJobQuery.data, ...selectedJobSummary } as ExtendedJob
       : null,
     [selectedJobQuery.data, selectedJobSummary],
   );
@@ -287,7 +287,7 @@ export function DevelopmentWorkspace({
   const openJobs = useMemo(
     () => effectiveOpenJobIds
       .map((jobId) => currentJobs.find((job) => job.id === jobId))
-      .filter((job): job is FlinkJobResponse => Boolean(job)),
+      .filter((job): job is JobResponse => Boolean(job)),
     [currentJobs, effectiveOpenJobIds],
   );
   const dirtyJobIds = useMemo(() => {
@@ -313,7 +313,7 @@ export function DevelopmentWorkspace({
   });
   const filteredJobs = useMemo(() => {
     if (!debouncedJobSearch.trim()) return currentJobs;
-    return ((searchedJobs.data ?? []) as ExtendedFlinkJob[]).map((job) => {
+    return ((searchedJobs.data ?? []) as ExtendedJob[]).map((job) => {
       if (!job.id || !(job.id in jobGroupOverrides)) return job;
       return { ...job, jobGroup: jobGroupOverrides[job.id] };
     });
@@ -512,7 +512,7 @@ export function DevelopmentWorkspace({
   });
   const jobGroups = useMemo(() => {
     const groupNames = new Set<string>(customGroups);
-    const groups = new Map<string, ExtendedFlinkJob[]>();
+    const groups = new Map<string, ExtendedJob[]>();
     for (const job of filteredJobs) {
       const key = normalizeGroupPath(job.jobGroup);
       if (!key) continue;
@@ -569,7 +569,7 @@ export function DevelopmentWorkspace({
     [previewData, previewLoading, previewRunning],
   );
 
-  const setDraftAndCache = useCallback((nextDraft: FlinkJobRequest | ((current: FlinkJobRequest) => FlinkJobRequest)) => {
+  const setDraftAndCache = useCallback((nextDraft: JobRequest | ((current: JobRequest) => JobRequest)) => {
     setDraftState((state) => {
       const resolved = typeof nextDraft === 'function' ? nextDraft(state.current) : nextDraft;
       return {
@@ -582,7 +582,7 @@ export function DevelopmentWorkspace({
     });
   }, [draftSource]);
 
-  const markDraftSaved = useCallback((jobId: number, savedDraft: FlinkJobRequest) => {
+  const markDraftSaved = useCallback((jobId: number, savedDraft: JobRequest) => {
     setDraftState((state) => ({
       ...state,
       baselineByJobId: { ...state.baselineByJobId, [jobId]: savedDraft },
@@ -688,7 +688,7 @@ export function DevelopmentWorkspace({
     }
   }
 
-  async function handleUpdateJobTags(job: FlinkJobResponse, tags: string) {
+  async function handleUpdateJobTags(job: JobResponse, tags: string) {
     if (!job.id) return;
     try {
       await updateJob.mutateAsync({

@@ -1,13 +1,13 @@
 'use client';
 
-import type { FlinkJobResponse } from '@/shared/api';
+import type { JobResponse } from '@/shared/api';
 import { Badge } from '@/features/development/components/job-editor-shared';
 import { getJobStatusMeta, InfoRow } from '@/features/development/components/job-editor-shared';
 import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 import { executionModeLabel, submitTypeLabel } from '@/shared/domain/job-labels';
 import { statusTone } from '@/shared/ui/status-tone';
 
-export function JobInfoPanel({ job, clusterAddress }: { job: FlinkJobResponse | null; clusterAddress?: string }) {
+export function JobInfoPanel({ job, clusterAddress }: { job: JobResponse | null; clusterAddress?: string }) {
   const statusMeta = getJobStatusMeta(job?.status);
   const flinkJobIdNode = <FlinkJobIdLink address={clusterAddress} job={job} />;
 
@@ -19,14 +19,14 @@ export function JobInfoPanel({ job, clusterAddress }: { job: FlinkJobResponse | 
       </div>
       <div className="mt-3 space-y-1 text-xs font-medium text-muted-foreground">
         <InfoRow label="作业 ID" value={job?.id ? String(job.id) : '-'} />
-        <InfoRow label="Flink Job ID" value={flinkJobIdNode} />
+        {job?.jobType !== 'SHELL' ? <InfoRow label="Flink Job ID" value={flinkJobIdNode} /> : null}
         {(job?.executionMode || '').toLowerCase().includes('k8s') ? (
           <InfoRow label="K8s Application" value={job?.k8sDeploymentName || '-'} />
         ) : null}
         <InfoRow label="作业名称" value={job?.jobName || '-'} />
         <InfoRow label="作业类型" value={job?.jobType || '-'} />
         <InfoRow label="提交通道" value={submitTypeLabel(job?.submitType)} />
-        <InfoRow label="部署模式" value={executionModeLabel(job?.executionMode)} />
+        <InfoRow label={job?.jobType === 'SHELL' ? '执行模式' : '部署模式'} value={executionModeLabel(job?.executionMode)} />
         <InfoRow label="创建时间" value={job?.createdAt || '-'} />
         <InfoRow label="更新时间" value={job?.updatedAt || '-'} />
       </div>

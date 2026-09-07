@@ -21,11 +21,11 @@ class SchedulerDefinitionValidatorTest {
     @Test
     void validatesFlinkJobsByTenantWhenTenantIdProvided() {
         FlinkJobService flinkJobService = mock(FlinkJobService.class);
-        SchedulerDefinitionValidator validator = new SchedulerDefinitionValidator(flinkJobService);
+        SchedulerDefinitionValidator validator = new SchedulerDefinitionValidator(flinkJobService, mock(ServerConnectionService.class));
         SchedulerDefinitionRequest request = new SchedulerDefinitionRequest();
         SchedulerNodeRequest node = new SchedulerNodeRequest();
         node.setNodeKey("ods_order_events");
-        node.setFlinkJobId(5L);
+        node.setJobId(5L);
         request.setNodes(List.of(node));
 
         when(flinkJobService.getRequiredForTenant(5L, 1L)).thenReturn(new FlinkJob());
@@ -39,11 +39,11 @@ class SchedulerDefinitionValidatorTest {
     @Test
     void preservesUnexpectedJobValidationFailure() {
         FlinkJobService flinkJobService = mock(FlinkJobService.class);
-        SchedulerDefinitionValidator validator = new SchedulerDefinitionValidator(flinkJobService);
+        SchedulerDefinitionValidator validator = new SchedulerDefinitionValidator(flinkJobService, mock(ServerConnectionService.class));
         SchedulerDefinitionRequest request = new SchedulerDefinitionRequest();
         SchedulerNodeRequest node = new SchedulerNodeRequest();
         node.setNodeKey("ods_order_events");
-        node.setFlinkJobId(5L);
+        node.setJobId(5L);
         request.setNodes(List.of(node));
         when(flinkJobService.getRequiredForTenant(5L, 1L))
                 .thenThrow(new BusinessException(ResultCode.INTERNAL_ERROR, "缺少租户上下文"));
@@ -51,5 +51,32 @@ class SchedulerDefinitionValidatorTest {
         SchedulerValidationResponse response = validator.validate(request, 1L);
 
         assertEquals(List.of("节点 ods_order_events 校验 Flink 作业失败: 缺少租户上下文"), response.getErrors());
+    }
+
+    @Test
+    void validatesRemoteShellNodeServerAndScript() {
+        FlinkJobService flinkJobService = mock(FlinkJobService.class);
+        ServerConnectionService serverConnectionService = mock(ServerConnectionService.class);
+        SchedulerDefinitionValidator validator = new SchedulerDefinitionValidator(flinkJobService, serverConnectionService);
+        SchedulerNodeRequest node = new SchedulerNodeRequest();
+        node.setNodeKey("cleanup_remote_files");
+        node.setNodeType("SHELL");
+        node.setJobId(5L);
+        SchedulerDefinitionRequest request = new SchedulerDefinitionRequest();
+        request.setNodes(List.of(node));
+
+        FlinkJob shellJob = new FlinkJob();
+        shellJob.setJobType("SHELL");
+        shellJob.setServerConnectionId(9L);
+        when(flinkJobService.getRequiredForTenant(5L, 1L)).thenReturn(shellJob);
+
+        when(serverConnectionService.getRequiredForTenant(9L, 1L))
+                .thenReturn(new com.rayflow.server.model.entity.ServerConnection());
+
+        SchedulerValidationResponse response = validator.validate(request, 1L);
+
+        assertTrue(response.getValid());
+        verify(flinkJobService).getRequiredForTenant(5L, 1L);
+        verify(serverConnectionService).getRequiredForTenant(9L, 1L);
     }
 }

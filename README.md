@@ -230,14 +230,15 @@ RayFlow 当前围绕 **Apache Flink + Apache Paimon + StarRocks + Apache Fluss +
 - Kubernetes Application：支持 Operator Runtime 配置与权限预检、发布镜像、独立 `FlinkDeployment`、状态同步、Savepoint、诊断、取消与资源回收。
 - Paimon Catalog：支持元数据缓存、手动刷新、schema、表定义、快照、manifest、index 和文件内容浏览。
 - StarRocks：支持连接测试、库表浏览、表数据预览、SQL 命令、分区查看和物化视图常用操作。
+- 服务器连接：支持密码或 SSH 私钥认证，供 Shell 作业直接运行、调试及任务调度复用。
 - JAR 资源：支持上传到对象存储，作为 JAR 作业主包或 SQL 作业依赖。
 
 ### 任务调度
 
-- 工作流本质是编排“开发运维”中的 Flink 作业。
-- 节点按依赖异步串行推进：上游 Flink 作业结束后才继续下游。
-- 失败节点会记录运行状态和执行日志，便于追踪 Flink 提交与运行问题。
-- 系统启动会初始化学习示例：Paimon 快速上手、覆盖写入、维护型 `CALL`、Flink WordCount JAR 作业，以及 `learning-paimon-ods-dwd-dws` 调度工作流。
+- 工作流可混合编排“开发运维”中的 Flink 作业和服务器上的远程 Shell 脚本。
+- 节点按依赖异步串行推进：上游 Flink 作业或 Shell 脚本结束后才继续下游。
+- 失败节点会记录运行状态、退出码和执行日志，便于追踪 Flink 提交或远程脚本问题。
+- 开发环境会初始化学习示例：Paimon 快速上手、覆盖写入、维护型 `CALL`、Flink WordCount JAR 作业，以及 `learning-paimon-ods-dwd-dws`、`learning-remote-shell` 调度工作流。`learning-remote-shell` 自动绑定开发 worker 并可直接运行。
 
 ### 多租户与权限
 

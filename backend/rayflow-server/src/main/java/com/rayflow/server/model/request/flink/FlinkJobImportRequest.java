@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 @Data
+@io.swagger.v3.oas.annotations.media.Schema(name = "JobImportRequest")
 public class FlinkJobImportRequest {
 
     @Valid

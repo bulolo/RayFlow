@@ -14,8 +14,8 @@ import {
 } from 'lucide-react';
 import {
   type FlinkRuntimeResponse,
-  type FlinkJobSummaryResponse,
-  listFlinkJobSummaries,
+  type JobSummaryResponse,
+  listJobSummaries,
   useListFlinkRuntimes,
 } from '@/shared/api';
 import { collectAllPages } from '@/shared/api/pagination';
@@ -64,7 +64,7 @@ export function OverviewDashboard() {
     queryKey: ['overview-job-summaries', tenantSlug],
     enabled: authenticated,
     queryFn: () => collectAllPages(
-      (page, size) => listFlinkJobSummaries({ page, size }),
+      (page, size) => listJobSummaries({ page, size }),
       (job) => job.id,
     ),
   });
@@ -237,7 +237,7 @@ function MetricCard({
   );
 }
 
-function JobRow({ job }: { job: FlinkJobSummaryResponse }) {
+function JobRow({ job }: { job: JobSummaryResponse }) {
   const isRunning = job.status === 'RUNNING';
 
   return (

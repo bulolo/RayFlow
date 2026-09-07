@@ -220,31 +220,31 @@ WHERE NOT EXISTS (
 -- ------------------------------------------------------------------------------
 
 -- 迁移早期示例名称，作业名只表达用途，不暴露 DataGen 实现细节。
-UPDATE rf_flink_job
+UPDATE rf_job
 SET job_name = 'k8s-sql-stream-demo',
     updated_at = CURRENT_TIMESTAMP
 WHERE tenant_id = :default_tenant_id
   AND job_name = 'learning-k8s-sql-datagen'
   AND NOT EXISTS (
     SELECT 1
-    FROM rf_flink_job existing
+    FROM rf_job existing
     WHERE existing.tenant_id = :default_tenant_id
       AND existing.job_name = 'k8s-sql-stream-demo'
   );
 
-UPDATE rf_flink_job
+UPDATE rf_job
 SET job_name = 'k8s-sql-batch-demo',
     updated_at = CURRENT_TIMESTAMP
 WHERE tenant_id = :default_tenant_id
   AND job_name = 'learning-k8s-sql-datagen-batch'
   AND NOT EXISTS (
     SELECT 1
-    FROM rf_flink_job existing
+    FROM rf_job existing
     WHERE existing.tenant_id = :default_tenant_id
       AND existing.job_name = 'k8s-sql-batch-demo'
   );
 
-UPDATE rf_flink_job
+UPDATE rf_job
 SET
   job_group = 'learning/k8s',
   job_type = 'SQL',
@@ -325,7 +325,7 @@ WHERE tenant_id = :default_tenant_id
     OR description = '学习示例 - K8s Application SQL：发布时构建作业镜像，通过 Flink Kubernetes Operator 运行 Datagen 流任务。'
   );
 
-INSERT INTO rf_flink_job (
+INSERT INTO rf_job (
   job_name,
   job_group,
   job_type,
@@ -421,13 +421,13 @@ $config$,
   )
 WHERE NOT EXISTS (
   SELECT 1
-  FROM rf_flink_job
+  FROM rf_job
   WHERE tenant_id = :default_tenant_id
     AND job_name = 'k8s-sql-stream-demo'
 );
 
 -- 有限 DataGen 批任务：生成固定数量的数据后正常结束。
-UPDATE rf_flink_job
+UPDATE rf_job
 SET
   job_group = 'learning/k8s',
   job_type = 'SQL',
@@ -518,7 +518,7 @@ WHERE tenant_id = :default_tenant_id
     OR description = '学习示例 - K8s Application SQL：使用有限 DataGen 生成 10,000 条数据，处理完成后批任务正常结束。'
   );
 
-INSERT INTO rf_flink_job (
+INSERT INTO rf_job (
   job_name,
   job_group,
   job_type,
@@ -624,7 +624,7 @@ $config$,
   )
 WHERE NOT EXISTS (
   SELECT 1
-  FROM rf_flink_job
+  FROM rf_job
   WHERE tenant_id = :default_tenant_id
     AND job_name = 'k8s-sql-batch-demo'
 );

@@ -2,7 +2,7 @@
 
 import { Check, Copy } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { FlinkJobRequest } from '@/shared/api';
+import type { JobRequest } from '@/shared/api';
 import { useDevelopmentJarResources } from '@/features/development/hooks/use-development-options';
 import { Button } from '@/components/ui';
 import {
@@ -43,7 +43,7 @@ function commandLineClass(line: string) {
   return 'block text-slate-100';
 }
 
-export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
+export function CommandPreviewPanel({ draft }: { draft: JobRequest }) {
   const hasToken = useAuthStore((state) => state.authenticated);
   const [copied, setCopied] = useState(false);
   const jarResources = useDevelopmentJarResources(hasToken);

@@ -43,6 +43,10 @@ const DebeziumConnectorsPanel = dynamic(
   () => import('@/features/resource-center/panels/debezium-connectors-panel').then((module) => module.DebeziumConnectorsPanel),
   { loading: ResourcePanelLoading },
 );
+const ServerConnectionsPanel = dynamic(
+  () => import('@/features/resource-center/panels/server-connections-panel').then((module) => module.ServerConnectionsPanel),
+  { loading: ResourcePanelLoading },
+);
 
 const DEFAULT_TAB: ConnectionTab = 'flink';
 const TAB_PARAM = 'tab';
@@ -122,6 +126,9 @@ export function ResourceCenterPage() {
           ) : null}
           {activeConnectionTab === 'flink-jars' ? (
             <FlinkJarResourcesPanel />
+          ) : null}
+          {activeConnectionTab === 'servers' ? (
+            <ServerConnectionsPanel />
           ) : null}
         </ResourceConnectionTabs>
       )}

@@ -53,7 +53,7 @@ public interface FlinkJobExecutionMapper extends BaseMapper<FlinkJobExecution> {
               created_by,
               created_at,
               updated_at
-            FROM rf_flink_job_execution
+            FROM rf_job_execution
             WHERE id = #{executionId}
               AND job_id = #{jobId}
               AND tenant_id = #{tenantId}
@@ -74,7 +74,7 @@ public interface FlinkJobExecutionMapper extends BaseMapper<FlinkJobExecution> {
               cleanup_status,
               start_time,
               end_time
-            FROM rf_flink_job_execution
+            FROM rf_job_execution
             WHERE id = #{executionId}
               AND deleted = 0
             LIMIT 1
@@ -82,7 +82,7 @@ public interface FlinkJobExecutionMapper extends BaseMapper<FlinkJobExecution> {
     FlinkJobExecution selectSyncStateById(@Param("executionId") Long executionId);
 
     @Update("""
-            UPDATE rf_flink_job_execution
+            UPDATE rf_job_execution
                SET status = 'RESTARTING',
                    error_log = CASE
                        WHEN #{errorLog} IS NOT NULL AND #{errorLog} != '' THEN #{errorLog}
@@ -96,7 +96,7 @@ public interface FlinkJobExecutionMapper extends BaseMapper<FlinkJobExecution> {
     int markRestartingIfChanged(@Param("executionId") Long executionId, @Param("errorLog") String errorLog);
 
     @Update("""
-            UPDATE rf_flink_job_execution
+            UPDATE rf_job_execution
                SET cleanup_status = 'CLEANING',
                    cleanup_attempts = cleanup_attempts + 1,
                    cleanup_claimed_at = CURRENT_TIMESTAMP,

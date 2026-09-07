@@ -10,6 +10,7 @@ import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowVariableMapper;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
@@ -97,7 +98,7 @@ class SchedulerWorkflowDefinitionServiceTest {
         SchedulerDefinitionResponse snapshot = SchedulerDefinitionResponse.builder()
                 .nodes(List.of(SchedulerNodeResponse.builder()
                         .nodeKey("node_a")
-                        .flinkJobId(20L)
+                        .jobId(20L)
                         .maxRetries(3)
                         .retryInterval(90)
                         .timeoutMinutes(15)
@@ -120,7 +121,7 @@ class SchedulerWorkflowDefinitionServiceTest {
         var request = service.toDefinitionRequest(snapshot);
 
         assertEquals("node_a", request.getNodes().get(0).getNodeKey());
-        assertEquals(20L, request.getNodes().get(0).getFlinkJobId());
+        assertEquals(20L, request.getNodes().get(0).getJobId());
         assertEquals(3, request.getNodes().get(0).getMaxRetries());
         assertEquals(90, request.getNodes().get(0).getRetryInterval());
         assertEquals(15, request.getNodes().get(0).getTimeoutMinutes());
@@ -131,6 +132,42 @@ class SchedulerWorkflowDefinitionServiceTest {
         assertEquals("WAIT_ENDED", request.getEdges().get(0).getStrategy());
         assertEquals("biz_date", request.getVariables().get(0).getVariableKey());
         assertEquals("2026-09-01", request.getVariables().get(0).getVariableValue());
+    }
+
+    @Test
+    void definitionResponseAllowsShellNodeWithoutFlinkJob() {
+        TenantAccessService tenantAccessService = mock(TenantAccessService.class);
+        SchedulerWorkflowNodeMapper nodeMapper = mock(SchedulerWorkflowNodeMapper.class);
+        SchedulerWorkflowEdgeMapper edgeMapper = mock(SchedulerWorkflowEdgeMapper.class);
+        SchedulerWorkflowVariableMapper variableMapper = mock(SchedulerWorkflowVariableMapper.class);
+        SchedulerWorkflowDefinitionService service = new SchedulerWorkflowDefinitionService(
+                tenantAccessService,
+                mock(FlinkJobService.class),
+                mock(FlinkJobMapper.class),
+                mock(FlinkJobVersionMapper.class),
+                mock(FlinkJobVersionService.class),
+                mock(ServerConnectionService.class),
+                nodeMapper,
+                edgeMapper,
+                variableMapper,
+                mock(SchedulerDefinitionValidator.class));
+        SchedulerWorkflow workflow = new SchedulerWorkflow();
+        workflow.setId(10L);
+        workflow.setTenantId(2L);
+        SchedulerWorkflowNode shellNode = new SchedulerWorkflowNode();
+        shellNode.setNodeKey("remote_shell");
+        shellNode.setNodeType("SHELL");
+
+        when(tenantAccessService.requireCurrentTenantId()).thenReturn(2L);
+        when(nodeMapper.selectList(any())).thenReturn(List.of(shellNode));
+        when(edgeMapper.selectList(any())).thenReturn(List.of());
+        when(variableMapper.selectList(any())).thenReturn(List.of());
+
+        SchedulerDefinitionResponse response = assertDoesNotThrow(
+                () -> service.buildDefinitionResponse(workflow, null));
+
+        assertEquals(1, response.getNodes().size());
+        assertEquals("SHELL", response.getNodes().get(0).getNodeType());
     }
 
     private static SchedulerWorkflowDefinitionService service(FlinkJobMapper jobMapper, FlinkJobVersionMapper versionMapper) {
@@ -147,6 +184,8 @@ class SchedulerWorkflowDefinitionServiceTest {
                 flinkJobService,
                 jobMapper,
                 versionMapper,
+                mock(FlinkJobVersionService.class),
+                mock(ServerConnectionService.class),
                 nodeMapper,
                 mock(SchedulerWorkflowEdgeMapper.class),
                 mock(SchedulerWorkflowVariableMapper.class),
@@ -166,7 +205,7 @@ class SchedulerWorkflowDefinitionServiceTest {
     private static SchedulerWorkflowNode node(boolean executionEnabled) {
         SchedulerWorkflowNode node = new SchedulerWorkflowNode();
         node.setNodeKey("dwm_order");
-        node.setFlinkJobId(20L);
+        node.setJobId(20L);
         node.setExecutionEnabled(executionEnabled);
         return node;
     }

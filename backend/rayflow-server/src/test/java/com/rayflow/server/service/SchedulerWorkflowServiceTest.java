@@ -177,7 +177,7 @@ class SchedulerWorkflowServiceTest {
                     "alertChannelId": 9,
                     "alertRule": "FAILED,SUCCESS"
                   },
-                  "nodes": [{"nodeKey":"node_a","flinkJobId":20,"maxRetries":2,"executionEnabled":true}],
+                  "nodes": [{"nodeKey":"node_a","jobId":20,"maxRetries":2,"executionEnabled":true}],
                   "edges": [],
                   "variables": [{"variableKey":"biz_date","variableValue":"2026-09-01"}]
                 }

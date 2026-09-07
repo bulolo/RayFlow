@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.2.6"
+    "version": "1.2.7"
   },
   "servers": [
     {
@@ -832,6 +832,158 @@
         ],
         "summary": "删除 StarRocks 连接",
         "operationId": "deleteStarRocksConnection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/server-connections/{id}": {
+      "put": {
+        "tags": [
+          "Server Connection Management"
+        ],
+        "summary": "更新服务器连接",
+        "operationId": "updateServerConnection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServerConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Server Connection Management"
+        ],
+        "summary": "删除服务器连接",
+        "operationId": "deleteServerConnection",
         "parameters": [
           {
             "name": "id",
@@ -2539,6 +2691,463 @@
         }
       }
     },
+    "/api/jobs/{id}": {
+      "get": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "获取作业详情",
+        "operationId": "getJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "更新作业",
+        "operationId": "updateJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "删除作业",
+        "operationId": "deleteJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}/name": {
+      "put": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "重命名作业",
+        "operationId": "renameJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobNameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}/group": {
+      "put": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "更新作业目录",
+        "operationId": "updateJobGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobGroupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/groups:move": {
+      "put": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "移动作业目录",
+        "operationId": "moveJobGroup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobGroupMoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/image-registry": {
       "get": {
         "tags": [
@@ -3281,463 +3890,6 @@
             }
           }
         ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}": {
-      "get": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "获取作业详情",
-        "operationId": "getFlinkJob",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "更新作业",
-        "operationId": "updateFlinkJob",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkJobRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "删除作业",
-        "operationId": "deleteFlinkJob",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}/name": {
-      "put": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "重命名作业",
-        "operationId": "renameFlinkJob",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkJobNameRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}/group": {
-      "put": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "更新作业目录",
-        "operationId": "updateFlinkJobGroup",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkJobGroupRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/groups:move": {
-      "put": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "移动作业目录",
-        "operationId": "moveFlinkJobGroup",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkJobGroupMoveRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "400": {
             "description": "Bad Request",
@@ -6235,6 +6387,208 @@
         }
       }
     },
+    "/api/server-connections": {
+      "get": {
+        "tags": [
+          "Server Connection Management"
+        ],
+        "summary": "获取服务器连接列表",
+        "operationId": "listServerConnections",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseServerConnectionResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Server Connection Management"
+        ],
+        "summary": "创建服务器连接",
+        "operationId": "createServerConnection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServerConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/server-connections/{id}:check": {
+      "post": {
+        "tags": [
+          "Server Connection Management"
+        ],
+        "summary": "检查服务器 SSH 连接",
+        "operationId": "checkServerConnection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/scheduler/workflows": {
       "get": {
         "tags": [
@@ -7563,13 +7917,13 @@
         }
       }
     },
-    "/api/open/v1/flink/jobs/{jobId}:start": {
+    "/api/open/v1/jobs/{jobId}:start": {
       "post": {
         "tags": [
-          "open-flink-job-controller"
+          "open-job-controller"
         ],
-        "summary": "启动工作空间中的 Flink 作业",
-        "operationId": "openStartFlinkJob",
+        "summary": "启动工作空间中的作业",
+        "operationId": "openStartJob",
         "parameters": [
           {
             "name": "jobId",
@@ -7627,7 +7981,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/FlinkJobResponse"
+                  "$ref": "#/components/schemas/JobResponse"
                 }
               }
             }
@@ -7640,13 +7994,13 @@
         ]
       }
     },
-    "/api/open/v1/flink/jobs/{jobId}:cancel": {
+    "/api/open/v1/jobs/{jobId}:cancel": {
       "post": {
         "tags": [
-          "open-flink-job-controller"
+          "open-job-controller"
         ],
-        "summary": "取消工作空间中的 Flink 作业",
-        "operationId": "openCancelFlinkJob",
+        "summary": "取消工作空间中的作业",
+        "operationId": "openCancelJob",
         "parameters": [
           {
             "name": "jobId",
@@ -8665,6 +9019,1236 @@
         }
       }
     },
+    "/api/jobs": {
+      "get": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "分页查询作业列表",
+        "operationId": "listJobs",
+        "parameters": [
+          {
+            "name": "isPager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobName",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobTags",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "k8sStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "runtimeMode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "jobName"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "asc"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseJobResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "创建作业",
+        "operationId": "createJob",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs:import": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "导入作业",
+        "operationId": "importJobs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobImportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs:import/validate": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "校验导入作业",
+        "operationId": "validateJobImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobImportValidationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs:export": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "导出作业",
+        "operationId": "exportJobs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobExportDocument"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}:triggerSavepoint": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "触发 Savepoint",
+        "operationId": "triggerFlinkSavepoint",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavepointRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkSavepointResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}:start": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "启动作业",
+        "operationId": "startJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "savepointPath",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}:recoverRuntime": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "恢复并重新关联运行中的 K8s Application 作业实例",
+        "operationId": "recoverJobRuntime",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}:publish": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "发布作业版本",
+        "operationId": "publishJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobVersionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobVersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}:forceCancel": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "强制取消作业本地运行状态",
+        "operationId": "forceCancelJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}:debug": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "调试作业草稿",
+        "operationId": "debugJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}:copy": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "复制作业",
+        "operationId": "copyJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobCopyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}:cancel": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "取消作业",
+        "operationId": "cancelJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}/versions/{versionId}:start": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "启动指定作业版本",
+        "operationId": "startJobVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "savepointPath",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}/versions/{versionId}:retryImageBuild": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "重试 K8s 作业版本镜像构建",
+        "operationId": "retryJobVersionImageBuild",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobVersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/image-registry/test": {
       "post": {
         "tags": [
@@ -9517,1236 +11101,6 @@
         }
       }
     },
-    "/api/flink/jobs": {
-      "get": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "分页查询作业列表",
-        "operationId": "listFlinkJobs",
-        "parameters": [
-          {
-            "name": "isPager",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 1
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 1
-            }
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 20
-            }
-          },
-          {
-            "name": "keyword",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "jobName",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "jobTags",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "k8sStatus",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "jobType",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "runtimeMode",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "sort",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "jobName"
-            }
-          },
-          {
-            "name": "order",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "asc"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResponseFlinkJobResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "创建作业",
-        "operationId": "createFlinkJob",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkJobRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs:import": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "导入作业",
-        "operationId": "importFlinkJobs",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkJobImportRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobImportResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs:import/validate": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "校验导入作业",
-        "operationId": "validateFlinkJobImport",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkJobImportRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobImportValidationResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs:export": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "导出作业",
-        "operationId": "exportFlinkJobs",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkJobExportRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobExportDocument"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}:triggerSavepoint": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "触发 Savepoint",
-        "operationId": "triggerFlinkSavepoint",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SavepointRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkSavepointResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}:start": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "启动作业",
-        "operationId": "startFlinkJob",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "savepointPath",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}:recoverRuntime": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "恢复并重新关联运行中的 K8s Application 作业实例",
-        "operationId": "recoverFlinkJobRuntime",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}:publish": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "发布作业版本",
-        "operationId": "publishFlinkJob",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkJobVersionRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobVersionResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}:forceCancel": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "强制取消作业本地运行状态",
-        "operationId": "forceCancelFlinkJob",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}:debug": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "调试作业草稿",
-        "operationId": "debugFlinkJob",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}:copy": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "复制作业",
-        "operationId": "copyFlinkJob",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkJobCopyRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}:cancel": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "取消作业",
-        "operationId": "cancelFlinkJob",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}/versions/{versionId}:start": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "启动指定作业版本",
-        "operationId": "startFlinkJobVersion",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "versionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "savepointPath",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}/versions/{versionId}:retryImageBuild": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "重试 K8s 作业版本镜像构建",
-        "operationId": "retryFlinkJobVersionImageBuild",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "versionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobVersionResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/flink/job-templates": {
       "get": {
         "tags": [
@@ -11005,7 +11359,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/FlinkJobExportDocument"
+                  "$ref": "#/components/schemas/JobExportDocument"
                 }
               }
             }
@@ -15753,13 +16107,13 @@
         }
       }
     },
-    "/api/open/v1/flink/jobs": {
+    "/api/open/v1/jobs": {
       "get": {
         "tags": [
-          "open-flink-job-controller"
+          "open-job-controller"
         ],
-        "summary": "读取访问密钥所属工作空间的 Flink 作业定义",
-        "operationId": "openListFlinkJobs",
+        "summary": "读取访问密钥所属工作空间的作业定义",
+        "operationId": "openListJobs",
         "parameters": [
           {
             "name": "jobType",
@@ -15816,7 +16170,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/FlinkJobExportDocument"
+                  "$ref": "#/components/schemas/JobExportDocument"
                 }
               }
             }
@@ -16198,6 +16552,797 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PageResponseKafkaBrokerResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}/versions": {
+      "get": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "查询作业版本列表",
+        "operationId": "listJobVersions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobVersionResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}/versions/{versionId}": {
+      "get": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "查询作业版本详情",
+        "operationId": "getJobVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobVersionDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "删除作业版本",
+        "operationId": "deleteJobVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}/versions/{versionId}/image-build": {
+      "get": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "查询作业版本镜像构建状态",
+        "operationId": "getJobVersionImageBuild",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobVersionImageBuildResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}/savepoints": {
+      "get": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "查询作业 Savepoint 列表",
+        "operationId": "listFlinkSavepoints",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlinkSavepointRecordResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}/k8s-diagnostics": {
+      "get": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "查询 K8s Application 诊断信息",
+        "operationId": "getFlinkK8sDiagnostics",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "executionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkK8sDiagnosticsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}/executions": {
+      "get": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "查询作业执行历史",
+        "operationId": "listJobExecutions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobExecutionResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}/executions/{executionId}": {
+      "get": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "查询作业执行详情",
+        "operationId": "getJobExecution",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobExecutionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{id}/checkpoints": {
+      "get": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "查询作业 Checkpoint 状态",
+        "operationId": "getFlinkCheckpoints",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkCheckpointResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/summaries": {
+      "get": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "分页查询开发目录作业摘要",
+        "operationId": "listJobSummaries",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 200
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseJobSummaryResponse"
                 }
               }
             }
@@ -16729,797 +17874,6 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/FlinkRuntimeLogContentResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}/versions": {
-      "get": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "查询作业版本列表",
-        "operationId": "listFlinkJobVersions",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/FlinkJobVersionResponse"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}/versions/{versionId}": {
-      "get": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "查询作业版本详情",
-        "operationId": "getFlinkJobVersion",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "versionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobVersionDetailResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "删除作业版本",
-        "operationId": "deleteFlinkJobVersion",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "versionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}/versions/{versionId}/image-build": {
-      "get": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "查询作业版本镜像构建状态",
-        "operationId": "getFlinkJobVersionImageBuild",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "versionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobVersionImageBuildResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}/savepoints": {
-      "get": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "查询作业 Savepoint 列表",
-        "operationId": "listFlinkSavepoints",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/FlinkSavepointRecordResponse"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}/k8s-diagnostics": {
-      "get": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "查询 K8s Application 诊断信息",
-        "operationId": "getFlinkK8sDiagnostics",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "executionId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkK8sDiagnosticsResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}/executions": {
-      "get": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "查询作业执行历史",
-        "operationId": "listFlinkJobExecutions",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/FlinkJobExecutionResponse"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}/executions/{executionId}": {
-      "get": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "查询作业执行详情",
-        "operationId": "getFlinkJobExecution",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "executionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobExecutionResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/{id}/checkpoints": {
-      "get": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "查询作业 Checkpoint 状态",
-        "operationId": "getFlinkCheckpoints",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkCheckpointResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs/summaries": {
-      "get": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "分页查询开发目录作业摘要",
-        "operationId": "listFlinkJobSummaries",
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 1
-            }
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 200
-            }
-          },
-          {
-            "name": "keyword",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResponseFlinkJobSummaryResponse"
                 }
               }
             }
@@ -18497,6 +18851,59 @@
           }
         }
       },
+      "ServerConnectionRequest": {
+        "required": [
+          "authType",
+          "connectionName",
+          "host",
+          "username"
+        ],
+        "type": "object",
+        "properties": {
+          "connectionName": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "host": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string"
+          },
+          "port": {
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "username": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "authType": {
+            "pattern": "PASSWORD|PRIVATE_KEY",
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "privateKey": {
+            "type": "string"
+          },
+          "passphrase": {
+            "type": "string"
+          },
+          "knownHosts": {
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
       "SchedulerWorkflowRequest": {
         "required": [
           "workflowName"
@@ -18679,7 +19086,6 @@
       },
       "SchedulerNodeRequest": {
         "required": [
-          "flinkJobId",
           "nodeKey"
         ],
         "type": "object",
@@ -18689,7 +19095,11 @@
             "minLength": 0,
             "type": "string"
           },
-          "flinkJobId": {
+          "nodeType": {
+            "pattern": "FLINK|SHELL",
+            "type": "string"
+          },
+          "jobId": {
             "type": "integer",
             "format": "int64"
           },
@@ -18798,9 +19208,25 @@
           "nodeKey": {
             "type": "string"
           },
-          "flinkJobId": {
+          "nodeType": {
+            "type": "string"
+          },
+          "jobId": {
             "type": "integer",
             "format": "int64"
+          },
+          "serverConnectionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serverConnectionName": {
+            "type": "string"
+          },
+          "shellScript": {
+            "type": "string"
+          },
+          "shellWorkingDirectory": {
+            "type": "string"
           },
           "jobName": {
             "type": "string"
@@ -18808,13 +19234,13 @@
           "jobType": {
             "type": "string"
           },
-          "flinkJobPublishStatus": {
+          "jobPublishStatus": {
             "type": "string"
           },
-          "flinkJobLatestVersion": {
+          "jobLatestVersion": {
             "type": "string"
           },
-          "flinkJobLatestVersionImagePublishStatus": {
+          "jobLatestVersionImagePublishStatus": {
             "type": "string"
           },
           "maxRetries": {
@@ -19315,6 +19741,180 @@
           }
         }
       },
+      "JobRequest": {
+        "required": [
+          "jobName"
+        ],
+        "type": "object",
+        "properties": {
+          "jobName": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobGroup": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobType": {
+            "pattern": "JAR|SQL|SHELL",
+            "type": "string"
+          },
+          "runtimeMode": {
+            "pattern": "BATCH|STREAMING",
+            "type": "string"
+          },
+          "submitType": {
+            "pattern": "REST|SQL_GATEWAY|K8S_APPLICATION|SSH",
+            "type": "string"
+          },
+          "executionMode": {
+            "pattern": "standalone|k8s-application|remote-shell",
+            "type": "string"
+          },
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serverConnectionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "content": {
+            "type": "string"
+          },
+          "shellWorkingDirectory": {
+            "maxLength": 1024,
+            "minLength": 0,
+            "type": "string"
+          },
+          "mainClass": {
+            "type": "string"
+          },
+          "args": {
+            "type": "string"
+          },
+          "flinkConfig": {
+            "type": "string"
+          },
+          "parallelism": {
+            "maximum": 1024,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobManagerMemory": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobManagerCpu": {
+            "maximum": 1024,
+            "exclusiveMaximum": false,
+            "minimum": 0.001,
+            "exclusiveMinimum": false,
+            "type": "number",
+            "format": "double"
+          },
+          "taskManagerMemory": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "taskManagerCpu": {
+            "maximum": 1024,
+            "exclusiveMaximum": false,
+            "minimum": 0.001,
+            "exclusiveMinimum": false,
+            "type": "number",
+            "format": "double"
+          },
+          "taskSlots": {
+            "maximum": 1024,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": {
+            "type": "string"
+          },
+          "jobTags": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          },
+          "docUrl": {
+            "maxLength": 1024,
+            "minLength": 0,
+            "type": "string"
+          },
+          "savepointPath": {
+            "type": "string"
+          },
+          "applicationImage": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jarUri": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          },
+          "dependencyRefs": {
+            "type": "string"
+          },
+          "alertChannelId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "alertRule": {
+            "type": "string"
+          }
+        }
+      },
+      "JobNameRequest": {
+        "required": [
+          "jobName"
+        ],
+        "type": "object",
+        "properties": {
+          "jobName": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "JobGroupRequest": {
+        "type": "object",
+        "properties": {
+          "jobGroup": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "JobGroupMoveRequest": {
+        "required": [
+          "sourceGroup"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceGroup": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "targetGroup": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
       "ImageRegistryConfigRequest": {
         "required": [
           "registryUrl"
@@ -19574,171 +20174,6 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
-          }
-        }
-      },
-      "FlinkJobRequest": {
-        "required": [
-          "jobName"
-        ],
-        "type": "object",
-        "properties": {
-          "jobName": {
-            "maxLength": 256,
-            "minLength": 0,
-            "type": "string"
-          },
-          "jobGroup": {
-            "maxLength": 128,
-            "minLength": 0,
-            "type": "string"
-          },
-          "jobType": {
-            "pattern": "JAR|SQL",
-            "type": "string"
-          },
-          "runtimeMode": {
-            "pattern": "BATCH|STREAMING",
-            "type": "string"
-          },
-          "submitType": {
-            "pattern": "REST|SQL_GATEWAY|K8S_APPLICATION",
-            "type": "string"
-          },
-          "executionMode": {
-            "pattern": "standalone|k8s-application",
-            "type": "string"
-          },
-          "clusterId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "content": {
-            "type": "string"
-          },
-          "mainClass": {
-            "type": "string"
-          },
-          "args": {
-            "type": "string"
-          },
-          "flinkConfig": {
-            "type": "string"
-          },
-          "parallelism": {
-            "maximum": 1024,
-            "minimum": 1,
-            "type": "integer",
-            "format": "int32"
-          },
-          "jobManagerMemory": {
-            "maxLength": 64,
-            "minLength": 0,
-            "type": "string"
-          },
-          "jobManagerCpu": {
-            "maximum": 1024,
-            "exclusiveMaximum": false,
-            "minimum": 0.001,
-            "exclusiveMinimum": false,
-            "type": "number",
-            "format": "double"
-          },
-          "taskManagerMemory": {
-            "maxLength": 64,
-            "minLength": 0,
-            "type": "string"
-          },
-          "taskManagerCpu": {
-            "maximum": 1024,
-            "exclusiveMaximum": false,
-            "minimum": 0.001,
-            "exclusiveMinimum": false,
-            "type": "number",
-            "format": "double"
-          },
-          "taskSlots": {
-            "maximum": 1024,
-            "minimum": 1,
-            "type": "integer",
-            "format": "int32"
-          },
-          "description": {
-            "type": "string"
-          },
-          "jobTags": {
-            "maxLength": 512,
-            "minLength": 0,
-            "type": "string"
-          },
-          "docUrl": {
-            "maxLength": 1024,
-            "minLength": 0,
-            "type": "string"
-          },
-          "savepointPath": {
-            "type": "string"
-          },
-          "applicationImage": {
-            "maxLength": 256,
-            "minLength": 0,
-            "type": "string"
-          },
-          "jarUri": {
-            "maxLength": 512,
-            "minLength": 0,
-            "type": "string"
-          },
-          "dependencyRefs": {
-            "type": "string"
-          },
-          "alertChannelId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "alertRule": {
-            "type": "string"
-          }
-        }
-      },
-      "FlinkJobNameRequest": {
-        "required": [
-          "jobName"
-        ],
-        "type": "object",
-        "properties": {
-          "jobName": {
-            "maxLength": 256,
-            "minLength": 0,
-            "type": "string"
-          }
-        }
-      },
-      "FlinkJobGroupRequest": {
-        "type": "object",
-        "properties": {
-          "jobGroup": {
-            "maxLength": 128,
-            "minLength": 0,
-            "type": "string"
-          }
-        }
-      },
-      "FlinkJobGroupMoveRequest": {
-        "required": [
-          "sourceGroup"
-        ],
-        "type": "object",
-        "properties": {
-          "sourceGroup": {
-            "maxLength": 128,
-            "minLength": 0,
-            "type": "string"
-          },
-          "targetGroup": {
-            "maxLength": 128,
-            "minLength": 0,
             "type": "string"
           }
         }
@@ -20395,7 +20830,7 @@
           }
         }
       },
-      "FlinkJobResponse": {
+      "JobResponse": {
         "type": "object",
         "properties": {
           "id": {
@@ -20424,6 +20859,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "serverConnectionId": {
+            "type": "integer",
+            "format": "int64"
+          },
           "currentExecutionId": {
             "type": "integer",
             "format": "int64"
@@ -20441,6 +20880,9 @@
             "type": "string"
           },
           "content": {
+            "type": "string"
+          },
+          "shellWorkingDirectory": {
             "type": "string"
           },
           "mainClass": {
@@ -20654,6 +21096,440 @@
           }
         }
       },
+      "AlertReference": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "JobDefinition": {
+        "required": [
+          "jobName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobName": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobGroup": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobType": {
+            "pattern": "JAR|SQL|SHELL",
+            "type": "string"
+          },
+          "runtimeMode": {
+            "pattern": "BATCH|STREAMING",
+            "type": "string"
+          },
+          "submitType": {
+            "pattern": "REST|SQL_GATEWAY|K8S_APPLICATION|SSH",
+            "type": "string"
+          },
+          "executionMode": {
+            "pattern": "standalone|k8s-application|remote-shell",
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "shellWorkingDirectory": {
+            "maxLength": 1024,
+            "minLength": 0,
+            "type": "string"
+          },
+          "mainClass": {
+            "type": "string"
+          },
+          "args": {
+            "type": "string"
+          },
+          "flinkConfig": {
+            "type": "string"
+          },
+          "parallelism": {
+            "maximum": 1024,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobManagerMemory": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobManagerCpu": {
+            "maximum": 1024,
+            "exclusiveMaximum": false,
+            "minimum": 0.001,
+            "exclusiveMinimum": false,
+            "type": "number",
+            "format": "double"
+          },
+          "taskManagerMemory": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "taskManagerCpu": {
+            "maximum": 1024,
+            "exclusiveMaximum": false,
+            "minimum": 0.001,
+            "exclusiveMinimum": false,
+            "type": "number",
+            "format": "double"
+          },
+          "taskSlots": {
+            "maximum": 1024,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "jarUri": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          },
+          "mainJar": {
+            "$ref": "#/components/schemas/ResourceReference"
+          },
+          "description": {
+            "type": "string"
+          },
+          "jobTags": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          },
+          "docUrl": {
+            "maxLength": 1024,
+            "minLength": 0,
+            "type": "string"
+          },
+          "alertRule": {
+            "type": "string"
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/RuntimeReference"
+          },
+          "server": {
+            "$ref": "#/components/schemas/ServerReference"
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceReference"
+            }
+          },
+          "alertChannel": {
+            "$ref": "#/components/schemas/AlertReference"
+          }
+        }
+      },
+      "JobExportDocument": {
+        "required": [
+          "jobs",
+          "kind",
+          "schemaVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "sourceWorkspaceName": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "sourceWorkspaceSlug": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobs": {
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobDefinition"
+            }
+          }
+        }
+      },
+      "JobImportRequest": {
+        "required": [
+          "document"
+        ],
+        "type": "object",
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/JobExportDocument"
+          }
+        }
+      },
+      "ResourceReference": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "checksum": {
+            "type": "string"
+          },
+          "loadTarget": {
+            "pattern": "USER_LIB|FLINK_LIB|PLUGIN",
+            "type": "string"
+          }
+        }
+      },
+      "RuntimeReference": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "clusterType": {
+            "type": "string"
+          },
+          "deploymentMode": {
+            "type": "string"
+          }
+        }
+      },
+      "ServerReference": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "JobImportResponse": {
+        "type": "object",
+        "properties": {
+          "importedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobResponse"
+            }
+          }
+        }
+      },
+      "Item": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "resolvedJobName": {
+            "type": "string"
+          },
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "clusterName": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "JobImportValidationResponse": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
+          }
+        }
+      },
+      "JobExportRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "SavepointRequest": {
+        "type": "object",
+        "properties": {
+          "targetDirectory": {
+            "type": "string"
+          },
+          "cancelJob": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FlinkSavepointResponse": {
+        "type": "object",
+        "properties": {
+          "recordId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "flinkJobId": {
+            "type": "string"
+          },
+          "targetDirectory": {
+            "type": "string"
+          },
+          "cancelJob": {
+            "type": "boolean"
+          }
+        }
+      },
+      "JobVersionRequest": {
+        "type": "object",
+        "properties": {
+          "remark": {
+            "type": "string"
+          }
+        }
+      },
+      "JobVersionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "versionNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "versionName": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "imageUri": {
+            "type": "string"
+          },
+          "imageDigest": {
+            "type": "string"
+          },
+          "imagePublishStatus": {
+            "type": "string"
+          },
+          "imagePublishLog": {
+            "type": "string"
+          },
+          "imageBuildTaskId": {
+            "type": "string"
+          },
+          "currentRunning": {
+            "type": "boolean"
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creatorName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "JobCopyRequest": {
+        "type": "object",
+        "properties": {
+          "jobName": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobGroup": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
       "FlinkSqlValidateRequest": {
         "required": [
           "clusterId",
@@ -20839,422 +21715,6 @@
             "type": "string"
           },
           "failureReason": {
-            "type": "string"
-          }
-        }
-      },
-      "AlertReference": {
-        "required": [
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          }
-        }
-      },
-      "FlinkJobExportDocument": {
-        "required": [
-          "jobs",
-          "kind",
-          "schemaVersion"
-        ],
-        "type": "object",
-        "properties": {
-          "schemaVersion": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "sourceWorkspaceName": {
-            "maxLength": 128,
-            "minLength": 0,
-            "type": "string"
-          },
-          "sourceWorkspaceSlug": {
-            "maxLength": 64,
-            "minLength": 0,
-            "type": "string"
-          },
-          "jobs": {
-            "maxItems": 100,
-            "minItems": 0,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/JobDefinition"
-            }
-          }
-        }
-      },
-      "FlinkJobImportRequest": {
-        "required": [
-          "document"
-        ],
-        "type": "object",
-        "properties": {
-          "document": {
-            "$ref": "#/components/schemas/FlinkJobExportDocument"
-          }
-        }
-      },
-      "JobDefinition": {
-        "required": [
-          "jobName",
-          "runtime"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "jobName": {
-            "maxLength": 256,
-            "minLength": 0,
-            "type": "string"
-          },
-          "jobGroup": {
-            "maxLength": 128,
-            "minLength": 0,
-            "type": "string"
-          },
-          "jobType": {
-            "pattern": "JAR|SQL",
-            "type": "string"
-          },
-          "runtimeMode": {
-            "pattern": "BATCH|STREAMING",
-            "type": "string"
-          },
-          "submitType": {
-            "pattern": "REST|SQL_GATEWAY|K8S_APPLICATION",
-            "type": "string"
-          },
-          "executionMode": {
-            "pattern": "standalone|k8s-application",
-            "type": "string"
-          },
-          "content": {
-            "type": "string"
-          },
-          "mainClass": {
-            "type": "string"
-          },
-          "args": {
-            "type": "string"
-          },
-          "flinkConfig": {
-            "type": "string"
-          },
-          "parallelism": {
-            "maximum": 1024,
-            "minimum": 1,
-            "type": "integer",
-            "format": "int32"
-          },
-          "jobManagerMemory": {
-            "maxLength": 64,
-            "minLength": 0,
-            "type": "string"
-          },
-          "jobManagerCpu": {
-            "maximum": 1024,
-            "exclusiveMaximum": false,
-            "minimum": 0.001,
-            "exclusiveMinimum": false,
-            "type": "number",
-            "format": "double"
-          },
-          "taskManagerMemory": {
-            "maxLength": 64,
-            "minLength": 0,
-            "type": "string"
-          },
-          "taskManagerCpu": {
-            "maximum": 1024,
-            "exclusiveMaximum": false,
-            "minimum": 0.001,
-            "exclusiveMinimum": false,
-            "type": "number",
-            "format": "double"
-          },
-          "taskSlots": {
-            "maximum": 1024,
-            "minimum": 1,
-            "type": "integer",
-            "format": "int32"
-          },
-          "jarUri": {
-            "maxLength": 512,
-            "minLength": 0,
-            "type": "string"
-          },
-          "mainJar": {
-            "$ref": "#/components/schemas/ResourceReference"
-          },
-          "description": {
-            "type": "string"
-          },
-          "jobTags": {
-            "maxLength": 512,
-            "minLength": 0,
-            "type": "string"
-          },
-          "docUrl": {
-            "maxLength": 1024,
-            "minLength": 0,
-            "type": "string"
-          },
-          "alertRule": {
-            "type": "string"
-          },
-          "runtime": {
-            "$ref": "#/components/schemas/RuntimeReference"
-          },
-          "dependencies": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ResourceReference"
-            }
-          },
-          "alertChannel": {
-            "$ref": "#/components/schemas/AlertReference"
-          }
-        }
-      },
-      "ResourceReference": {
-        "required": [
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "version": {
-            "type": "string"
-          },
-          "checksum": {
-            "type": "string"
-          },
-          "loadTarget": {
-            "pattern": "USER_LIB|FLINK_LIB|PLUGIN",
-            "type": "string"
-          }
-        }
-      },
-      "RuntimeReference": {
-        "required": [
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "clusterType": {
-            "type": "string"
-          },
-          "deploymentMode": {
-            "type": "string"
-          }
-        }
-      },
-      "FlinkJobImportResponse": {
-        "type": "object",
-        "properties": {
-          "importedCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "jobs": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FlinkJobResponse"
-            }
-          }
-        }
-      },
-      "FlinkJobImportValidationResponse": {
-        "type": "object",
-        "properties": {
-          "valid": {
-            "type": "boolean"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Item"
-            }
-          }
-        }
-      },
-      "Item": {
-        "type": "object",
-        "properties": {
-          "index": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "jobName": {
-            "type": "string"
-          },
-          "resolvedJobName": {
-            "type": "string"
-          },
-          "clusterId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "clusterName": {
-            "type": "string"
-          },
-          "errors": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "FlinkJobExportRequest": {
-        "required": [
-          "ids"
-        ],
-        "type": "object",
-        "properties": {
-          "ids": {
-            "maxItems": 100,
-            "minItems": 0,
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        }
-      },
-      "SavepointRequest": {
-        "type": "object",
-        "properties": {
-          "targetDirectory": {
-            "type": "string"
-          },
-          "cancelJob": {
-            "type": "boolean"
-          }
-        }
-      },
-      "FlinkSavepointResponse": {
-        "type": "object",
-        "properties": {
-          "recordId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "requestId": {
-            "type": "string"
-          },
-          "location": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "flinkJobId": {
-            "type": "string"
-          },
-          "targetDirectory": {
-            "type": "string"
-          },
-          "cancelJob": {
-            "type": "boolean"
-          }
-        }
-      },
-      "FlinkJobVersionRequest": {
-        "type": "object",
-        "properties": {
-          "remark": {
-            "type": "string"
-          }
-        }
-      },
-      "FlinkJobVersionResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "jobId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "versionNo": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "versionName": {
-            "type": "string"
-          },
-          "remark": {
-            "type": "string"
-          },
-          "imageUri": {
-            "type": "string"
-          },
-          "imageDigest": {
-            "type": "string"
-          },
-          "imagePublishStatus": {
-            "type": "string"
-          },
-          "imagePublishLog": {
-            "type": "string"
-          },
-          "imageBuildTaskId": {
-            "type": "string"
-          },
-          "currentRunning": {
-            "type": "boolean"
-          },
-          "createdBy": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "creatorName": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "FlinkJobCopyRequest": {
-        "type": "object",
-        "properties": {
-          "jobName": {
-            "maxLength": 256,
-            "minLength": 0,
-            "type": "string"
-          },
-          "jobGroup": {
-            "maxLength": 128,
-            "minLength": 0,
             "type": "string"
           }
         }
@@ -21790,6 +22250,71 @@
           }
         }
       },
+      "PageResponseServerConnectionResponse": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServerConnectionResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "ServerConnectionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "connectionName": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "username": {
+            "type": "string"
+          },
+          "authType": {
+            "type": "string"
+          },
+          "passwordConfigured": {
+            "type": "boolean"
+          },
+          "privateKeyConfigured": {
+            "type": "boolean"
+          },
+          "passphraseConfigured": {
+            "type": "boolean"
+          },
+          "knownHosts": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "connectionStatus": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "PageResponseSchedulerWorkflowResponse": {
         "type": "object",
         "properties": {
@@ -21836,7 +22361,14 @@
           "nodeKey": {
             "type": "string"
           },
-          "flinkJobId": {
+          "nodeType": {
+            "type": "string"
+          },
+          "jobId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serverConnectionId": {
             "type": "integer",
             "format": "int64"
           },
@@ -23118,6 +23650,477 @@
           }
         }
       },
+      "PageResponseJobResponse": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "JobVersionDetailResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "versionNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "versionName": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "currentRunning": {
+            "type": "boolean"
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creatorName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/JobResponse"
+          }
+        }
+      },
+      "FlinkJobVersionImageBuildResponse": {
+        "type": "object",
+        "properties": {
+          "versionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "versionNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "versionName": {
+            "type": "string"
+          },
+          "imageUri": {
+            "type": "string"
+          },
+          "imageDigest": {
+            "type": "string"
+          },
+          "imagePublishStatus": {
+            "type": "string"
+          },
+          "imagePublishLog": {
+            "type": "string"
+          },
+          "imageBuildTaskId": {
+            "type": "string"
+          }
+        }
+      },
+      "FlinkSavepointRecordResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "flinkJobId": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "targetDirectory": {
+            "type": "string"
+          },
+          "cancelJob": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "triggerMessage": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "FlinkK8sDiagnosticsResponse": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "namespaceName": {
+            "type": "string"
+          },
+          "deploymentName": {
+            "type": "string"
+          },
+          "operatorStatus": {
+            "type": "string"
+          },
+          "jobState": {
+            "type": "string"
+          },
+          "lifecycleState": {
+            "type": "string"
+          },
+          "jobManagerDeploymentStatus": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "jarUri": {
+            "type": "string"
+          },
+          "entryClass": {
+            "type": "string"
+          },
+          "parallelism": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "upgradeMode": {
+            "type": "string"
+          },
+          "jobManagerMemory": {
+            "type": "string"
+          },
+          "jobManagerCpu": {
+            "type": "string"
+          },
+          "taskManagerMemory": {
+            "type": "string"
+          },
+          "taskManagerCpu": {
+            "type": "string"
+          },
+          "taskSlots": {
+            "type": "string"
+          },
+          "pods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PodStatus"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/K8sEvent"
+            }
+          },
+          "jobManagerLog": {
+            "type": "string"
+          },
+          "manifest": {
+            "type": "string"
+          }
+        }
+      },
+      "K8sEvent": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "involvedObjectKind": {
+            "type": "string"
+          },
+          "involvedObjectName": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PodStatus": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "restartCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "nodeName": {
+            "type": "string"
+          },
+          "startTime": {
+            "type": "string"
+          }
+        }
+      },
+      "JobExecutionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "versionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "versionName": {
+            "type": "string"
+          },
+          "flinkJobId": {
+            "type": "string"
+          },
+          "k8sDeploymentName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "submitPayload": {
+            "type": "string"
+          },
+          "errorLog": {
+            "type": "string"
+          },
+          "runtimeClusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "operatorStatusSnapshot": {
+            "type": "string"
+          },
+          "cleanupStatus": {
+            "type": "string"
+          },
+          "cleanupAfter": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cleanupAttempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cleanupCompletedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cleanupError": {
+            "type": "string"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creatorName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "FlinkCheckpointResponse": {
+        "type": "object",
+        "properties": {
+          "flinkJobId": {
+            "type": "string"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "summary": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "latest": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object"
+              }
+            }
+          },
+          "raw": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "JobSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "jobGroup": {
+            "type": "string"
+          },
+          "jobType": {
+            "type": "string"
+          },
+          "runtimeMode": {
+            "type": "string"
+          },
+          "submitType": {
+            "type": "string"
+          },
+          "parallelism": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string"
+          },
+          "publishStatus": {
+            "type": "string"
+          },
+          "flinkJobId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "jobTags": {
+            "type": "string"
+          },
+          "latestVersionName": {
+            "type": "string"
+          },
+          "latestVersionImagePublishStatus": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PageResponseJobSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobSummaryResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
       "HealthResponse": {
         "type": "object",
         "properties": {
@@ -23462,477 +24465,6 @@
           },
           "truncated": {
             "type": "boolean"
-          }
-        }
-      },
-      "PageResponseFlinkJobResponse": {
-        "type": "object",
-        "properties": {
-          "list": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FlinkJobResponse"
-            }
-          },
-          "pagination": {
-            "$ref": "#/components/schemas/Pagination"
-          }
-        }
-      },
-      "FlinkJobVersionDetailResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "jobId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "versionNo": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "versionName": {
-            "type": "string"
-          },
-          "remark": {
-            "type": "string"
-          },
-          "currentRunning": {
-            "type": "boolean"
-          },
-          "createdBy": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "creatorName": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "snapshot": {
-            "$ref": "#/components/schemas/FlinkJobResponse"
-          }
-        }
-      },
-      "FlinkJobVersionImageBuildResponse": {
-        "type": "object",
-        "properties": {
-          "versionId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "versionNo": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "versionName": {
-            "type": "string"
-          },
-          "imageUri": {
-            "type": "string"
-          },
-          "imageDigest": {
-            "type": "string"
-          },
-          "imagePublishStatus": {
-            "type": "string"
-          },
-          "imagePublishLog": {
-            "type": "string"
-          },
-          "imageBuildTaskId": {
-            "type": "string"
-          }
-        }
-      },
-      "FlinkSavepointRecordResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "jobId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "jobName": {
-            "type": "string"
-          },
-          "flinkJobId": {
-            "type": "string"
-          },
-          "requestId": {
-            "type": "string"
-          },
-          "location": {
-            "type": "string"
-          },
-          "targetDirectory": {
-            "type": "string"
-          },
-          "cancelJob": {
-            "type": "boolean"
-          },
-          "status": {
-            "type": "string"
-          },
-          "triggerMessage": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "FlinkK8sDiagnosticsResponse": {
-        "type": "object",
-        "properties": {
-          "available": {
-            "type": "boolean"
-          },
-          "message": {
-            "type": "string"
-          },
-          "namespaceName": {
-            "type": "string"
-          },
-          "deploymentName": {
-            "type": "string"
-          },
-          "operatorStatus": {
-            "type": "string"
-          },
-          "jobState": {
-            "type": "string"
-          },
-          "lifecycleState": {
-            "type": "string"
-          },
-          "jobManagerDeploymentStatus": {
-            "type": "string"
-          },
-          "error": {
-            "type": "string"
-          },
-          "image": {
-            "type": "string"
-          },
-          "jarUri": {
-            "type": "string"
-          },
-          "entryClass": {
-            "type": "string"
-          },
-          "parallelism": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "upgradeMode": {
-            "type": "string"
-          },
-          "jobManagerMemory": {
-            "type": "string"
-          },
-          "jobManagerCpu": {
-            "type": "string"
-          },
-          "taskManagerMemory": {
-            "type": "string"
-          },
-          "taskManagerCpu": {
-            "type": "string"
-          },
-          "taskSlots": {
-            "type": "string"
-          },
-          "pods": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PodStatus"
-            }
-          },
-          "events": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/K8sEvent"
-            }
-          },
-          "jobManagerLog": {
-            "type": "string"
-          },
-          "manifest": {
-            "type": "string"
-          }
-        }
-      },
-      "K8sEvent": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "involvedObjectKind": {
-            "type": "string"
-          },
-          "involvedObjectName": {
-            "type": "string"
-          },
-          "timestamp": {
-            "type": "string"
-          },
-          "count": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
-      "PodStatus": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "phase": {
-            "type": "string"
-          },
-          "ready": {
-            "type": "boolean"
-          },
-          "restartCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "nodeName": {
-            "type": "string"
-          },
-          "startTime": {
-            "type": "string"
-          }
-        }
-      },
-      "FlinkJobExecutionResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "jobId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "versionId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "versionName": {
-            "type": "string"
-          },
-          "flinkJobId": {
-            "type": "string"
-          },
-          "k8sDeploymentName": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "submitPayload": {
-            "type": "string"
-          },
-          "errorLog": {
-            "type": "string"
-          },
-          "runtimeClusterId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "operatorStatusSnapshot": {
-            "type": "string"
-          },
-          "cleanupStatus": {
-            "type": "string"
-          },
-          "cleanupAfter": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "cleanupAttempts": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "cleanupCompletedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "cleanupError": {
-            "type": "string"
-          },
-          "startTime": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "endTime": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "duration": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "createdBy": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "creatorName": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "FlinkCheckpointResponse": {
-        "type": "object",
-        "properties": {
-          "flinkJobId": {
-            "type": "string"
-          },
-          "counts": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "object"
-            }
-          },
-          "summary": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "object"
-            }
-          },
-          "latest": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "object"
-            }
-          },
-          "history": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "object"
-              }
-            }
-          },
-          "raw": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "object"
-            }
-          }
-        }
-      },
-      "FlinkJobSummaryResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "jobName": {
-            "type": "string"
-          },
-          "jobGroup": {
-            "type": "string"
-          },
-          "jobType": {
-            "type": "string"
-          },
-          "runtimeMode": {
-            "type": "string"
-          },
-          "submitType": {
-            "type": "string"
-          },
-          "parallelism": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "clusterId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "status": {
-            "type": "string"
-          },
-          "publishStatus": {
-            "type": "string"
-          },
-          "flinkJobId": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "jobTags": {
-            "type": "string"
-          },
-          "latestVersionName": {
-            "type": "string"
-          },
-          "latestVersionImagePublishStatus": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "PageResponseFlinkJobSummaryResponse": {
-        "type": "object",
-        "properties": {
-          "list": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FlinkJobSummaryResponse"
-            }
-          },
-          "pagination": {
-            "$ref": "#/components/schemas/Pagination"
           }
         }
       },

@@ -9,6 +9,7 @@ import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobExecution;
 import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.entity.FlinkJobVersion;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.FlinkJobStatus;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
@@ -16,8 +17,14 @@ import com.rayflow.server.service.submit.RestFlinkJobSubmitter;
 import com.rayflow.server.service.submit.SqlGatewayFlinkJobSubmitter;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -47,6 +54,7 @@ class FlinkJobRuntimeServiceTest {
     private final FlinkJobVersionService flinkJobVersionService = mock(FlinkJobVersionService.class);
     private final SystemDefaultsService systemDefaultsService = mock(SystemDefaultsService.class);
     private final TenantAccessService tenantAccessService = mock(TenantAccessService.class);
+    private final RemoteShellExecutionService remoteShellExecutionService = mock(RemoteShellExecutionService.class);
     private final FlinkJobRuntimeService service = new FlinkJobRuntimeService(
             flinkJobMapper,
             flinkClusterService,
@@ -61,7 +69,60 @@ class FlinkJobRuntimeServiceTest {
             flinkJobVersionService,
             systemDefaultsService,
             new ObjectMapper(),
-            flinkProperties());
+            flinkProperties(),
+            remoteShellExecutionService);
+
+    @BeforeEach
+    void configureSynchronousShellExecutor() {
+        ReflectionTestUtils.setField(service, "shellJobExecutor", (Executor) Runnable::run);
+    }
+
+    @Test
+    void startsPublishedShellJobWithoutFlinkRuntimeAndCapturesOutput() {
+        User user = new User();
+        user.setId(7L);
+        FlinkJob job = new FlinkJob();
+        job.setId(21L);
+        job.setTenantId(2L);
+        job.setCreatedBy(7L);
+        job.setJobType("SHELL");
+        job.setStatus(FlinkJobStatus.CREATED.value());
+        job.setPublishStatus("PUBLISHED");
+        FlinkJob runtimeJob = new FlinkJob();
+        runtimeJob.setId(21L);
+        runtimeJob.setTenantId(2L);
+        runtimeJob.setJobType("SHELL");
+        runtimeJob.setServerConnectionId(9L);
+        runtimeJob.setContent("hostname");
+        FlinkJobVersion version = new FlinkJobVersion();
+        version.setId(31L);
+        version.setVersionName("V1");
+        FlinkJobExecution execution = new FlinkJobExecution();
+        execution.setId(41L);
+        execution.setJobId(21L);
+        execution.setTenantId(2L);
+        execution.setStatus("SUBMITTING");
+
+        when(tenantAccessService.requireCurrentTenantId()).thenReturn(2L);
+        when(tenantAccessService.requireCurrentUser()).thenReturn(user);
+        when(flinkJobMapper.selectOne(any())).thenReturn(job);
+        when(flinkJobVersionService.latestVersionRequired(21L, 2L)).thenReturn(version);
+        when(flinkJobVersionService.readSnapshot(version, job)).thenReturn(runtimeJob);
+        when(runtimeSnapshotBuilder.copyJobForRuntime(runtimeJob, Map.of())).thenReturn(runtimeJob);
+        when(flinkJobExecutionService.createSubmitting(21L, 31L, "V1", 2L, 7L, null)).thenReturn(execution);
+        when(flinkJobExecutionService.listPrunableByJob(any(), any(), any(Integer.class))).thenReturn(List.of());
+        when(remoteShellExecutionService.executeScript("job:41", 9L, 2L, "hostname", null, Map.of(), 0))
+                .thenReturn(new RemoteShellExecutionService.ShellResult(0, "worker\n", "", false, false));
+
+        FlinkJob started = service.startJob(21L);
+
+        assertEquals(FlinkJobStatus.SUBMITTING.value(), started.getStatus());
+        assertEquals(41L, started.getCurrentExecutionId());
+        verify(remoteShellExecutionService).executeScript("job:41", 9L, 2L, "hostname", null, Map.of(), 0);
+        verify(flinkJobExecutionService).markTerminal(
+                execution, null, FlinkJobStatus.FINISHED.value(), "worker\n[exit-code] 0");
+        verify(flinkClusterService, never()).getRequiredForTenant(any(), any());
+    }
 
     @Test
     void forceCancelClearsLocalRuntimeStateWithoutRemoteCancel() {

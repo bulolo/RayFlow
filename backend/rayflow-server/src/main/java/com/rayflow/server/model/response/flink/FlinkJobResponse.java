@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@io.swagger.v3.oas.annotations.media.Schema(name = "JobResponse")
 public class FlinkJobResponse {
 
     private Long id;
@@ -22,12 +23,14 @@ public class FlinkJobResponse {
     private String submitType;
     private String executionMode;
     private Long clusterId;
+    private Long serverConnectionId;
     private Long currentExecutionId;
     private String flinkJobId;
     private String k8sDeploymentName;
     private String status;
     private String publishStatus;
     private String content;
+    private String shellWorkingDirectory;
     private String mainClass;
     private String args;
     private String flinkConfig;
@@ -66,12 +69,14 @@ public class FlinkJobResponse {
                 .submitType(job.getSubmitType())
                 .executionMode(job.getExecutionMode())
                 .clusterId(job.getClusterId())
+                .serverConnectionId(job.getServerConnectionId())
                 .currentExecutionId(job.getCurrentExecutionId())
                 .flinkJobId(job.getFlinkJobId())
                 .k8sDeploymentName(job.getK8sDeploymentName())
                 .status(job.getStatus())
                 .publishStatus(job.getPublishStatus())
                 .content(job.getContent())
+                .shellWorkingDirectory(job.getShellWorkingDirectory())
                 .mainClass(job.getMainClass())
                 .args(job.getArgs())
                 .flinkConfig(job.getFlinkConfig())

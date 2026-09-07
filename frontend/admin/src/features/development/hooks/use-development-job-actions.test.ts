@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { FlinkJobResponse } from '@/shared/api';
+import type { JobResponse } from '@/shared/api';
 import { canRunPublishedJob, runPublishedJobDisabledReason } from './use-development-job-actions';
 
-function publishedJob(overrides: Partial<FlinkJobResponse> = {}): FlinkJobResponse {
+function publishedJob(overrides: Partial<JobResponse> = {}): JobResponse {
   return {
     id: 7,
     jobType: 'SQL',
@@ -23,5 +23,14 @@ describe('published job run eligibility', () => {
 
   it('allows an idle standalone job with a published version', () => {
     expect(canRunPublishedJob(publishedJob())).toBe(true);
+  });
+
+  it('allows a published Shell job to run directly', () => {
+    expect(canRunPublishedJob(publishedJob({
+      jobType: 'SHELL',
+      submitType: 'SSH',
+      executionMode: 'remote-shell',
+      serverConnectionId: 9,
+    }))).toBe(true);
   });
 });

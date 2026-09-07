@@ -38,6 +38,9 @@ public final class SchedulerConstants {
     public static final String TIMEOUT_POLICY_PATTERN = "ALARM_ONLY|KILL_AND_ALARM";
 
     public static final boolean NODE_EXECUTION_ENABLED_DEFAULT = true;
+    public static final String NODE_TYPE_FLINK = "FLINK";
+    public static final String NODE_TYPE_SHELL = "SHELL";
+    public static final String NODE_TYPE_PATTERN = "FLINK|SHELL";
 
     public static final String EXECUTION_STATUS_SUCCESS = "SUCCESS";
     public static final String EXECUTION_STATUS_RUNNING = "RUNNING";

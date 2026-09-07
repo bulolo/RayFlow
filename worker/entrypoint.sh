@@ -58,6 +58,19 @@ until docker info >/dev/null 2>&1; do
 done
 echo "[entrypoint] dockerd is ready"
 
+if [ "${WORKER_SSH_ENABLED:-false}" = "true" ]; then
+  if [ -z "${WORKER_SSH_PASSWORD:-}" ]; then
+    echo "[entrypoint] ERROR: WORKER_SSH_PASSWORD is required when worker SSH is enabled"
+    exit 1
+  fi
+  ssh-keygen -A
+  printf 'root:%s\n' "$WORKER_SSH_PASSWORD" | chpasswd
+  sed -i 's/^#PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+  sed -i 's/^#PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config
+  /usr/sbin/sshd
+  echo "[entrypoint] development-only SSH server started on the internal compose network"
+fi
+
 # Initialize a persistent buildx builder for reuse (best-effort).
 # WORKER_BUILDKIT_IMAGE can point to an internal mirror of moby/buildkit:buildx-stable-1
 # to avoid depending on Docker Hub when buildx boots BuildKit.

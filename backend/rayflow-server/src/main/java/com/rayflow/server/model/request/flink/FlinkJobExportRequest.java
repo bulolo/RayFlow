@@ -8,6 +8,7 @@ import lombok.Data;
 import java.util.List;
 
 @Data
+@io.swagger.v3.oas.annotations.media.Schema(name = "JobExportRequest")
 public class FlinkJobExportRequest {
 
     @NotEmpty(message = "请选择要导出的作业")

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FlinkJobExecutionResponse } from '@/shared/api';
+import type { JobExecutionResponse } from '@/shared/api';
 import {
   buildExecutionOutputText,
   buildSqlPreviewOutputText,
@@ -14,7 +14,7 @@ describe('development job execution errors', () => {
     const row = {
       status: 'FAILED',
       errorLog: 'SELECT cannot be submitted as a long-running job',
-    } as FlinkJobExecutionResponse;
+    } as JobExecutionResponse;
 
     expect(executionErrorLabel(row)).toBe('RayFlow 提交错误');
     expect(buildExecutionOutputText(row)).toContain('==== RayFlow 提交错误 ====');
@@ -25,7 +25,7 @@ describe('development job execution errors', () => {
       status: 'FAILED',
       flinkJobId: 'flink-job-1',
       errorLog: 'Task failed',
-    } as FlinkJobExecutionResponse;
+    } as JobExecutionResponse;
 
     expect(executionErrorLabel(row)).toBe('Flink 错误');
     expect(buildExecutionOutputText(row)).toContain('==== Flink 错误 ====');
@@ -47,13 +47,13 @@ describe('development job execution errors', () => {
   });
 
   it('uses a neutral log heading for non-failed executions', () => {
-    const row = { status: 'RUNNING', flinkJobId: 'flink-job-1' } as FlinkJobExecutionResponse;
+    const row = { status: 'RUNNING', flinkJobId: 'flink-job-1' } as JobExecutionResponse;
     expect(executionLogLabel(row)).toBe('运行日志');
     expect(buildExecutionOutputText(row)).toContain('==== 运行日志 ====');
   });
 
   it('treats automatic restart as an active execution stage', () => {
-    const row = { status: 'RESTARTING', flinkJobId: 'flink-job-1' } as FlinkJobExecutionResponse;
+    const row = { status: 'RESTARTING', flinkJobId: 'flink-job-1' } as JobExecutionResponse;
     expect(isActiveExecutionStatus(row.status)).toBe(true);
     expect(executionStageLabel(row)).toBe('Flink 自动重启中');
   });

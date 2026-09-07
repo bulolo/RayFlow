@@ -1,6 +1,6 @@
-import type { FlinkJobExecutionResponse } from '@/shared/api';
+import type { JobExecutionResponse } from '@/shared/api';
 import { formatBackendUtcDateTime } from '@/lib/date';
-import type { ExtendedFlinkJob } from '@/types/extended';
+import type { ExtendedJob } from '@/types/extended';
 
 export type ExecutionRuntimeSummary = {
   applicationImage?: string;
@@ -9,6 +9,7 @@ export type ExecutionRuntimeSummary = {
   jobManagerCpu?: number | string;
   jobManagerMemory?: string;
   parallelism?: number | string;
+  serverConnectionId?: number | string;
   submitter?: string;
   taskManagerCpu?: number | string;
   taskManagerMemory?: string;
@@ -45,7 +46,7 @@ export function formatExecutionDuration(value?: number) {
   return `${minutes} 分 ${remainingSeconds} 秒`;
 }
 
-export function executionStageLabel(row?: FlinkJobExecutionResponse | null) {
+export function executionStageLabel(row?: JobExecutionResponse | null) {
   if (!row) return '-';
   if (row.status === 'FAILED' && !row.flinkJobId) return '提交阶段失败';
   if (row.status === 'FAILED' && row.flinkJobId) return 'Flink 运行失败';
@@ -56,11 +57,11 @@ export function executionStageLabel(row?: FlinkJobExecutionResponse | null) {
   return row.status || '-';
 }
 
-export function executionErrorLabel(row?: FlinkJobExecutionResponse | null) {
+export function executionErrorLabel(row?: JobExecutionResponse | null) {
   return row?.flinkJobId ? 'Flink 错误' : 'RayFlow 提交错误';
 }
 
-export function executionLogLabel(row?: FlinkJobExecutionResponse | null) {
+export function executionLogLabel(row?: JobExecutionResponse | null) {
   return ['FAILED', 'ERROR'].includes(row?.status ?? '') ? executionErrorLabel(row) : '运行日志';
 }
 
@@ -88,7 +89,7 @@ function normalizeText(value?: string | null) {
   return value?.trim() || '-';
 }
 
-export function parseExecutionRuntimeSummary(row?: FlinkJobExecutionResponse | null): ExecutionRuntimeSummary {
+export function parseExecutionRuntimeSummary(row?: JobExecutionResponse | null): ExecutionRuntimeSummary {
   if (!row?.submitPayload?.trim()) {
     return {
       parallelism: undefined,
@@ -104,6 +105,7 @@ export function parseExecutionRuntimeSummary(row?: FlinkJobExecutionResponse | n
       jobManagerCpu: typeof payload.jobManagerCpu === 'number' || typeof payload.jobManagerCpu === 'string' ? payload.jobManagerCpu : undefined,
       jobManagerMemory: typeof payload.jobManagerMemory === 'string' ? payload.jobManagerMemory : undefined,
       parallelism: typeof payload.parallelism === 'number' || typeof payload.parallelism === 'string' ? payload.parallelism : undefined,
+      serverConnectionId: typeof payload.serverConnectionId === 'number' || typeof payload.serverConnectionId === 'string' ? payload.serverConnectionId : undefined,
       submitter: typeof payload.submitter === 'string' ? payload.submitter : undefined,
       taskManagerCpu: typeof payload.taskManagerCpu === 'number' || typeof payload.taskManagerCpu === 'string' ? payload.taskManagerCpu : undefined,
       taskManagerMemory: typeof payload.taskManagerMemory === 'string' ? payload.taskManagerMemory : undefined,
@@ -117,7 +119,7 @@ export function parseExecutionRuntimeSummary(row?: FlinkJobExecutionResponse | n
   }
 }
 
-function buildFlinkSubmitParameters(job?: ExtendedFlinkJob | null) {
+function buildFlinkSubmitParameters(job?: ExtendedJob | null) {
   if (!job) return ['[Flink] jobContext=-'];
   return [
     `[Flink] submitType=${normalizeText(job.submitType)}`,
@@ -135,7 +137,7 @@ function buildFlinkSubmitParameters(job?: ExtendedFlinkJob | null) {
   ];
 }
 
-export function buildRayFlowExecutionInfo(row?: FlinkJobExecutionResponse | null, job?: ExtendedFlinkJob | null) {
+export function buildRayFlowExecutionInfo(row?: JobExecutionResponse | null, job?: ExtendedJob | null) {
   if (!row) return '';
   const lines = [
     `[RayFlow] execution=${row.id ?? '-'}`,
@@ -155,7 +157,7 @@ export function buildRayFlowExecutionInfo(row?: FlinkJobExecutionResponse | null
     `[RayFlow] createdAt=${formatExecutionTime(row.createdAt)}`,
     `[RayFlow] updatedAt=${formatExecutionTime(row.updatedAt)}`,
     '',
-    '==== Flink 提交参数 ====',
+    job?.jobType === 'SHELL' ? '==== Shell 执行参数 ====' : '==== Flink 提交参数 ====',
   ];
   if (row.submitPayload?.trim()) {
     lines.push(row.submitPayload.trim());
@@ -165,18 +167,20 @@ export function buildRayFlowExecutionInfo(row?: FlinkJobExecutionResponse | null
   return lines.join('\n');
 }
 
-export function buildExecutionOutputText(row?: FlinkJobExecutionResponse | null, job?: ExtendedFlinkJob | null) {
+export function buildExecutionOutputText(row?: JobExecutionResponse | null, job?: ExtendedJob | null) {
   if (!row) return '';
   return [
     '==== RayFlow 信息 ====',
     buildRayFlowExecutionInfo(row, job),
     '',
-    `==== ${executionLogLabel(row)} ====`,
-    row.errorLog?.trim() || (row.status === 'RUNNING' ? '作业正在运行，等待 Flink 返回运行日志。' : '本次执行暂无错误日志。'),
+    `==== ${job?.jobType === 'SHELL' ? 'Shell 终端输出' : executionLogLabel(row)} ====`,
+    row.errorLog?.trim() || (row.status === 'RUNNING'
+      ? job?.jobType === 'SHELL' ? 'Shell 作业正在远程服务器运行，等待命令结束。' : '作业正在运行，等待 Flink 返回运行日志。'
+      : '本次执行暂无日志。'),
   ].join('\n');
 }
 
-export function buildFallbackExecutionOutputText(errorMessage: string, job?: ExtendedFlinkJob | null) {
+export function buildFallbackExecutionOutputText(errorMessage: string, job?: ExtendedJob | null) {
   return [
     '==== RayFlow 信息 ====',
     '[RayFlow] execution=-',

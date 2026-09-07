@@ -103,7 +103,7 @@ public class FlinkJobComparisonSourceService {
     private JsonNode fetchData(FlinkJobComparisonSource source) {
         HttpResponse<String> response;
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(source.getBaseUrl() + "/api/open/v1/flink/jobs"))
+            HttpRequest request = HttpRequest.newBuilder(URI.create(source.getBaseUrl() + "/api/open/v1/jobs"))
                     .timeout(Duration.ofSeconds(15))
                     .header("X-RayFlow-API-Key", secretCipher.decrypt(source.getEncryptedApiKey())).GET().build();
             response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());

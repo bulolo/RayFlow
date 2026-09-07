@@ -47,7 +47,7 @@ RayFlow 的定位是把这些操作收敛为产品化流程：**开发作业、�
 
 ### 任务调度
 
-任务调度以开发运维中的 Flink 作业为原子节点，通过 DAG 编排批处理链路，提供手动运行、执行记录和日志审计。
+任务调度以开发运维中的 Flink 作业或服务器远程 Shell 脚本为原子节点，通过 DAG 编排处理链路，提供手动运行、执行记录和日志审计。
 
 ![任务调度](/screenshots/5.png)
 
@@ -61,7 +61,7 @@ RayFlow 的定位是把这些操作收敛为产品化流程：**开发作业、�
 
 ## 当前能力边界
 
-- 任务调度支持手动运行和 Cron 定时触发，并以发布版本作为稳定执行快照；节点类型仍限定为平台内的 Flink SQL/JAR 作业。
+- 任务调度支持手动运行和 Cron 定时触发，并以发布版本作为稳定执行快照；节点支持平台内 Flink SQL/JAR 作业和远程 Shell 脚本。
 - K8s Application Runtime 通过 Flink Kubernetes Operator 支持镜像发布、独立执行、状态同步、Savepoint、诊断、取消和终态资源回收。
 - Paimon 数据预览依赖 Flink SQL Gateway；元数据、快照和文件浏览优先使用 Paimon Java API。
 - StreamPark 迁移和跨 RayFlow 环境作业对比以工作空间插件提供，不是全局默认入口。

@@ -330,6 +330,7 @@ public class FlinkJobVersionService {
             job.setSubmitType(snapshot.getSubmitType());
             job.setExecutionMode(snapshot.getExecutionMode());
             job.setClusterId(snapshot.getClusterId());
+            job.setServerConnectionId(snapshot.getServerConnectionId());
             job.setAlertChannelId(snapshot.getAlertChannelId());
             job.setAlertRule(snapshot.getAlertRule());
             job.setFlinkJobId(currentJob.getFlinkJobId());
@@ -338,6 +339,7 @@ public class FlinkJobVersionService {
             job.setStatus(currentJob.getStatus());
             job.setPublishStatus(currentJob.getPublishStatus());
             job.setContent(snapshot.getContent());
+            job.setShellWorkingDirectory(snapshot.getShellWorkingDirectory());
             job.setMainClass(snapshot.getMainClass());
             job.setArgs(snapshot.getArgs());
             job.setFlinkConfig(snapshot.getFlinkConfig());
@@ -531,9 +533,11 @@ public class FlinkJobVersionService {
                 && Objects.equals(current.getSubmitType(), snapshot.getSubmitType())
                 && Objects.equals(current.getExecutionMode(), snapshot.getExecutionMode())
                 && Objects.equals(current.getClusterId(), snapshot.getClusterId())
+                && Objects.equals(current.getServerConnectionId(), snapshot.getServerConnectionId())
                 && Objects.equals(current.getAlertChannelId(), snapshot.getAlertChannelId())
                 && Objects.equals(current.getAlertRule(), snapshot.getAlertRule())
                 && Objects.equals(current.getContent(), snapshot.getContent())
+                && Objects.equals(current.getShellWorkingDirectory(), snapshot.getShellWorkingDirectory())
                 && Objects.equals(current.getMainClass(), snapshot.getMainClass())
                 && Objects.equals(current.getArgs(), snapshot.getArgs())
                 && Objects.equals(current.getFlinkConfig(), snapshot.getFlinkConfig())

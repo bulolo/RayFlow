@@ -20,30 +20,30 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/open/v1")
 @RequiredArgsConstructor
-public class OpenFlinkJobController {
+public class OpenJobController {
     private final OpenApiService service;
 
-    @Operation(summary = "读取访问密钥所属工作空间的 Flink 作业定义", operationId = "openListFlinkJobs")
+    @Operation(summary = "读取访问密钥所属工作空间的作业定义", operationId = "openListJobs")
     @SecurityRequirement(name = SwaggerConfig.OPEN_API_KEY_SCHEME)
-    @GetMapping("/flink/jobs")
+    @GetMapping("/jobs")
     public R<FlinkJobExportDocument> list(@Parameter(hidden = true)
                                            @RequestHeader(name = "X-RayFlow-API-Key", required = false) String apiKey,
                                            @RequestParam(required = false) String jobType) {
         return R.ok(service.exportJobs(apiKey, jobType));
     }
 
-    @Operation(summary = "启动工作空间中的 Flink 作业", operationId = "openStartFlinkJob")
+    @Operation(summary = "启动工作空间中的作业", operationId = "openStartJob")
     @SecurityRequirement(name = SwaggerConfig.OPEN_API_KEY_SCHEME)
-    @PostMapping("/flink/jobs/{jobId}:start")
+    @PostMapping("/jobs/{jobId}:start")
     public R<FlinkJobResponse> start(@PathVariable Long jobId,
                                      @Parameter(hidden = true)
                                      @RequestHeader(name = "X-RayFlow-API-Key", required = false) String apiKey) {
         return R.ok(service.startJob(apiKey, jobId));
     }
 
-    @Operation(summary = "取消工作空间中的 Flink 作业", operationId = "openCancelFlinkJob")
+    @Operation(summary = "取消工作空间中的作业", operationId = "openCancelJob")
     @SecurityRequirement(name = SwaggerConfig.OPEN_API_KEY_SCHEME)
-    @PostMapping("/flink/jobs/{jobId}:cancel")
+    @PostMapping("/jobs/{jobId}:cancel")
     public R<Void> cancel(@PathVariable Long jobId,
                           @Parameter(hidden = true)
                           @RequestHeader(name = "X-RayFlow-API-Key", required = false) String apiKey) {

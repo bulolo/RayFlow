@@ -72,26 +72,26 @@ http://localhost:3000/api
 
 除登录、健康检查、公开平台外观和 `/api/open/v1/**` 外，`/api/**` 默认要求登录。业务资源还会继续校验工作空间、角色、权限矩阵和企业许可证。
 
-## Flink 作业
+## 作业管理
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/flink/jobs` | 查询作业列表。 |
-| `GET` | `/flink/jobs/{id}` | 查询作业详情。 |
-| `POST` | `/flink/jobs` | 创建作业。 |
-| `PUT` | `/flink/jobs/{id}` | 更新作业。 |
-| `DELETE` | `/flink/jobs/{id}` | 删除作业。 |
-| `POST` | `/flink/jobs/{id}:start` | 启动作业。 |
-| `POST` | `/flink/jobs/{id}:cancel` | 取消作业。 |
-| `POST` | `/flink/jobs/{id}:triggerSavepoint` | 触发 Savepoint。 |
-| `POST` | `/flink/jobs/{id}:publish` | 发布作业版本；K8s Application 会进入镜像构建流程。 |
-| `GET` | `/flink/jobs/{id}/versions` | 查询发布版本。 |
-| `POST` | `/flink/jobs/{id}/versions/{versionId}:start` | 从指定发布版本启动。 |
-| `GET` | `/flink/jobs/{id}/executions` | 查询执行历史。 |
-| `GET` | `/flink/jobs/{id}/k8s-diagnostics` | 查询 K8s Application 诊断。 |
-| `POST` | `/flink/jobs:export` | 导出当前工作空间作业。 |
-| `POST` | `/flink/jobs:import/validate` | 校验导入文档。 |
-| `POST` | `/flink/jobs:import` | 导入作业。 |
+| `GET` | `/jobs` | 查询作业列表。 |
+| `GET` | `/jobs/{id}` | 查询作业详情。 |
+| `POST` | `/jobs` | 创建作业。 |
+| `PUT` | `/jobs/{id}` | 更新作业。 |
+| `DELETE` | `/jobs/{id}` | 删除作业。 |
+| `POST` | `/jobs/{id}:start` | 启动作业。 |
+| `POST` | `/jobs/{id}:cancel` | 取消作业。 |
+| `POST` | `/jobs/{id}:triggerSavepoint` | 触发 Savepoint。 |
+| `POST` | `/jobs/{id}:publish` | 发布作业版本；K8s Application 会进入镜像构建流程。 |
+| `GET` | `/jobs/{id}/versions` | 查询发布版本。 |
+| `POST` | `/jobs/{id}/versions/{versionId}:start` | 从指定发布版本启动。 |
+| `GET` | `/jobs/{id}/executions` | 查询执行历史。 |
+| `GET` | `/jobs/{id}/k8s-diagnostics` | 查询 K8s Application 诊断。 |
+| `POST` | `/jobs:export` | 导出当前工作空间作业。 |
+| `POST` | `/jobs:import/validate` | 校验导入文档。 |
+| `POST` | `/jobs:import` | 导入作业。 |
 | `POST` | `/flink/sql:validate` | SQL 校验。 |
 | `POST` | `/flink/sql:preview` | SQL 查询预览。 |
 
@@ -115,6 +115,16 @@ http://localhost:3000/api
 | `GET` | `/scheduler/executions/{id}/nodes` | 查询节点执行。 |
 | `GET` | `/scheduler/executions/{id}/logs` | 查询执行日志。 |
 | `POST` | `/scheduler/executions/{id}:cancel` | 取消执行。 |
+
+## 服务器连接
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/server-connections` | 查询当前工作空间的 SSH 服务器连接。 |
+| `POST` | `/server-connections` | 创建服务器连接，密码或私钥由后端加密保存。 |
+| `PUT` | `/server-connections/{id}` | 更新服务器连接。敏感字段留空时保持原值。 |
+| `DELETE` | `/server-connections/{id}` | 删除未被当前调度节点引用的服务器连接。 |
+| `POST` | `/server-connections/{id}:check` | 检测 SSH 认证与连通性。 |
 
 ## Paimon
 
@@ -190,9 +200,9 @@ http://localhost:3000/api
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/open/v1/flink/jobs` | 可用 `jobType` 过滤。 |
-| `POST` | `/open/v1/flink/jobs/{jobId}:start` | 启动作业。 |
-| `POST` | `/open/v1/flink/jobs/{jobId}:cancel` | 取消作业。 |
+| `GET` | `/open/v1/jobs` | 可用 `jobType` 过滤。 |
+| `POST` | `/open/v1/jobs/{jobId}:start` | 启动作业。 |
+| `POST` | `/open/v1/jobs/{jobId}:cancel` | 取消作业。 |
 
 每把有效密钥均可调用当前工作空间的全部开放接口。密钥管理和轮换方式见[插件与开放 API](../guide/plugins-open-api)。
 

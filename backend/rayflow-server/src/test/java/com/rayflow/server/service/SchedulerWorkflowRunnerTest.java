@@ -21,6 +21,7 @@ import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_PENDING;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_RUNNING;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_SKIPPED;
+import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_SUCCESS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -36,6 +37,43 @@ import static org.mockito.Mockito.when;
 class SchedulerWorkflowRunnerTest {
 
     @Test
+    void executesRemoteShellNodeAndStoresSuccess() {
+        SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
+        SchedulerNodeExecutionMapper nodeExecutionMapper = mock(SchedulerNodeExecutionMapper.class);
+        RemoteShellExecutionService shellService = mock(RemoteShellExecutionService.class);
+        SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
+                mock(FlinkJobRuntimeService.class), mock(FlinkJobStatusSyncService.class), executionMapper,
+                nodeExecutionMapper, mock(SchedulerWorkflowVariableMapper.class), mock(SchedulerExecutionLogService.class),
+                new SchedulerWorkflowGraphPolicy(), mock(SchedulerWorkflowAlertService.class), shellService);
+        SchedulerWorkflow workflow = new SchedulerWorkflow();
+        workflow.setId(1L);
+        workflow.setTenantId(2L);
+        workflow.setExecutionMode(EXECUTION_MODE_TOPOLOGY);
+        SchedulerExecution execution = new SchedulerExecution();
+        execution.setId(10L);
+        execution.setTenantId(2L);
+        execution.setStatus(EXECUTION_STATUS_PENDING);
+        SchedulerWorkflowNode node = new SchedulerWorkflowNode();
+        node.setNodeKey("shell_node");
+        node.setNodeType("SHELL");
+        node.setServerConnectionId(9L);
+        node.setShellScript("echo ok");
+        SchedulerNodeExecution nodeExecution = new SchedulerNodeExecution();
+        nodeExecution.setId(30L);
+        nodeExecution.setNodeType("SHELL");
+
+        when(executionMapper.update(any(), any())).thenReturn(1);
+        when(executionMapper.selectById(10L)).thenReturn(execution);
+        when(shellService.executeScript(eq("scheduler-node:30"), eq(9L), eq(2L), eq("echo ok"), any(), any(), eq(0)))
+                .thenReturn(new RemoteShellExecutionService.ShellResult(0, "ok\n", "", false, false));
+
+        runner.execute(workflow, execution, List.of(node), List.of(), Map.of("shell_node", nodeExecution), Map.of());
+
+        assertEquals(EXECUTION_STATUS_SUCCESS, nodeExecution.getStatus());
+        verify(shellService).executeScript(eq("scheduler-node:30"), eq(9L), eq(2L), eq("echo ok"), any(), any(), eq(0));
+    }
+
+    @Test
     void skipsDisabledNodeWithoutSubmittingFlinkJob() {
         FlinkJobRuntimeService flinkJobRuntimeService = mock(FlinkJobRuntimeService.class);
         SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
@@ -49,7 +87,8 @@ class SchedulerWorkflowRunnerTest {
                 workflowVariableMapper,
                 mock(SchedulerExecutionLogService.class),
                 new SchedulerWorkflowGraphPolicy(),
-                mock(SchedulerWorkflowAlertService.class));
+                mock(SchedulerWorkflowAlertService.class),
+                mock(RemoteShellExecutionService.class));
 
         SchedulerWorkflow workflow = new SchedulerWorkflow();
         workflow.setId(1L);
@@ -61,7 +100,7 @@ class SchedulerWorkflowRunnerTest {
         execution.setStatus(EXECUTION_STATUS_PENDING);
         SchedulerWorkflowNode node = new SchedulerWorkflowNode();
         node.setNodeKey("disabled_node");
-        node.setFlinkJobId(20L);
+        node.setJobId(20L);
         node.setExecutionEnabled(false);
         SchedulerNodeExecution nodeExecution = new SchedulerNodeExecution();
         nodeExecution.setId(30L);
@@ -106,7 +145,8 @@ class SchedulerWorkflowRunnerTest {
                 mock(SchedulerWorkflowVariableMapper.class),
                 mock(SchedulerExecutionLogService.class),
                 new SchedulerWorkflowGraphPolicy(),
-                mock(SchedulerWorkflowAlertService.class));
+                mock(SchedulerWorkflowAlertService.class),
+                mock(RemoteShellExecutionService.class));
         runner.trackExecution(10L);
 
         runner.heartbeatTrackedExecutions();
@@ -133,7 +173,8 @@ class SchedulerWorkflowRunnerTest {
                 mock(SchedulerWorkflowVariableMapper.class),
                 mock(SchedulerExecutionLogService.class),
                 new SchedulerWorkflowGraphPolicy(),
-                workflowAlertService);
+                workflowAlertService,
+                mock(RemoteShellExecutionService.class));
         SchedulerWorkflow workflow = new SchedulerWorkflow();
         workflow.setId(1L);
         workflow.setTenantId(2L);
@@ -147,7 +188,7 @@ class SchedulerWorkflowRunnerTest {
         failedExecution.setStatus(EXECUTION_STATUS_FAILED);
         SchedulerWorkflowNode node = new SchedulerWorkflowNode();
         node.setNodeKey("node_a");
-        node.setFlinkJobId(20L);
+        node.setJobId(20L);
         SchedulerNodeExecution nodeExecution = new SchedulerNodeExecution();
         nodeExecution.setId(30L);
         nodeExecution.setExecutionId(10L);
@@ -184,7 +225,8 @@ class SchedulerWorkflowRunnerTest {
                 workflowVariableMapper,
                 executionLogService,
                 new SchedulerWorkflowGraphPolicy(),
-                workflowAlertService);
+                workflowAlertService,
+                mock(RemoteShellExecutionService.class));
 
         SchedulerWorkflow workflow = new SchedulerWorkflow();
         workflow.setId(1L);
@@ -196,7 +238,7 @@ class SchedulerWorkflowRunnerTest {
         execution.setStatus(EXECUTION_STATUS_PENDING);
         SchedulerWorkflowNode node = new SchedulerWorkflowNode();
         node.setNodeKey("unpublished_node");
-        node.setFlinkJobId(20L);
+        node.setJobId(20L);
         node.setMaxRetries(3);
         node.setRetryInterval(60);
         SchedulerNodeExecution nodeExecution = new SchedulerNodeExecution();

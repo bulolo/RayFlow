@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { FlinkJobExportDocument } from '@/shared/api';
+import type { JobExportDocument } from '@/shared/api';
 import {
   applyImportAlertMappings,
   applyImportPlacement,
   applyImportRuntimeMappings,
 } from './use-development-job-transfer';
 
-const document: FlinkJobExportDocument = {
+const document: JobExportDocument = {
   schemaVersion: 2,
   kind: 'RayFlowFlinkJobs',
   jobs: [

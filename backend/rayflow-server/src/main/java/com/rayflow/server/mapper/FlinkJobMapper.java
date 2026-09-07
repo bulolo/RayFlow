@@ -10,7 +10,7 @@ import org.apache.ibatis.annotations.Update;
 public interface FlinkJobMapper extends BaseMapper<FlinkJob> {
 
     @Update("""
-            UPDATE rf_flink_job
+            UPDATE rf_job
             SET job_group = CASE
                     WHEN job_group = #{source} THEN #{target}
                     WHEN #{target} = '' THEN substring(job_group FROM char_length(#{source}) + 2)

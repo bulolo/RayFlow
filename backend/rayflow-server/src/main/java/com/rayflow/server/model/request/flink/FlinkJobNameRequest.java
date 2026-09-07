@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 @Data
+@io.swagger.v3.oas.annotations.media.Schema(name = "JobNameRequest")
 public class FlinkJobNameRequest {
 
     @NotBlank(message = "作业名称不能为空")

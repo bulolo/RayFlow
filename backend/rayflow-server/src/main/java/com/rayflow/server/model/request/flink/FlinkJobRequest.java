@@ -13,6 +13,7 @@ import lombok.Data;
  * Flink job create/update request.
  */
 @Data
+@io.swagger.v3.oas.annotations.media.Schema(name = "JobRequest")
 public class FlinkJobRequest {
 
     @NotBlank(message = "作业名称不能为空")
@@ -22,21 +23,26 @@ public class FlinkJobRequest {
     @Size(max = 128, message = "作业目录不能超过 128 字符")
     private String jobGroup;
 
-    @Pattern(regexp = "JAR|SQL", message = "作业类型不合法")
+    @Pattern(regexp = "JAR|SQL|SHELL", message = "作业类型不合法")
     private String jobType = "JAR";
 
     @Pattern(regexp = "BATCH|STREAMING", message = "运行模式不合法")
     private String runtimeMode = "STREAMING";
 
-    @Pattern(regexp = "REST|SQL_GATEWAY|K8S_APPLICATION", message = "提交方式不合法")
+    @Pattern(regexp = "REST|SQL_GATEWAY|K8S_APPLICATION|SSH", message = "提交方式不合法")
     private String submitType = "REST";
 
-    @Pattern(regexp = "standalone|k8s-application", message = "执行模式不合法")
+    @Pattern(regexp = "standalone|k8s-application|remote-shell", message = "执行模式不合法")
     private String executionMode = "standalone";
 
     private Long clusterId;
 
+    private Long serverConnectionId;
+
     private String content;
+
+    @Size(max = 1024, message = "Shell 工作目录不能超过 1024 字符")
+    private String shellWorkingDirectory;
 
     private String mainClass;
 

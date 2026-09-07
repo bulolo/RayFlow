@@ -34,7 +34,7 @@ DECLARE
 BEGIN
   SELECT SPLIT_PART(REGEXP_REPLACE(BTRIM(args), '\s+', ' ', 'g'), ' ', 1)
   INTO invalid_action
-  FROM rf_flink_job
+  FROM rf_job
   WHERE deleted = 0
     AND job_type = 'JAR'
     AND BTRIM(main_class) = 'org.apache.paimon.flink.action.FlinkActions'
@@ -68,7 +68,7 @@ WITH resources AS (
   FROM rf_flink_jar_resource
   WHERE deleted = 0 AND status = 'ACTIVE' AND resource_scope = 'PLATFORM'
 )
-UPDATE rf_flink_job AS job
+UPDATE rf_job AS job
 SET jar_uri = resources.action_uri,
     dependency_refs = (
       SELECT STRING_AGG(item, ',' ORDER BY first_position)

@@ -4,15 +4,15 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   type FlinkRuntimeResponse,
-  type FlinkJobCopyRequest,
-  type FlinkJobExportDocument,
-  type FlinkJobImportValidationResponse,
-  type FlinkJobResponse,
+  type JobCopyRequest,
+  type JobExportDocument,
+  type JobImportValidationResponse,
+  type JobResponse,
   type NotificationChannelResponse,
-  useCopyFlinkJob,
-  useExportFlinkJobs,
-  useImportFlinkJobs,
-  useValidateFlinkJobImport,
+  useCopyJob,
+  useExportJobs,
+  useImportJobs,
+  useValidateJobImport,
 } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { normalizeGroupPath } from '@/features/development/lib/job-groups';
@@ -30,18 +30,18 @@ export function useDevelopmentJobTransfer({
   jobsRefetch: () => Promise<unknown>;
   setSelectedJobId: (value: number | null) => void;
 }) {
-  const copyMutation = useCopyFlinkJob();
-  const exportMutation = useExportFlinkJobs();
-  const validateImportMutation = useValidateFlinkJobImport();
-  const importMutation = useImportFlinkJobs();
-  const [copySource, setCopySource] = useState<FlinkJobResponse | null>(null);
-  const [copyDraft, setCopyDraft] = useState<FlinkJobCopyRequest>({});
+  const copyMutation = useCopyJob();
+  const exportMutation = useExportJobs();
+  const validateImportMutation = useValidateJobImport();
+  const importMutation = useImportJobs();
+  const [copySource, setCopySource] = useState<JobResponse | null>(null);
+  const [copyDraft, setCopyDraft] = useState<JobCopyRequest>({});
   const [importOpen, setImportOpen] = useState(false);
   const notificationChannels = useDevelopmentNotificationChannels(importOpen);
   const [importFileName, setImportFileName] = useState('');
-  const [importDocument, setImportDocument] = useState<FlinkJobExportDocument | null>(null);
-  const [importSourceDocument, setImportSourceDocument] = useState<FlinkJobExportDocument | null>(null);
-  const [importValidation, setImportValidation] = useState<FlinkJobImportValidationResponse | null>(null);
+  const [importDocument, setImportDocument] = useState<JobExportDocument | null>(null);
+  const [importSourceDocument, setImportSourceDocument] = useState<JobExportDocument | null>(null);
+  const [importValidation, setImportValidation] = useState<JobImportValidationResponse | null>(null);
   const [importError, setImportError] = useState('');
   const [importGroupMode, setImportGroupModeState] = useState<ImportGroupMode>('TARGET');
   const [importTargetGroup, setImportTargetGroupState] = useState('');
@@ -50,7 +50,7 @@ export function useDevelopmentJobTransfer({
   const importValidationRequestId = useRef(0);
   const alertChannels = notificationChannels.data ?? [];
 
-  function openCopy(job: FlinkJobResponse) {
+  function openCopy(job: JobResponse) {
     setCopySource(job);
     setCopyDraft({
       jobName: `${job.jobName || 'job'}-copy`,
@@ -78,7 +78,7 @@ export function useDevelopmentJobTransfer({
     }
   }
 
-  async function exportJobs(rows: FlinkJobResponse[]) {
+  async function exportJobs(rows: JobResponse[]) {
     const ids = rows.map((job) => job.id).filter((id): id is number => Boolean(id));
     if (!ids.length) return;
     try {
@@ -108,7 +108,7 @@ export function useDevelopmentJobTransfer({
   }
 
   async function validateImportDocument(
-    source: FlinkJobExportDocument,
+    source: JobExportDocument,
     mode: ImportGroupMode,
     targetGroup: string,
     runtimeMappings: Record<string, number>,
@@ -152,7 +152,7 @@ export function useDevelopmentJobTransfer({
       return;
     }
     try {
-      const parsed = JSON.parse(await file.text()) as FlinkJobExportDocument;
+      const parsed = JSON.parse(await file.text()) as JobExportDocument;
       setImportSourceDocument(parsed);
       await validateImportDocument(parsed, importGroupMode, importTargetGroup, {}, {});
     } catch (error) {
@@ -273,7 +273,7 @@ export function useDevelopmentJobTransfer({
 }
 
 function unresolvedRuntimeNames(
-  document: FlinkJobExportDocument | null,
+  document: JobExportDocument | null,
   runtimes: FlinkRuntimeResponse[],
   mappings: Record<string, number>,
 ) {
@@ -290,7 +290,7 @@ function unresolvedRuntimeNames(
 }
 
 function unresolvedAlertNames(
-  document: FlinkJobExportDocument | null,
+  document: JobExportDocument | null,
   channels: NotificationChannelResponse[],
   mappings: Record<string, number>,
 ) {
@@ -306,10 +306,10 @@ function unresolvedAlertNames(
 }
 
 export function applyImportPlacement(
-  document: FlinkJobExportDocument,
+  document: JobExportDocument,
   mode: ImportGroupMode,
   targetGroup: string,
-): FlinkJobExportDocument {
+): JobExportDocument {
   if (mode === 'PRESERVE') return document;
   const jobGroup = normalizeGroupPath(targetGroup);
   return {
@@ -319,10 +319,10 @@ export function applyImportPlacement(
 }
 
 export function applyImportRuntimeMappings(
-  document: FlinkJobExportDocument,
+  document: JobExportDocument,
   mappings: Record<string, number>,
   runtimes: FlinkRuntimeResponse[],
-): FlinkJobExportDocument {
+): JobExportDocument {
   if (!Object.keys(mappings).length) return document;
   const runtimeById = new Map(runtimes.map((runtime) => [runtime.id, runtime]));
   return {
@@ -344,10 +344,10 @@ export function applyImportRuntimeMappings(
 }
 
 export function applyImportAlertMappings(
-  document: FlinkJobExportDocument,
+  document: JobExportDocument,
   mappings: Record<string, number>,
   channels: NotificationChannelResponse[],
-): FlinkJobExportDocument {
+): JobExportDocument {
   if (!Object.keys(mappings).length) return document;
   const channelById = new Map(channels.map((channel) => [channel.id, channel]));
   return {
@@ -368,7 +368,7 @@ function sanitizeFileName(value: string) {
   return value.trim().replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'job';
 }
 
-function downloadJson(document: FlinkJobExportDocument, fileName: string) {
+function downloadJson(document: JobExportDocument, fileName: string) {
   const blob = new Blob([`${JSON.stringify(document, null, 2)}\n`], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const anchor = window.document.createElement('a');

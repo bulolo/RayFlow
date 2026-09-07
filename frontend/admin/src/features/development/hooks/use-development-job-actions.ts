@@ -4,22 +4,22 @@ import { useState, type Dispatch, type SetStateAction } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
-  getListFlinkJobVersionsQueryKey,
+  getListJobVersionsQueryKey,
   getListFlinkSavepointsQueryKey,
   listFlinkSavepoints,
-  type FlinkJobResponse,
-  type FlinkJobRequest,
+  type JobResponse,
+  type JobRequest,
   type FlinkSavepointRecordResponse,
-  type FlinkJobVersionRequest,
-  type FlinkJobVersionResponse,
-  recoverFlinkJobRuntime,
-  startFlinkJob,
+  type JobVersionRequest,
+  type JobVersionResponse,
+  recoverJobRuntime,
+  startJob as startPublishedJob,
 } from '@/shared/api';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { defaultSql, emptyJobForm } from '@/features/development/lib/job-forms';
 import { getSqlRuntimeModeWarning } from '@/features/development/lib/job-command-preview';
 import { getErrorMessage } from '@/lib/error-message';
-import type { ExtendedFlinkJob } from '@/types/extended';
+import type { ExtendedJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
 
@@ -28,25 +28,25 @@ type MutationWithId = {
 };
 
 type UpdateJobMutation = {
-  mutateAsync: (input: { data: FlinkJobRequest; id: number }) => Promise<unknown>;
+  mutateAsync: (input: { data: JobRequest; id: number }) => Promise<unknown>;
 };
 
 type CreateJobMutation = {
   isPending: boolean;
-  mutateAsync: (input: { data: FlinkJobRequest }) => Promise<FlinkJobResponse>;
+  mutateAsync: (input: { data: JobRequest }) => Promise<JobResponse>;
 };
 
 type StartJobMutation = {
-  mutateAsync: (input: { id: number }) => Promise<FlinkJobResponse>;
+  mutateAsync: (input: { id: number }) => Promise<JobResponse>;
 };
 
 type DebugJobMutation = {
-  mutateAsync: (input: { id: number }) => Promise<FlinkJobResponse>;
+  mutateAsync: (input: { id: number }) => Promise<JobResponse>;
 };
 
 type PublishJobMutation = {
   isPending: boolean;
-  mutateAsync: (input: { data?: FlinkJobVersionRequest; id: number }) => Promise<FlinkJobVersionResponse>;
+  mutateAsync: (input: { data?: JobVersionRequest; id: number }) => Promise<JobVersionResponse>;
 };
 
 type DeleteJobMutation = {
@@ -75,11 +75,11 @@ type DeleteJobOptions = {
 interface UseDevelopmentJobActionsOptions {
   cancelJob: MutationWithId & { isPending: boolean };
   deleteJob: DeleteJobMutation;
-  draft: FlinkJobRequest;
+  draft: JobRequest;
   firstClusterId?: number;
   jobsRefetch: () => Promise<unknown>;
-  onAfterDelete?: (job: FlinkJobResponse) => void;
-  selectedJob: ExtendedFlinkJob | null;
+  onAfterDelete?: (job: JobResponse) => void;
+  selectedJob: ExtendedJob | null;
   selectedJobId: number | null;
   setConfirmDialog: Dispatch<SetStateAction<DevelopmentConfirmDialogState | null>>;
   setSelectedJobId: (value: number | null) => void;
@@ -120,25 +120,27 @@ function clearOperatingFlag(
   });
 }
 
-function toWritableJobRequest(data: FlinkJobRequest): FlinkJobRequest {
+function toWritableJobRequest(data: JobRequest): JobRequest {
   const payload = { ...data };
   delete payload.applicationImage;
   return payload;
 }
 
-export function canRunPublishedJob(job: FlinkJobResponse): boolean {
+export function canRunPublishedJob(job: JobResponse): boolean {
   const latestImageBuilding = job.latestVersionImagePublishStatus === 'BUILDING';
   return Boolean(job.id)
     && !isActiveJobStatus(job.status)
     && job.publishStatus === 'PUBLISHED'
+    && (job.jobType !== 'SHELL' || Boolean(job.serverConnectionId))
     && (!isK8sApplicationJob(job) || (!latestImageBuilding && Boolean(job.applicationImage)));
 }
 
-export function runPublishedJobDisabledReason(job: FlinkJobResponse) {
+export function runPublishedJobDisabledReason(job: JobResponse) {
   if (isActiveJobStatus(job.status)) {
     return job.status === 'SUBMITTING' ? '作业正在提交' : '作业正在运行';
   }
   if (job.publishStatus !== 'PUBLISHED') return '请先发布版本';
+  if (job.jobType === 'SHELL' && !job.serverConnectionId) return '请先绑定目标服务器并发布版本';
   if (isK8sApplicationJob(job) && (job.latestVersionImagePublishStatus === 'BUILDING' || !job.applicationImage)) {
     return '请等待作业镜像构建完成';
   }
@@ -166,21 +168,21 @@ export function useDevelopmentJobActions({
   updateJob,
 }: UseDevelopmentJobActionsOptions) {
   const queryClient = useQueryClient();
-  const [batchSavepointJobs, setBatchSavepointJobs] = useState<ExtendedFlinkJob[]>([]);
+  const [batchSavepointJobs, setBatchSavepointJobs] = useState<ExtendedJob[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
-  const [newJob, setNewJob] = useState<FlinkJobRequest>(emptyJobForm());
+  const [newJob, setNewJob] = useState<JobRequest>(emptyJobForm());
   const [operatingJobIds, setOperatingJobIds] = useState<Record<number, OperatingJobAction>>({});
-  const [savepointJob, setSavepointJob] = useState<FlinkJobResponse | null>(null);
+  const [savepointJob, setSavepointJob] = useState<JobResponse | null>(null);
   const [savepointTarget, setSavepointTarget] = useState('');
-  const [stopJobs, setStopJobs] = useState<FlinkJobResponse[]>([]);
+  const [stopJobs, setStopJobs] = useState<JobResponse[]>([]);
   const [stopWithSavepoint, setStopWithSavepoint] = useState(false);
-  const [runJob, setRunJob] = useState<FlinkJobResponse | null>(null);
+  const [runJob, setRunJob] = useState<JobResponse | null>(null);
   const [runSavepoints, setRunSavepoints] = useState<FlinkSavepointRecordResponse[]>([]);
   const [runSavepointPath, setRunSavepointPath] = useState('');
   const [runSavepointsLoading, setRunSavepointsLoading] = useState(false);
   const [runSubmitting, setRunSubmitting] = useState(false);
 
-  async function deleteJobImmediately(job: FlinkJobResponse, options: DeleteJobOptions = {}) {
+  async function deleteJobImmediately(job: JobResponse, options: DeleteJobOptions = {}) {
     if (!job.id) return;
     const { notify = true, refetch = true } = options;
     withOperatingFlag(setOperatingJobIds, [job.id], 'delete');
@@ -211,8 +213,16 @@ export function useDevelopmentJobActions({
       toast.error('作业名称不能为空');
       return;
     }
-    if (!newJob.clusterId) {
+    if (newJob.jobType !== 'SHELL' && !newJob.clusterId) {
       toast.error('请选择 Flink 运行时');
+      return;
+    }
+    if (newJob.jobType === 'SHELL' && !newJob.serverConnectionId) {
+      toast.error('请选择目标服务器');
+      return;
+    }
+    if (newJob.jobType === 'SHELL' && !newJob.content?.trim()) {
+      toast.error('Shell 脚本不能为空');
       return;
     }
     const runtimeModeWarning = newJob.jobType === 'SQL'
@@ -240,6 +250,14 @@ export function useDevelopmentJobActions({
     }
     if (!draft.jobName?.trim()) {
       toast.error('作业名称不能为空');
+      return false;
+    }
+    if (draft.jobType === 'SHELL' && !draft.serverConnectionId) {
+      toast.error('请选择目标服务器');
+      return false;
+    }
+    if (draft.jobType === 'SHELL' && !draft.content?.trim()) {
+      toast.error('Shell 脚本不能为空');
       return false;
     }
     const runtimeModeWarning = draft.jobType === 'SQL'
@@ -297,8 +315,8 @@ export function useDevelopmentJobActions({
         id: selectedJob.id,
         data: { remark: normalizedRemark || undefined },
       });
-      await queryClient.invalidateQueries({ queryKey: getListFlinkJobVersionsQueryKey(selectedJob.id) });
-      await queryClient.refetchQueries({ exact: true, queryKey: getListFlinkJobVersionsQueryKey(selectedJob.id) });
+      await queryClient.invalidateQueries({ queryKey: getListJobVersionsQueryKey(selectedJob.id) });
+      await queryClient.refetchQueries({ exact: true, queryKey: getListJobVersionsQueryKey(selectedJob.id) });
       await jobsRefetch();
       toast.success(`作业「${draft.jobName || selectedJob.jobName || selectedJob.id}」已发布 ${version.versionName ?? ''}`.trim());
     } catch (error) {
@@ -306,7 +324,7 @@ export function useDevelopmentJobActions({
     }
   }
 
-  async function handleRunJob(job: FlinkJobResponse) {
+  async function handleRunJob(job: JobResponse) {
     if (!job.id) return;
     if (!canRunPublishedJob(job)) {
       toast.info(runPublishedJobDisabledReason(job));
@@ -326,12 +344,12 @@ export function useDevelopmentJobActions({
     }
   }
 
-  async function runPublishedJob(job: FlinkJobResponse, savepointPath: string) {
+  async function runPublishedJob(job: JobResponse, savepointPath: string) {
     if (!job.id) return;
     withOperatingFlag(setOperatingJobIds, [job.id], 'run');
     setRunSubmitting(true);
     try {
-      await startFlinkJob(job.id, savepointPath?.trim() ? { savepointPath: savepointPath.trim() } : undefined);
+      await startPublishedJob(job.id, savepointPath?.trim() ? { savepointPath: savepointPath.trim() } : undefined);
       await jobsRefetch();
       toast.success(`作业「${job.jobName ?? job.id}」已开始运行正式版本`);
       setRunJob(null);
@@ -349,13 +367,13 @@ export function useDevelopmentJobActions({
     await runPublishedJob(runJob, runSavepointPath);
   }
 
-  async function handlePublishJob(job: FlinkJobResponse) {
+  async function handlePublishJob(job: JobResponse) {
     if (!job.id) return;
     withOperatingFlag(setOperatingJobIds, [job.id], 'publish');
     try {
       const version = await publishJob.mutateAsync({ id: job.id, data: undefined });
-      await queryClient.invalidateQueries({ queryKey: getListFlinkJobVersionsQueryKey(job.id) });
-      await queryClient.refetchQueries({ exact: true, queryKey: getListFlinkJobVersionsQueryKey(job.id) });
+      await queryClient.invalidateQueries({ queryKey: getListJobVersionsQueryKey(job.id) });
+      await queryClient.refetchQueries({ exact: true, queryKey: getListJobVersionsQueryKey(job.id) });
       await jobsRefetch();
       toast.success(`作业「${job.jobName ?? job.id}」已发布 ${version.versionName ?? ''}`.trim());
     } catch (error) {
@@ -365,11 +383,11 @@ export function useDevelopmentJobActions({
     }
   }
 
-  async function handleRecoverRuntimeJob(job: FlinkJobResponse) {
+  async function handleRecoverRuntimeJob(job: JobResponse) {
     if (!job.id) return;
     withOperatingFlag(setOperatingJobIds, [job.id], 'recover');
     try {
-      await recoverFlinkJobRuntime(job.id);
+      await recoverJobRuntime(job.id);
       await jobsRefetch();
       toast.success(`作业「${job.jobName ?? job.id}」已恢复运行实例`);
     } catch (error) {
@@ -380,9 +398,9 @@ export function useDevelopmentJobActions({
     }
   }
 
-  async function handleBatchPublishJobs(rows: ExtendedFlinkJob[]) {
+  async function handleBatchPublishJobs(rows: ExtendedJob[]) {
     const publishable = rows.filter(
-      (job): job is ExtendedFlinkJob & { id: number } =>
+      (job): job is ExtendedJob & { id: number } =>
         Boolean(job.id),
     );
     if (!publishable.length) {
@@ -396,12 +414,12 @@ export function useDevelopmentJobActions({
       for (const job of publishable) {
         try {
           await publishJob.mutateAsync({ id: job.id, data: undefined });
-          await queryClient.invalidateQueries({ queryKey: getListFlinkJobVersionsQueryKey(job.id) });
+          await queryClient.invalidateQueries({ queryKey: getListJobVersionsQueryKey(job.id) });
         } catch (error) {
           failed.push(`${job.jobName ?? job.id}：${getErrorMessage(error, '发布失败')}`);
         }
       }
-      await Promise.all(jobIds.map((jobId) => queryClient.refetchQueries({ exact: true, queryKey: getListFlinkJobVersionsQueryKey(jobId) })));
+      await Promise.all(jobIds.map((jobId) => queryClient.refetchQueries({ exact: true, queryKey: getListJobVersionsQueryKey(jobId) })));
       setSelectedOpsJobIds([]);
       await jobsRefetch();
       if (failed.length) {
@@ -416,7 +434,7 @@ export function useDevelopmentJobActions({
     }
   }
 
-  async function handleBatchRunJobs(rows: ExtendedFlinkJob[]) {
+  async function handleBatchRunJobs(rows: ExtendedJob[]) {
     const runnable = rows.filter(canRunPublishedJob);
     if (!runnable.length) {
       toast.info('没有可运行的已发布作业');
@@ -430,7 +448,7 @@ export function useDevelopmentJobActions({
     });
   }
 
-  async function executeBatchRunJobs(runnable: ExtendedFlinkJob[]) {
+  async function executeBatchRunJobs(runnable: ExtendedJob[]) {
     const results = await Promise.allSettled(runnable.map(async (job) => {
       if (!job.id) throw new Error('作业 ID 为空');
       await startJob.mutateAsync({ id: job.id });
@@ -450,7 +468,7 @@ export function useDevelopmentJobActions({
     toast.success(`已运行 ${succeeded} 个正式版本`);
   }
 
-  async function handleDelete(job: FlinkJobResponse) {
+  async function handleDelete(job: JobResponse) {
     if (!job.id) return;
     setConfirmDialog({
       title: '删除 Flink 作业',
@@ -471,18 +489,18 @@ export function useDevelopmentJobActions({
     if (selectedJob) openStopJob(selectedJob);
   }
 
-  async function handleCancelJob(job: FlinkJobResponse) {
+  async function handleCancelJob(job: JobResponse) {
     openStopJob(job);
   }
 
-  function openStopJob(job: FlinkJobResponse) {
+  function openStopJob(job: JobResponse) {
     if (!job.id) return;
     setStopWithSavepoint(false);
     setStopJobs([job]);
   }
 
   async function handleStopJobSubmit() {
-    const targetJobs = stopJobs.filter((job): job is FlinkJobResponse & { id: number } => Boolean(job.id));
+    const targetJobs = stopJobs.filter((job): job is JobResponse & { id: number } => Boolean(job.id));
     const jobIds = targetJobs.map((job) => job.id);
     if (!jobIds.length) return;
     withOperatingFlag(setOperatingJobIds, jobIds, stopWithSavepoint ? 'savepoint' : 'cancel');
@@ -517,7 +535,7 @@ export function useDevelopmentJobActions({
     }
   }
 
-  async function handleForceCancelJob(job: FlinkJobResponse) {
+  async function handleForceCancelJob(job: JobResponse) {
     const jobId = job.id;
     if (!jobId) return;
     setConfirmDialog({
@@ -540,14 +558,14 @@ export function useDevelopmentJobActions({
     });
   }
 
-  function handleBatchCancelJobs(rows: ExtendedFlinkJob[]) {
+  function handleBatchCancelJobs(rows: ExtendedJob[]) {
     const activeRows = rows.filter((job) => job.id && isActiveJobStatus(job.status));
     if (!activeRows.length) return;
     setStopWithSavepoint(false);
     setStopJobs(activeRows);
   }
 
-  function openBatchSavepoint(rows: ExtendedFlinkJob[]) {
+  function openBatchSavepoint(rows: ExtendedJob[]) {
     const runningRows = rows.filter((job) => job.id && job.status === 'RUNNING');
     if (!runningRows.length) return;
     setBatchSavepointJobs(runningRows);
@@ -555,7 +573,7 @@ export function useDevelopmentJobActions({
     setSavepointTarget('');
   }
 
-  function openJobSavepoint(job: FlinkJobResponse) {
+  function openJobSavepoint(job: JobResponse) {
     setBatchSavepointJobs([]);
     setSavepointJob(job);
   }
@@ -567,7 +585,7 @@ export function useDevelopmentJobActions({
 
   async function handleTriggerSavepoint() {
     const targetJobs = (batchSavepointJobs.length ? batchSavepointJobs : savepointJob ? [savepointJob] : []).filter(
-      (job): job is FlinkJobResponse & { id: number } => Boolean(job.id),
+      (job): job is JobResponse & { id: number } => Boolean(job.id),
     );
     if (!targetJobs.length) return;
     withOperatingFlag(
@@ -603,7 +621,7 @@ export function useDevelopmentJobActions({
     }
   }
 
-  function handleEditJob(job: FlinkJobResponse, onViewModeChange: (mode: 'develop') => void) {
+  function handleEditJob(job: JobResponse, onViewModeChange: (mode: 'develop') => void) {
     onViewModeChange('develop');
     if (job.id) setSelectedJobId(job.id);
   }

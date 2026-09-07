@@ -2,11 +2,14 @@
 
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
-  type FlinkJobRequest,
+  type JobRequest,
   type FlinkRuntimeResponse,
   useListFlinkJarResources,
+  listServerConnections,
+  getListServerConnectionsQueryKey,
 } from '@/shared/api';
 import { Button, Field, SelectField } from '@/components/ui';
 import { getSqlRuntimeModeWarning, type FlinkConfigEntry, parseFlinkConfigEntries, stringifyFlinkConfigEntries } from '@/features/development/lib/job-command-preview';
@@ -63,17 +66,55 @@ function OptionalPositiveNumberField({
   );
 }
 
-export function SettingsPanel({
+type SettingsPanelProps = {
+  clusterList: FlinkRuntimeResponse[];
+  draft: JobRequest;
+  groupOptions: string[];
+  onChange: (value: JobRequest) => void;
+};
+
+export function SettingsPanel(props: SettingsPanelProps) {
+  return props.draft.jobType === 'SHELL'
+    ? <ShellSettingsPanel {...props} />
+    : <FlinkSettingsPanel {...props} />;
+}
+
+function ShellSettingsPanel({ draft, groupOptions, onChange }: SettingsPanelProps) {
+  const connections = useQuery({ queryKey: getListServerConnectionsQueryKey(), queryFn: listServerConnections });
+  return (
+    <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
+      <div className="mb-3 border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">Shell 作业配置</div>
+      <div className="space-y-3">
+        <Field label="作业名称" value={draft.jobName ?? ''} onChange={(event) => onChange({ ...draft, jobName: event.target.value })} required error={!draft.jobName?.trim() ? '请输入作业名称' : undefined} />
+        <SelectField label="所属目录" value={draft.jobGroup ?? ''} onValueChange={(value) => onChange({ ...draft, jobGroup: value })} options={[{ label: '未分组', value: '' }, ...groupOptions.map((group) => ({ label: group, value: group }))]} />
+        <SelectField
+          label="目标服务器"
+          value={String(draft.serverConnectionId ?? '')}
+          onValueChange={(value) => onChange({ ...draft, serverConnectionId: Number(value) || undefined })}
+          options={[
+            { label: '选择服务器连接', value: '' },
+            ...(connections.data?.list ?? []).map((server) => ({ label: `${server.connectionName} (${server.username}@${server.host}:${server.port})`, value: String(server.id) })),
+          ]}
+          required
+          error={!draft.serverConnectionId ? '请选择目标服务器' : undefined}
+          hint="没有可选服务器？请先到资源中心 → 服务器完成连接配置与检测。"
+        />
+        <Field label="远端工作目录（可选）" placeholder="例如 /opt/rayflow/scripts" value={draft.shellWorkingDirectory ?? ''} onChange={(event) => onChange({ ...draft, shellWorkingDirectory: event.target.value })} />
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-medium leading-5 text-emerald-800">服务器、工作目录和脚本会随发布版本固化；任务调度只引用该发布版本。</div>
+        <Field label="描述" value={draft.description ?? ''} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+        <Field label="标签" placeholder="例如：shell,maintenance" value={draft.jobTags ?? ''} onChange={(event) => onChange({ ...draft, jobTags: event.target.value })} />
+        <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={draft.docUrl ?? ''} onChange={(event) => onChange({ ...draft, docUrl: event.target.value })} />
+      </div>
+    </div>
+  );
+}
+
+function FlinkSettingsPanel({
   clusterList,
   draft,
   groupOptions,
   onChange,
-}: {
-  clusterList: FlinkRuntimeResponse[];
-  draft: FlinkJobRequest;
-  groupOptions: string[];
-  onChange: (value: FlinkJobRequest) => void;
-}) {
+}: SettingsPanelProps) {
   const hasToken = useAuthStore((state) => state.authenticated);
   const [flinkConfigMode, setFlinkConfigMode] = useState<'visual' | 'json'>('visual');
   const [visualFlinkConfigEntries, setVisualFlinkConfigEntries] = useState<FlinkConfigEntry[]>([]);
@@ -268,16 +309,18 @@ export function SettingsPanel({
             onChange({
               ...draft,
               args: value === 'SQL' ? '' : draft.args,
-              content: value === 'JAR' ? '' : draft.content,
-              executionMode: draft.executionMode ?? 'standalone',
+              content: value === 'SHELL' ? '#!/usr/bin/env bash\nset -euo pipefail\n\n' : value === 'JAR' ? '' : draft.content,
+              executionMode: value === 'SHELL' ? 'remote-shell' : (draft.executionMode ?? 'standalone'),
               jobType: value,
               runtimeMode: value === 'SQL' || value === 'JAR' ? (draft.runtimeMode || 'STREAMING') : undefined,
-              submitType: normalizeSubmitType(value, draft.executionMode ?? 'standalone', draft.submitType),
+              submitType: value === 'SHELL' ? 'SSH' : normalizeSubmitType(value, draft.executionMode ?? 'standalone', draft.submitType),
+              clusterId: value === 'SHELL' ? undefined : draft.clusterId,
             });
           }}
           options={[
             { label: 'SQL', value: 'SQL' },
             { label: 'JAR', value: 'JAR' },
+            { label: 'Shell', value: 'SHELL' },
           ]}
         />
         {draft.jobType === 'SQL' || draft.jobType === 'JAR' ? (

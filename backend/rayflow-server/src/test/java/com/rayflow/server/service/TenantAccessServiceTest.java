@@ -34,7 +34,7 @@ class TenantAccessServiceTest {
 
     @Test
     void doesNotCheckLockedTenantForSafeRequests() {
-        MockHttpServletRequest request = request("GET", "/api/flink/jobs");
+        MockHttpServletRequest request = request("GET", "/api/jobs");
 
         tenantAccessService.rejectLockedTenantMutation(request);
 
@@ -58,6 +58,15 @@ class TenantAccessServiceTest {
     }
 
     @Test
+    void rejectsManualSchedulerRunWhenCurrentTenantIsLocked() {
+        MockHttpServletRequest request = authenticatedTenantRequest(
+                true,
+                "/api/scheduler/workflows/1:run");
+
+        assertThrows(BusinessException.class, () -> tenantAccessService.rejectLockedTenantMutation(request));
+    }
+
+    @Test
     void allowsMutationWhenCurrentTenantIsUnlocked() {
         MockHttpServletRequest request = authenticatedTenantRequest(false);
 
@@ -65,7 +74,11 @@ class TenantAccessServiceTest {
     }
 
     private MockHttpServletRequest authenticatedTenantRequest(boolean locked) {
-        MockHttpServletRequest request = request("POST", "/api/flink/jobs");
+        return authenticatedTenantRequest(locked, "/api/jobs");
+    }
+
+    private MockHttpServletRequest authenticatedTenantRequest(boolean locked, String path) {
+        MockHttpServletRequest request = request("POST", path);
         request.addHeader(TenantAccessService.TENANT_HEADER, "prod");
         User user = new User();
         user.setId(7L);

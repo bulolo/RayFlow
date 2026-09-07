@@ -45,6 +45,7 @@ abstract class StrictImportNode {
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@io.swagger.v3.oas.annotations.media.Schema(name = "JobExportDocument")
 public class FlinkJobExportDocument extends StrictImportNode {
 
     @NotNull(message = "schemaVersion 不能为空")
@@ -78,15 +79,17 @@ public class FlinkJobExportDocument extends StrictImportNode {
         private String jobName;
         @Size(max = 128, message = "作业目录不能超过 128 字符")
         private String jobGroup;
-        @Pattern(regexp = "JAR|SQL", message = "作业类型不合法")
+        @Pattern(regexp = "JAR|SQL|SHELL", message = "作业类型不合法")
         private String jobType;
         @Pattern(regexp = "BATCH|STREAMING", message = "运行模式不合法")
         private String runtimeMode;
-        @Pattern(regexp = "REST|SQL_GATEWAY|K8S_APPLICATION", message = "提交方式不合法")
+        @Pattern(regexp = "REST|SQL_GATEWAY|K8S_APPLICATION|SSH", message = "提交方式不合法")
         private String submitType;
-        @Pattern(regexp = "standalone|k8s-application", message = "执行模式不合法")
+        @Pattern(regexp = "standalone|k8s-application|remote-shell", message = "执行模式不合法")
         private String executionMode;
         private String content;
+        @Size(max = 1024, message = "Shell 工作目录不能超过 1024 字符")
+        private String shellWorkingDirectory;
         private String mainClass;
         private String args;
         private String flinkConfig;
@@ -117,8 +120,9 @@ public class FlinkJobExportDocument extends StrictImportNode {
         private String docUrl;
         private String alertRule;
         @Valid
-        @NotNull(message = "运行时信息不能为空")
         private RuntimeReference runtime;
+        @Valid
+        private ServerReference server;
         @Valid
         @Builder.Default
         private List<ResourceReference> dependencies = new ArrayList<>();
@@ -136,6 +140,16 @@ public class FlinkJobExportDocument extends StrictImportNode {
         private String name;
         private String clusterType;
         private String deploymentMode;
+    }
+
+    @Data
+    @EqualsAndHashCode(callSuper = false)
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ServerReference extends StrictImportNode {
+        @NotBlank(message = "服务器连接名称不能为空")
+        private String name;
     }
 
     @Data

@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 /** Lightweight job metadata used by the development navigation tree. */
 @Data
 @Builder
+@io.swagger.v3.oas.annotations.media.Schema(name = "JobSummaryResponse")
 public class FlinkJobSummaryResponse {
     private Long id;
     private String jobName;

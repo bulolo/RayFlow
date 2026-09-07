@@ -314,8 +314,8 @@ export function WorkflowDesignerView({
             <div className="border-b border-border-subtle px-3 py-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-xs font-bold text-foreground">可编排作业</span>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">拖入画布添加为工作流节点。</p>
+                  <span className="block text-xs font-bold text-foreground">创建任务节点</span>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">拖入一个已在开发运维定义的 Flink 或 Shell 作业。</p>
                 </div>
                 <Tooltip asChild content="收起可编排作业"><button
                   type="button"
@@ -452,7 +452,9 @@ export function WorkflowDesignerView({
                     ? '节点依赖已存在，需先删除连接后再重新连接'
                     : '作为子依赖节点 (输入端)';
                 const outputAnchorTitle = hasOutgoingEdge ? '输出端已连接，需先删除现有连线' : '拉出连接线 (输出端)';
-                const jobDescription = node.jobDescription ?? jobDescriptionById.get(node.flinkJobId) ?? '';
+                const jobDescription = node.nodeType === 'SHELL'
+                  ? `服务器：${node.serverConnectionName ?? '待配置'}`
+                  : node.jobDescription ?? (node.jobId ? jobDescriptionById.get(node.jobId) : '') ?? '';
                 const runtimeBadges = nodeRuntimeBadges(node);
                 return (
                 <Tooltip key={node.id} asChild content={node.executionEnabled ? '双击配置节点级调度属性' : '此节点已禁止执行，运行时会自动跳过'}><div
@@ -466,8 +468,8 @@ export function WorkflowDesignerView({
                       <Tooltip asChild content={`节点标识: ${node.id}${node.recordId ? ` · 数据库 ID: ${node.recordId}` : ' · 新节点保存后生成数据库 ID'}`}><span className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.executionEnabled ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-200'}`}>
                         {node.executionEnabled ? '节点' : '禁用'} {node.recordId ?? '未保存'}
                       </span></Tooltip>
-                      <Tooltip asChild content={`绑定作业 ID: ${node.flinkJobId || '-'}`}><span className="shrink-0 whitespace-nowrap rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-600 ring-1 ring-blue-100">
-                        作业 ID {node.flinkJobId || '-'}
+                      <Tooltip asChild content={node.nodeType === 'SHELL' ? `服务器连接 ID: ${node.serverConnectionId ?? '-'}` : `绑定作业 ID: ${node.jobId || '-'}`}><span className="shrink-0 whitespace-nowrap rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-600 ring-1 ring-blue-100">
+                        {node.nodeType === 'SHELL' ? `服务器 ${node.serverConnectionId ?? '-'}` : `作业 ID ${node.jobId || '-'}`}
                       </span></Tooltip>
                       <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
                     </div>
@@ -482,12 +484,12 @@ export function WorkflowDesignerView({
                     <div className={jobDescription ? 'min-h-[58px]' : 'min-h-10'}>
                       <div className="flex min-w-0 items-center gap-2">
                         <Tooltip asChild content={node.jobName}><div className="min-w-0 flex-1 truncate text-sm font-bold leading-5 text-foreground">{node.jobName}</div></Tooltip>
-                        <SchedulerRunVersionBadge
+                        {node.nodeType === 'FLINK' ? <SchedulerRunVersionBadge
                           className="px-1.5 py-0.5"
-                          publishStatus={node.flinkJobPublishStatus}
-                          latestVersion={node.flinkJobLatestVersion}
-                          latestVersionImagePublishStatus={node.flinkJobLatestVersionImagePublishStatus}
-                        />
+                          publishStatus={node.jobPublishStatus}
+                          latestVersion={node.jobLatestVersion}
+                          latestVersionImagePublishStatus={node.jobLatestVersionImagePublishStatus}
+                        /> : null}
                       </div>
                       {jobDescription ? (
                         <Tooltip asChild content={jobDescription}><div className="mt-1 line-clamp-2 break-words text-xs font-medium leading-[18px] text-muted-foreground">

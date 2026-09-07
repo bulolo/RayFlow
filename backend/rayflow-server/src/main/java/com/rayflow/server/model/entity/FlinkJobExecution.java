@@ -11,7 +11,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("rf_flink_job_execution")
+@TableName("rf_job_execution")
 public class FlinkJobExecution {
 
     @TableId(type = IdType.AUTO)

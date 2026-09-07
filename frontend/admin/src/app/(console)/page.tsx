@@ -34,7 +34,7 @@ export default function OverviewPage() {
       {tenantLocked ? (
         <div className="mb-4 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800">
           <Lock className="h-4 w-4 shrink-0" />
-          当前工作空间已锁定，仅允许查看，写入和变更操作已禁用。
+          当前工作空间已锁定，仅允许查看，人工写入和变更操作已禁用；已发布工作流的定时运行不受影响。
         </div>
       ) : null}
       <OverviewDashboard />

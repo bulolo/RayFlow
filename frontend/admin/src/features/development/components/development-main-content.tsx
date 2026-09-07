@@ -5,9 +5,9 @@ import dynamic from 'next/dynamic';
 import { Folder, FolderPlus, Plus, X } from 'lucide-react';
 import {
   type FlinkRuntimeResponse,
-  type FlinkJobResponse,
-  type FlinkJobRequest,
-  useListFlinkJobVersions,
+  type JobResponse,
+  type JobRequest,
+  useListJobVersions,
 } from '@/shared/api';
 import { Button, Tooltip } from '@/components/ui';
 import { DevelopmentSettingsSidebar } from '@/features/development/components/development-settings-sidebar';
@@ -19,7 +19,7 @@ import {
 import type { SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
 import { JobOpsView, type OpsColumnFilterOption } from '@/features/development/components/job-ops-view';
 import type { RightPanelTab } from '@/features/development/components/panel-rails';
-import type { ExtendedFlinkJob } from '@/types/extended';
+import type { ExtendedJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { jobTabIdsByIndex, otherJobTabIds } from '@/features/development/lib/job-tabs';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
@@ -27,6 +27,7 @@ import { isActiveJobStatus } from '@/shared/domain/job-labels';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
 import { EDITOR_SHORTCUTS } from '@/features/development/lib/editor-shortcuts';
 import { publishActionTooltip, publishAttentionTone } from '@/features/development/lib/publish-status';
+import { ShellEditor } from '@/features/development/components/shell-editor';
 
 const editorSkeletonRows = Array.from({ length: 13 });
 const settingsSkeletonRows = Array.from({ length: 6 });
@@ -61,7 +62,7 @@ interface DevelopmentMainContentProps {
   clusterAddressById: Map<number | undefined, string | undefined>;
   clusterList: FlinkRuntimeResponse[];
   clusterNameById: Map<number | undefined, string | undefined>;
-  draft: FlinkJobRequest;
+  draft: JobRequest;
   dirtyJobIds: Set<number>;
   groupOptions: string[];
   hasJobs: boolean;
@@ -69,44 +70,44 @@ interface DevelopmentMainContentProps {
   isRunning: boolean;
   isSql: boolean;
   jobDescription?: string;
-  openJobs: FlinkJobResponse[];
+  openJobs: JobResponse[];
   onCancel: () => void;
-  onCancelJob: (job: FlinkJobResponse) => void;
-  onChangeDraft: (value: FlinkJobRequest) => void;
+  onCancelJob: (job: JobResponse) => void;
+  onChangeDraft: (value: JobRequest) => void;
   onClearPreview: () => void;
   onCollapsePreview: () => void;
   onCreateGroup: () => void;
   onCreateJob: () => void;
-  onCopyJob: (job: FlinkJobResponse) => void;
-  onDeleteJob: (job: FlinkJobResponse) => void;
-  onEditJob: (job: FlinkJobResponse) => void;
+  onCopyJob: (job: JobResponse) => void;
+  onDeleteJob: (job: JobResponse) => void;
+  onEditJob: (job: JobResponse) => void;
   onExpandPreview: () => void;
-  onForceCancelJob: (job: FlinkJobResponse) => void;
+  onForceCancelJob: (job: JobResponse) => void;
   onFormatSql: () => void;
   onJobNameKeywordChange: (value: string) => void;
-  onOpsBatchCancel: (jobs: ExtendedFlinkJob[]) => void;
-  onOpsBatchExport: (jobs: ExtendedFlinkJob[]) => void;
-  onOpsBatchPublish: (jobs: ExtendedFlinkJob[]) => void;
-  onOpsBatchRun: (jobs: ExtendedFlinkJob[]) => void;
-  onOpsBatchSavepoint: (jobs: ExtendedFlinkJob[]) => void;
+  onOpsBatchCancel: (jobs: ExtendedJob[]) => void;
+  onOpsBatchExport: (jobs: ExtendedJob[]) => void;
+  onOpsBatchPublish: (jobs: ExtendedJob[]) => void;
+  onOpsBatchRun: (jobs: ExtendedJob[]) => void;
+  onOpsBatchSavepoint: (jobs: ExtendedJob[]) => void;
   onOpsPageChange: (page: number) => void;
   onOpsPageSizeChange: (size: number) => void;
-  onOpsPublish: (job: FlinkJobResponse) => void;
-  onOpsRecoverRuntime: (job: FlinkJobResponse) => void;
-  onOpsSavepoint: (job: FlinkJobResponse) => void;
+  onOpsPublish: (job: JobResponse) => void;
+  onOpsRecoverRuntime: (job: JobResponse) => void;
+  onOpsSavepoint: (job: JobResponse) => void;
   onOpsSortChange: (field: OpsSortField) => void;
   onOpsStatusFilterChange: (value: string) => void;
   onK8sStatusFilterChange: (value: string) => void;
   onOpsTypeFilterChange: (value: string) => void;
   onOpsModeFilterChange: (value: string) => void;
   onTagKeywordChange: (value: string) => void;
-  onUpdateJobTags: (job: FlinkJobResponse, tags: string) => Promise<void>;
+  onUpdateJobTags: (job: JobResponse, tags: string) => Promise<void>;
   onPreview: () => void;
   onPreviewResizeStart: (event: React.MouseEvent) => void;
   onStopPreview: () => void;
   onPublish: () => void;
   onRun: () => void;
-  onRunJob: (job: FlinkJobResponse) => void;
+  onRunJob: (job: JobResponse) => void;
   onSave: () => void;
   onCloseJobTab: (jobId: number) => void;
   onCloseJobTabs: (jobIds: number[]) => void;
@@ -119,7 +120,7 @@ interface DevelopmentMainContentProps {
   onToggleSettings: () => void;
   onTriggerSavepoint: () => void;
   operatingJobIds: Record<number, 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | 'recover' | boolean>;
-  opsJobs: ExtendedFlinkJob[];
+  opsJobs: ExtendedJob[];
   opsJobNameKeyword: string;
   opsLoading: boolean;
   opsPage: number;
@@ -150,10 +151,10 @@ interface DevelopmentMainContentProps {
   rightPanelTab: RightPanelTab;
   saveDisabled: boolean;
   saving: boolean;
-  selectedJob: FlinkJobResponse | null;
+  selectedJob: JobResponse | null;
   selectedJobId?: number;
   selectedOpsJobIds: number[];
-  selectedOpsJobs: ExtendedFlinkJob[];
+  selectedOpsJobs: ExtendedJob[];
   setPreviewTab: (tab: 'result' | 'output') => void;
   setRightPanelTab: (tab: RightPanelTab) => void;
   settingsCollapsed: boolean;
@@ -279,7 +280,7 @@ export function DevelopmentMainContent({
 }: DevelopmentMainContentProps) {
   const jobTabRefs = useRef(new Map<number, HTMLDivElement>());
   const [tabContextMenu, setTabContextMenu] = useState<{ jobId: number; x: number; y: number } | null>(null);
-  const selectedJobVersions = useListFlinkJobVersions(selectedJob?.id ?? 0, {
+  const selectedJobVersions = useListJobVersions(selectedJob?.id ?? 0, {
     query: {
       enabled: Boolean(selectedJob?.id),
       staleTime: 30_000,
@@ -331,7 +332,8 @@ export function DevelopmentMainContent({
     setRightPanelTab('history');
     onRunJob(selectedJob);
   };
-  const showBottomPanel = previewHeight >= 36 && (isSql || previewTab === 'output');
+  const isShell = draft.jobType === 'SHELL';
+  const showBottomPanel = previewHeight >= 36 && (isSql || isShell || previewTab === 'output');
   const tabContextJob = tabContextMenu ? openJobs.find((job) => job.id === tabContextMenu.jobId) : undefined;
   const tabContextJobId = tabContextJob?.id;
   const tabContextJobIndex = tabContextJobId ? openJobs.findIndex((job) => job.id === tabContextJobId) : -1;
@@ -596,8 +598,8 @@ export function DevelopmentMainContent({
                         }}
                         className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left"
                       >
-                        <span className={`shrink-0 rounded px-1 py-0.5 text-[10px] ${job.jobType === 'JAR' ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700'}`}>
-                          {job.jobType === 'JAR' ? 'JAR' : 'SQL'}
+                        <span className={`shrink-0 rounded px-1 py-0.5 text-[10px] ${job.jobType === 'SHELL' ? 'bg-emerald-50 text-emerald-700' : job.jobType === 'JAR' ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700'}`}>
+                          {job.jobType === 'SHELL' ? 'Shell' : job.jobType === 'JAR' ? 'JAR' : 'SQL'}
                         </span>
                         <span className="truncate">{job.jobName ?? `作业 ${jobId}`}</span>
                         {activePreviewJobIds.includes(jobId) ? (
@@ -714,6 +716,32 @@ export function DevelopmentMainContent({
                   jobDescription={jobDescription || ''}
                   status={status}
                   docUrl={draft.docUrl}
+                />
+              ) : isShell ? (
+                <ShellEditor
+                  content={draft.content ?? ''}
+                  jobName={draft.jobName || '未命名 Shell 作业'}
+                  onChange={(content) => onChangeDraft({ ...draft, content })}
+                  onSave={onSave}
+                  onRun={handleRunDebug}
+                  onRunVersion={handleRunVersion}
+                  onCancel={onCancel}
+                  onPublish={() => {
+                    setRightPanelTab('versions');
+                    onPublish();
+                  }}
+                  publishDisabled={publishDisabled}
+                  publishStatusDot={publishStatusDot}
+                  publishTooltip={publishTooltip}
+                  saveDisabled={!selectedJob || saveDisabled}
+                  runDisabled={runDebugDisabled}
+                  runTooltip="保存并调试运行当前 Shell 草稿"
+                  runVersionDisabled={runVersionDisabled}
+                  runVersionTooltip={runVersionTooltip}
+                  cancelDisabled={cancelDisabled}
+                  jobDescription={jobDescription || ''}
+                  docUrl={draft.docUrl}
+                  status={status}
                 />
               ) : (
                 <JarConfigPanel

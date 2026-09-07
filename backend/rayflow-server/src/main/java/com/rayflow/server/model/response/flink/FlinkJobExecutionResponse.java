@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 
 @Data
 @Builder
+@io.swagger.v3.oas.annotations.media.Schema(name = "JobExecutionResponse")
 public class FlinkJobExecutionResponse {
 
     private Long id;

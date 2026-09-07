@@ -4,7 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, GitCompare, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
-  type FlinkJobResponse,
+  type JobResponse,
   useListBuiltinPlugins,
 } from '@/shared/api';
 import { useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
@@ -16,7 +16,7 @@ import { Badge, Button, Tooltip } from '@/components/ui';
 import { FloatingMenu } from '@/components/ui/floating-menu';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel } from '@/shared/domain/job-labels';
-import type { ExtendedFlinkJob } from '@/types/extended';
+import type { ExtendedJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { AlertCell, JobTags, K8sOpsSummary, RuntimeModeIcon, RuntimeResourceCell, actionButtonClass, actionTooltip, isLatestK8sImageBuilding, splitJobTags } from '@/features/development/components/job-ops-view-cells';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
@@ -82,32 +82,32 @@ export function JobOpsView({
 }: {
   clusterNameById: Map<number | undefined, string | undefined>;
   clusterAddressById: Map<number | undefined, string | undefined>;
-  jobs: ExtendedFlinkJob[];
+  jobs: ExtendedJob[];
   jobNameKeyword: string;
   loading: boolean;
   operatingJobIds: Record<number, 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | 'recover' | boolean>;
-  onBatchCancel: (jobs: ExtendedFlinkJob[]) => void;
-  onBatchExport: (jobs: ExtendedFlinkJob[]) => void;
-  onBatchPublish: (jobs: ExtendedFlinkJob[]) => void;
-  onBatchRun: (jobs: ExtendedFlinkJob[]) => void;
-  onBatchSavepoint: (jobs: ExtendedFlinkJob[]) => void;
-  onCancel: (job: FlinkJobResponse) => void;
-  onCopy: (job: FlinkJobResponse) => void;
-  onDelete: (job: FlinkJobResponse) => void;
-  onEdit: (job: FlinkJobResponse) => void;
-  onForceCancel: (job: FlinkJobResponse) => void;
+  onBatchCancel: (jobs: ExtendedJob[]) => void;
+  onBatchExport: (jobs: ExtendedJob[]) => void;
+  onBatchPublish: (jobs: ExtendedJob[]) => void;
+  onBatchRun: (jobs: ExtendedJob[]) => void;
+  onBatchSavepoint: (jobs: ExtendedJob[]) => void;
+  onCancel: (job: JobResponse) => void;
+  onCopy: (job: JobResponse) => void;
+  onDelete: (job: JobResponse) => void;
+  onEdit: (job: JobResponse) => void;
+  onForceCancel: (job: JobResponse) => void;
   onJobNameKeywordChange: (value: string) => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
-  onPublish: (job: FlinkJobResponse) => void;
-  onRecoverRuntime: (job: FlinkJobResponse) => void;
-  onRun: (job: FlinkJobResponse) => void;
-  onSavepoint: (job: FlinkJobResponse) => void;
+  onPublish: (job: JobResponse) => void;
+  onRecoverRuntime: (job: JobResponse) => void;
+  onRun: (job: JobResponse) => void;
+  onSavepoint: (job: JobResponse) => void;
   onSortChange: (field: OpsSortField) => void;
   onStatusFilterChange: (value: string) => void;
   onK8sStatusFilterChange: (value: string) => void;
   onTagKeywordChange: (value: string) => void;
-  onUpdateJobTags: (job: FlinkJobResponse, tags: string) => Promise<void>;
+  onUpdateJobTags: (job: JobResponse, tags: string) => Promise<void>;
   page: number;
   pageCount: number;
   pageSize: number;
@@ -116,7 +116,7 @@ export function JobOpsView({
   sortOrder: OpsSortOrder;
   selectedJobIds: number[];
   selectedJobId?: number;
-  selectedJobs: ExtendedFlinkJob[];
+  selectedJobs: ExtendedJob[];
   onSelectedJobIdsChange: (ids: number[]) => void;
   onSelectionModeChange: (enabled: boolean) => void;
   onTypeFilterChange: (value: string) => void;
@@ -153,7 +153,7 @@ export function JobOpsView({
     searchParams.get('plugin') === 'job-difference-comparison',
   );
 
-  const startEditingTags = (job: FlinkJobResponse) => {
+  const startEditingTags = (job: JobResponse) => {
     if (!job.id) return;
     setEditingTagJobId(job.id);
     setTagDraft(splitJobTags(job.jobTags).join(','));
@@ -165,7 +165,7 @@ export function JobOpsView({
     setTagDraft('');
   };
 
-  const saveTags = async (job: FlinkJobResponse) => {
+  const saveTags = async (job: JobResponse) => {
     if (!job.id || savingTagJobId !== null) return;
     const normalizedTags = Array.from(new Set(splitJobTags(tagDraft))).join(',');
     if (normalizedTags === Array.from(new Set(splitJobTags(job.jobTags))).join(',')) {
@@ -298,7 +298,7 @@ export function JobOpsView({
                     options={modeFilterOptions}
                   />
                 </th>
-                <th className="px-5 py-2 font-semibold">Flink 运行时</th>
+                <th className="px-5 py-2 font-semibold">运行目标</th>
                 <th className="px-5 py-2 font-semibold">
                   <ColumnFilterHeader
                     activeValue={k8sStatusFilterValue}
@@ -333,13 +333,14 @@ export function JobOpsView({
                 const isSelected = jobId === selectedJobId;
                 const isOperating = jobId ? Boolean(operatingJobIds[jobId]) : false;
                 const currentOperation = jobId ? operatingJobIds[jobId] : undefined;
+                const isShell = job.jobType === 'SHELL';
                 const isK8sApplication = isK8sApplicationJob(job);
                 const isK8sImageBuilding = isLatestK8sImageBuilding(job);
                 const hasRunnablePublishedVersion = job.publishStatus === 'PUBLISHED' && (!isK8sApplication || (!isK8sImageBuilding && Boolean(job.applicationImage)));
                 const canPublish = !loading && !isOperating && !isK8sImageBuilding;
-                const canRun = !loading && !isActiveJob && !isOperating && hasRunnablePublishedVersion;
+                const canRun = !loading && !isActiveJob && !isOperating && hasRunnablePublishedVersion && (!isShell || Boolean(job.serverConnectionId));
                 const canStop = !loading && isActiveJob && !isOperating;
-                const canSavepoint = !loading && isRunningJob && !isOperating;
+                const canSavepoint = !isShell && !loading && isRunningJob && !isOperating;
                 const canEdit = !isOperating;
                 const canDelete = !loading && !isActiveJob && !isOperating;
                 const canOpenFlinkUi = isRunningJob && Boolean(job.flinkJobId);
@@ -483,17 +484,17 @@ export function JobOpsView({
                       )}
                     </td>
                     <td className="max-w-[180px] px-5 py-2 text-xs font-semibold text-slate-500">
-                      <Tooltip content={job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>
+                      <Tooltip content={isShell ? (job.serverConnectionId ? `服务器连接 #${job.serverConnectionId}` : '未绑定服务器') : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>
                         <div className="truncate">
-                          {job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}
+                          {isShell ? (job.serverConnectionId ? `服务器 #${job.serverConnectionId}` : '未绑定服务器') : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}
                         </div>
                       </Tooltip>
                     </td>
                     <td className="px-5 py-2">
-                      <K8sOpsSummary job={job} />
+                      {isShell ? <span className="text-xs text-slate-400">-</span> : <K8sOpsSummary job={job} />}
                     </td>
                     <td className="px-5 py-2">
-                      <RuntimeResourceCell job={job} />
+                      {isShell ? <span className="text-xs text-slate-400">-</span> : <RuntimeResourceCell job={job} />}
                     </td>
                     <td className="w-[150px] min-w-[150px] max-w-[150px] px-3 py-2 text-xs">
                       <AlertCell channelName={job.alertChannelId ? channelMap.get(job.alertChannelId) : undefined} job={job} />

@@ -19,7 +19,11 @@ public class SchedulerWorkflowNode {
 
     private Long workflowId;
     private String nodeKey;
-    private Long flinkJobId;
+    private String nodeType;
+    private Long jobId;
+    private Long serverConnectionId;
+    private String shellScript;
+    private String shellWorkingDirectory;
     private String jobName;
     private String jobType;
     private Integer maxRetries;

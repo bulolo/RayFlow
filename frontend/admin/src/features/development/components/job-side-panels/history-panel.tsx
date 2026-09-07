@@ -3,7 +3,7 @@
 import { Tooltip } from '@/components/ui';
 import { FileSearch, Maximize2, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { type FlinkJobResponse, useGetFlinkJobExecution, useListFlinkJobExecutions } from '@/shared/api';
+import { type JobResponse, useGetJobExecution, useListJobExecutions } from '@/shared/api';
 import { Button } from '@/components/ui';
 import {
   formatExecutionDuration,
@@ -18,13 +18,13 @@ import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 import { formatActorName, formatDateTime } from './shared';
 
-export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
+export function HistoryPanel({ job }: { job: JobResponse | null }) {
   const hasToken = useAuthStore((state) => state.authenticated);
   const [logRowId, setLogRowId] = useState<number | null>(null);
   const [diagnosticsRowId, setDiagnosticsRowId] = useState<number | null>(null);
   const [syncingVisible, setSyncingVisible] = useState(false);
   const mountedRef = useRef(false);
-  const executions = useListFlinkJobExecutions(job?.id ?? 0, {
+  const executions = useListJobExecutions(job?.id ?? 0, {
     query: {
       enabled: hasToken && Boolean(job?.id),
       refetchInterval: (query) => {
@@ -36,7 +36,7 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
   });
   const rows = executions.data ?? [];
   const logRow = rows.find((row) => row.id === logRowId) ?? null;
-  const logDetail = useGetFlinkJobExecution(job?.id ?? 0, logRowId ?? 0, {
+  const logDetail = useGetJobExecution(job?.id ?? 0, logRowId ?? 0, {
     query: {
       enabled: hasToken && Boolean(job?.id && logRow?.id),
       refetchInterval: isActiveExecutionStatus(logRow?.status) ? 3000 : false,
@@ -111,12 +111,14 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 border-t border-border/70 px-4 py-3 text-muted-foreground sm:grid-cols-2">
-                  <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2 sm:col-span-2">
-                    <div className="text-[10px] font-bold uppercase text-muted-foreground">Flink Job ID</div>
-                    <Tooltip asChild content={row.flinkJobId || '-'}><div className="mt-1 break-all font-mono text-[11px] font-semibold leading-5 text-slate-700">
-                      <FlinkJobIdLink jobId={job.id} flinkJobId={row.flinkJobId} status={row.status} />
-                    </div></Tooltip>
-                  </div>
+                  {job.jobType !== 'SHELL' ? (
+                    <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2 sm:col-span-2">
+                      <div className="text-[10px] font-bold uppercase text-muted-foreground">Flink Job ID</div>
+                      <Tooltip asChild content={row.flinkJobId || '-'}><div className="mt-1 break-all font-mono text-[11px] font-semibold leading-5 text-slate-700">
+                        <FlinkJobIdLink jobId={job.id} flinkJobId={row.flinkJobId} status={row.status} />
+                      </div></Tooltip>
+                    </div>
+                  ) : null}
                   {row.k8sDeploymentName ? (
                     <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2 sm:col-span-2">
                       <div className="text-[10px] font-bold uppercase text-muted-foreground">K8s Application</div>

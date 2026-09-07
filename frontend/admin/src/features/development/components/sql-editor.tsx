@@ -4,8 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { autocompletion, type CompletionContext } from '@codemirror/autocomplete';
 import { linter } from '@codemirror/lint';
 import { sql } from '@codemirror/lang-sql';
-import { oneDark } from '@codemirror/theme-one-dark';
-import { EditorView } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
 import { BookOpen, BugPlay, ChevronDown, ExternalLink, FileCheck2, FileCode2, Play, Rocket, Save, Square, Wand2 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
@@ -18,6 +16,7 @@ import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcu
 import { useDevelopmentEditorShortcuts } from '@/features/development/hooks/use-development-editor-shortcuts';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
 import { ACTION_TOOLTIP_CLASS_NAME, type PublishAttentionTone } from '@/features/development/lib/publish-status';
+import { CODE_EDITOR_BASIC_SETUP, CODE_EDITOR_VISUAL_EXTENSIONS } from '@/features/development/components/code-editor-config';
 
 const SQL_KEYWORDS = [
   'SELECT',
@@ -55,16 +54,6 @@ const SQL_KEYWORDS = [
   'NULL',
   'SET',
 ];
-
-const CODE_MIRROR_BASIC_SETUP = {
-  autocompletion: true,
-  bracketMatching: true,
-  closeBrackets: true,
-  foldGutter: true,
-  highlightActiveLine: true,
-  highlightActiveLineGutter: true,
-  lineNumbers: true,
-};
 
 interface SqlEditorProps {
   cancelDisabled: boolean;
@@ -188,8 +177,7 @@ export function SqlEditor({
     () => [
       codeMirrorChinesePhrases,
       sql({ schema: sqlSchema, upperCaseKeywords: true }),
-      oneDark,
-      EditorView.lineWrapping,
+      ...CODE_EDITOR_VISUAL_EXTENSIONS,
       linter((view) => buildSqlDiagnostics(view.state.doc.toString(), unresolvedPlaceholders, validationDiagnostic)),
       autocompletion({
         override: [
@@ -202,51 +190,6 @@ export function SqlEditor({
             };
           },
         ],
-      }),
-      EditorView.theme({
-        '&': {
-          height: '100%',
-          fontSize: '12px',
-          backgroundColor: '#0f172a',
-        },
-        '.cm-editor': {
-          height: '100%',
-        },
-        '.cm-scroller': {
-          height: '100%',
-          overflow: 'auto',
-          fontFamily: 'var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace',
-          lineHeight: '1.6',
-        },
-        '.cm-content, .cm-gutter': {
-          minHeight: '100%',
-        },
-        '.cm-gutters': {
-          backgroundColor: '#f1f5f9',
-          color: '#475569',
-          borderRight: '1px solid #cbd5e1',
-        },
-        '.cm-gutter-element': {
-          color: '#475569 !important',
-        },
-        '.cm-activeLine': {
-          backgroundColor: 'rgba(248, 250, 252, 0.08) !important',
-          boxShadow: 'inset 0 0 0 1px rgba(148, 163, 184, 0.12)',
-        },
-        '.cm-activeLineGutter': {
-          backgroundColor: '#e2e8f0 !important',
-          color: '#334155 !important',
-        },
-        '.cm-focused .cm-activeLine': {
-          backgroundColor: 'rgba(255, 255, 255, 0.12) !important',
-        },
-        '.cm-focused .cm-activeLineGutter': {
-          backgroundColor: '#dbeafe !important',
-          color: '#1e3a8a !important',
-        },
-        '.cm-selectionBackground, .cm-content ::selection': {
-          backgroundColor: 'rgba(59, 130, 246, 0.28) !important',
-        },
       }),
     ],
     [completionOptions, sqlSchema, unresolvedPlaceholders, validationDiagnostic],
@@ -414,7 +357,7 @@ export function SqlEditor({
           className="h-full"
           value={content}
           height="100%"
-          basicSetup={CODE_MIRROR_BASIC_SETUP}
+          basicSetup={CODE_EDITOR_BASIC_SETUP}
           extensions={editorExtensions}
           placeholder="-- 编写 Flink SQL"
           onChange={handleCodeMirrorChange}

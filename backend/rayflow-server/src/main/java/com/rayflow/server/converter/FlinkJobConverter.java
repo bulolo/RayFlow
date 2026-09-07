@@ -18,7 +18,9 @@ public final class FlinkJobConverter {
         job.setSubmitType(request.getSubmitType());
         job.setExecutionMode(request.getExecutionMode());
         job.setClusterId(request.getClusterId());
+        job.setServerConnectionId(request.getServerConnectionId());
         job.setContent(request.getContent());
+        job.setShellWorkingDirectory(request.getShellWorkingDirectory());
         job.setMainClass(request.getMainClass());
         job.setArgs(request.getArgs());
         job.setFlinkConfig(request.getFlinkConfig());

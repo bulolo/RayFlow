@@ -5,6 +5,9 @@ DECLARE
   v_cluster_id BIGINT;
   v_channel_id BIGINT;
   v_workflow_id BIGINT;
+  v_shell_workflow_id BIGINT;
+  v_shell_job_id BIGINT;
+  v_learning_server_id BIGINT;
   v_version_id BIGINT;
   v_seed_workflow_definition BOOLEAN := FALSE;
   v_ods_job_id BIGINT;
@@ -33,6 +36,13 @@ BEGIN
   IF v_tenant_id IS NULL THEN
     RAISE EXCEPTION '默认工作空间不存在，无法初始化学习示例';
   END IF;
+
+  SELECT id INTO v_learning_server_id
+  FROM rf_server_connection
+  WHERE tenant_id = v_tenant_id
+    AND connection_name = 'learning-worker'
+    AND deleted = 0
+  LIMIT 1;
 
   SELECT id INTO v_user_id
   FROM rf_user
@@ -403,21 +413,21 @@ GROUP BY dt;
 $job$;
 
   -- 仅升级系统内置的旧版 Preview Demo；用户自行改写后的内容不会被覆盖。
-  UPDATE rf_flink_job
+  UPDATE rf_job
   SET content = v_preview_select_values_sql, updated_at = CURRENT_TIMESTAMP
   WHERE tenant_id = v_tenant_id
     AND job_name = 'learning-preview-select-values'
     AND job_tags = 'learning,preview,select,values'
     AND content LIKE '%-- 调试预览 / SELECT：固定 10 行%';
 
-  UPDATE rf_flink_job
+  UPDATE rf_job
   SET content = v_preview_select_bounded_sql, updated_at = CURRENT_TIMESTAMP
   WHERE tenant_id = v_tenant_id
     AND job_name = 'learning-preview-select-bounded'
     AND job_tags = 'learning,preview,select,datagen,bounded'
     AND content LIKE '%-- 调试预览 / SELECT：有限 DataGen%';
 
-  UPDATE rf_flink_job
+  UPDATE rf_job
   SET content = v_preview_insert_sql, updated_at = CURRENT_TIMESTAMP
   WHERE tenant_id = v_tenant_id
     AND job_name = 'learning-preview-insert-mapping'
@@ -425,7 +435,7 @@ $job$;
     AND content LIKE '%-- 调试预览 / INSERT：调试时真实 blackhole%';
 
   -- 为已初始化且仍保持系统示例内容的版本补充 Preview Sink 路由说明。
-  UPDATE rf_flink_job
+  UPDATE rf_job
   SET content = v_preview_select_values_sql, updated_at = CURRENT_TIMESTAMP
   WHERE tenant_id = v_tenant_id
     AND job_name = 'learning-preview-select-values'
@@ -433,7 +443,7 @@ $job$;
     AND content LIKE '%【验证点】验证 SELECT/VALUES 预览、中文与 DECIMAL/NULL 类型、结果表列宽拖动及横向滚动。%'
     AND content NOT LIKE '%【Preview Sink】%';
 
-  UPDATE rf_flink_job
+  UPDATE rf_job
   SET content = v_preview_select_bounded_sql, updated_at = CURRENT_TIMESTAMP
   WHERE tenant_id = v_tenant_id
     AND job_name = 'learning-preview-select-bounded'
@@ -441,7 +451,7 @@ $job$;
     AND content LIKE '%【验证点】验证带 DDL 的 SELECT、有限 Source 自然结束%'
     AND content NOT LIKE '%【Preview Sink】%';
 
-  UPDATE rf_flink_job
+  UPDATE rf_job
   SET content = v_preview_insert_sql, updated_at = CURRENT_TIMESTAMP
   WHERE tenant_id = v_tenant_id
     AND job_name = 'learning-preview-insert-mapping'
@@ -450,7 +460,7 @@ $job$;
     AND content NOT LIKE '%【Preview Sink】%';
 
   -- 将仍保持上一版系统内容的 Preview Demo 升级为新增/修改/删除 Changelog 教程。
-  UPDATE rf_flink_job
+  UPDATE rf_job
   SET content = v_preview_select_values_sql,
       description = '调试预览示例 1/3 - 纯 INSERT 追加流：持续产生 +I。',
       runtime_mode = 'STREAMING', updated_at = CURRENT_TIMESTAMP
@@ -459,7 +469,7 @@ $job$;
     AND job_tags = 'learning,preview,select,values'
     AND content LIKE '%【预期结果】返回 10 行、5 列%';
 
-  UPDATE rf_flink_job
+  UPDATE rf_job
   SET content = v_preview_select_values_sql,
       description = '调试预览示例 1/3 - 纯 INSERT 追加流：持续产生 +I。',
       runtime_mode = 'STREAMING', updated_at = CURRENT_TIMESTAMP
@@ -468,7 +478,7 @@ $job$;
     AND job_tags = 'learning,preview,select,values'
     AND content LIKE '%【示例 1：新增 +I】%';
 
-  UPDATE rf_flink_job
+  UPDATE rf_job
   SET content = v_preview_select_bounded_sql,
       description = '调试预览示例 2/3 - 修改事件：聚合计数持续产生 -U/+U。',
       runtime_mode = 'STREAMING', updated_at = CURRENT_TIMESTAMP
@@ -477,7 +487,7 @@ $job$;
     AND job_tags = 'learning,preview,select,datagen,bounded'
     AND content LIKE '%【预期结果】返回 10 行、2 列%';
 
-  UPDATE rf_flink_job
+  UPDATE rf_job
   SET content = v_preview_insert_sql,
       description = '调试预览示例 3/3 - 删除事件：INSERT Top-N 产生 -D 并替换为 Preview Sink。',
       runtime_mode = 'STREAMING', updated_at = CURRENT_TIMESTAMP
@@ -486,7 +496,7 @@ $job$;
     AND job_tags = 'learning,preview,insert,mapping'
     AND content LIKE '%【预期结果】返回 10 行、3 列%';
 
-  INSERT INTO rf_flink_job (
+  INSERT INTO rf_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
     cluster_id, status, publish_status, content, args, flink_config, parallelism,
     description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
@@ -498,11 +508,11 @@ $job$;
     '调试预览示例 1/3 - 纯 INSERT 追加流：持续产生 +I。',
     'learning,preview,select,values', v_channel_id, 'FAILED', v_tenant_id, v_user_id
   WHERE NOT EXISTS (
-    SELECT 1 FROM rf_flink_job
+    SELECT 1 FROM rf_job
     WHERE tenant_id = v_tenant_id AND job_name = 'learning-preview-select-values'
   );
 
-  INSERT INTO rf_flink_job (
+  INSERT INTO rf_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
     cluster_id, status, publish_status, content, args, flink_config, parallelism,
     description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
@@ -514,11 +524,11 @@ $job$;
     '调试预览示例 2/3 - 修改事件：聚合计数持续产生 -U/+U。',
     'learning,preview,select,datagen,bounded', v_channel_id, 'FAILED', v_tenant_id, v_user_id
   WHERE NOT EXISTS (
-    SELECT 1 FROM rf_flink_job
+    SELECT 1 FROM rf_job
     WHERE tenant_id = v_tenant_id AND job_name = 'learning-preview-select-bounded'
   );
 
-  INSERT INTO rf_flink_job (
+  INSERT INTO rf_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
     cluster_id, status, publish_status, content, args, flink_config, parallelism,
     description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
@@ -530,11 +540,11 @@ $job$;
     '调试预览示例 3/3 - 删除事件：INSERT Top-N 产生 -D 并替换为 Preview Sink。',
     'learning,preview,insert,mapping', v_channel_id, 'FAILED', v_tenant_id, v_user_id
   WHERE NOT EXISTS (
-    SELECT 1 FROM rf_flink_job
+    SELECT 1 FROM rf_job
     WHERE tenant_id = v_tenant_id AND job_name = 'learning-preview-insert-mapping'
   );
 
-  INSERT INTO rf_flink_job (
+  INSERT INTO rf_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
     cluster_id, status, publish_status, content, args, flink_config, parallelism,
     description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
@@ -561,12 +571,12 @@ $job$;
     v_user_id
   WHERE NOT EXISTS (
     SELECT 1
-    FROM rf_flink_job
+    FROM rf_job
     WHERE tenant_id = v_tenant_id
       AND job_name = 'learning-paimon-quickstart'
   );
 
-  INSERT INTO rf_flink_job (
+  INSERT INTO rf_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
     cluster_id, status, publish_status, content, args, flink_config, parallelism,
     description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
@@ -593,12 +603,12 @@ $job$;
     v_user_id
   WHERE NOT EXISTS (
     SELECT 1
-    FROM rf_flink_job
+    FROM rf_job
     WHERE tenant_id = v_tenant_id
       AND job_name = 'learning-paimon-insert-overwrite'
   );
 
-  INSERT INTO rf_flink_job (
+  INSERT INTO rf_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
     cluster_id, status, publish_status, content, args, flink_config, parallelism,
     description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
@@ -625,12 +635,12 @@ $job$;
     v_user_id
   WHERE NOT EXISTS (
     SELECT 1
-    FROM rf_flink_job
+    FROM rf_job
     WHERE tenant_id = v_tenant_id
       AND job_name = 'learning-paimon-remove-orphan-files'
   );
 
-  INSERT INTO rf_flink_job (
+  INSERT INTO rf_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
     cluster_id, status, publish_status, content, main_class, args, flink_config,
     parallelism, jar_uri, description, doc_url, job_tags, alert_channel_id, alert_rule,
@@ -661,12 +671,12 @@ $job$;
     v_user_id
   WHERE NOT EXISTS (
     SELECT 1
-    FROM rf_flink_job
+    FROM rf_job
     WHERE tenant_id = v_tenant_id
       AND job_name = 'learning-flink-word-count-jar'
   );
 
-  INSERT INTO rf_flink_job (
+  INSERT INTO rf_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
     cluster_id, status, publish_status, content, args, flink_config, parallelism,
     description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
@@ -693,20 +703,20 @@ $job$;
     v_user_id
   WHERE NOT EXISTS (
     SELECT 1
-    FROM rf_flink_job
+    FROM rf_job
     WHERE tenant_id = v_tenant_id
       AND job_name = 'learning-ods-order-events'
   );
 
   SELECT id INTO v_ods_job_id
-  FROM rf_flink_job
+  FROM rf_job
   WHERE tenant_id = v_tenant_id
     AND job_name = 'learning-ods-order-events'
     AND deleted = 0
   ORDER BY id
   LIMIT 1;
 
-  INSERT INTO rf_flink_job (
+  INSERT INTO rf_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
     cluster_id, status, publish_status, content, args, flink_config, parallelism,
     description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
@@ -733,20 +743,20 @@ $job$;
     v_user_id
   WHERE NOT EXISTS (
     SELECT 1
-    FROM rf_flink_job
+    FROM rf_job
     WHERE tenant_id = v_tenant_id
       AND job_name = 'learning-dwd-paid-orders'
   );
 
   SELECT id INTO v_dwd_job_id
-  FROM rf_flink_job
+  FROM rf_job
   WHERE tenant_id = v_tenant_id
     AND job_name = 'learning-dwd-paid-orders'
     AND deleted = 0
   ORDER BY id
   LIMIT 1;
 
-  INSERT INTO rf_flink_job (
+  INSERT INTO rf_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
     cluster_id, status, publish_status, content, args, flink_config, parallelism,
     description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
@@ -773,20 +783,20 @@ $job$;
     v_user_id
   WHERE NOT EXISTS (
     SELECT 1
-    FROM rf_flink_job
+    FROM rf_job
     WHERE tenant_id = v_tenant_id
       AND job_name = 'learning-dws-daily-sales'
   );
 
   SELECT id INTO v_dws_job_id
-  FROM rf_flink_job
+  FROM rf_job
   WHERE tenant_id = v_tenant_id
     AND job_name = 'learning-dws-daily-sales'
     AND deleted = 0
   ORDER BY id
   LIMIT 1;
 
-  INSERT INTO rf_flink_job_version (
+  INSERT INTO rf_job_version (
     job_id, version_no, version_name, snapshot_json, remark, tenant_id, created_by
   )
   SELECT
@@ -822,7 +832,7 @@ $job$;
     '系统初始化学习示例版本',
     j.tenant_id,
     v_user_id
-  FROM rf_flink_job j
+  FROM rf_job j
   WHERE j.tenant_id = v_tenant_id
     AND j.job_name IN (
       'learning-paimon-quickstart',
@@ -838,7 +848,7 @@ $job$;
     )
     AND NOT EXISTS (
       SELECT 1
-      FROM rf_flink_job_version v
+      FROM rf_job_version v
       WHERE v.job_id = j.id
         AND v.version_no = 1
         AND v.tenant_id = v_tenant_id
@@ -893,7 +903,7 @@ $job$;
       AND tenant_id = v_tenant_id;
 
     INSERT INTO rf_scheduler_workflow_node (
-      workflow_id, node_key, flink_job_id, job_name, job_type, max_retries,
+      workflow_id, node_key, job_id, job_name, job_type, max_retries,
       retry_interval, timeout_minutes, on_timeout, execution_enabled, position_x, position_y, tenant_id
     )
     VALUES
@@ -961,7 +971,7 @@ $job$;
           'nodes', jsonb_build_array(
             jsonb_build_object(
               'nodeKey', 'ods_order_events',
-              'flinkJobId', v_ods_job_id,
+              'jobId', v_ods_job_id,
               'jobName', 'learning-ods-order-events',
               'jobType', 'SQL',
               'maxRetries', 1,
@@ -974,7 +984,7 @@ $job$;
             ),
             jsonb_build_object(
               'nodeKey', 'dwd_paid_orders',
-              'flinkJobId', v_dwd_job_id,
+              'jobId', v_dwd_job_id,
               'jobName', 'learning-dwd-paid-orders',
               'jobType', 'SQL',
               'maxRetries', 1,
@@ -987,7 +997,7 @@ $job$;
             ),
             jsonb_build_object(
               'nodeKey', 'dws_daily_sales',
-              'flinkJobId', v_dws_job_id,
+              'jobId', v_dws_job_id,
               'jobName', 'learning-dws-daily-sales',
               'jobType', 'SQL',
               'maxRetries', 1,
@@ -1022,5 +1032,213 @@ $job$;
         created_by = v_user_id,
         updated_at = CURRENT_TIMESTAMP
     WHERE id = v_version_id;
+  END IF;
+
+  SELECT id INTO v_shell_job_id
+  FROM rf_job
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-remote-shell'
+    AND job_type = 'SHELL'
+    AND deleted = 0
+  LIMIT 1;
+
+  IF v_shell_job_id IS NULL THEN
+    INSERT INTO rf_job (
+      job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
+      cluster_id, server_connection_id, status, publish_status, content,
+      shell_working_directory, description, job_tags, tenant_id, created_by
+    )
+    VALUES (
+      'learning-remote-shell', 'learning/shell', 'SHELL', NULL, 'SSH', 'remote-shell',
+      NULL, v_learning_server_id, 'CREATED',
+      CASE WHEN v_learning_server_id IS NULL THEN 'UNPUBLISHED' ELSE 'PUBLISHED' END,
+      E'#!/usr/bin/env bash\nset -euo pipefail\n\necho "${greeting:-hello from RayFlow}"\nprintf "host: "; hostname\nprintf "time: "; date -Is\nprintf "kernel: "; uname -sr\necho "disk usage:"\ndf -h .',
+      NULL, '学习示例：通过 SSH 在目标服务器执行只读巡检脚本。请先绑定服务器并发布版本。',
+      'learning,shell,readonly', v_tenant_id, v_user_id
+    )
+    RETURNING id INTO v_shell_job_id;
+  END IF;
+
+  UPDATE rf_job
+  SET submit_type = 'SSH',
+      parallelism = NULL,
+      description = '学习示例：通过 SSH 在内置 worker 执行只读巡检脚本，可直接运行或加入任务调度。',
+      updated_at = CURRENT_TIMESTAMP
+  WHERE id = v_shell_job_id;
+
+  UPDATE rf_job_version
+  SET snapshot_json = jsonb_set(snapshot_json::jsonb, '{submitType}', '"SSH"'::jsonb)::text,
+      updated_at = CURRENT_TIMESTAMP
+  WHERE job_id = v_shell_job_id
+    AND tenant_id = v_tenant_id
+    AND deleted = 0
+    AND snapshot_json::jsonb ->> 'submitType' = 'SCHEDULER';
+
+  IF v_learning_server_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM rf_job_version
+    WHERE job_id = v_shell_job_id AND tenant_id = v_tenant_id AND deleted = 0
+  ) THEN
+    UPDATE rf_job
+    SET server_connection_id = v_learning_server_id,
+        publish_status = 'PUBLISHED',
+        updated_at = CURRENT_TIMESTAMP
+    WHERE id = v_shell_job_id;
+
+    INSERT INTO rf_job_version (
+      job_id, version_no, version_name, snapshot_json, remark, tenant_id, created_by
+    )
+    SELECT
+      id, 1, 'V1',
+      jsonb_build_object(
+        'id', id,
+        'jobName', job_name,
+        'jobGroup', job_group,
+        'jobType', job_type,
+        'submitType', submit_type,
+        'executionMode', execution_mode,
+        'serverConnectionId', server_connection_id,
+        'status', status,
+        'publishStatus', 'PUBLISHED',
+        'content', content,
+        'shellWorkingDirectory', shell_working_directory,
+        'description', description,
+        'jobTags', job_tags,
+        'createdBy', created_by,
+        'createdAt', created_at,
+        'updatedAt', updated_at
+      )::text,
+      '系统初始化远程 Shell 学习版本', tenant_id, created_by
+    FROM rf_job
+    WHERE id = v_shell_job_id;
+  END IF;
+
+  SELECT id INTO v_shell_workflow_id
+  FROM rf_scheduler_workflow
+  WHERE tenant_id = v_tenant_id
+    AND workflow_name = 'learning-remote-shell'
+    AND deleted = 0
+  LIMIT 1;
+
+  IF v_shell_workflow_id IS NULL THEN
+    INSERT INTO rf_scheduler_workflow (
+      workflow_name, description, cron, period, timezone, status, execution_mode,
+      failure_strategy, concurrent_policy, alert_channel_id, alert_rule, tenant_id, created_by
+    )
+    VALUES (
+      'learning-remote-shell',
+      '学习示例：通过 SSH 在服务器执行只读 Shell 脚本。请先在开发运维绑定服务器并发布 Shell 作业，再保存并发布工作流。',
+      NULL,
+      '手动触发',
+      v_timezone,
+      'PAUSED',
+      'TOPOLOGY',
+      'BLOCK_ALL',
+      'SERIAL_RUNS',
+      v_channel_id,
+      'FAILED,CANCELED,TRIGGER_FAILED',
+      v_tenant_id,
+      v_user_id
+    )
+    RETURNING id INTO v_shell_workflow_id;
+
+    INSERT INTO rf_scheduler_workflow_node (
+      workflow_id, node_key, node_type, job_id, server_connection_id,
+      shell_script, shell_working_directory, job_name, job_type, max_retries,
+      retry_interval, timeout_minutes, on_timeout, execution_enabled,
+      position_x, position_y, tenant_id
+    )
+    VALUES (
+      v_shell_workflow_id,
+      'inspect_remote_server',
+      'SHELL',
+      v_shell_job_id,
+      v_learning_server_id,
+      E'#!/usr/bin/env bash\nset -euo pipefail\n\necho "${greeting:-hello from RayFlow}"\nprintf "host: "; hostname\nprintf "time: "; date -Is\nprintf "kernel: "; uname -sr\necho "disk usage:"\ndf -h .',
+      NULL,
+      'learning-remote-shell',
+      'SHELL',
+      0,
+      60,
+      5,
+      'KILL_AND_ALARM',
+      v_learning_server_id IS NOT NULL,
+      120,
+      160,
+      v_tenant_id
+    );
+
+    INSERT INTO rf_scheduler_workflow_variable (
+      workflow_id, variable_key, variable_value, tenant_id
+    )
+    VALUES (v_shell_workflow_id, 'greeting', 'hello from RayFlow', v_tenant_id);
+  END IF;
+
+  UPDATE rf_scheduler_workflow_node
+  SET job_id = v_shell_job_id,
+      server_connection_id = v_learning_server_id,
+      execution_enabled = v_learning_server_id IS NOT NULL,
+      job_name = 'learning-remote-shell',
+      updated_at = CURRENT_TIMESTAMP
+  WHERE workflow_id = v_shell_workflow_id
+    AND node_key = 'inspect_remote_server'
+    AND deleted = 0;
+
+  IF v_learning_server_id IS NOT NULL THEN
+    INSERT INTO rf_scheduler_workflow_version (
+      workflow_id, version_no, version_name, snapshot_json, remark, tenant_id, created_by
+    )
+    SELECT
+      v_shell_workflow_id,
+      1,
+      'V1',
+      jsonb_build_object(
+        'workflow', jsonb_build_object(
+          'id', v_shell_workflow_id,
+          'workflowName', 'learning-remote-shell',
+          'description', '学习示例：通过 SSH 在 worker 执行只读巡检脚本。',
+          'cron', NULL,
+          'period', '手动触发',
+          'timezone', v_timezone,
+          'status', 'PAUSED',
+          'executionMode', 'TOPOLOGY',
+          'failureStrategy', 'BLOCK_ALL',
+          'concurrentPolicy', 'SERIAL_RUNS',
+          'alertChannelId', v_channel_id,
+          'alertRule', 'FAILED,CANCELED,TRIGGER_FAILED',
+          'nodeCount', 1,
+          'latestVersion', 'V1'
+        ),
+        'nodes', jsonb_build_array(jsonb_build_object(
+          'nodeKey', 'inspect_remote_server',
+          'nodeType', 'SHELL',
+          'jobId', v_shell_job_id,
+          'serverConnectionId', v_learning_server_id,
+          'shellScript', E'#!/usr/bin/env bash\nset -euo pipefail\n\necho "${greeting:-hello from RayFlow}"\nprintf "host: "; hostname\nprintf "time: "; date -Is\nprintf "kernel: "; uname -sr\necho "disk usage:"\ndf -h .',
+          'jobName', 'learning-remote-shell',
+          'jobType', 'SHELL',
+          'maxRetries', 0,
+          'retryInterval', 60,
+          'timeoutMinutes', 5,
+          'onTimeout', 'KILL_AND_ALARM',
+          'executionEnabled', TRUE,
+          'positionX', 120,
+          'positionY', 160
+        )),
+        'edges', jsonb_build_array(),
+        'variables', jsonb_build_array(jsonb_build_object(
+          'variableKey', 'greeting',
+          'variableValue', 'hello from RayFlow'
+        ))
+      )::text,
+      '系统初始化远程 Shell 学习编排版本',
+      v_tenant_id,
+      v_user_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM rf_scheduler_workflow_version
+      WHERE workflow_id = v_shell_workflow_id
+        AND tenant_id = v_tenant_id
+        AND deleted = 0
+    );
+
   END IF;
 END $$;

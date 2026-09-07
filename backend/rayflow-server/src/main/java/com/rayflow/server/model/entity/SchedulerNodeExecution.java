@@ -20,7 +20,9 @@ public class SchedulerNodeExecution {
     private Long executionId;
     private Long workflowId;
     private String nodeKey;
-    private Long flinkJobId;
+    private String nodeType;
+    private Long jobId;
+    private Long serverConnectionId;
     private String flinkRuntimeJobId;
     private String status;
     private Integer retryIndex;

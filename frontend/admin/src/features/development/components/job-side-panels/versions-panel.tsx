@@ -4,18 +4,18 @@ import { FileSearch, GitCompare, Loader2, Play, RefreshCw, Rocket, RotateCcw, Tr
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  type FlinkJobRequest,
-  type FlinkJobResponse,
-  type FlinkJobVersionResponse,
+  type JobRequest,
+  type JobResponse,
+  type JobVersionResponse,
   type FlinkSavepointRecordResponse,
-  getFlinkJobVersion,
+  getJobVersion,
   listFlinkSavepoints,
-  startFlinkJobVersion,
-  useDeleteFlinkJobVersion,
-  useGetFlinkJobVersionImageBuild,
+  startJobVersion,
+  useDeleteJobVersion,
+  useGetJobVersionImageBuild,
   useGetSystemDefaults,
-  useListFlinkJobVersions,
-  useRetryFlinkJobVersionImageBuild,
+  useListJobVersions,
+  useRetryJobVersionImageBuild,
 } from '@/shared/api';
 import { Button, ConfirmModal, Modal, SelectField, Tooltip } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
@@ -29,11 +29,11 @@ import { CodeMergeDiffView } from '@/features/development/components/code-merge-
 type CompareKey = 'draft' | `version:${number}`;
 type CompareTab = 'main' | 'config' | 'meta' | 'json';
 
-function compareKeyFor(version: FlinkJobVersionResponse): CompareKey | null {
+function compareKeyFor(version: JobVersionResponse): CompareKey | null {
   return version.id ? `version:${version.id}` : null;
 }
 
-function versionLabel(version: FlinkJobVersionResponse) {
+function versionLabel(version: JobVersionResponse) {
   const name = version.versionName ?? `V${version.versionNo ?? version.id ?? '-'}`;
   const remark = version.remark ? ` · ${version.remark}` : '';
   return `${name}${remark}`;
@@ -56,21 +56,21 @@ function stableStringify(value: unknown) {
   return JSON.stringify(normalizeForJson(value), null, 2) ?? '';
 }
 
-function pickFields(draft: FlinkJobRequest, fields: Array<keyof FlinkJobRequest>) {
+function pickFields(draft: JobRequest, fields: Array<keyof JobRequest>) {
   return fields.reduce<Record<string, unknown>>((acc, key) => {
     acc[key] = draft[key];
     return acc;
   }, {});
 }
 
-function formatMainComparable(draft: FlinkJobRequest) {
+function formatMainComparable(draft: JobRequest) {
   if ((draft.jobType ?? 'SQL') === 'SQL') {
     return draft.content ?? '';
   }
   return stableStringify(pickFields(draft, ['jarUri', 'mainClass', 'args', 'content']));
 }
 
-function formatComparable(draft: FlinkJobRequest, tab: CompareTab) {
+function formatComparable(draft: JobRequest, tab: CompareTab) {
   if (tab === 'main') return formatMainComparable(draft);
   if (tab === 'config') {
     return stableStringify(pickFields(draft, [
@@ -116,11 +116,11 @@ export function VersionsPanel({
   publishStatusDot,
   publishTooltip,
 }: {
-  draft: FlinkJobRequest;
+  draft: JobRequest;
   hasUnsavedChanges: boolean;
-  job: FlinkJobResponse | null;
+  job: JobResponse | null;
   onPublish: (remark?: string) => void | Promise<void>;
-  onRestoreDraft: (draft: FlinkJobRequest) => void;
+  onRestoreDraft: (draft: JobRequest) => void;
   onVersionsChanged?: () => void | Promise<void>;
   publishPending: boolean;
   publishStatusDot?: PublishAttentionTone;
@@ -141,11 +141,11 @@ export function VersionsPanel({
   const [compareRightKey, setCompareRightKey] = useState<CompareKey>('draft');
   const [compareTab, setCompareTab] = useState<CompareTab>('main');
   const [compareChangesOnly, setCompareChangesOnly] = useState(false);
-  const [versionSnapshots, setVersionSnapshots] = useState<Record<string, FlinkJobRequest>>({});
+  const [versionSnapshots, setVersionSnapshots] = useState<Record<string, JobRequest>>({});
   const [loadingVersionIds, setLoadingVersionIds] = useState<Record<string, boolean>>({});
   const [pendingRestoreKey, setPendingRestoreKey] = useState<CompareKey | null>(null);
-  const [pendingDeleteVersion, setPendingDeleteVersion] = useState<FlinkJobVersionResponse | null>(null);
-  const [pendingStartVersion, setPendingStartVersion] = useState<FlinkJobVersionResponse | null>(null);
+  const [pendingDeleteVersion, setPendingDeleteVersion] = useState<JobVersionResponse | null>(null);
+  const [pendingStartVersion, setPendingStartVersion] = useState<JobVersionResponse | null>(null);
   const [startSavepoints, setStartSavepoints] = useState<FlinkSavepointRecordResponse[]>([]);
   const [startSavepointPath, setStartSavepointPath] = useState('');
   const [startSavepointsLoading, setStartSavepointsLoading] = useState(false);
@@ -155,7 +155,7 @@ export function VersionsPanel({
       refetchOnWindowFocus: false,
     },
   });
-  const versions = useListFlinkJobVersions(job?.id ?? 0, {
+  const versions = useListJobVersions(job?.id ?? 0, {
     query: {
       enabled: Boolean(job?.id),
       refetchInterval: (query) => {
@@ -165,10 +165,10 @@ export function VersionsPanel({
       refetchOnMount: 'always',
     },
   });
-  const retryImageBuild = useRetryFlinkJobVersionImageBuild();
-  const deleteVersion = useDeleteFlinkJobVersion();
+  const retryImageBuild = useRetryJobVersionImageBuild();
+  const deleteVersion = useDeleteJobVersion();
   const rows = useMemo(() => versions.data ?? [], [versions.data]);
-  const imageBuild = useGetFlinkJobVersionImageBuild(
+  const imageBuild = useGetJobVersionImageBuild(
     job?.id ?? 0,
     imageLogDialog?.versionId ?? 0,
     {
@@ -245,7 +245,7 @@ export function VersionsPanel({
     if (!versionId || !cacheKey || versionSnapshots[cacheKey] || loadingVersionIds[cacheKey]) return;
     setLoadingVersionIds((current) => ({ ...current, [cacheKey]: true }));
     try {
-      const detail = await getFlinkJobVersion(job.id, versionId);
+      const detail = await getJobVersion(job.id, versionId);
       setVersionSnapshots((current) => ({
         ...current,
         [cacheKey]: formFromJob(detail.snapshot ?? null, draft.clusterId),
@@ -257,7 +257,7 @@ export function VersionsPanel({
     }
   }
 
-  function openCompareDialog(seed?: FlinkJobVersionResponse) {
+  function openCompareDialog(seed?: JobVersionResponse) {
     const latestKey = rows[0] ? compareKeyFor(rows[0]) : null;
     const left = (seed ? compareKeyFor(seed) : null) ?? latestKey ?? 'draft';
     setCompareLeftKey(left);
@@ -302,7 +302,7 @@ export function VersionsPanel({
     }
   }
 
-  function versionRunDisabledReason(version: FlinkJobVersionResponse) {
+  function versionRunDisabledReason(version: JobVersionResponse) {
     if (version.currentRunning) return '当前作业正在运行此版本';
     if (job?.status === 'RUNNING' || job?.status === 'SUBMITTING') return '作业已有运行中的实例，请先取消后再运行其他版本';
     if (version.imagePublishStatus && version.imagePublishStatus !== 'PUBLISHED') {
@@ -314,7 +314,7 @@ export function VersionsPanel({
     return null;
   }
 
-  async function handleStartVersion(version: FlinkJobVersionResponse) {
+  async function handleStartVersion(version: JobVersionResponse) {
     if (!job?.id || !version.id) return;
     const disabledReason = versionRunDisabledReason(version);
     if (disabledReason) {
@@ -335,11 +335,11 @@ export function VersionsPanel({
     }
   }
 
-  async function submitStartVersion(version: FlinkJobVersionResponse, savepointPath: string) {
+  async function submitStartVersion(version: JobVersionResponse, savepointPath: string) {
     if (!job?.id || !version.id) return;
     setStartVersionSubmitting(true);
     try {
-      await startFlinkJobVersion(
+      await startJobVersion(
         job.id,
         version.id,
         savepointPath?.trim() ? { savepointPath: savepointPath.trim() } : undefined,
@@ -373,7 +373,7 @@ export function VersionsPanel({
     }
   }
 
-  function openDeleteVersionConfirm(version: FlinkJobVersionResponse) {
+  function openDeleteVersionConfirm(version: JobVersionResponse) {
     if (version.imagePublishStatus === 'BUILDING') {
       toast.info('镜像构建中，不能删除版本，请等待构建结束后再删除');
       return;

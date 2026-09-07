@@ -369,7 +369,7 @@ export function Tenants() {
                 <div>
                   <div className="text-sm font-bold text-slate-900">录入建议</div>
                   <p className="mt-1 text-xs leading-5 text-slate-600">
-                    生产工作空间建议保持启用并开启操作锁定。锁定后用户仍可查看空间内容，但不能执行写入或变更操作。
+                    生产工作空间建议保持启用并开启操作锁定。锁定后用户仍可查看空间内容，但不能执行人工写入或变更；已发布工作流的定时运行不受影响。
                   </p>
                 </div>
               </div>

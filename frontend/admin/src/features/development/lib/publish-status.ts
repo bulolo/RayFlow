@@ -1,4 +1,4 @@
-import type { FlinkJobResponse } from '@/shared/api';
+import type { JobResponse } from '@/shared/api';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 
@@ -7,7 +7,7 @@ export const ACTION_TOOLTIP_CLASS_NAME = 'w-max max-w-[min(20rem,calc(100vw-1rem
 export type PublishAttentionTone = 'amber' | 'blue';
 
 export function publishAttentionTone(
-  job: FlinkJobResponse | null | undefined,
+  job: JobResponse | null | undefined,
   hasUnsavedChanges = false,
 ): PublishAttentionTone | undefined {
   if (!job) return undefined;
@@ -23,7 +23,7 @@ export function publishAttentionTone(
 }
 
 export function publishActionTooltip(
-  job: FlinkJobResponse,
+  job: JobResponse,
   enabled: boolean,
   reason: string,
   options: { hasUnsavedChanges?: boolean } = {},

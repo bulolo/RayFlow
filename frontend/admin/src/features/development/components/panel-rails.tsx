@@ -36,6 +36,7 @@ type LeftPanelTabsProps = {
 
 type RightPanelTabsProps = {
   activeTab: RightPanelTab;
+  allowedTabs?: RightPanelTab[];
   collapsed?: boolean;
   onChange: (tab: RightPanelTab) => void;
   onToggle: () => void;
@@ -162,10 +163,11 @@ export function LeftPanelTabs({
 
 export function RightPanelTabs({
   activeTab,
+  allowedTabs,
   onChange,
   onToggle,
 }: RightPanelTabsProps) {
-  const tabs: Array<{ key: RightPanelTab; label: string; icon: typeof FileCode2 }> = [
+  const allTabs: Array<{ key: RightPanelTab; label: string; icon: typeof FileCode2 }> = [
     { key: 'config', label: '配置', icon: Settings2 },
     { key: 'alerts', label: '告警', icon: Bell },
     { key: 'command', label: '命令', icon: TerminalSquare },
@@ -174,6 +176,7 @@ export function RightPanelTabs({
     { key: 'history', label: '执行', icon: History },
     { key: 'info', label: '信息', icon: Info },
   ];
+  const tabs = allTabs.filter((tab) => !allowedTabs || allowedTabs.includes(tab.key));
 
   return (
     <div className="flex w-14 shrink-0 flex-col items-center border-l border-border/80 bg-white py-2">

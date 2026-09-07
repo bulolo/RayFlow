@@ -20,7 +20,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 public class TenantAccessService {
 
     public static final String TENANT_HEADER = "X-Tenant-Slug";
-    private static final String LOCKED_TENANT_MESSAGE = "当前工作空间已锁定，禁止执行写入或变更操作";
+    private static final String LOCKED_TENANT_MESSAGE = "当前工作空间已锁定，禁止人工写入或变更操作";
 
     private final UserService userService;
     private final TenantService tenantService;

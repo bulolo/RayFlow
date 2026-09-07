@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
-import type { FlinkJobRequest } from '@/shared/api';
+import type { JobRequest } from '@/shared/api';
 import { useValidateFlinkSql } from '@/shared/api';
 import { formatSql } from '@/features/development/lib/job-forms';
 import type { SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
@@ -18,10 +18,10 @@ export function useDevelopmentSqlValidation({
   setPreviewHeight,
   setPreviewTab,
 }: {
-  draft: FlinkJobRequest;
+  draft: JobRequest;
   isSql: boolean;
   previewHeight: number;
-  setDraft: (draft: FlinkJobRequest | ((current: FlinkJobRequest) => FlinkJobRequest)) => void;
+  setDraft: (draft: JobRequest | ((current: JobRequest) => JobRequest)) => void;
   setPreviewHeight: (height: number) => void;
   setPreviewTab: (tab: 'result' | 'output') => void;
 }) {
@@ -49,7 +49,7 @@ export function useDevelopmentSqlValidation({
     }
   }
 
-  function handleDraftChange(nextDraft: FlinkJobRequest) {
+  function handleDraftChange(nextDraft: JobRequest) {
     let resolvedDraft = nextDraft;
     if (nextDraft.jobType === 'SQL') {
       if (nextDraft.content !== draft.content) {

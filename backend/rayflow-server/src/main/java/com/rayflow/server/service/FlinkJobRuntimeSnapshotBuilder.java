@@ -95,6 +95,7 @@ public class FlinkJobRuntimeSnapshotBuilder {
         runtime.setSubmitType(source.getSubmitType());
         runtime.setExecutionMode(source.getExecutionMode());
         runtime.setClusterId(source.getClusterId());
+        runtime.setServerConnectionId(source.getServerConnectionId());
         runtime.setAlertChannelId(source.getAlertChannelId());
         runtime.setAlertRule(source.getAlertRule());
         runtime.setFlinkJobId(source.getFlinkJobId());
@@ -105,6 +106,7 @@ public class FlinkJobRuntimeSnapshotBuilder {
         runtime.setContent("SQL".equalsIgnoreCase(source.getJobType())
                 ? variableService.renderSql(source.getContent(), source.getTenantId(), variableOverrides)
                 : source.getContent());
+        runtime.setShellWorkingDirectory(source.getShellWorkingDirectory());
         runtime.setMainClass(source.getMainClass());
         runtime.setArgs(variableService.renderText(source.getArgs(), source.getTenantId(), variableOverrides, false));
         runtime.setFlinkConfig(source.getFlinkConfig());

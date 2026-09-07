@@ -149,9 +149,15 @@ export function SchedulerExecutionLogsModal({
                         <div className="mt-2 text-xs font-medium text-slate-500">
                           重试：{node.retryIndex ?? 0} | 耗时：{formatBackendUtcDuration(node.startedAt, node.finishedAt)}
                         </div>
-                        <Tooltip asChild content={node.flinkRuntimeJobId || '-'}><div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-500">
-                          Flink Job ID：<FlinkJobIdLink jobId={node.flinkJobId} flinkJobId={node.flinkRuntimeJobId} status={node.status} />
-                        </div></Tooltip>
+                        {(node as typeof node & { nodeType?: string; serverConnectionId?: number }).nodeType === 'SHELL' ? (
+                          <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-500">
+                            服务器连接 ID：{(node as typeof node & { serverConnectionId?: number }).serverConnectionId ?? '-'}
+                          </div>
+                        ) : (
+                          <Tooltip asChild content={node.flinkRuntimeJobId || '-'}><div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-500">
+                            Flink Job ID：<FlinkJobIdLink jobId={node.jobId} flinkJobId={node.flinkRuntimeJobId} status={node.status} />
+                          </div></Tooltip>
+                        )}
                         {node.message ? <Tooltip asChild content={node.message}><div className="mt-1 truncate text-xs text-slate-400">{node.message}</div></Tooltip> : null}
                       </div>
                     ))}

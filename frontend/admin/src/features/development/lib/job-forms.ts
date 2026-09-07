@@ -1,4 +1,4 @@
-import type { FlinkJobResponse, FlinkJobRequest } from '@/shared/api';
+import type { JobResponse, JobRequest } from '@/shared/api';
 
 export const SQL_PREVIEW_LIMIT = 50;
 const PLACEHOLDER_PATTERN = /\$\{[A-Za-z_][A-Za-z0-9_-]*\}/;
@@ -20,7 +20,7 @@ FROM demo_source;`;
 
 export type SqlSchemaMap = Record<string, string[]>;
 
-export const emptyJobForm = (firstClusterId?: number): FlinkJobRequest => ({
+export const emptyJobForm = (firstClusterId?: number): JobRequest => ({
   jobName: '',
   jobGroup: '',
   jobType: 'SQL',
@@ -89,18 +89,20 @@ export function extractSqlSchema(sql: string): SqlSchemaMap {
   return schema;
 }
 
-export function formFromJob(job: FlinkJobResponse | null, firstClusterId?: number): FlinkJobRequest {
+export function formFromJob(job: JobResponse | null, firstClusterId?: number): JobRequest {
   if (!job) return emptyJobForm(firstClusterId);
 
   return {
     jobName: job.jobName ?? '',
-    jobGroup: (job as FlinkJobResponse & { jobGroup?: string }).jobGroup ?? '',
+    jobGroup: (job as JobResponse & { jobGroup?: string }).jobGroup ?? '',
     jobType: job.jobType ?? 'SQL',
     runtimeMode: job.runtimeMode ?? 'STREAMING',
     submitType: job.submitType ?? 'REST',
     executionMode: job.executionMode ?? 'standalone',
     clusterId: job.clusterId ?? firstClusterId,
+    serverConnectionId: job.serverConnectionId,
     content: job.content ?? '',
+    shellWorkingDirectory: job.shellWorkingDirectory ?? '',
     mainClass: job.mainClass ?? '',
     args: job.args ?? '',
     flinkConfig: job.flinkConfig ?? '{}',

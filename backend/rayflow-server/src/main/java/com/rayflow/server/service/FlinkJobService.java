@@ -58,6 +58,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     private final NotificationChannelService notificationChannelService;
     private final UserService userService;
     private final FlinkJobDependencyValidator dependencyValidator;
+    private final ServerConnectionService serverConnectionService;
     private final SchedulerWorkflowMapper schedulerWorkflowMapper;
     private final SchedulerWorkflowNodeMapper schedulerWorkflowNodeMapper;
     private final ObjectMapper objectMapper;
@@ -296,7 +297,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         return """
                 EXISTS (
                   SELECT 1
-                  FROM rf_flink_job_execution e
+                  FROM rf_job_execution e
                   WHERE e.deleted = 0
                     AND e.id = current_execution_id
                     AND e.operator_status_snapshot IS NOT NULL
@@ -428,10 +429,12 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     }
 
     public FlinkJob createJob(FlinkJob job) {
-        FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
-        validateAndNormalizeDefinition(job, cluster);
-        job.setClusterId(cluster.getId());
         job.setTenantId(tenantAccessService.requireCurrentTenantId());
+        FlinkCluster cluster = "SHELL".equalsIgnoreCase(job.getJobType())
+                ? null
+                : flinkClusterService.getRequired(job.getClusterId());
+        validateAndNormalizeDefinition(job, cluster);
+        job.setClusterId(cluster == null ? null : cluster.getId());
         job.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         job.setStatus(FlinkJobStatus.CREATED.value());
         job.setPublishStatus(PublishStatus.UNPUBLISHED.value());
@@ -471,7 +474,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     private void assertNotReferencedByScheduler(FlinkJob job) {
         List<SchedulerWorkflowNode> nodes = schedulerWorkflowNodeMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowNode>()
                 .select(SchedulerWorkflowNode::getWorkflowId)
-                .eq(SchedulerWorkflowNode::getFlinkJobId, job.getId())
+                .eq(SchedulerWorkflowNode::getJobId, job.getId())
                 .eq(SchedulerWorkflowNode::getTenantId, job.getTenantId())
                 .groupBy(SchedulerWorkflowNode::getWorkflowId));
         Set<Long> workflowIds = nodes.stream()
@@ -504,6 +507,9 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     }
 
     private void cleanupK8sResources(FlinkJob job) {
+        if ("SHELL".equalsIgnoreCase(job.getJobType())) {
+            return;
+        }
         java.util.Set<Long> clusterIds = new java.util.LinkedHashSet<>();
         if (job.getClusterId() != null) {
             clusterIds.add(job.getClusterId());
@@ -538,7 +544,9 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         nextJob.setCurrentExecutionId(existing.getCurrentExecutionId());
         nextJob.setStatus(existing.getStatus());
         nextJob.setApplicationImage(existing.getApplicationImage());
-        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(nextJob.getClusterId(), existing.getTenantId());
+        FlinkCluster cluster = "SHELL".equalsIgnoreCase(nextJob.getJobType())
+                ? null
+                : flinkClusterService.getRequiredForTenant(nextJob.getClusterId(), existing.getTenantId());
         validateAndNormalizeDefinition(nextJob, cluster);
         nextJob.setPublishStatus(flinkJobVersionService.resolvePublishStatusAfterUpdate(existing, nextJob));
         updateById(nextJob);
@@ -546,6 +554,14 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
 
     public void validateAndNormalizeDefinition(FlinkJob job, FlinkCluster cluster) {
         FlinkJobDefinitionPolicy.normalize(job);
+        if ("SHELL".equalsIgnoreCase(job.getJobType())) {
+            if (job.getServerConnectionId() == null) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 作业必须绑定目标服务器");
+            }
+            serverConnectionService.getRequiredForTenant(job.getServerConnectionId(), job.getTenantId());
+            validateAlertChannel(job);
+            return;
+        }
         FlinkJobDefinitionPolicy.validateResourceConfigOwnership(job, objectMapper);
         FlinkJobDefinitionPolicy.validateSqlRuntimeModeConsistency(job);
         FlinkJobDefinitionPolicy.validateRuntimeCompatibility(job, cluster);

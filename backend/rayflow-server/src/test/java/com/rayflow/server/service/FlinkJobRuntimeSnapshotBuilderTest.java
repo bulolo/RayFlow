@@ -7,11 +7,18 @@ import com.rayflow.server.model.enums.PublishStatus;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class FlinkJobRuntimeSnapshotBuilderTest {
 
+    private final VariableService variableService = mock(VariableService.class);
     private final FlinkJobRuntimeSnapshotBuilder builder =
-            new FlinkJobRuntimeSnapshotBuilder(null, null, null, null, null);
+            new FlinkJobRuntimeSnapshotBuilder(variableService, null, null, null, null);
 
     @Test
     void pinsK8sRuntimeImageToPublishedDigest() {
@@ -46,5 +53,25 @@ class FlinkJobRuntimeSnapshotBuilderTest {
         builder.prepareK8sApplicationRuntimeJob(runtimeJob, cluster, version);
 
         assertEquals("registry.example.com/rayflow/legacy-job:v1", runtimeJob.getApplicationImage());
+    }
+
+    @Test
+    void keepsShellServerAndWorkingDirectoryInRuntimeCopy() {
+        FlinkJob shellJob = new FlinkJob();
+        shellJob.setId(21L);
+        shellJob.setJobType("SHELL");
+        shellJob.setServerConnectionId(9L);
+        shellJob.setShellWorkingDirectory("/opt/rayflow");
+        shellJob.setContent("hostname");
+        shellJob.setArgs("--flag");
+        shellJob.setTenantId(1L);
+        when(variableService.renderText(anyString(), any(), anyMap(), anyBoolean()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        FlinkJob runtimeJob = builder.copyJobForRuntime(shellJob, java.util.Map.of());
+
+        assertEquals(9L, runtimeJob.getServerConnectionId());
+        assertEquals("/opt/rayflow", runtimeJob.getShellWorkingDirectory());
+        assertEquals("hostname", runtimeJob.getContent());
     }
 }

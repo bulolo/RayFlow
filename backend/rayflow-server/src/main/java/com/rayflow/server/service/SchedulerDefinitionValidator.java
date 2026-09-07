@@ -25,6 +25,7 @@ import java.util.Set;
 public class SchedulerDefinitionValidator {
 
     private final FlinkJobService flinkJobService;
+    private final ServerConnectionService serverConnectionService;
 
     public SchedulerValidationResponse validate(SchedulerDefinitionRequest request) {
         return validate(request, null);
@@ -64,14 +65,16 @@ public class SchedulerDefinitionValidator {
             if (!nodeKeys.add(nodeKey)) {
                 duplicateNodes.add(nodeKey);
             }
-            if (node.getFlinkJobId() == null) {
+            if (com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_SHELL.equals(node.getNodeType())) {
+                validateShellNode(node, nodeKey, tenantId, errors);
+            } else if (node.getJobId() == null) {
                 errors.add("节点 " + nodeKey + " 未绑定 Flink 作业");
             } else {
                 try {
                     if (tenantId == null) {
-                        flinkJobService.getRequired(node.getFlinkJobId());
+                        flinkJobService.getRequired(node.getJobId());
                     } else {
-                        flinkJobService.getRequiredForTenant(node.getFlinkJobId(), tenantId);
+                        flinkJobService.getRequiredForTenant(node.getJobId(), tenantId);
                     }
                 } catch (BusinessException e) {
                     if (e.getCode() == ResultCode.NOT_FOUND.getCode()
@@ -87,6 +90,29 @@ public class SchedulerDefinitionValidator {
             errors.add("节点标识重复: " + String.join(", ", duplicateNodes));
         }
         return nodeKeys;
+    }
+
+    private void validateShellNode(SchedulerNodeRequest node, String nodeKey, Long tenantId, List<String> errors) {
+        if (node.getJobId() == null) {
+            errors.add("节点 " + nodeKey + " 未绑定 Shell 作业");
+            return;
+        }
+        try {
+            com.rayflow.server.model.entity.FlinkJob job = tenantId == null
+                    ? flinkJobService.getRequired(node.getJobId())
+                    : flinkJobService.getRequiredForTenant(node.getJobId(), tenantId);
+            if (!com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_SHELL.equalsIgnoreCase(job.getJobType())) {
+                errors.add("节点 " + nodeKey + " 绑定的不是 Shell 作业");
+                return;
+            }
+            if (job.getServerConnectionId() == null) {
+                errors.add("节点 " + nodeKey + " 的 Shell 作业未绑定目标服务器");
+            } else if (tenantId != null) {
+                serverConnectionService.getRequiredForTenant(job.getServerConnectionId(), tenantId);
+            }
+        } catch (BusinessException e) {
+            errors.add("节点 " + nodeKey + " 绑定的 Shell 作业或服务器不存在或无权限访问");
+        }
     }
 
     private void validateEdges(List<SchedulerEdgeRequest> edges, Set<String> nodeKeys, List<String> errors) {
