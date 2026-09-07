@@ -7,13 +7,13 @@
 
 .PHONY: help \
 	check-dev-env dev-init dev-up dev-down dev-build dev-rebuild dev-restart dev-restart-backend dev-logs dev-logs-backend dev-clean dev-purge dev-standalone-runtime-hint \
-	check-prod-env prod-init prod-up prod-upgrade prod-up-build prod-down prod-rebuild prod-restart prod-logs prod-clean prod-standalone-runtime-hint \
+	check-prod-env prod-init prod-up prod-upgrade prod-up-build prod-down prod-rebuild prod-restart prod-logs prod-clean \
 	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
 	setup-flink-paimon prepare-flink-runtime verify-flink-libs verify-flink-paimon-matrix mirror-flink-base-image \
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-worker check-scripts check-all \
-	gen-swagger gen-sdk init init-system-artifacts setup-default setup-dev setup-prod migrate-reset \
+	gen-swagger gen-sdk init init-system-artifacts setup-default setup-dev \
 	migration-new migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
@@ -32,19 +32,16 @@ setup_target = $(if $(strip $(SETUP_TARGET)),$(strip $(SETUP_TARGET)),$(1))
 setup_compose = $(if $(filter dev,$(1)),$(DEV_COMPOSE),$(PROD_COMPOSE))
 setup_env_file = $(if $(filter dev,$(1)),backend/.env,deploy/.env)
 setup_env_check = $(if $(filter dev,$(1)),check-dev-env,check-prod-env)
-SETUP_DEV_TARGET = $(call setup_target,dev)
 SETUP_DEFAULT_TARGET = $(call setup_target,dev)
-SETUP_PROD_TARGET = $(call setup_target,prod)
 INIT_SYSTEM_TARGET = $(call setup_target,dev)
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 DEV_SQL ?= scripts/setup-dev.sql
 DEFAULT_SQL ?= scripts/setup-default.sql
-PROD_SQL ?= scripts/setup-prod.sql
-RESET_DEV_SQL ?= scripts/reset-dev-workspace.sql
 MAVEN ?= mvn
 BACKEND_JAVA_HOME ?= $(shell /usr/libexec/java_home -v 17 2>/dev/null || true)
 RUNTIME_MANIFEST = backend/rayflow-server/src/main/resources/flink-runtime-manifest.properties
 runtime_manifest_value = $(shell awk -F= '$$1 == "$(1)" { print substr($$0, length("$(1)") + 2); exit }' $(RUNTIME_MANIFEST))
+backend_env_value = $(shell awk -F= '$$1 == "$(1)" { print substr($$0, length($$1) + 2); exit }' backend/.env 2>/dev/null)
 RAYFLOW_FLINK_VERSION ?= $(call runtime_manifest_value,flink.version)
 RAYFLOW_PAIMON_VERSION ?= $(call runtime_manifest_value,paimon.version)
 RAYFLOW_FLINK_CDC_VERSION ?= $(call runtime_manifest_value,flink-cdc.version)
@@ -53,11 +50,22 @@ RAYFLOW_MYSQL_DRIVER_VERSION ?= $(call runtime_manifest_value,mysql-driver.versi
 RAYFLOW_FLINK_HADOOP_SHADED_VERSION ?= $(call runtime_manifest_value,flink-hadoop-shaded.version)
 RAYFLOW_FLINK_LIB_DIR ?= deploy/docker/flink/custom-lib
 PREVIEW_CALLBACK_BASE_URL ?= http://host.docker.internal:3000
-PROD_FLINK_REST_URL ?= http://192.168.103.230:8081
-PROD_FLINK_SQL_GATEWAY_URL ?= $(patsubst %:8081,%:8083,$(PROD_FLINK_REST_URL))
+DEV_FLINK_REST_URL ?= http://192.168.103.232:8081
+DEV_FLINK_SQL_GATEWAY_URL ?= $(patsubst %:8081,%:8083,$(DEV_FLINK_REST_URL))
+DEV_TEST_PAIMON_ENDPOINT ?= $(call backend_env_value,DEV_TEST_PAIMON_ENDPOINT)
+DEV_TEST_PAIMON_ACCESS_KEY ?= $(call backend_env_value,DEV_TEST_PAIMON_ACCESS_KEY)
+DEV_TEST_PAIMON_SECRET_KEY ?= $(call backend_env_value,DEV_TEST_PAIMON_SECRET_KEY)
+DEV_TEST_STARROCKS_HOST ?= $(call backend_env_value,DEV_TEST_STARROCKS_HOST)
+DEV_TEST_STARROCKS_PORT ?= $(call backend_env_value,DEV_TEST_STARROCKS_PORT)
+DEV_TEST_STARROCKS_USERNAME ?= $(call backend_env_value,DEV_TEST_STARROCKS_USERNAME)
+DEV_TEST_STARROCKS_PASSWORD ?= $(call backend_env_value,DEV_TEST_STARROCKS_PASSWORD)
+DEV_TEST_STARROCKS_DATABASE ?= $(call backend_env_value,DEV_TEST_STARROCKS_DATABASE)
+DEV_TEST_STARROCKS_CATALOG ?= $(call backend_env_value,DEV_TEST_STARROCKS_CATALOG)
+DEV_TEST_DEBEZIUM_CONNECT_URL ?= $(call backend_env_value,DEV_TEST_DEBEZIUM_CONNECT_URL)
+DEV_TEST_KAFKA_BOOTSTRAP_SERVERS ?= $(call backend_env_value,DEV_TEST_KAFKA_BOOTSTRAP_SERVERS)
+DEV_TEST_KUBECONFIG_PATH ?= $(or $(call backend_env_value,DEV_TEST_KUBECONFIG_PATH),$(HOME)/.kube/data-center-config)
 AUTO_K8S_S3_ENDPOINT ?= 1
 AUTO_PREVIEW_CALLBACK_BASE_URL ?= 1
-PROD_FLINK_VERSION ?= $(RAYFLOW_FLINK_VERSION)
 DEFAULT_FLINK_VERSION ?= $(RAYFLOW_FLINK_VERSION)
 DEFAULT_K8S_IMAGE ?= 192.168.103.162:8088/rayflow/flink:$(RAYFLOW_FLINK_VERSION)
 DEFAULT_IMAGE_REGISTRY_URL ?= http://192.168.103.162:8088
@@ -141,9 +149,8 @@ help:
 	@echo "  make init                重新校验并修复系统必要 Artifact"
 	@echo "  make init-system-artifacts 重新同步系统 Artifact（首次启动会自动处理）"
 	@echo "  make setup-default      为默认工作空间初始化 K8s 运行时、镜像仓库和 Learning 示例"
-	@echo "  make setup-dev          初始化开发工作空间数据"
-	@echo "  make setup-prod         初始化生产工作空间、基础资源和运行时"
-	@echo "  make setup-{default,dev,prod} SETUP_TARGET={dev,prod} 指定数据写入目标"
+	@echo "  make setup-dev          一键初始化本地测试工作空间及测试环境资源"
+	@echo "  make setup-default SETUP_TARGET={dev,prod} 指定默认工作空间数据写入目标"
 	@echo "  make migration-new       创建当前版本的 V<版本>__changes.sql"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
@@ -265,14 +272,24 @@ dev-clean:
 	@echo "🧹 [DEV] 正在尝试清理 RayFlow 开发环境..."
 	@echo "⚠️  警告：此操作将删除开发环境容器和业务数据卷，保留 Maven 依赖缓存。"
 	@read -p "您确定要继续吗？[y/N] " ans && [ $${ans:-N} = y ] || (echo "❌ 操作已取消"; exit 1)
-	@volumes="$$(docker inspect rayflow_postgres_dev rayflow_rustfs_dev rayflow_worker_dev --format '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{end}}{{end}}' 2>/dev/null | tr '\n' ' ')"; \
+	@set -eu; \
+	volumes="$$($(DEV_COMPOSE) config --format json | python3 -c 'import json, sys; config = json.load(sys.stdin); names = ("pgdata", "rustfs_data", "worker_docker_data", "worker_state_data"); print(" ".join(config["volumes"][name]["name"] for name in names))')"; \
 	if [ -z "$$volumes" ]; then \
-		volumes="rayflow_pgdata rayflow_rustfs_data rayflow_worker_docker_data rayflow_worker_state_data"; \
+		echo "❌ [DEV] 未能从 Compose 配置解析业务数据卷"; \
+		exit 1; \
 	fi; \
 	$(DEV_COMPOSE) down --remove-orphans; \
 	for volume in $$volumes; do \
-		case "$$volume" in *m2*) continue ;; esac; \
-		docker volume rm "$$volume" >/dev/null 2>&1 || true; \
+		if docker volume inspect "$$volume" >/dev/null 2>&1; then \
+			echo "🗑️  [DEV] 删除数据卷: $$volume"; \
+			docker volume rm "$$volume"; \
+		fi; \
+	done; \
+	for volume in $$volumes; do \
+		if docker volume inspect "$$volume" >/dev/null 2>&1; then \
+			echo "❌ [DEV] 数据卷仍然存在: $$volume"; \
+			exit 1; \
+		fi; \
 	done
 	@echo "✅ 开发环境已清理"
 
@@ -291,19 +308,16 @@ prod-up prod-upgrade: check-prod-env prepare-flink-runtime
 	$(PROD_COMPOSE) pull backend admin worker
 	$(PROD_COMPOSE) up -d --remove-orphans --wait
 	@echo "✅ RayFlow 生产集群已更新，所有服务均通过健康检查"
-	@$(MAKE) --no-print-directory prod-standalone-runtime-hint
 
 prod-up-build: check-prod-env prepare-flink-runtime
 	@echo "🚀 [PROD] 本地构建并启动 RayFlow 生产集群..."
 	$(PROD_COMPOSE) up -d --build --remove-orphans --wait
 	@echo "✅ RayFlow 生产集群已启动"
-	@$(MAKE) --no-print-directory prod-standalone-runtime-hint
 
 prod-rebuild: check-prod-env prepare-flink-runtime
 	@echo "🔧 [PROD] 无缓存重新构建 RayFlow 生产环境..."
 	$(PROD_COMPOSE) build --no-cache
 	$(PROD_COMPOSE) up -d --remove-orphans --wait
-	@$(MAKE) --no-print-directory prod-standalone-runtime-hint
 
 prod-down: check-prod-env
 	@echo "🛑 [PROD] 正在停止 RayFlow 生产集群..."
@@ -311,12 +325,6 @@ prod-down: check-prod-env
 
 prod-restart: check-prod-env prepare-flink-runtime
 	$(PROD_COMPOSE) restart
-	@$(MAKE) --no-print-directory prod-standalone-runtime-hint
-
-prod-standalone-runtime-hint:
-	@echo "💡 [PROD] setup-prod 的 standalone 默认按运行时级依赖处理。"
-	@echo "   内置 Compose 会挂载 $(abspath $(RAYFLOW_FLINK_LIB_DIR))，在容器内生成 /opt/flink/lib/rayflow。"
-	@echo "   如使用外部 Standalone，请同步 $(abspath $(RAYFLOW_FLINK_LIB_DIR))/rayflow/ 到 <FLINK_HOME>/lib/rayflow/。"
 
 prod-logs: check-prod-env
 	$(PROD_COMPOSE) logs -f
@@ -434,6 +442,7 @@ check-worker:
 check-scripts:
 	@echo "[Scripts] Running maintenance script tests..."
 	bash -n scripts/*.sh
+	@for script in scripts/*.mjs; do node --check "$$script"; done
 	python3 scripts/test_version.py
 
 check-all:
@@ -505,6 +514,10 @@ setup-default: $(call setup_env_check,$(SETUP_DEFAULT_TARGET))
 		echo "❌ [RayFlow] 未找到 SQL 文件: $(DEFAULT_SQL)"; \
 		exit 1; \
 	fi
+	@if [ ! -r "$(DEV_TEST_KUBECONFIG_PATH)" ]; then \
+		echo "❌ [RayFlow] 无法读取 Kubernetes kubeconfig: $(DEV_TEST_KUBECONFIG_PATH)"; \
+		exit 1; \
+	fi
 	@$(call setup_compose,$(SETUP_DEFAULT_TARGET)) exec -T postgres sh -c 'psql -q -v ON_ERROR_STOP=1 \
 		-v flink_version="$(DEFAULT_FLINK_VERSION)" \
 		-v k8s_image="$(DEFAULT_K8S_IMAGE)" \
@@ -513,63 +526,110 @@ setup-default: $(call setup_env_check,$(SETUP_DEFAULT_TARGET))
 		-v registry_username="$(DEFAULT_IMAGE_REGISTRY_USERNAME)" \
 		-v registry_password="$(DEFAULT_IMAGE_REGISTRY_PASSWORD)" \
 		-U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(DEFAULT_SQL)"
+	@set -eu; \
+	KUBECONFIG_SQL=$$(RAYFLOW_ENV_FILE="$(call setup_env_file,$(SETUP_DEFAULT_TARGET))" \
+		DEV_TEST_KUBECONFIG_PATH="$(DEV_TEST_KUBECONFIG_PATH)" \
+		RAYFLOW_TARGET_TENANT_SLUG="default" \
+		RAYFLOW_TARGET_RUNTIME_NAMES="k8s" \
+		node scripts/render_kubeconfig_sql.mjs); \
+	printf '%s\n' "$$KUBECONFIG_SQL" | $(call setup_compose,$(SETUP_DEFAULT_TARGET)) exec -T postgres \
+		sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 	@echo "✅ [RayFlow] 默认工作空间 K8s 运行时、镜像仓库和 Learning 示例已初始化 (目标: $(SETUP_DEFAULT_TARGET))"
 
-setup-dev: $(call setup_env_check,$(SETUP_DEV_TARGET))
-	@echo "🧪 [RayFlow] 正在初始化开发工作空间数据 (目标: $(SETUP_DEV_TARGET))..."
-	@if ! $(call setup_compose,$(SETUP_DEV_TARGET)) ps --status running --services | grep -q '^postgres$$'; then \
-		if [ "$(SETUP_DEV_TARGET)" = "dev" ]; then \
-			echo "❌ [RayFlow] 开发 Postgres 未运行，请先执行 make dev-up 或 make dev-rebuild"; \
-		else \
-			echo "❌ [RayFlow] 生产 Postgres 未运行，请先执行 make prod-up 或 make prod-upgrade"; \
-		fi; \
+setup-dev: check-dev-env
+	@echo "🧪 [RayFlow] 正在初始化开发测试工作空间、StreamPark 迁移插件和运行时..."
+	@if ! $(DEV_COMPOSE) ps --status running --services | grep -q '^postgres$$'; then \
+		echo "❌ [RayFlow] 本地 Postgres 未运行，请先执行 make dev-up 或 make dev-rebuild"; \
 		exit 1; \
 	fi
 	@if [ ! -f "$(DEV_SQL)" ]; then \
 		echo "❌ [RayFlow] 未找到 SQL 文件: $(DEV_SQL)"; \
 		exit 1; \
 	fi
-	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_DEV_TARGET)) | tail -n 1); \
-	$(call setup_compose,$(SETUP_DEV_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v flink_version='"'"'$(DEFAULT_FLINK_VERSION)'"'"' -v k8s_image='"'"'$(DEFAULT_K8S_IMAGE)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(DEV_SQL)"
-	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_DEV_TARGET)) | tail -n 1); \
-	LAKE_WEB_TARGET_ENV=TEST RAYFLOW_TARGET_TENANT_SLUG=dev RAYFLOW_DEBEZIUM_CONNECTOR_NAME="debezium connect" python3 scripts/migrate_lake_web_debezium_deployments.py | $(call setup_compose,$(SETUP_DEV_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
-	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_DEV_TARGET)) | tail -n 1); \
-	LAKE_WEB_TARGET_ENV=TEST RAYFLOW_TARGET_TENANT_SLUG=dev RAYFLOW_STARROCKS_CONNECTION_NAME=starrocks python3 scripts/migrate_lake_web_starrocks_deployments.py | $(call setup_compose,$(SETUP_DEV_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
-	@echo "✅ [RayFlow] 开发工作空间数据已初始化 (目标: $(SETUP_DEV_TARGET))；外部 standalone 已登记为运行时级依赖处理"
+	@if [ ! -r "$(DEV_TEST_KUBECONFIG_PATH)" ]; then \
+		echo "❌ [RayFlow] 无法读取测试 Kubernetes kubeconfig: $(DEV_TEST_KUBECONFIG_PATH)"; \
+		exit 1; \
+	fi
+	@set -eu; \
+	missing=""; \
+	for setting in \
+		"DEV_TEST_PAIMON_ENDPOINT=$(DEV_TEST_PAIMON_ENDPOINT)" \
+		"DEV_TEST_PAIMON_ACCESS_KEY=$(DEV_TEST_PAIMON_ACCESS_KEY)" \
+		"DEV_TEST_PAIMON_SECRET_KEY=$(DEV_TEST_PAIMON_SECRET_KEY)" \
+		"DEV_TEST_STARROCKS_HOST=$(DEV_TEST_STARROCKS_HOST)" \
+		"DEV_TEST_STARROCKS_PORT=$(DEV_TEST_STARROCKS_PORT)" \
+		"DEV_TEST_STARROCKS_USERNAME=$(DEV_TEST_STARROCKS_USERNAME)" \
+		"DEV_TEST_STARROCKS_PASSWORD=$(DEV_TEST_STARROCKS_PASSWORD)" \
+		"DEV_TEST_STARROCKS_DATABASE=$(DEV_TEST_STARROCKS_DATABASE)" \
+		"DEV_TEST_STARROCKS_CATALOG=$(DEV_TEST_STARROCKS_CATALOG)" \
+		"DEV_TEST_DEBEZIUM_CONNECT_URL=$(DEV_TEST_DEBEZIUM_CONNECT_URL)" \
+		"DEV_TEST_KAFKA_BOOTSTRAP_SERVERS=$(DEV_TEST_KAFKA_BOOTSTRAP_SERVERS)"; do \
+		name=$${setting%%=*}; \
+		value=$${setting#*=}; \
+		if [ -z "$$value" ]; then missing="$${missing:+$$missing, }$$name"; fi; \
+	done; \
+	if [ -n "$$missing" ]; then \
+		echo "❌ [RayFlow] backend/.env 缺少 setup-dev 测试环境配置: $$missing"; \
+		exit 1; \
+	fi
+	@set -eu; \
+	RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' backend/.env | tail -n 1); \
+	RAYFLOW_DB_USER=$$(awk -F= '/^RAYFLOW_DB_USER=/{print substr($$0, length($$1) + 2)}' backend/.env | tail -n 1); \
+	RAYFLOW_DB_NAME=$$(awk -F= '/^RAYFLOW_DB_NAME=/{print substr($$0, length($$1) + 2)}' backend/.env | tail -n 1); \
+	$(DEV_COMPOSE) exec -T \
+		-e PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone=$${RAYFLOW_TZ:-UTC}" \
+		postgres psql -q -v ON_ERROR_STOP=1 \
+		-v flink_version="$(DEFAULT_FLINK_VERSION)" \
+		-v runtime_url="$(DEV_FLINK_REST_URL)" \
+		-v runtime_gateway_url="$(DEV_FLINK_SQL_GATEWAY_URL)" \
+		-v k8s_image="$(DEFAULT_K8S_IMAGE)" \
+		-v registry_url="$(DEFAULT_IMAGE_REGISTRY_URL)" \
+		-v registry_namespace="$(DEFAULT_IMAGE_REGISTRY_NAMESPACE)-dev" \
+		-v registry_username="$(DEFAULT_IMAGE_REGISTRY_USERNAME)" \
+		-v registry_password="$(DEFAULT_IMAGE_REGISTRY_PASSWORD)" \
+		-v test_paimon_endpoint="$(DEV_TEST_PAIMON_ENDPOINT)" \
+		-v test_paimon_access_key="$(DEV_TEST_PAIMON_ACCESS_KEY)" \
+		-v test_paimon_secret_key="$(DEV_TEST_PAIMON_SECRET_KEY)" \
+		-v test_starrocks_host="$(DEV_TEST_STARROCKS_HOST)" \
+		-v test_starrocks_port="$(DEV_TEST_STARROCKS_PORT)" \
+		-v test_starrocks_username="$(DEV_TEST_STARROCKS_USERNAME)" \
+		-v test_starrocks_password="$(DEV_TEST_STARROCKS_PASSWORD)" \
+		-v test_starrocks_database="$(DEV_TEST_STARROCKS_DATABASE)" \
+		-v test_debezium_connect_url="$(DEV_TEST_DEBEZIUM_CONNECT_URL)" \
+		-v test_kafka_bootstrap_servers="$(DEV_TEST_KAFKA_BOOTSTRAP_SERVERS)" \
+		-U "$${RAYFLOW_DB_USER:-rayflow}" -d "$${RAYFLOW_DB_NAME:-rayflow}" < "$(DEV_SQL)"; \
+	KUBECONFIG_SQL=$$(DEV_TEST_KUBECONFIG_PATH="$(DEV_TEST_KUBECONFIG_PATH)" \
+		node scripts/render_kubeconfig_sql.mjs); \
+	printf '%s\n' "$$KUBECONFIG_SQL" | $(DEV_COMPOSE) exec -T \
+		-e PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone=$${RAYFLOW_TZ:-UTC}" \
+		postgres psql -q -v ON_ERROR_STOP=1 \
+		-U "$${RAYFLOW_DB_USER:-rayflow}" -d "$${RAYFLOW_DB_NAME:-rayflow}"; \
+	DEBEZIUM_CDC_SQL=$$(DEBEZIUM_CONNECT_URL="$(DEV_TEST_DEBEZIUM_CONNECT_URL)" \
+		node scripts/render_debezium_cdc_jobs.mjs); \
+	printf '%s\n' "$$DEBEZIUM_CDC_SQL" | $(DEV_COMPOSE) exec -T \
+		-e PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone=$${RAYFLOW_TZ:-UTC}" \
+		postgres psql -q -v ON_ERROR_STOP=1 \
+		-U "$${RAYFLOW_DB_USER:-rayflow}" -d "$${RAYFLOW_DB_NAME:-rayflow}"; \
+	STARROCKS_DEPLOYMENT_SQL=$$(STARROCKS_HOST="$(DEV_TEST_STARROCKS_HOST)" \
+		STARROCKS_PORT="$(DEV_TEST_STARROCKS_PORT)" \
+		STARROCKS_USERNAME="$(DEV_TEST_STARROCKS_USERNAME)" \
+		STARROCKS_PASSWORD="$(DEV_TEST_STARROCKS_PASSWORD)" \
+		STARROCKS_CATALOG="$(DEV_TEST_STARROCKS_CATALOG)" \
+		STARROCKS_DATABASE="$(DEV_TEST_STARROCKS_DATABASE)" \
+		node scripts/render_starrocks_deployment_jobs.mjs); \
+	printf '%s\n' "$$STARROCKS_DEPLOYMENT_SQL" | $(DEV_COMPOSE) exec -T \
+		-e PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone=$${RAYFLOW_TZ:-UTC}" \
+		postgres psql -q -v ON_ERROR_STOP=1 \
+		-U "$${RAYFLOW_DB_USER:-rayflow}" -d "$${RAYFLOW_DB_NAME:-rayflow}"; \
+	STREAMPARK_SOURCE_SQL=$$(STREAMPARK_SOURCE_OPTIONAL=1 node scripts/render_streampark_source_sql.mjs); \
+	if [ -n "$$STREAMPARK_SOURCE_SQL" ]; then \
+		printf '%s\n' "$$STREAMPARK_SOURCE_SQL" | $(DEV_COMPOSE) exec -T \
+			-e PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone=$${RAYFLOW_TZ:-UTC}" \
+			postgres psql -q -v ON_ERROR_STOP=1 \
+			-U "$${RAYFLOW_DB_USER:-rayflow}" -d "$${RAYFLOW_DB_NAME:-rayflow}"; \
+	fi
+	@echo "✅ [RayFlow] 开发测试工作空间、Debezium/StarRocks 作业、StreamPark 迁移插件和运行时已初始化"
 	@$(MAKE) --no-print-directory dev-standalone-runtime-hint
-
-setup-prod: $(call setup_env_check,$(SETUP_PROD_TARGET))
-	@echo "🏭 [RayFlow] 正在初始化生产工作空间、基础资源和运行时 (目标: $(SETUP_PROD_TARGET))..."
-	@if ! $(call setup_compose,$(SETUP_PROD_TARGET)) ps --status running --services | grep -q '^postgres$$'; then \
-		if [ "$(SETUP_PROD_TARGET)" = "dev" ]; then \
-			echo "❌ [RayFlow] 开发 Postgres 未运行，请先执行 make dev-up 或 make dev-rebuild"; \
-		else \
-			echo "❌ [RayFlow] 生产 Postgres 未运行，请先执行 make prod-up 或 make prod-upgrade"; \
-		fi; \
-		exit 1; \
-	fi
-	@if [ ! -f "$(PROD_SQL)" ]; then \
-		echo "❌ [RayFlow] 未找到 SQL 文件: $(PROD_SQL)"; \
-		exit 1; \
-	fi
-	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_PROD_TARGET)) | tail -n 1); \
-	$(call setup_compose,$(SETUP_PROD_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v runtime_url='"'"'$(PROD_FLINK_REST_URL)'"'"' -v runtime_gateway_url='"'"'$(PROD_FLINK_SQL_GATEWAY_URL)'"'"' -v flink_version='"'"'$(PROD_FLINK_VERSION)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(PROD_SQL)"
-	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_PROD_TARGET)) | tail -n 1); \
-	LAKE_WEB_TARGET_ENV=PROD RAYFLOW_TARGET_TENANT_SLUG=prod RAYFLOW_DEBEZIUM_CONNECTOR_NAME="debezium connect" python3 scripts/migrate_lake_web_debezium_deployments.py | $(call setup_compose,$(SETUP_PROD_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
-	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_PROD_TARGET)) | tail -n 1); \
-	LAKE_WEB_TARGET_ENV=PROD RAYFLOW_TARGET_TENANT_SLUG=prod RAYFLOW_STARROCKS_CONNECTION_NAME=starrocks python3 scripts/migrate_lake_web_starrocks_deployments.py | $(call setup_compose,$(SETUP_PROD_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
-	@echo "✅ [RayFlow] 生产工作空间及资源已初始化 (目标: $(SETUP_PROD_TARGET))，运行时: standalone ($(PROD_FLINK_REST_URL))，SQL Gateway: $(PROD_FLINK_SQL_GATEWAY_URL)，依赖处理: 运行时级"
-	@$(MAKE) --no-print-directory prod-standalone-runtime-hint
-
-migrate-reset:
-	@echo "🧹 [RayFlow] Resetting dev workspace data..."
-	@if ! $(DEV_COMPOSE) ps --status running --services | grep -q '^postgres$$'; then \
-		echo "❌ [RayFlow] Postgres is not running. Please run make dev-up first."; \
-		exit 1; \
-	fi
-	$(DEV_COMPOSE) exec -T postgres psql -q -U rayflow -d rayflow < "$(RESET_DEV_SQL)"
-	@$(MAKE) setup-dev
-	@echo "✅ [RayFlow] Database reset completed"
 
 migration-verify:
 	@./scripts/verify_migration_rules.sh

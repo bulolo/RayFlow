@@ -364,7 +364,7 @@ make setup-default
 make setup-dev
 ```
 
-首次启动时，后端 Bootstrap 会自动将 RayFlow 托管的 Flink/Paimon/CDC JAR 上传到 Artifact S3、注册系统 JAR 资源，并初始化 `内置` 运行时、Paimon Catalog、站内通知、Paimon 与 Flink WordCount 学习示例，不需要额外的初始化容器。`make init-system-artifacts` 仅作为版本升级或对象丢失后的重新同步入口。`make setup-default` 为默认工作空间按需添加 K8s Application 运行时和镜像仓库，默认挂载 `flink-points-pvc` 到 `/mnt/points`，Checkpoint/Savepoint 根路径分别为 `file:///mnt/points/checkpoints` 和 `file:///mnt/points/savepoints`；`make setup-dev` 会写入 `standalone`、`k8s`、`k8s-cdc` 等本地调试运行时、测试连接和迁移验证数据。`k8s-cdc` 与 `k8s` 配置一致，仅使用 `env=dev` toleration；StreamPark 作业统一通过工作空间的 StreamPark 迁移插件按需迁移。
+首次启动时，后端 Bootstrap 会自动准备系统 Artifact、内置运行时、Paimon Catalog、站内通知和学习示例。`make setup-default` 可按需为默认工作空间增加 K8s 运行时和镜像仓库；`make setup-dev` 用于一键复刻本地测试环境：创建 `dev` 工作空间，配置测试 Paimon Catalog、StarRocks、Debezium/Kafka Connect、Kafka，以及 `standalone`、`k8s`、`k8s-cdc` Flink 运行时。两个命令创建的 K8s 运行时都默认读取 `~/.kube/data-center-config`，并将 kubeconfig 加密保存，路径可通过 `DEV_TEST_KUBECONFIG_PATH` 覆盖。`setup-dev` 还会从测试 Kafka Connect 自动恢复 Debezium CDC 作业及当前部署状态，并直接从 StarRocks `default_catalog.scm` 恢复表和物化视图部署作业。测试环境连接参数通过 `backend/.env` 中的 `DEV_TEST_*` 配置维护，仓库不保存实际凭据。该命令还会安装 StreamPark 迁移插件，并从同一文件的 `STREAMPARK_*` 配置写入数据库来源；可使用完整的 `STREAMPARK_HOST`、`STREAMPARK_PORT`、`STREAMPARK_DATABASE`、`STREAMPARK_USERNAME` 和 `STREAMPARK_PASSWORD` 参数临时覆盖。未配置 StreamPark 来源时只跳过该来源，不影响其他测试资源初始化。
 
 ### 6. 生产部署
 
@@ -372,30 +372,17 @@ make setup-dev
 make prod-init
 # 检查 deploy/.env 中的镜像仓库与生产密钥
 make prod-up
-make setup-prod
 ```
 
-`make setup-prod` 会幂等创建 `prod` 生产工作空间及基础资源，并创建 `standalone` Standalone Session 运行时 (`http://192.168.103.230:8081`) 和 `k8s` Kubernetes Application 运行时（Namespace/ServiceAccount 均为 `flink`）。后续升级先执行 `make set-version v=<版本>`，发布镜像后再执行 `make prod-upgrade`；完整备份和安全说明见 [Docker 生产部署](./frontend/docs/docs/deployment/docker.md)。
+生产工作空间、成员、连接和运行时通过管理界面或 API 管理，不再由仓库 SQL 脚本写入。后续升级先执行 `make set-version v=<版本>`，发布镜像后再执行 `make prod-upgrade`；完整备份和安全说明见 [Docker 生产部署](./frontend/docs/docs/deployment/docker.md)。
 
-三个 setup 命令都可指定写入目标。默认情况下，`setup-default` 和 `setup-dev` 写入开发 PostgreSQL，`setup-prod` 写入生产 PostgreSQL：
+`setup-default` 可通过 `SETUP_TARGET` 指定目标；`setup-dev` 固定只写入开发 PostgreSQL：
 
 ```bash
-# 本地调试：两类数据都写入开发 PostgreSQL
 make dev-up
 make setup-default SETUP_TARGET=dev
-make setup-dev SETUP_TARGET=dev
-make setup-prod SETUP_TARGET=dev
-
-# 生产部署：两类数据都写入生产 PostgreSQL
-make prod-up
-make setup-default SETUP_TARGET=prod
-make setup-dev SETUP_TARGET=prod
-make setup-prod SETUP_TARGET=prod
+make setup-dev
 ```
-
-`setup-dev SETUP_TARGET=prod` 会向生产数据库写入调试数据，仅应在明确需要时执行。
-
-初始化的作业镜像仓库 Namespace 按数据类型隔离：`setup-dev` 使用 `rayflow-dev`，`setup-prod` 使用 `rayflow-prod`，避免同名作业和版本在共用镜像仓库中相互覆盖。
 
 ---
 
@@ -416,7 +403,7 @@ make setup-prod SETUP_TARGET=prod
 | `make prod-init` | 从模板生成生产配置，不覆盖已有凭据 |
 | `make prod-up` | 拉取锁定版本并启动生产集群 |
 | `make prod-upgrade` | 拉取新版本、更新容器并等待健康 |
-| `make setup-prod` | 幂等初始化生产 Flink 运行时 |
+| `make setup-dev` | 一键初始化本地测试工作空间、外部资源、测试任务和 StreamPark 迁移插件 |
 | `make run-backend` | 本机启动后端 |
 | `make run-admin` | 本机启动 Admin 前端 |
 | `make run-docs` | 本机启动文档站 |
@@ -512,7 +499,7 @@ RayFlow 使用 Flyway 管理结构变更：
 
 - migration 文件位于 `backend/rayflow-server/src/main/resources/db/migration`。
 - 当前初始结构文件为 `V1.0.0__init_schema.sql`。
-- `scripts/setup-dev.sql` 只维护本地开发数据，不承载结构变更。
+- `scripts/setup-dev.sql` 只维护开发测试数据，不承载结构变更。
 - 新增结构变更使用 `make migration-new` 创建当前版本的 `__changes.sql` 模板。
 
 常用命令：

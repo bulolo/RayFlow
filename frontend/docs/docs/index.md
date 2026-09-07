@@ -78,7 +78,6 @@ cd RayFlow
 make prod-init
 # 检查 deploy/.env 中的镜像版本与密钥
 make prod-up
-make setup-prod
 ```
 
 :::

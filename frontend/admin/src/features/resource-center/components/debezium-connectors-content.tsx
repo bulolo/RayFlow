@@ -410,7 +410,11 @@ function DebeziumDeploymentJobsPanel({
             const hasDeployableConnector = connectorId ? deployableConnectors(row, connectorRows).some((item) => item.id === connectorId) : deployableConnectors(row, connectorRows).length > 0;
             const deployDisabledReason = row.status === 'INACTIVE' ? '作业已停用' : hasDeployableConnector ? '部署到当前连接器' : '已部署到当前连接器';
             return (
-              <div key={row.id} className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1.05fr)_minmax(0,1.2fr)_minmax(7.5rem,0.8fr)_4.75rem_5.75rem_6.75rem_7.5rem] items-center gap-3 border-b border-border-subtle px-5 py-2.5 last:border-b-0 text-sm transition hover:bg-slate-50">
+              <div
+                key={row.id}
+                className="grid cursor-pointer grid-cols-[minmax(0,1.35fr)_minmax(0,1.05fr)_minmax(0,1.2fr)_minmax(7.5rem,0.8fr)_4.75rem_5.75rem_6.75rem_7.5rem] items-center gap-3 border-b border-border-subtle px-5 py-2.5 last:border-b-0 text-sm transition hover:bg-slate-50"
+                onClick={() => onEditJob(row)}
+              >
                 <div className="flex min-w-0 items-start gap-2">
                   <ConnectorLogo connectorClass={row.connectorClass} />
                   <div className="min-w-0">
@@ -424,7 +428,10 @@ function DebeziumDeploymentJobsPanel({
                 <Tooltip asChild content={row.cdcCheckedAt ? `检测时间：${formatDateTime(row.cdcCheckedAt)}` : undefined}><button
                   type="button"
                   disabled={!row.cdcDetail}
-                  onClick={() => onViewCdcDetail(row)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onViewCdcDetail(row);
+                  }}
                   className="w-fit bg-transparent p-0 text-left disabled:cursor-default"
 
                 >
@@ -432,7 +439,7 @@ function DebeziumDeploymentJobsPanel({
                 </button></Tooltip>
                 <DebeziumJobStatusBadge status={row.status} />
                 <Tooltip asChild content={formatDateTime(row.updatedAt)}><span className="min-w-0 break-words text-xs font-medium text-slate-500">{formatDateTime(row.updatedAt)}</span></Tooltip>
-                <span className="flex justify-end gap-2">
+                <span className="flex justify-end gap-2" onClick={(event) => event.stopPropagation()}>
                   <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnector} label={deployDisabledReason} onClick={() => onDeployJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving || !hasUninstallableDeployment} label="从当前连接器卸载" onClick={() => onUninstallJob(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={!row.deployments?.length} label="部署详情" onClick={() => onViewDeploymentJob(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>

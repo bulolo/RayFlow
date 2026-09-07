@@ -49,7 +49,7 @@ RayFlow 使用 Flyway 管理数据库结构。
 - `V1.0.0__init_schema.sql` 是已经发布的初始化基线。
 - `V1.0.5__changes.sql` 至 `V1.2.5__changes.sql` 等历史文件组成连续升级链，发布后不得修改、重命名或删除。
 - 只有目标发布分支确实包含结构变化时，才创建与分支同版本的迁移；没有结构变化时不要创建空迁移文件。
-- `scripts/setup-dev.sql` 只维护本地开发数据，不承载 DDL。
+- `scripts/setup-dev.sql` 只维护开发测试数据，不承载 DDL。
 - `make migration-verify` 校验迁移规范。
 
 ## API 响应

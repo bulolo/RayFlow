@@ -5,7 +5,6 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MIGRATION_DIR="$ROOT_DIR/backend/rayflow-server/src/main/resources/db/migration"
 SETUP_DEV="$ROOT_DIR/scripts/setup-dev.sql"
 SETUP_DEFAULT="$ROOT_DIR/scripts/setup-default.sql"
-SETUP_PROD="$ROOT_DIR/scripts/setup-prod.sql"
 TMP_VERSIONS="$(mktemp)"
 CURRENT_BRANCH="$(git -C "$ROOT_DIR" rev-parse --abbrev-ref HEAD)"
 trap 'rm -f "$TMP_VERSIONS"' EXIT
@@ -70,7 +69,7 @@ require_occurrences() {
 echo "[Migration] Checking database migration rules..."
 
 if has_forbidden_ddl "$SETUP_DEV"; then
-  echo "[ERROR] scripts/setup-dev.sql is dev-data-only and must not contain DDL."
+  echo "[ERROR] scripts/setup-dev.sql is dev-test-data-only and must not contain DDL."
   exit 1
 fi
 
@@ -80,16 +79,22 @@ if has_forbidden_ddl "$SETUP_DEFAULT"; then
 fi
 
 # setup-default contains matching UPDATE and INSERT definitions. Keep both copies aligned.
-require_occurrences "$SETUP_DEFAULT" 2 '    env: "prod"'
+require_occurrences "$SETUP_DEFAULT" 2 '    env: "dev"'
 require_occurrences "$SETUP_DEFAULT" 2 '    dws: "true"'
 require_occurrences "$SETUP_DEFAULT" 2 '    ads: "true"'
-require_occurrences "$SETUP_DEFAULT" 2 '      value: "prod"'
+require_occurrences "$SETUP_DEFAULT" 2 '      value: "dev"'
 require_occurrences "$SETUP_DEFAULT" 2 '        - mountPath: /mnt/points'
 require_occurrences "$SETUP_DEFAULT" 2 'file:///mnt/points/checkpoints'
 require_occurrences "$SETUP_DEFAULT" 2 'file:///mnt/points/savepoints'
+if grep -Eq '^[[:space:]]*"pipeline\.name"[[:space:]]*:' "$SETUP_DEFAULT"; then
+  echo "[ERROR] scripts/setup-default.sql must not seed the K8s-controlled pipeline.name option."
+  exit 1
+fi
 
-if has_forbidden_ddl "$SETUP_PROD"; then
-  echo "[ERROR] scripts/setup-prod.sql is production-data-only and must not contain executable DDL."
+# setup-dev defines matching UPDATE and INSERT pod templates for k8s and k8s-cdc.
+require_occurrences "$SETUP_DEV" 4 '      value: "dev"'
+if grep -Fq '      value: "dev-flink"' "$SETUP_DEV"; then
+  echo "[ERROR] scripts/setup-dev.sql contains the obsolete env=dev-flink toleration."
   exit 1
 fi
 

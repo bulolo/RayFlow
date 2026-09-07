@@ -103,6 +103,11 @@ export function WorkspaceObjectStoragePanel() {
     }
   }
 
+  function openEntry(entry: ObjectStorageEntryResponse) {
+    if (entry.type === 'directory') openDirectory(entry);
+    else void handlePreview(entry);
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 border border-border-subtle bg-white px-5 py-4 md:flex-row md:items-center md:justify-between">
@@ -181,11 +186,18 @@ export function WorkspaceObjectStoragePanel() {
                   const isDirectory = entry.type === 'directory';
                   const selected = selectedPath === entry.path;
                   return (
-                    <tr key={entry.path} className={cn('border-b border-border-subtle last:border-0 hover:bg-slate-50/80', selected && 'bg-primary/5')}>
+                    <tr
+                      key={entry.path}
+                      className={cn('cursor-pointer border-b border-border-subtle last:border-0 hover:bg-slate-50/80', selected && 'bg-primary/5')}
+                      onClick={() => openEntry(entry)}
+                    >
                       <td className="max-w-xl px-5 py-3">
                         <button
                           type="button"
-                          onClick={() => (isDirectory ? openDirectory(entry) : void handlePreview(entry))}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openEntry(entry);
+                          }}
                           className="flex min-w-0 items-center gap-2 text-left"
                         >
                           {isDirectory ? <Folder className="h-4 w-4 shrink-0 text-amber-500" /> : <File className="h-4 w-4 shrink-0 text-slate-500" />}
@@ -193,7 +205,7 @@ export function WorkspaceObjectStoragePanel() {
                         </button>
                         <div className="mt-1 truncate font-mono text-[11px] text-muted-foreground">{entry.path}</div>
                       </td>
-                      <td className="px-5 py-3">
+                      <td className="px-5 py-3" onClick={(event) => event.stopPropagation()}>
                         <Badge tone={isDirectory ? 'warning' : 'neutral'}>{entryTypeLabel(entry)}</Badge>
                       </td>
                       <td className="px-5 py-3 font-mono text-xs text-muted-foreground">{isDirectory ? '-' : formatBytes(entry.size)}</td>

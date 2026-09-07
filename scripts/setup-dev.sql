@@ -1,21 +1,17 @@
 -- ==============================================================================
--- RayFlow 本地开发数据配置脚本
+-- RayFlow 开发测试工作空间配置脚本
 -- 约束:
---   1. 仅允许初始化本地开发数据
+--   1. 仅允许初始化本地调试数据
 --   2. 禁止在本文件中维护表结构, 所有 DDL 必须通过 Flyway migration 维护
 -- ==============================================================================
 
 \set ON_ERROR_STOP on
 
+BEGIN;
+
 -- ------------------------------------------------------------------------------
 -- 系统默认工作空间校验
 -- ------------------------------------------------------------------------------
-
-SELECT id AS default_tenant_id
-FROM rf_tenant
-WHERE tenant_slug = 'default'
-LIMIT 1
-\gset
 
 DO $$
 DECLARE
@@ -30,18 +26,6 @@ BEGIN
 
   IF v_tenant_id IS NULL THEN
     RAISE EXCEPTION '默认工作空间不存在，请先启动后端完成系统初始化';
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1
-    FROM rf_notification_channel
-    WHERE tenant_id = v_tenant_id
-      AND name = '站内通知'
-      AND type = 'inapp'
-      AND enabled = 1
-      AND deleted = 0
-  ) THEN
-    v_missing := array_append(v_missing, '站内通知');
   END IF;
 
   IF NOT EXISTS (
@@ -65,27 +49,30 @@ BEGIN
     v_missing := array_append(v_missing, '${rayflow-paimon-catalog}');
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1
+    FROM rf_user
+    WHERE username = 'admin@rayflow.cn'
+      AND deleted = 0
+  ) THEN
+    v_missing := array_append(v_missing, '默认管理员 admin@rayflow.cn');
+  END IF;
+
   IF array_length(v_missing, 1) IS NOT NULL THEN
     RAISE EXCEPTION '系统预置资源缺失: %。请先启动或重启后端完成系统初始化', array_to_string(v_missing, ', ');
   END IF;
 END $$;
 
+SELECT id AS default_tenant_id
+FROM rf_tenant
+WHERE tenant_slug = 'default'
+  AND deleted = 0
+LIMIT 1
+\gset
+
 -- ------------------------------------------------------------------------------
 -- 开发工作空间
 -- ------------------------------------------------------------------------------
-
-UPDATE rf_tenant
-SET
-  tenant_name = '开发',
-  status = 'ACTIVE',
-  description = 'make setup-dev 初始化的本地开发工作空间',
-  default_parallelism = 1,
-  savepoint_retention = 5,
-  job_version_retention = 5,
-  job_execution_retention = 10,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
-WHERE tenant_slug = 'dev';
 
 INSERT INTO rf_tenant (
   tenant_name,
@@ -97,20 +84,27 @@ INSERT INTO rf_tenant (
   job_version_retention,
   job_execution_retention
 )
-SELECT
+VALUES (
   '开发',
   'dev',
   'ACTIVE',
-  'make setup-dev 初始化的本地开发工作空间',
+  'make setup-dev 初始化的开发测试工作空间',
   1,
   5,
   5,
   10
-WHERE NOT EXISTS (
-  SELECT 1
-  FROM rf_tenant
-  WHERE tenant_slug = 'dev'
-);
+)
+ON CONFLICT (tenant_slug) DO UPDATE
+SET
+  tenant_name = EXCLUDED.tenant_name,
+  status = EXCLUDED.status,
+  description = EXCLUDED.description,
+  default_parallelism = EXCLUDED.default_parallelism,
+  savepoint_retention = EXCLUDED.savepoint_retention,
+  job_version_retention = EXCLUDED.job_version_retention,
+  job_execution_retention = EXCLUDED.job_execution_retention,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0;
 
 SELECT id AS dev_tenant_id
 FROM rf_tenant
@@ -119,83 +113,17 @@ WHERE tenant_slug = 'dev'
 LIMIT 1
 \gset
 
-INSERT INTO rf_user (
-  username,
-  password,
-  nickname,
-  email,
-  role,
-  status
-)
-VALUES
-  (
-    'chen_yigao',
-    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
-    '陈逸皋',
-    'chen_yigao@dakewe.com',
-    'USER',
-    1
-  ),
-  (
-    'huang_jiabin',
-    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
-    '黄佳彬',
-    'huang_jiabin@dakewe.com',
-    'USER',
-    1
-  ),
-  (
-    'huang_chuanyun',
-    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
-    '黄传运',
-    'huang_chuanyun@dakewe.com',
-    'USER',
-    1
-  ),
-  (
-    'zheng_jiasheng',
-    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
-    '郑佳生',
-    'zheng_jiasheng@dakewe.com',
-    'USER',
-    1
-  ),
-  (
-    'chen_peixin',
-    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
-    '陈沛鑫',
-    'chen_peixin@dakewe.com',
-    'USER',
-    1
-  )
-ON CONFLICT (username) DO UPDATE
-SET
-  nickname = EXCLUDED.nickname,
-  email = EXCLUDED.email,
-  role = EXCLUDED.role,
-  status = EXCLUDED.status,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0;
-
 INSERT INTO rf_tenant_user (
   tenant_id,
   user_id,
   tenant_role
 )
 SELECT
-  t.id,
+  :dev_tenant_id,
   u.id,
   'ADMIN'
 FROM rf_user u
-JOIN rf_tenant t
-  ON (
-    u.username = 'admin@rayflow.cn'
-    AND t.tenant_slug = 'dev'
-  ) OR (
-    u.username IN ('chen_yigao', 'huang_jiabin', 'huang_chuanyun', 'zheng_jiasheng', 'chen_peixin')
-    AND t.tenant_slug IN ('default', 'dev')
-  )
-WHERE t.deleted = 0
+WHERE u.username = 'admin@rayflow.cn'
   AND u.deleted = 0
 ON CONFLICT (tenant_id, user_id) DO UPDATE
 SET
@@ -203,15 +131,35 @@ SET
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0;
 
+-- ------------------------------------------------------------------------------
+-- 工作空间插件
+-- StreamPark 数据库来源由 make setup-dev 加密后单独写入。
+-- ------------------------------------------------------------------------------
+
+INSERT INTO rf_plugin_installation (
+  plugin_key,
+  installed_version,
+  tenant_id
+)
+VALUES (
+  'streampark-migration',
+  '1.0.0',
+  :dev_tenant_id
+)
+ON CONFLICT (tenant_id, plugin_key) WHERE deleted = 0 DO UPDATE
+SET
+  installed_version = EXCLUDED.installed_version,
+  updated_at = CURRENT_TIMESTAMP;
+
 UPDATE rf_notification_channel
 SET
   type = 'inapp',
   config_json = '{}',
   enabled = 1,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
+  updated_at = CURRENT_TIMESTAMP
 WHERE tenant_id = :dev_tenant_id
-  AND name = '站内通知';
+  AND name = '站内通知'
+  AND deleted = 0;
 
 INSERT INTO rf_notification_channel (
   name,
@@ -231,36 +179,7 @@ WHERE NOT EXISTS (
   FROM rf_notification_channel
   WHERE tenant_id = :dev_tenant_id
     AND name = '站内通知'
-);
-
-UPDATE rf_notification_channel
-SET
-  type = 'wecom',
-  config_json = '{"webhook_url":"https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=58043c4d-2c16-41db-a80b-dccb8bb829c5"}',
-  enabled = 1,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
-WHERE tenant_id = :dev_tenant_id
-  AND name = '企业微信测试';
-
-INSERT INTO rf_notification_channel (
-  name,
-  type,
-  config_json,
-  enabled,
-  tenant_id
-)
-SELECT
-  '企业微信测试',
-  'wecom',
-  '{"webhook_url":"https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=58043c4d-2c16-41db-a80b-dccb8bb829c5"}',
-  1,
-  :dev_tenant_id
-WHERE NOT EXISTS (
-  SELECT 1
-  FROM rf_notification_channel
-  WHERE tenant_id = :dev_tenant_id
-    AND name = '企业微信测试'
+    AND deleted = 0
 );
 
 INSERT INTO rf_paimon_catalog (
@@ -315,8 +234,7 @@ SET
   updated_at = CURRENT_TIMESTAMP;
 
 -- ------------------------------------------------------------------------------
--- 外部 Paimon 测试环境
--- 与系统内置 rayflow-paimon Catalog 分离，供开发环境连接独立 S3 服务。
+-- 测试环境 Paimon Catalog
 -- ------------------------------------------------------------------------------
 
 INSERT INTO rf_paimon_catalog (
@@ -328,24 +246,27 @@ INSERT INTO rf_paimon_catalog (
   description,
   tenant_id
 )
-VALUES (
-  'paimon',
-  's3://lakedata/rayflow-paimon',
+SELECT
+  source.catalog_name,
+  source.warehouse,
   'filesystem',
-  '{
-    "type": "paimon",
-    "s3.endpoint": "http://192.168.103.113:9010",
-    "s3.access-key": "yTaSTipLTvJY86qkJGEO",
-    "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
-    "s3.path.style.access": "true",
-    "s3.region": "us-east-1",
-    "fs.s3a.connection.timeout": "600",
-    "fs.s3a.connection.maximum": "800"
-  }',
+  jsonb_build_object(
+    'type', 'paimon',
+    's3.endpoint', :'test_paimon_endpoint',
+    's3.access-key', :'test_paimon_access_key',
+    's3.secret-key', :'test_paimon_secret_key',
+    's3.path.style.access', 'true',
+    's3.region', 'us-east-1',
+    'fs.s3a.connection.timeout', '600',
+    'fs.s3a.connection.maximum', '800'
+  )::text,
   'ACTIVE',
-  '外部 Paimon 测试 Catalog（192.168.103.113:9010）',
+  source.description,
   :dev_tenant_id
-)
+FROM (
+  VALUES
+    ('paimon', 's3://lakedata/rayflow-paimon', '测试环境 Paimon Catalog')
+) AS source(catalog_name, warehouse, description)
 ON CONFLICT (tenant_id, catalog_name) WHERE deleted = 0 DO UPDATE
 SET
   warehouse = EXCLUDED.warehouse,
@@ -361,15 +282,15 @@ INSERT INTO rf_variable (
   description,
   tenant_id
 )
-VALUES (
-  'paimon-catalog',
-  $paimon_catalog$
+SELECT
+  source.variable_name,
+  format($catalog_sql$
 CREATE CATALOG paimon WITH (
   'type' = 'paimon',
-  'warehouse' = 's3://lakedata/rayflow-paimon',
-  's3.endpoint' = 'http://192.168.103.113:9010',
-  's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
-  's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
+  'warehouse' = %L,
+  's3.endpoint' = %L,
+  's3.access-key' = %L,
+  's3.secret-key' = %L,
   's3.path.style.access' = 'true',
   's3.region' = 'us-east-1',
   'fs.s3a.connection.timeout' = '600',
@@ -377,78 +298,18 @@ CREATE CATALOG paimon WITH (
 );
 
 USE CATALOG paimon;
-$paimon_catalog$,
-  '外部 Paimon 测试 Catalog 变量：连接 192.168.103.113:9010。',
+$catalog_sql$,
+    source.warehouse,
+    :'test_paimon_endpoint',
+    :'test_paimon_access_key',
+    :'test_paimon_secret_key'
+  ),
+  source.description,
   :dev_tenant_id
-)
-ON CONFLICT (tenant_id, variable_name) WHERE deleted = 0 DO UPDATE
-SET
-  variable_value = EXCLUDED.variable_value,
-  description = EXCLUDED.description,
-  updated_at = CURRENT_TIMESTAMP;
-
-INSERT INTO rf_paimon_catalog (
-  catalog_name,
-  warehouse,
-  metastore_type,
-  options,
-  status,
-  description,
-  tenant_id
-)
-VALUES (
-  'paimon-backup',
-  's3://lakedata/paimon',
-  'filesystem',
-  '{
-    "type": "paimon",
-    "s3.endpoint": "http://192.168.103.113:9010",
-    "s3.access-key": "yTaSTipLTvJY86qkJGEO",
-    "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
-    "s3.path.style.access": "true",
-    "s3.region": "us-east-1",
-    "fs.s3a.connection.timeout": "600",
-    "fs.s3a.connection.maximum": "800"
-  }',
-  'ACTIVE',
-  '测试环境备用 Paimon Catalog（旧 warehouse 路径）',
-  :dev_tenant_id
-)
-ON CONFLICT (tenant_id, catalog_name) WHERE deleted = 0 DO UPDATE
-SET
-  warehouse = EXCLUDED.warehouse,
-  metastore_type = EXCLUDED.metastore_type,
-  options = EXCLUDED.options,
-  status = EXCLUDED.status,
-  description = EXCLUDED.description,
-  updated_at = CURRENT_TIMESTAMP;
-
-INSERT INTO rf_variable (
-  variable_name,
-  variable_value,
-  description,
-  tenant_id
-)
-VALUES (
-  'paimon-backup-catalog',
-  $paimon_backup_catalog$
-CREATE CATALOG paimon WITH (
-  'type' = 'paimon',
-  'warehouse' = 's3://lakedata/paimon',
-  's3.endpoint' = 'http://192.168.103.113:9010',
-  's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
-  's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
-  's3.path.style.access' = 'true',
-  's3.region' = 'us-east-1',
-  'fs.s3a.connection.timeout' = '600',
-  'fs.s3a.connection.maximum' = '800'
-);
-
-USE CATALOG paimon;
-$paimon_backup_catalog$,
-  '测试环境备用 Paimon Catalog 变量：旧 warehouse 路径。',
-  :dev_tenant_id
-)
+FROM (
+  VALUES
+    ('paimon-catalog', 's3://lakedata/rayflow-paimon', '测试环境 Paimon Catalog 变量')
+) AS source(variable_name, warehouse, description)
 ON CONFLICT (tenant_id, variable_name) WHERE deleted = 0 DO UPDATE
 SET
   variable_value = EXCLUDED.variable_value,
@@ -456,83 +317,9 @@ SET
   updated_at = CURRENT_TIMESTAMP;
 
 -- ------------------------------------------------------------------------------
--- 模型提供商
+-- 测试环境 StarRocks、Debezium 和 Kafka
 -- ------------------------------------------------------------------------------
 
-UPDATE rf_model_provider_config
-SET
-  provider = 'openai_compatible',
-  base_url = 'https://ai-gateway.dakewe.cn/v1',
-  api_key = 'sk-jsB3VEmrnneMsb3OVhf9m6UMuC54xzT33ysQy6lSlZvMlUDL',
-  default_model = 'Dakewe-Chat',
-  models = 'Dakewe-Chat',
-  enabled = 1,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
-WHERE tenant_id = :dev_tenant_id;
-
-INSERT INTO rf_model_provider_config (
-  provider,
-  base_url,
-  api_key,
-  default_model,
-  models,
-  enabled,
-  tenant_id
-)
-SELECT
-  'openai_compatible',
-  'https://ai-gateway.dakewe.cn/v1',
-  'sk-jsB3VEmrnneMsb3OVhf9m6UMuC54xzT33ysQy6lSlZvMlUDL',
-  'Dakewe-Chat',
-  'Dakewe-Chat',
-  1,
-  :dev_tenant_id
-WHERE NOT EXISTS (
-  SELECT 1
-  FROM rf_model_provider_config
-  WHERE tenant_id = :dev_tenant_id
-);
-
--- ------------------------------------------------------------------------------
--- 镜像仓库
--- ------------------------------------------------------------------------------
-
-UPDATE rf_image_registry_config
-SET
-  registry_url = 'http://192.168.103.162:8088',
-  namespace_name = 'rayflow-dev',
-  username = 'share',
-  password = 'Share2026',
-  enabled = 1,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
-WHERE tenant_id = :dev_tenant_id;
-
-INSERT INTO rf_image_registry_config (
-  registry_url,
-  namespace_name,
-  username,
-  password,
-  enabled,
-  tenant_id
-)
-SELECT
-  'http://192.168.103.162:8088',
-  'rayflow-dev',
-  'share',
-  'Share2026',
-  1,
-  :dev_tenant_id
-WHERE NOT EXISTS (
-  SELECT 1
-  FROM rf_image_registry_config
-  WHERE tenant_id = :dev_tenant_id
-);
-
--- ------------------------------------------------------------------------------
--- StarRocks 连接
--- ------------------------------------------------------------------------------
 INSERT INTO rf_starrocks_connection (
   connection_name,
   fe_address,
@@ -546,28 +333,26 @@ INSERT INTO rf_starrocks_connection (
 )
 VALUES (
   'starrocks',
-  '192.168.103.201',
-  9030,
-  'root',
-  '@dakewe2022',
-  'scm',
+  :'test_starrocks_host',
+  :'test_starrocks_port',
+  :'test_starrocks_username',
+  :'test_starrocks_password',
+  :'test_starrocks_database',
   'UNTESTED',
-  '测试 StarRocks 连接',
+  '测试环境 StarRocks 连接',
   :dev_tenant_id
 )
 ON CONFLICT (tenant_id, connection_name) WHERE deleted = 0 DO UPDATE
-SET fe_address = EXCLUDED.fe_address,
-    query_port = EXCLUDED.query_port,
-    username = EXCLUDED.username,
-    password = EXCLUDED.password,
-    default_database = EXCLUDED.default_database,
-    status = EXCLUDED.status,
-    description = EXCLUDED.description,
-    updated_at = CURRENT_TIMESTAMP;
+SET
+  fe_address = EXCLUDED.fe_address,
+  query_port = EXCLUDED.query_port,
+  username = EXCLUDED.username,
+  password = EXCLUDED.password,
+  default_database = EXCLUDED.default_database,
+  status = EXCLUDED.status,
+  description = EXCLUDED.description,
+  updated_at = CURRENT_TIMESTAMP;
 
--- ------------------------------------------------------------------------------
--- Debezium 连接器服务
--- ------------------------------------------------------------------------------
 INSERT INTO rf_debezium_connector (
   connector_name,
   connect_url,
@@ -577,20 +362,18 @@ INSERT INTO rf_debezium_connector (
 )
 VALUES (
   'debezium connect',
-  'http://192.168.103.151:18083',
+  :'test_debezium_connect_url',
   'UNTESTED',
-  '开发环境 Debezium / Kafka Connect 服务',
+  '测试环境 Debezium / Kafka Connect 服务',
   :dev_tenant_id
 )
 ON CONFLICT (tenant_id, connector_name) WHERE deleted = 0 DO UPDATE
-SET connect_url = EXCLUDED.connect_url,
-    status = EXCLUDED.status,
-    description = EXCLUDED.description,
-    updated_at = CURRENT_TIMESTAMP;
+SET
+  connect_url = EXCLUDED.connect_url,
+  status = EXCLUDED.status,
+  description = EXCLUDED.description,
+  updated_at = CURRENT_TIMESTAMP;
 
--- ------------------------------------------------------------------------------
--- Kafka 集群
--- ------------------------------------------------------------------------------
 INSERT INTO rf_kafka_cluster (
   cluster_name,
   bootstrap_servers,
@@ -602,33 +385,61 @@ INSERT INTO rf_kafka_cluster (
 )
 VALUES (
   'kafka',
-  '192.168.103.113:9192,192.168.103.113:9292,192.168.103.113:9392',
+  :'test_kafka_bootstrap_servers',
   'PLAINTEXT',
   'UNTESTED',
   'ACTIVE',
-  '开发环境 Kafka 集群',
+  '测试环境 Kafka 集群',
   :dev_tenant_id
 )
 ON CONFLICT (tenant_id, cluster_name) WHERE deleted = 0 DO UPDATE
-SET bootstrap_servers = EXCLUDED.bootstrap_servers,
-    security_protocol = EXCLUDED.security_protocol,
-    sasl_mechanism = NULL,
-    username = NULL,
-    password = NULL,
-    connection_status = EXCLUDED.connection_status,
-    status = EXCLUDED.status,
-    description = EXCLUDED.description,
-    updated_at = CURRENT_TIMESTAMP;
+SET
+  bootstrap_servers = EXCLUDED.bootstrap_servers,
+  security_protocol = EXCLUDED.security_protocol,
+  sasl_mechanism = NULL,
+  username = NULL,
+  password = NULL,
+  connection_status = EXCLUDED.connection_status,
+  status = EXCLUDED.status,
+  description = EXCLUDED.description,
+  updated_at = CURRENT_TIMESTAMP;
 
 -- ------------------------------------------------------------------------------
+-- 镜像仓库
+-- ------------------------------------------------------------------------------
 
-SELECT id AS platform_cluster_id
-FROM rf_flink_cluster
-WHERE cluster_scope = 'PLATFORM'
-  AND deleted = 0
-ORDER BY id
-LIMIT 1
-\gset
+UPDATE rf_image_registry_config
+SET
+  registry_url = :'registry_url',
+  namespace_name = :'registry_namespace',
+  username = :'registry_username',
+  password = :'registry_password',
+  enabled = 1,
+  updated_at = CURRENT_TIMESTAMP
+WHERE tenant_id = :dev_tenant_id
+  AND deleted = 0;
+
+INSERT INTO rf_image_registry_config (
+  registry_url,
+  namespace_name,
+  username,
+  password,
+  enabled,
+  tenant_id
+)
+SELECT
+  :'registry_url',
+  :'registry_namespace',
+  :'registry_username',
+  :'registry_password',
+  1,
+  :dev_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_image_registry_config
+  WHERE tenant_id = :dev_tenant_id
+    AND deleted = 0
+);
 
 -- ------------------------------------------------------------------------------
 -- 本地开发/调试 Flink 运行时
@@ -642,8 +453,8 @@ UPDATE rf_flink_cluster
 SET
   cluster_type = 'standalone',
   deployment_mode = 'session',
-  address = 'http://192.168.103.232:8081',
-  gateway_address = 'http://192.168.103.232:8083',
+  address = :'runtime_url',
+  gateway_address = :'runtime_gateway_url',
   status = 'UNTESTED',
   flink_version = :'flink_version',
   jar_baseline = 'RUNTIME_MANAGED',
@@ -651,10 +462,10 @@ SET
   gateway_status = 'UNREACHABLE',
   cluster_scope = 'TENANT',
   tenant_id = :dev_tenant_id,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
+  updated_at = CURRENT_TIMESTAMP
 WHERE cluster_name = 'standalone'
-  AND tenant_id = :dev_tenant_id;
+  AND tenant_id = :dev_tenant_id
+  AND deleted = 0;
 
 INSERT INTO rf_flink_cluster (
   cluster_name,
@@ -674,8 +485,8 @@ SELECT
   'standalone',
   'standalone',
   'session',
-  'http://192.168.103.232:8081',
-  'http://192.168.103.232:8083',
+  :'runtime_url',
+  :'runtime_gateway_url',
   'UNTESTED',
   :'flink_version',
   'RUNTIME_MANAGED',
@@ -688,14 +499,8 @@ WHERE NOT EXISTS (
     FROM rf_flink_cluster c
     WHERE c.cluster_name = 'standalone'
       AND c.tenant_id = :dev_tenant_id
+      AND c.deleted = 0
   );
-
-SELECT id AS flink_dev_cluster_id
-FROM rf_flink_cluster
-WHERE cluster_name = 'standalone'
-  AND tenant_id = :dev_tenant_id
-LIMIT 1
-\gset
 
 UPDATE rf_flink_cluster
 SET
@@ -725,12 +530,12 @@ spec:
   tolerations:
     - key: "env"
       operator: "Equal"
-      value: "dev-flink"
+      value: "dev"
       effect: "NoSchedule"
   containers:
     - name: flink-main-container
       volumeMounts:
-        - mountPath: /tmp/points
+        - mountPath: /mnt/points
           name: flink-points-pvc
   volumes:
     - name: flink-points-pvc
@@ -745,17 +550,17 @@ $pod_template$,
   default_task_manager_memory = '1024Mi',
   default_task_manager_cpu = 1,
   default_task_slots = 1,
-  checkpoint_dir = 'file:///tmp/points/checkpoints',
-  savepoint_dir = 'file:///tmp/points/savepoints',
+  checkpoint_dir = 'file:///mnt/points/checkpoints',
+  savepoint_dir = 'file:///mnt/points/savepoints',
   jar_baseline = 'UNKNOWN',
-  description = '开发 Kubernetes Application Flink Runtime，Checkpoint/Savepoint 使用 flink-points-pvc，Kube Config 留空时使用容器 /root/.kube/config',
+  description = '开发 Kubernetes Application Flink Runtime，Checkpoint/Savepoint 使用 /mnt/points 上的 flink-points-pvc',
   gateway_status = 'NOT_CONFIGURED',
   cluster_scope = 'TENANT',
   tenant_id = :dev_tenant_id,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
+  updated_at = CURRENT_TIMESTAMP
 WHERE cluster_name = 'k8s'
-  AND tenant_id = :dev_tenant_id;
+  AND tenant_id = :dev_tenant_id
+  AND deleted = 0;
 
 INSERT INTO rf_flink_cluster (
   cluster_name,
@@ -814,12 +619,12 @@ spec:
   tolerations:
     - key: "env"
       operator: "Equal"
-      value: "dev-flink"
+      value: "dev"
       effect: "NoSchedule"
   containers:
     - name: flink-main-container
       volumeMounts:
-        - mountPath: /tmp/points
+        - mountPath: /mnt/points
           name: flink-points-pvc
   volumes:
     - name: flink-points-pvc
@@ -834,9 +639,9 @@ $pod_template$,
   '1024Mi',
   1,
   1,
-  'file:///tmp/points/checkpoints',
-  'file:///tmp/points/savepoints',
-  '开发 Kubernetes Application Flink Runtime，Checkpoint/Savepoint 使用 flink-points-pvc，Kube Config 留空时使用容器 /root/.kube/config',
+  'file:///mnt/points/checkpoints',
+  'file:///mnt/points/savepoints',
+  '开发 Kubernetes Application Flink Runtime，Checkpoint/Savepoint 使用 /mnt/points 上的 flink-points-pvc',
   'NOT_CONFIGURED',
   'TENANT',
   :dev_tenant_id
@@ -845,6 +650,7 @@ WHERE NOT EXISTS (
     FROM rf_flink_cluster c
     WHERE c.cluster_name = 'k8s'
       AND c.tenant_id = :dev_tenant_id
+      AND c.deleted = 0
   );
 
 -- CDC 节点池运行在开发 Flink 节点池，避免继承普通 k8s runtime 的 dwd 节点约束。
@@ -881,7 +687,7 @@ spec:
   containers:
     - name: flink-main-container
       volumeMounts:
-        - mountPath: /tmp/points
+        - mountPath: /mnt/points
           name: flink-points-pvc
   volumes:
     - name: flink-points-pvc
@@ -902,11 +708,11 @@ $pod_template$,
   description = source.description,
   cluster_scope = source.cluster_scope,
   tenant_id = source.tenant_id,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
+  updated_at = CURRENT_TIMESTAMP
 FROM rf_flink_cluster AS source
 WHERE target.cluster_name = 'k8s-cdc'
   AND target.tenant_id = :dev_tenant_id
+  AND target.deleted = 0
   AND source.cluster_name = 'k8s'
   AND source.tenant_id = :dev_tenant_id
   AND source.deleted = 0;
@@ -973,7 +779,7 @@ spec:
   containers:
     - name: flink-main-container
       volumeMounts:
-        - mountPath: /tmp/points
+        - mountPath: /mnt/points
           name: flink-points-pvc
   volumes:
     - name: flink-points-pvc
@@ -1003,25 +809,7 @@ WHERE source.cluster_name = 'k8s'
     FROM rf_flink_cluster existing
     WHERE existing.cluster_name = 'k8s-cdc'
       AND existing.tenant_id = :dev_tenant_id
+      AND existing.deleted = 0
   );
 
-SELECT id AS flink_k8s_application_cluster_id
-FROM rf_flink_cluster
-WHERE cluster_name = 'k8s'
-  AND tenant_id = :dev_tenant_id
-LIMIT 1
-\gset
-
-SELECT id AS flink_k8s_cdc_cluster_id
-FROM rf_flink_cluster
-WHERE cluster_name = 'k8s-cdc'
-  AND tenant_id = :dev_tenant_id
-LIMIT 1
-\gset
-
--- ------------------------------------------------------------------------------
--- 学习示例
--- ------------------------------------------------------------------------------
-
--- 系统启动会预置 Paimon ODS/DWD/DWS 学习示例和学习调度工作流。
--- 本地开发脚本不再维护示例作业，避免系统学习数据和本地调试数据混在一起。
+COMMIT;

@@ -120,7 +120,7 @@ Default Credentials:
 
 | Role | Username | Password |
 | --- | --- | --- |
-| Super Admin | `superadmin@rayflow.cn` | `admin123` |
+| Super Admin | `superadmin@rayflow.cn` | `superadmin123` |
 | Tenant Admin | `admin@rayflow.cn` | `admin123` |
 
 ### 5. Load Local Development Data
@@ -130,7 +130,7 @@ make setup-default
 make setup-dev
 ```
 
-On first startup, the backend Bootstrap uploads the RayFlow-managed Flink, Paimon, and CDC JARs to Artifact S3, registers those system resources, and initializes the built-in runtime, Paimon Catalog, in-app notification channel, and learning examples. No separate initialization container is required. `make init-system-artifacts` remains a repair and upgrade command. `make setup-default` optionally adds the K8s Application runtime and image registry to the default workspace; `make setup-dev` is only for local development runtimes, test connections, and debugging data.
+On first startup, the backend Bootstrap prepares system artifacts, the built-in runtime, Paimon Catalog, in-app notifications, and learning examples. `make setup-default` optionally adds a K8s runtime and image registry to the default workspace. `make setup-dev` recreates the test environment locally in one step: it creates the `dev` workspace, configures the test Paimon Catalog, StarRocks, Debezium/Kafka Connect, Kafka, and the `standalone`, `k8s`, and `k8s-cdc` Flink runtimes. K8s runtimes created by either command read `~/.kube/data-center-config` by default and store the kubeconfig encrypted; `DEV_TEST_KUBECONFIG_PATH` can override the path. `setup-dev` also automatically restores Debezium CDC jobs and their current deployment states from the test Kafka Connect service, then restores table and materialized-view deployment jobs directly from StarRocks `default_catalog.scm`. Test connections are maintained through the `DEV_TEST_*` settings in `backend/.env`; actual credentials are not stored in the repository. Setup also installs the StreamPark migration plugin and writes its database source from the `STREAMPARK_*` settings in the same file. A complete `STREAMPARK_HOST`, `STREAMPARK_PORT`, `STREAMPARK_DATABASE`, `STREAMPARK_USERNAME`, and `STREAMPARK_PASSWORD` set can override those values for one invocation. If no StreamPark source is configured, setup skips only that source while keeping the remaining test resources.
 
 ### 6. Production Deployment
 
@@ -138,30 +138,17 @@ On first startup, the backend Bootstrap uploads the RayFlow-managed Flink, Paimo
 make prod-init
 # Review image registry and production secrets in deploy/.env
 make prod-up
-make setup-prod
 ```
 
-`make setup-prod` idempotently creates the `prod` workspace and its base resources, the `standalone` runtime at `http://192.168.103.230:8081`, and the `k8s` Kubernetes Application runtime using `flink` for both Namespace and ServiceAccount. For later upgrades, run `make set-version v=<version>`, publish the images, then run `make prod-upgrade`.
+Production workspaces, members, connections, and runtimes are managed through the Admin UI or API instead of repository SQL. For later upgrades, run `make set-version v=<version>`, publish the images, then run `make prod-upgrade`.
 
-All three setup commands accept an explicit destination. By default, `setup-default` and `setup-dev` write to development PostgreSQL, while `setup-prod` writes to production PostgreSQL:
+`setup-default` accepts an explicit destination. `setup-dev` always writes to development PostgreSQL:
 
 ```bash
-# Local debugging: write both data sets to development PostgreSQL
 make dev-up
 make setup-default SETUP_TARGET=dev
-make setup-dev SETUP_TARGET=dev
-make setup-prod SETUP_TARGET=dev
-
-# Production deployment: write both data sets to production PostgreSQL
-make prod-up
-make setup-default SETUP_TARGET=prod
-make setup-dev SETUP_TARGET=prod
-make setup-prod SETUP_TARGET=prod
+make setup-dev
 ```
-
-`setup-dev SETUP_TARGET=prod` writes debugging data to the production database and should only be used intentionally.
-
-The initialized job-image namespaces are isolated by data type: `setup-dev` uses `rayflow-dev`, while `setup-prod` uses `rayflow-prod`, preventing jobs with the same name and version from overwriting each other in a shared registry.
 
 ---
 
@@ -179,7 +166,7 @@ The initialized job-image namespaces are isolated by data type: `setup-dev` uses
 | `make prod-init` | Generate production configuration without overriding credentials |
 | `make prod-up` | Pull pinned images and start production |
 | `make prod-upgrade` | Pull, update, and wait for healthy services |
-| `make setup-prod` | Initialize the production Flink runtime |
+| `make setup-dev` | Recreate the local test workspace, integrations, test jobs, and StreamPark migration plugin |
 | `make check-all` | Run full backend compiles and frontend lint checks |
 | `make gen-sdk` | Generate frontend TypeScript SDK client |
 

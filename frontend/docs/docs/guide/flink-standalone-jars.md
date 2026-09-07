@@ -89,4 +89,4 @@ rsync -av \
 
 `paimon-flink-action` 已在运行时级目录中可见；作为 JAR 作业运行 Paimon Action 时，仍应在“JAR 资源”中选择它作为主 JAR。
 
-安装完成后，在运行时配置中把“Standalone 依赖处理方式”设为匹配实际部署的选项。`make setup-dev` 和 `make setup-prod` 创建的 `standalone` 运行时默认使用“运行时级”，表示 Standalone 自行处理作业依赖；这要求 SQL Gateway（如独立部署）、JobManager 和所有 TaskManager 已安装同一套公共依赖。不确定时应保持“作业级”，由 RayFlow 按作业提交所选依赖。
+安装完成后，在运行时配置中把“Standalone 依赖处理方式”设为匹配实际部署的选项。`make setup-dev` 创建的 `standalone` 运行时默认使用“运行时级”，表示 Standalone 自行处理作业依赖；这要求 SQL Gateway（如独立部署）、JobManager 和所有 TaskManager 已安装同一套公共依赖。不确定时应保持“作业级”，由 RayFlow 按作业提交所选依赖。

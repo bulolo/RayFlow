@@ -344,7 +344,12 @@ function FlinkRuntimeContent({
                 return (
                   <div
                     key={runtime.id}
-                    onClick={() => setSelectedId(runtime.id ?? null)}
+                    onClick={() => {
+                      setSelectedId(runtime.id ?? null);
+                      if (canManage && !mutating && runtime.clusterScope !== 'PLATFORM') {
+                        openEdit(runtime);
+                      }
+                    }}
                     className={cn(
                       'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_12rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-left text-sm transition-colors',
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
@@ -398,8 +403,8 @@ function FlinkRuntimeContent({
                         <Activity className="h-3.5 w-3.5" />
                       </ResourceActionButton>
                       <ResourceActionButton
-                        disabled={!canManage || mutating}
-                        label="编辑"
+                        disabled={!canManage || mutating || runtime.clusterScope === 'PLATFORM'}
+                        label={runtime.clusterScope === 'PLATFORM' ? '系统内置运行时不可编辑' : '编辑'}
                         onClick={(event) => {
                           event.stopPropagation();
                           openEdit(runtime);
@@ -409,8 +414,8 @@ function FlinkRuntimeContent({
                       </ResourceActionButton>
                       <ResourceActionButton
                         tone="danger"
-                        disabled={!canManage || mutating}
-                        label="删除"
+                        disabled={!canManage || mutating || runtime.clusterScope === 'PLATFORM'}
+                        label={runtime.clusterScope === 'PLATFORM' ? '系统内置运行时不可删除' : '删除'}
                         onClick={(event) => {
                           event.stopPropagation();
                           setPendingDeleteRuntime(runtime);

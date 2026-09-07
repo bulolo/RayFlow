@@ -117,7 +117,6 @@ PURGE_FILES=(
     "scripts/sync_ce.sh"
     "scripts/publish_ce_github.sh"
     "scripts/publish_ee_images.sh"
-    "scripts/setup-dev.sql"
     "frontend/website"
     "ee"
     "backend/rayflow-server/src/main/resources/ee"

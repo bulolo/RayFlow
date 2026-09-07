@@ -47,11 +47,8 @@ make dev-up
 # 可选：给 default 工作空间增加 K8s Application 运行时和镜像仓库
 make setup-default
 
-# 可选：写入本地调试运行时、测试连接和迁移验证数据
+# 可选：写入本地调试工作空间和运行时
 make setup-dev
-
-# 高级调试：仅在开发数据库中模拟 prod 工作空间
-make setup-prod SETUP_TARGET=dev
 ```
 
 首次启动会由后端 Bootstrap 自动将 `deploy/docker/flink/custom-lib/rayflow` 中的托管 JAR 上传到 Artifact S3 并注册系统资源，无需维护额外的初始化容器。基础启动完成后已经具备：
@@ -65,7 +62,7 @@ make setup-prod SETUP_TARGET=dev
 
 `make init-system-artifacts` 仅用于版本升级、对象存储文件丢失或数据库资源记录需要重新校准的场景。首次启动不需要额外执行。
 
-`make setup-default` 按需为默认工作空间添加 K8s Application 运行时和镜像仓库，默认挂载 `flink-points-pvc` 到 `/mnt/points`，Checkpoint/Savepoint 根路径分别为 `file:///mnt/points/checkpoints` 和 `file:///mnt/points/savepoints`；`make setup-dev` 用于写入 `standalone`、`k8s`、`k8s-cdc` 本地调试运行时、测试连接和迁移验证数据，其中 StreamPark Paimon CDC JAR 作业会使用 `k8s-cdc`；`make setup-prod SETUP_TARGET=dev` 可在同一开发 PostgreSQL 中生成生产工作空间用于调试。
+`make setup-default` 按需为默认工作空间添加 K8s Application 运行时和镜像仓库；`make setup-dev` 用于一键复刻本地测试环境：创建 `dev` 工作空间，配置测试 Paimon Catalog、StarRocks、Debezium/Kafka Connect、Kafka 和 `standalone`、`k8s`、`k8s-cdc` Flink 运行时。两个命令创建的 K8s 运行时都默认读取 `~/.kube/data-center-config` 并加密保存 kubeconfig，也可用 `DEV_TEST_KUBECONFIG_PATH` 覆盖路径。`setup-dev` 还会从测试 Kafka Connect 自动恢复 Debezium CDC 作业及当前部署状态，并直接从 StarRocks `default_catalog.scm` 恢复表和物化视图部署作业。测试连接通过 `backend/.env` 中的 `DEV_TEST_*` 参数配置，仓库不保存实际凭据。它还会安装 StreamPark 迁移插件，并从同一文件的 `STREAMPARK_*` 配置写入数据库来源；也可以通过完整的 `STREAMPARK_*` 连接参数临时覆盖。未配置 StreamPark 来源时只跳过该来源，不影响其他测试资源初始化。
 
 开发默认账号：
 
@@ -121,7 +118,7 @@ deploy/docker/flink/custom-lib/rayflow
 | `make dev-down` | 停止开发环境，保留数据卷。 |
 | `make dev-clean` | 停止并清理数据卷。 |
 | `make setup-default` | 初始化默认工作空间的 K8s 运行时和镜像仓库。 |
-| `make setup-dev` | 初始化本地开发数据。 |
+| `make setup-dev` | 一键初始化本地测试工作空间、外部资源、测试任务和 StreamPark 迁移插件。 |
 | `make gen-sdk` | 从 OpenAPI 生成 Admin TypeScript SDK。 |
 | `make format` | 自动修复 Admin 与 Website 可格式化的 ESLint 问题。 |
 | `make check-all` | 执行后端、Worker、Admin、Website、Docs、维护脚本和 Git 空白检查。 |

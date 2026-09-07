@@ -525,13 +525,17 @@ function FlussManageModal({
                     <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">正在读取 Fluss Topic...</div>
                   ) : rows.length > 0 ? (
                     rows.map((topic) => (
-                      <div key={topic.id} className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7rem_7rem_9rem_7rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm">
+                      <div
+                        key={topic.id}
+                        className="grid cursor-pointer grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7rem_7rem_9rem_7rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50"
+                        onClick={() => onEditTopic(topic)}
+                      >
                         <span className="min-w-0 break-words font-bold text-slate-900">{topic.topicName}</span>
                         <span className="min-w-0 break-words text-slate-600">{topic.namespaceName}</span>
                         <span className="text-slate-600">{topic.bucketCount}</span>
                         <span className="text-slate-600">{topic.replicationFactor}</span>
                         <span><ConnectionStatusBadge status={connectionStatusLabel(topic.status)} /></span>
-                        <span className="flex justify-end gap-2">
+                        <span className="flex justify-end gap-2" onClick={(event) => event.stopPropagation()}>
                           <ResourceActionButton label="编辑" onClick={() => onEditTopic(topic)}>
                             <Pencil className="h-3.5 w-3.5" />
                           </ResourceActionButton>

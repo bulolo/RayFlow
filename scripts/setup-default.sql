@@ -62,7 +62,7 @@ WHERE NOT EXISTS (
 
 -- ------------------------------------------------------------------------------
 -- 默认工作空间 Kubernetes Application 运行时
--- 默认连接 data-center 集群，使用生产 Flink 节点与共享状态 PVC。
+-- 默认连接 data-center 集群，使用 dev Flink 节点与共享状态 PVC。
 -- ------------------------------------------------------------------------------
 
 UPDATE rf_flink_cluster
@@ -85,7 +85,7 @@ metadata:
   name: pod-template
 spec:
   nodeSelector:
-    env: "prod"
+    env: "dev"
     flink: "true"
     dwd: "true"
     dws: "true"
@@ -93,7 +93,7 @@ spec:
   tolerations:
     - key: "env"
       operator: "Equal"
-      value: "prod"
+      value: "dev"
       effect: "NoSchedule"
   containers:
     - name: flink-main-container
@@ -173,7 +173,7 @@ metadata:
   name: pod-template
 spec:
   nodeSelector:
-    env: "prod"
+    env: "dev"
     flink: "true"
     dwd: "true"
     dws: "true"
@@ -181,7 +181,7 @@ spec:
   tolerations:
     - key: "env"
       operator: "Equal"
-      value: "prod"
+      value: "dev"
       effect: "NoSchedule"
   containers:
     - name: flink-main-container
@@ -290,7 +290,6 @@ $job$,
   args = '',
   flink_config = $config$
 {
-  "pipeline.name": "k8s-sql-stream-demo",
   "execution.checkpointing.interval": "30s"
 }
 $config$,
@@ -321,6 +320,7 @@ WHERE tenant_id = :default_tenant_id
     OR content LIKE '%''fields.id.kind'' = ''sequence''%'
     OR content NOT LIKE '%K8s 有状态流任务示例%'
     OR flink_config LIKE '%learning-k8s-sql-datagen%'
+    OR flink_config LIKE '%"pipeline.name"%'
     OR alert_rule IS DISTINCT FROM 'FAILED'
     OR description = '学习示例 - K8s Application SQL：发布时构建作业镜像，通过 Flink Kubernetes Operator 运行 Datagen 流任务。'
   );
@@ -393,7 +393,6 @@ $job$,
   '',
   $config$
 {
-  "pipeline.name": "k8s-sql-stream-demo",
   "execution.checkpointing.interval": "30s"
 }
 $config$,
@@ -475,7 +474,6 @@ $job$,
   args = '',
   flink_config = $config$
 {
-  "pipeline.name": "k8s-sql-batch-demo",
   "kubernetes.jobmanager.cpu.limit-factor": "10",
   "kubernetes.taskmanager.cpu.limit-factor": "2"
 }
@@ -508,8 +506,9 @@ WHERE tenant_id = :default_tenant_id
   AND job_name = 'k8s-sql-batch-demo'
   AND (
     deleted <> 0
-  OR content NOT LIKE '%K8s 批任务示例%'
+    OR content NOT LIKE '%K8s 批任务示例%'
     OR flink_config LIKE '%learning-k8s-sql-datagen-batch%'
+    OR flink_config LIKE '%"pipeline.name"%'
     OR flink_config NOT LIKE '%kubernetes.jobmanager.cpu.limit-factor%'
     OR job_manager_memory IS DISTINCT FROM '1024Mi'
     OR job_manager_cpu IS DISTINCT FROM 0.1
@@ -592,7 +591,6 @@ $job$,
   '',
   $config$
 {
-  "pipeline.name": "k8s-sql-batch-demo",
   "kubernetes.jobmanager.cpu.limit-factor": "10",
   "kubernetes.taskmanager.cpu.limit-factor": "2"
 }

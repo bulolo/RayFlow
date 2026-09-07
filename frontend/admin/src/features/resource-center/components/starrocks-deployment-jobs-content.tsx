@@ -299,7 +299,11 @@ export function StarRocksDeploymentJobsPanel({
               ? activeStarRocksDeploymentsForConnection(row, contextConnectionId).length > 0
               : activeStarRocksDeployments(row).length > 0;
             return (
-              <div key={row.id ?? row.jobName} className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_14rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50">
+              <div
+                key={row.id ?? row.jobName}
+                className="grid cursor-pointer grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_14rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50"
+                onClick={() => openEdit(row)}
+              >
                 <div className="min-w-0">
                   <Tooltip asChild content={row.jobName}><div className="break-words font-bold text-slate-900">{row.jobName}</div></Tooltip>
                   <Tooltip asChild content={row.description || sqlPreview(row.sqlContent)}><div className="mt-1 break-words text-xs font-medium text-slate-400">{row.description || sqlPreview(row.sqlContent)}</div></Tooltip>
@@ -310,7 +314,7 @@ export function StarRocksDeploymentJobsPanel({
                 <span><StarRocksJobStatusBadge status={row.status} /></span>
                 <span><StarRocksDeploymentSummary deployments={deployments} /></span>
                 <Tooltip asChild content={formatDateTime(row.updatedAt)}><span className="break-words text-xs font-medium text-slate-500">{formatDateTime(row.updatedAt)}</span></Tooltip>
-                <span className="flex justify-end gap-2">
+                <span className="flex justify-end gap-2" onClick={(event) => event.stopPropagation()}>
                   <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnection} label={hasDeployableConnection ? '部署' : '已部署到全部连接'} onClick={() => openDeploy(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving || !hasActiveDeployment || row.objectType === 'DDL'} label={row.objectType === 'DDL' ? 'DDL 不支持卸载' : '卸载'} onClick={() => openDrop(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving || !deployments.length} label="同步状态" onClick={() => void handleSyncJobDeploymentStatus(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>

@@ -156,24 +156,9 @@ RAYFLOW_ARTIFACT_S3_SECRET_KEY=<strong-random-secret-key>
 
 ```bash
 make prod-up
-make setup-prod
 ```
 
-`make setup-prod` 是幂等操作，会初始化 `prod` 生产工作空间及基础资源。生产环境固定包含平台级 `内置`、工作空间级 `standalone` 和 `k8s` 三个运行时。`k8s` 运行时的 Namespace 与 ServiceAccount 均为 `flink`；Standalone 默认 REST 地址为 `http://192.168.103.230:8081`，地址和版本可按需覆盖：
-
-```bash
-make setup-prod \
-  PROD_FLINK_REST_URL=http://192.168.103.230:8081 \
-  PROD_FLINK_SQL_GATEWAY_URL=http://192.168.103.230:8083 \
-  PROD_FLINK_VERSION=2.2.1
-```
-
-未显式设置 `PROD_FLINK_SQL_GATEWAY_URL` 时，如果 REST 地址使用标准 `8081`
-端口，`make setup-prod` 会自动使用同一主机的 `8083` 端口。
-
-两个 setup 命令均支持 `SETUP_TARGET=dev|prod`。例如，`make setup-prod SETUP_TARGET=dev` 会在开发数据库生成生产工作空间；`make setup-dev SETUP_TARGET=prod` 会在生产数据库生成开发调试数据。后者会污染生产业务数据，仅应在明确需要时执行。未指定目标时，`setup-dev` 默认使用开发环境，`setup-prod` 默认使用生产环境。
-
-两类初始化数据使用独立的作业镜像 Namespace：开发为 `rayflow-dev`，生产为 `rayflow-prod`。即使共用同一个镜像仓库，同名作业的相同版本也不会互相覆盖。共享的 Flink 基础镜像仍可保留在 `rayflow/flink`，无需重复存储。
+生产工作空间、成员、连接、镜像仓库和 Flink 运行时通过 RayFlow 管理界面或 API 维护，不再由仓库内的环境 SQL 脚本覆盖。`make setup-dev` 只创建开发测试工作空间，不应对生产数据库执行。
 
 运行时的 Flink UI 通过 RayFlow 后端代理打开，浏览器不需要直接访问 Flink 内部地址。如需对接外部数据库或外部 S3/MinIO/RustFS，再修改 `deploy/.env` 中对应地址、账号和 Bucket。Compose 内置 PostgreSQL 默认暴露到宿主机 `0.0.0.0:5432`，便于外部备份任务连接；生产环境应通过防火墙限制来源。
 
@@ -190,7 +175,7 @@ cp deploy/.env deploy/.env.before-upgrade
 make prod-upgrade
 ```
 
-`make prod-upgrade` 会拉取配置的镜像标签、更新容器、清理孤立服务，并等待所有健康检查通过。数据库结构由后端启动时的 Flyway 自动升级；生产环境默认不要写入开发调试数据，只有明确需要时才执行 `make setup-dev SETUP_TARGET=prod`。
+`make prod-upgrade` 会拉取配置的镜像标签、更新容器、清理孤立服务，并等待所有健康检查通过。数据库结构由后端启动时的 Flyway 自动升级；不要对生产环境执行 `make setup-dev`。
 
 完整的升级前检查、数据库边界、回滚原则和故障排查见[升级、回滚与故障排查](./operations)。
 
