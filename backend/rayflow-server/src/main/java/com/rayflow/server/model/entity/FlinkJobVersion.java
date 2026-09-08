@@ -29,6 +29,7 @@ public class FlinkJobVersion {
     /** 异步构建时 Worker 任务 ID，用于后台轮询更新构建状态 */
     private String imageBuildTaskId;
     private Long tenantId;
+    private Long projectId;
     private Long createdBy;
 
     @TableField(fill = FieldFill.INSERT)

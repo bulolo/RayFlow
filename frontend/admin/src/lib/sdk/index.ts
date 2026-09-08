@@ -28,6 +28,7 @@ export * from './platform-object-storage';
 export * from './platform-settings';
 export * from './platform-system';
 export * from './platform-tenant-management';
+export * from './project-management';
 export * from './resource-object-storage';
 export * from './scheduler-workflow-management';
 export * from './server-connection-management';

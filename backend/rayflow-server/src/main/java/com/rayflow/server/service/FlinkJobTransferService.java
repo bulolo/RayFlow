@@ -97,7 +97,7 @@ public class FlinkJobTransferService {
             List<NotificationChannel> channels,
             List<ServerConnection> servers) {
         Set<String> reservedNames = new LinkedHashSet<>();
-        Set<String> existingNames = flinkJobService.listCurrentTenantJobNames();
+        Set<String> existingNames = flinkJobService.listCurrentProjectJobNames();
         List<FlinkJobImportValidationResponse.Item> items = new ArrayList<>();
 
         for (int index = 0; index < document.getJobs().size(); index++) {
@@ -454,10 +454,7 @@ public class FlinkJobTransferService {
     }
 
     private boolean jobNameExists(String name) {
-        return flinkJobService.lambdaQuery()
-                .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(FlinkJob::getJobName, name)
-                .count() > 0;
+        return flinkJobService.listCurrentProjectJobNames().contains(name);
     }
 
     private static String trimName(String name) {

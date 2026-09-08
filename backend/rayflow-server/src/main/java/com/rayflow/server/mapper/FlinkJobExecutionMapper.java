@@ -7,8 +7,23 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+import java.util.List;
+
 @Mapper
 public interface FlinkJobExecutionMapper extends BaseMapper<FlinkJobExecution> {
+
+    @Select("""
+            SELECT e.id, e.job_id, e.status, e.tenant_id, e.start_time
+              FROM rf_job_execution e
+              JOIN rf_job j ON j.current_execution_id = e.id
+             WHERE e.deleted = 0
+               AND j.deleted = 0
+               AND e.status IN ('SUBMITTING', 'RUNNING')
+               AND j.status IN ('SUBMITTING', 'RUNNING')
+               AND e.submit_payload IS NOT NULL
+               AND e.submit_payload::jsonb ->> 'jobType' = 'SHELL'
+            """)
+    List<FlinkJobExecution> selectInterruptedShellExecutions();
 
     @Select("""
             <script>
@@ -94,6 +109,35 @@ public interface FlinkJobExecutionMapper extends BaseMapper<FlinkJobExecution> {
                AND status IN ('SUBMITTING', 'RUNNING')
             """)
     int markRestartingIfChanged(@Param("executionId") Long executionId, @Param("errorLog") String errorLog);
+
+    @Update("""
+            UPDATE rf_job_execution
+               SET status = 'RUNNING',
+                   updated_at = CURRENT_TIMESTAMP
+             WHERE id = #{executionId}
+               AND deleted = 0
+               AND status = 'SUBMITTING'
+            """)
+    int markShellRunningIfSubmitting(@Param("executionId") Long executionId);
+
+    @Update("""
+            UPDATE rf_job_execution
+               SET status = #{status},
+                   error_log = #{output},
+                   end_time = CURRENT_TIMESTAMP,
+                   duration = CASE
+                       WHEN start_time IS NULL THEN NULL
+                       ELSE (EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - start_time)) * 1000)::BIGINT
+                   END,
+                   updated_at = CURRENT_TIMESTAMP
+             WHERE id = #{executionId}
+               AND deleted = 0
+               AND status IN ('SUBMITTING', 'RUNNING')
+            """)
+    int markShellTerminalIfActive(
+            @Param("executionId") Long executionId,
+            @Param("status") String status,
+            @Param("output") String output);
 
     @Update("""
             UPDATE rf_job_execution

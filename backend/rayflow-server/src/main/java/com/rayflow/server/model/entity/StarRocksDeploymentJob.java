@@ -34,6 +34,7 @@ public class StarRocksDeploymentJob {
     private String description;
 
     private Long tenantId;
+    private Long projectId;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

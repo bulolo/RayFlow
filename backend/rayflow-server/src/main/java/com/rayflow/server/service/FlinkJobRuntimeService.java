@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 
 @Slf4j
 @Service
@@ -45,6 +46,7 @@ public class FlinkJobRuntimeService {
     private final FlinkJobMapper flinkJobMapper;
     private final FlinkClusterService flinkClusterService;
     private final TenantAccessService tenantAccessService;
+    private final ProjectAccessService projectAccessService;
     private final RestFlinkJobSubmitter restFlinkJobSubmitter;
     private final SqlGatewayFlinkJobSubmitter sqlGatewayFlinkJobSubmitter;
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
@@ -63,16 +65,14 @@ public class FlinkJobRuntimeService {
 
     @PostConstruct
     public void recoverInterruptedShellJobs() {
-        List<FlinkJob> interrupted = flinkJobMapper.selectList(new LambdaQueryWrapper<FlinkJob>()
-                .select(FlinkJob::getId, FlinkJob::getCurrentExecutionId, FlinkJob::getStatus)
-                .eq(FlinkJob::getJobType, "SHELL")
-                .in(FlinkJob::getStatus, FlinkJobStatus.SUBMITTING.value(), FlinkJobStatus.RUNNING.value()));
-        for (FlinkJob job : interrupted) {
-            String message = "后端服务重启，远程 Shell 执行已中断，请重新运行";
-            FlinkJobExecution execution = flinkJobExecutionService.getSummaryById(job.getCurrentExecutionId());
-            if (execution != null && FlinkExecutionStatus.isActive(execution.getStatus())) {
-                flinkJobExecutionService.markFailed(execution, message);
+        List<FlinkJobExecution> interrupted = flinkJobExecutionService.listInterruptedShellExecutions();
+        for (FlinkJobExecution execution : interrupted) {
+            FlinkJob job = flinkJobMapper.selectById(execution.getJobId());
+            if (job == null || !Objects.equals(job.getCurrentExecutionId(), execution.getId())) {
+                continue;
             }
+            String message = "后端服务重启，远程 Shell 执行已中断，请重新运行";
+            flinkJobExecutionService.markFailed(execution, message);
             job.setStatus(FlinkJobStatus.FAILED.value());
             updateJobRuntimeState(job, true);
         }
@@ -87,7 +87,7 @@ public class FlinkJobRuntimeService {
     public FlinkJob startJob(Long id, String savepointPath) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
-        FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
+        FlinkJob job = getRequiredForCurrentProjectForUpdate(id, tenantId);
         if (!PublishStatus.PUBLISHED.value().equals(job.getPublishStatus())) {
             String message = PublishStatus.UNPUBLISHED.value().equals(job.getPublishStatus())
                     ? "作业还没有发布版本，请先发布后再运行"
@@ -107,7 +107,7 @@ public class FlinkJobRuntimeService {
     public FlinkJob startJobVersion(Long id, Long versionId, String savepointPath) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
-        FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
+        FlinkJob job = getRequiredForCurrentProjectForUpdate(id, tenantId);
         FlinkJobVersion version = flinkJobVersionService.getVersionRequired(job.getId(), versionId, job.getTenantId());
         return startJob(job, tenantId, version, Map.of(), operatorId, savepointPath);
     }
@@ -146,7 +146,7 @@ public class FlinkJobRuntimeService {
     public FlinkJob debugJob(Long id) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
-        FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
+        FlinkJob job = getRequiredForCurrentProjectForUpdate(id, tenantId);
         return startJob(job, tenantId, null, Map.of(), operatorId, job.getSavepointPath());
     }
 
@@ -159,7 +159,7 @@ public class FlinkJobRuntimeService {
     @Transactional(noRollbackFor = BusinessException.class)
     public void forceCancelJob(Long id) {
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
-        FlinkJob job = getRequiredForTenantForUpdate(id, tenantAccessService.requireCurrentTenantId());
+        FlinkJob job = getRequiredForCurrentProjectForUpdate(id, tenantAccessService.requireCurrentTenantId());
         forceCancelJob(job, operatorId);
     }
 
@@ -172,7 +172,7 @@ public class FlinkJobRuntimeService {
     public FlinkJob recoverRuntimeJob(Long id) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
-        FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
+        FlinkJob job = getRequiredForCurrentProjectForUpdate(id, tenantId);
         FlinkJobExecution currentExecution = flinkJobExecutionService.getCurrentRuntimeReference(job);
         Long runtimeClusterId = currentExecution == null ? job.getClusterId()
                 : flinkJobExecutionService.resolveRuntimeClusterId(currentExecution, job.getClusterId());
@@ -200,7 +200,8 @@ public class FlinkJobRuntimeService {
                     version == null ? null : version.getVersionName(),
                     tenantId,
                     operatorId,
-                    cluster.getId()
+                    cluster.getId(),
+                    job.getProjectId()
             );
         }
         flinkJobExecutionService.markRunning(execution, deployment.runtimeJobId(), deployment.name());
@@ -228,8 +229,7 @@ public class FlinkJobRuntimeService {
             Map<String, String> variableOverrides,
             Long operatorId,
             String savepointPath) {
-        boolean shellJob = "SHELL".equalsIgnoreCase(job.getJobType());
-        if (!shellJob && FlinkJobStatus.isActive(job.getStatus())) {
+        if (!"SHELL".equalsIgnoreCase(job.getJobType()) && FlinkJobStatus.isActive(job.getStatus())) {
             job = flinkJobStatusSyncService.syncJobStatusForTenant(job, tenantId);
         }
         if (FlinkJobStatus.isStartBlocked(job.getStatus())) {
@@ -239,7 +239,7 @@ public class FlinkJobRuntimeService {
         FlinkJob runtimeJob = version == null
                 ? runtimeSnapshotBuilder.copyJobForRuntime(job, variableOverrides)
                 : runtimeSnapshotBuilder.copyJobForRuntime(flinkJobVersionService.readSnapshot(version, job), variableOverrides);
-        if (shellJob) {
+        if ("SHELL".equalsIgnoreCase(runtimeJob.getJobType())) {
             return startShellJob(job, runtimeJob, tenantId, version, operatorId);
         }
         FlinkCluster cluster = flinkClusterService.getRequiredForTenant(runtimeJob.getClusterId(), tenantId);
@@ -262,7 +262,8 @@ public class FlinkJobRuntimeService {
                 version == null ? null : version.getVersionName(),
                 tenantId,
                 operatorId == null ? job.getCreatedBy() : operatorId,
-                cluster.getId()
+                cluster.getId(),
+                job.getProjectId()
         );
         runtimeJob.setCurrentExecutionId(execution.getId());
         job.setCurrentExecutionId(execution.getId());
@@ -361,7 +362,8 @@ public class FlinkJobRuntimeService {
                 version == null ? null : version.getVersionName(),
                 tenantId,
                 operatorId == null ? job.getCreatedBy() : operatorId,
-                null);
+                null,
+                job.getProjectId());
         flinkJobExecutionService.listPrunableByJob(
                         job.getId(), tenantId, systemDefaultsService.jobExecutionRetention(tenantId))
                 .forEach(pruned -> flinkJobExecutionService.removeById(pruned.getId()));
@@ -377,13 +379,26 @@ public class FlinkJobRuntimeService {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    shellJobExecutor.execute(executionTask);
+                    dispatchShellExecution(job.getId(), execution, executionTask);
                 }
             });
         } else {
-            shellJobExecutor.execute(executionTask);
+            dispatchShellExecution(job.getId(), execution, executionTask);
         }
         return job;
+    }
+
+    private void dispatchShellExecution(Long jobId, FlinkJobExecution execution, Runnable executionTask) {
+        try {
+            shellJobExecutor.execute(executionTask);
+        } catch (RejectedExecutionException e) {
+            String message = "Shell 执行器繁忙，任务未能进入运行队列，请稍后重试";
+            if (flinkJobExecutionService.markShellTerminalIfActive(
+                    execution, FlinkJobStatus.FAILED.value(), message)) {
+                updateShellJobStatus(jobId, execution.getId(), FlinkJobStatus.FAILED.value());
+            }
+            log.warn("Shell job dispatch rejected: jobId={}, executionId={}", jobId, execution.getId());
+        }
     }
 
     private void executeShellJob(
@@ -392,7 +407,9 @@ public class FlinkJobRuntimeService {
             FlinkJobExecution execution,
             FlinkJob runtimeJob) {
         try {
-            flinkJobExecutionService.markRunning(execution, null);
+            if (!flinkJobExecutionService.markShellRunningIfSubmitting(execution)) {
+                return;
+            }
             updateShellJobStatus(jobId, execution.getId(), FlinkJobStatus.RUNNING.value());
             RemoteShellExecutionService.ShellResult result = remoteShellExecutionService.executeScript(
                     RemoteShellExecutionService.jobExecutionKey(execution.getId()),
@@ -404,15 +421,18 @@ public class FlinkJobRuntimeService {
             String output = shellOutput(result);
             String terminalStatus = result.exitCode() == 0
                     ? FlinkJobStatus.FINISHED.value() : FlinkJobStatus.FAILED.value();
-            flinkJobExecutionService.markTerminal(execution, null, terminalStatus, output);
-            updateShellJobStatus(jobId, execution.getId(), terminalStatus);
+            if (flinkJobExecutionService.markShellTerminalIfActive(execution, terminalStatus, output)) {
+                updateShellJobStatus(jobId, execution.getId(), terminalStatus);
+            }
         } catch (Exception e) {
             if (executionCanceled(execution.getId())) {
                 return;
             }
             String error = "远程 Shell 执行失败: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
-            flinkJobExecutionService.markFailed(execution, error);
-            updateShellJobStatus(jobId, execution.getId(), FlinkJobStatus.FAILED.value());
+            if (flinkJobExecutionService.markShellTerminalIfActive(
+                    execution, FlinkJobStatus.FAILED.value(), error)) {
+                updateShellJobStatus(jobId, execution.getId(), FlinkJobStatus.FAILED.value());
+            }
             log.warn("Shell job execution failed: jobId={}, executionId={}, error={}", jobId, execution.getId(), e.getMessage());
         }
     }
@@ -423,12 +443,16 @@ public class FlinkJobRuntimeService {
             return;
         }
         String previousStatus = current.getStatus();
-        flinkJobMapper.update(null, new LambdaUpdateWrapper<FlinkJob>()
+        int updated = flinkJobMapper.update(null, new LambdaUpdateWrapper<FlinkJob>()
                 .eq(FlinkJob::getId, jobId)
                 .eq(FlinkJob::getCurrentExecutionId, executionId)
+                .in(FlinkJob::getStatus, FlinkJobStatus.SUBMITTING.value(), FlinkJobStatus.RUNNING.value())
                 .set(FlinkJob::getStatus, status)
                 .set(FlinkJob::getFlinkJobId, null)
                 .set(FlinkJob::getK8sDeploymentName, null));
+        if (updated != 1) {
+            return;
+        }
         current.setStatus(status);
         flinkJobAlertService.notifyStatusChange(current, previousStatus, status, null);
     }
@@ -500,11 +524,11 @@ public class FlinkJobRuntimeService {
     }
 
     private void cancelJob(FlinkJob job, Long tenantId, Long operatorId) {
-        if ("SHELL".equalsIgnoreCase(job.getJobType())) {
+        FlinkJobExecution execution = flinkJobExecutionService.getCurrentRuntimeReference(job);
+        if (isShellExecution(execution, job)) {
             cancelShellJob(job, operatorId);
             return;
         }
-        FlinkJobExecution execution = flinkJobExecutionService.getCurrentRuntimeReference(job);
         Long runtimeClusterId = execution == null ? job.getClusterId()
                 : flinkJobExecutionService.resolveRuntimeClusterId(execution, job.getClusterId());
         FlinkCluster cluster = flinkClusterService.getRequiredForTenant(runtimeClusterId, tenantId);
@@ -553,7 +577,8 @@ public class FlinkJobRuntimeService {
         String previousStatus = job.getStatus();
         String canceledFlinkJobId = job.getFlinkJobId();
         String canceledDeploymentName = job.getK8sDeploymentName();
-        if ("SHELL".equalsIgnoreCase(job.getJobType())) {
+        FlinkJobExecution execution = flinkJobExecutionService.getCurrentRuntimeReference(job);
+        if (isShellExecution(execution, job)) {
             remoteShellExecutionService.cancelExecution(
                     RemoteShellExecutionService.jobExecutionKey(job.getCurrentExecutionId()));
         }
@@ -572,20 +597,36 @@ public class FlinkJobRuntimeService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 作业当前未在运行");
         }
         String previousStatus = job.getStatus();
-        remoteShellExecutionService.cancelExecution(
-                RemoteShellExecutionService.jobExecutionKey(job.getCurrentExecutionId()));
         job.setStatus(FlinkJobStatus.CANCELED.value());
         flinkJobExecutionService.syncCanceled(job.getCurrentExecutionId());
         updateJobRuntimeState(job, true);
+        remoteShellExecutionService.cancelExecution(
+                RemoteShellExecutionService.jobExecutionKey(job.getCurrentExecutionId()));
         flinkJobAlertService.notifyStatusChange(
                 job, previousStatus, FlinkJobStatus.CANCELED.value(), null, null, operatorId);
         log.info("Shell job canceled: id={}, executionId={}", job.getId(), job.getCurrentExecutionId());
+    }
+
+    private boolean isShellExecution(FlinkJobExecution execution, FlinkJob job) {
+        if (execution != null && StringUtils.hasText(execution.getSubmitPayload())) {
+            try {
+                String runtimeJobType = objectMapper.readTree(execution.getSubmitPayload()).path("jobType").asText();
+                if (StringUtils.hasText(runtimeJobType)) {
+                    return "SHELL".equalsIgnoreCase(runtimeJobType);
+                }
+            } catch (Exception e) {
+                log.warn("Failed to read job type from execution payload: executionId={}, error={}",
+                        execution.getId(), e.getMessage());
+            }
+        }
+        return job != null && "SHELL".equalsIgnoreCase(job.getJobType());
     }
 
     private FlinkJob getRequired(Long id) {
         FlinkJob job = flinkJobMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
                 .eq(FlinkJob::getId, id)
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(FlinkJob::getProjectId, projectAccessService.requireCurrentProjectId())
                 .last("LIMIT 1"));
         if (job == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
@@ -608,6 +649,18 @@ public class FlinkJobRuntimeService {
         FlinkJob job = flinkJobMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
                 .eq(FlinkJob::getId, id)
                 .eq(FlinkJob::getTenantId, tenantId)
+                .last("LIMIT 1 FOR UPDATE"));
+        if (job == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        return job;
+    }
+
+    private FlinkJob getRequiredForCurrentProjectForUpdate(Long id, Long tenantId) {
+        FlinkJob job = flinkJobMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
+                .eq(FlinkJob::getId, id)
+                .eq(FlinkJob::getTenantId, tenantId)
+                .eq(FlinkJob::getProjectId, projectAccessService.requireCurrentProjectId())
                 .last("LIMIT 1 FOR UPDATE"));
         if (job == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);

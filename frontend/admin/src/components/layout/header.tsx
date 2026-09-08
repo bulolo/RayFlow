@@ -11,6 +11,7 @@ import {
   ChevronRight,
   DatabaseZap,
   Gauge,
+  FolderKanban,
   Github,
   Inbox,
   KeyRound,
@@ -38,6 +39,7 @@ import { getPlatformRoleLabel, isPlatformSuperAdmin } from '@/shared/auth/roles'
 import { clearRememberedLoginPassword } from '@/shared/auth/remembered-logins';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
+import { useProjectStore } from '@/stores/project-store';
 import { useUIStore } from '@/stores/ui-store';
 import { APP_VERSION } from '@/lib/config/app';
 import { cn } from '@/lib/utils';
@@ -46,13 +48,15 @@ import { getErrorMessage } from '@/lib/error-message';
 import { switchTenant } from '@/shared/tenant/switch-tenant';
 import { Button, Field, Modal, Tooltip } from '@/components/ui';
 import { PlatformBrandMark } from '@/shared/platform/brand-mark';
+import { ProjectSwitcher } from '@/components/layout/project-switcher';
 import { usePlatformBranding } from '@/shared/platform/branding-provider';
 import { toast } from 'sonner';
 
 const navItems = [
   { label: '总览', path: '/', icon: Gauge },
-  { label: '开发运维', path: '/development', icon: PlayCircle },
-  { label: '任务调度', path: '/scheduler', icon: Calendar },
+  { label: '项目', path: '/projects', icon: FolderKanban },
+  { label: '开发运维', path: '/development', icon: PlayCircle, projectPath: 'development' },
+  { label: '任务调度', path: '/scheduler', icon: Calendar, projectPath: 'scheduler' },
   { label: '资源中心', path: '/resource-center', icon: DatabaseZap },
   { label: '配置中心', path: '/config-center', icon: Building2 },
 ];
@@ -105,6 +109,7 @@ export function Header() {
 
   const setPlatformOpen = useUIStore((state) => state.setPlatformOpen);
   const { selectedOrg, selectedTenantSlug, setSelectedTenant, setTenantOptions, tenantOptions, hydrateTenantSelection } = useTenantStore();
+  const selectedProjectId = useProjectStore((state) => state.selectedProjectId);
   const { authenticated, sessionHydrated, hydrateSession, user, clearSession, setSession } = useAuthStore();
 
   const currentUser = useGetCurrentUser({ query: { enabled: sessionHydrated, retry: false } });
@@ -252,6 +257,7 @@ export function Header() {
 
   const isSelected = (path: string) => {
     if (path === '/') return pathname === '/';
+    if (path === '/projects') return pathname === '/projects';
     return pathname.startsWith(path);
   };
 
@@ -296,6 +302,12 @@ export function Header() {
       : '';
   const confirmPasswordError = passwordForm.newPassword !== passwordForm.confirmPassword ? '两次密码输入不一致' : '';
   const changePasswordDisabled = Boolean(currentPasswordError || newPasswordError || confirmPasswordError);
+  const resolvedNavItems = navItems.map((item) => ({
+    ...item,
+    path: item.projectPath && selectedProjectId
+      ? `/projects/${selectedProjectId}/${item.projectPath}`
+      : item.path,
+  }));
 
   return (
     <header className="glass-header relative z-40 border-b border-border-subtle">
@@ -323,7 +335,7 @@ export function Header() {
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">
-            {navItems.map((item) => {
+            {resolvedNavItems.map((item) => {
               const Icon = item.icon;
               const selected = isSelected(item.path);
               const className = cn(
@@ -384,6 +396,7 @@ export function Header() {
               )}
             </div>
           ) : null}
+          <ProjectSwitcher />
           <div className="hidden h-9 items-center rounded-lg border border-border-subtle bg-white px-3 text-xs font-bold text-slate-600 shadow-sm md:flex">
             v{APP_VERSION}
           </div>
@@ -597,7 +610,7 @@ export function Header() {
       {mobileOpen ? (
         <div className="absolute left-0 right-0 top-16 border-b border-border-subtle bg-white px-4 py-3 shadow-[0_16px_32px_rgba(15,23,42,0.12)] md:hidden">
           <nav className="grid gap-1">
-            {navItems.map((item) => {
+            {resolvedNavItems.map((item) => {
               const Icon = item.icon;
               const selected = isSelected(item.path);
               return (

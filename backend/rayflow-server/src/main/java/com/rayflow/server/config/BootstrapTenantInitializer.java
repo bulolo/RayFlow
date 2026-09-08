@@ -10,6 +10,7 @@ import com.rayflow.server.model.enums.TenantRole;
 import com.rayflow.server.service.TenantService;
 import com.rayflow.server.service.TenantUserService;
 import com.rayflow.server.service.UserService;
+import com.rayflow.server.service.ProjectProvisioner;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -28,6 +29,7 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
     private final TenantUserService tenantUserService;
     private final UserService userService;
     private final RayflowDefaultTenantProperties defaultTenantProperties;
+    private final ProjectProvisioner projectProvisioner;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -78,6 +80,13 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
                         .update();
             }
         }
+        Long creatorId = users.stream()
+                .filter(user -> !isPlatformSuperAdmin(user))
+                .map(User::getId)
+                .findFirst()
+                .orElse(null);
+        projectProvisioner.provisionDefault(tenant, creatorId);
+        projectProvisioner.provisionLearning(tenant, creatorId);
     }
 
     private String resolveTenantRole(User user) {

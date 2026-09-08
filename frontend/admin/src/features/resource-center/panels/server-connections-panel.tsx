@@ -93,7 +93,7 @@ export function ServerConnectionsPanel() {
     <div className="overflow-hidden border border-border-subtle bg-white">
       <div className="flex items-start justify-between border-b border-border-subtle bg-gradient-to-br from-slate-50 to-white px-5 py-5">
         <div><div className="flex items-center gap-2"><Server className="h-5 w-5 text-primary" /><h3 className="text-lg font-bold">服务器连接</h3></div>
-          <p className="mt-1 text-sm text-muted-foreground">维护任务调度远程 Shell 节点使用的 SSH 服务器与加密凭据。</p></div>
+          <p className="mt-1 text-sm text-muted-foreground">维护 Shell 作业及任务调度使用的 SSH 服务器与加密凭据。</p></div>
         <Button size="sm" onClick={() => { setForm(emptyForm); setCreating(true); }}>添加服务器</Button>
       </div>
       <div className="border-b p-4"><div className="relative max-w-sm"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className="h-9 w-full rounded-lg border pl-9 pr-3 text-sm" placeholder="搜索服务器" value={keyword} onChange={(event) => setKeyword(event.target.value)} /></div></div>
@@ -104,7 +104,7 @@ export function ServerConnectionsPanel() {
       </div>)}
       {!filteredRows.length ? <div className="p-10 text-center text-sm text-muted-foreground">暂无服务器连接</div> : null}
       <ServerConnectionModal open={creating || Boolean(editing)} editing={Boolean(editing)} form={form} setForm={setForm} saving={saving} onClose={() => { setCreating(false); setEditing(null); }} onSave={save} />
-      <ConfirmModal open={Boolean(deleting)} title="删除服务器连接" description={`确认删除「${deleting?.connectionName ?? ''}」？被调度节点引用时将禁止删除。`} confirmLabel="删除" tone="danger" onClose={() => setDeleting(null)} onConfirm={remove} />
+      <ConfirmModal open={Boolean(deleting)} title="删除服务器连接" description={`确认删除「${deleting?.connectionName ?? ''}」？被 Shell 作业或调度节点引用时将禁止删除。`} confirmLabel="删除" tone="danger" onClose={() => setDeleting(null)} onConfirm={remove} />
     </div>
   );
 }

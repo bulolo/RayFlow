@@ -34,6 +34,7 @@ public class SchedulerWorkflowNode {
     private Integer positionX;
     private Integer positionY;
     private Long tenantId;
+    private Long projectId;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

@@ -115,6 +115,9 @@ public class FlinkJob {
     /** 租户 ID */
     private Long tenantId;
 
+    /** 所属项目 ID；历史客户端未指定时由服务端解析默认项目 */
+    private Long projectId;
+
     /** 当前运行执行记录 ID */
     private Long currentExecutionId;
 

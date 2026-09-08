@@ -52,7 +52,7 @@ class FlinkJobTransferServiceTest {
         tenant.setTenantName("测试工作空间");
         tenant.setTenantSlug("test");
         when(tenantAccessService.requireCurrentTenant()).thenReturn(tenant);
-        when(flinkJobService.listCurrentTenantJobNames()).thenReturn(Set.of());
+        when(flinkJobService.listCurrentProjectJobNames()).thenReturn(Set.of());
         service = new FlinkJobTransferService(
                 flinkJobService,
                 flinkClusterService,

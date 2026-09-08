@@ -29,6 +29,18 @@ Operator Helm 包已保存到仓库：
 
 ## 2. 检查 Kubernetes 和 Helm
 
+先显式选择目标集群。以下为当前 data-center 环境的配置路径，其他环境请替换为
+对应文件；后续 `kubectl` 和 `helm` 命令都在同一终端执行，使用该 `KUBECONFIG`：
+
+```bash
+export KUBECONFIG=/Users/junyao/.kube/data-center-config
+kubectl config current-context
+kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}{"\n"}'
+```
+
+当前 data-center 环境的 API 地址应为 `https://192.168.103.170:6443`。
+确认目标集群正确后继续：
+
 ```bash
 kubectl version
 helm version
@@ -151,7 +163,55 @@ shasum -a 512 \
 Operator 安装到独立的 `flink-operator-system` Namespace，并且只监听作业
 Namespace `flink`、`flink-dev`。将控制器与作业资源隔离，可以避免清理作业
 Namespace 时误删 Operator。
-通过 `helm upgrade --install` 设置目标环境所需的镜像、节点调度和 RBAC：
+
+### 6.1 提前创建集群级节点读取权限
+
+这里的“创建节点权限”是指允许 Flink Operator 向 Kubernetes 查询集群的节点列表及
+节点 IP 等信息，不会创建节点，也不会修改节点。
+
+NodePort 暴露的 Flink REST API / Web UI 地址由两部分组成：
+
+```text
+http://<节点 IP>:<Service 的 nodePort 端口>
+```
+
+Service 提供端口号，Operator 在处理这类访问地址时还需要查询节点信息。
+如果 Operator 账号没有 `list nodes` 权限，Kubernetes 就会拒绝这次查询，出现
+`nodes is forbidden`。这一权限用于 Operator 查询节点信息；RayFlow 浏览器端访问
+Flink UI 仍使用本文第 9 节说明的后端代理流程。
+
+本节的 RBAC 清单包含两个资源：
+
+- `ClusterRole`：定义“允许查询节点列表”的权限，仅包含 `list nodes`。
+- `ClusterRoleBinding`：将该权限授予 `flink-operator-system` 中的
+  `flink-operator` ServiceAccount，也就是 Operator 使用的账号。
+
+安装前配置好，是为了让 Operator 第一次部署 NodePort 作业时就能完成查询，
+避免部署后再因权限报错而补配置。这项授权在同一集群创建一次即可，同时适用于
+Operator 管理的 `flink` 和 `flink-dev`，不需要按作业 Namespace 分别创建。
+
+使用 NodePort 暴露 Flink REST Service 时，Operator 需要集群级 `list nodes`
+权限。Chart `1.15.0` 在设置 `watchNamespaces={flink,flink-dev}` 后会生成
+命名空间级 `Role/RoleBinding`；即使设置 `rbac.nodesRule.create=true`，节点规则也只会
+加入这些 Role，无法对集群级的 Node 资源授权。
+
+因此，首次安装必须先应用同目录的 [flink-operator-node-reader.yaml](./flink-operator-node-reader.yaml)：
+
+```bash
+kubectl apply -f ./flink-operator-node-reader.yaml
+```
+
+确认执行成功后再安装 Helm release。该清单只授予 `list nodes`，绑定到
+`flink-operator-system/flink-operator`，同时供两个作业 Namespace 使用。
+ClusterRoleBinding 可以先于 ServiceAccount 创建，后者由 Helm 在下一步创建。
+部署账号需要具备创建这些 RBAC 资源及授予该权限的能力。
+
+该文件由部署流程独立维护，不属于 Operator Helm release；请与本 README 一起保存，
+每次部署先执行上述 `apply`，重复执行不会重复创建资源。
+
+### 6.2 安装 Operator
+
+通过 `helm upgrade --install` 设置目标环境所需的镜像、节点调度和命名空间 RBAC：
 
 ```bash
 kubectl create namespace flink --dry-run=client -o yaml | kubectl apply -f -
@@ -166,7 +226,7 @@ helm upgrade --install flink-kubernetes-operator \
   --set image.tag=1.15.0 \
   --set-string operatorPod.nodeSelector.system=true \
   --set rbac.create=true \
-  --set rbac.nodesRule.create=true \
+  --set rbac.nodesRule.create=false \
   --set jobServiceAccount.create=true \
   --set jobServiceAccount.name=flink \
   --wait \
@@ -177,7 +237,8 @@ helm upgrade --install flink-kubernetes-operator \
 
 - 使用 `ghcr.m.daocloud.io/apache/flink-kubernetes-operator:1.15.0` 镜像。
 - Operator Pod 只调度到 `system=true` 节点。
-- 创建 Node 读取权限，支持 Flink REST Service 使用 NodePort。
+- Node 读取权限由第 6.1 节的独立 ClusterRole/ClusterRoleBinding 提供；
+  `rbac.nodesRule.create=false` 避免在命名空间 Role 中生成无效的节点规则。
 - 只监听 `flink` 和 `flink-dev`，并由 Helm 在两个 Namespace 中分别创建
   Flink 作业账号 `flink`、作业 Role/RoleBinding 和 Operator Role/RoleBinding。
 - Operator 控制器 Pod 使用 Helm 自动配置的
@@ -281,6 +342,17 @@ kubectl auth can-i list nodes \
 ```
 
 三条命令都应返回 `yes`。
+
+进一步以 Operator 身份实际读取节点列表：
+
+```bash
+kubectl get nodes -o name \
+  --as=system:serviceaccount:flink-operator-system:flink-operator
+```
+
+必须成功返回节点列表后，再进入第 10 节提交作业。若 `list nodes` 返回 `no`，
+检查第 6.1 节清单是否已应用到同一个集群，以及绑定的 ServiceAccount 名称和
+Namespace 是否与 Operator 一致。
 
 确认 Helm 已在两个作业 Namespace 创建 Flink 作业账号 `flink`，并验证其
 作业资源权限：
@@ -417,20 +489,25 @@ kubectl auth can-i list nodes \
   --as=system:serviceaccount:flink-operator-system:flink-operator
 ```
 
-如果返回 `no`，使用仓库内的官方 Chart 补上 `nodesRule`，无需单独维护 RBAC
-清单：
+如果返回 `no`，应用第 6.1 节的独立 RBAC 清单：
 
 ```bash
-helm upgrade flink-kubernetes-operator \
-  ./flink-kubernetes-operator-1.15.0-helm.tgz \
-  --namespace flink-operator-system \
-  --reuse-values \
-  --set rbac.nodesRule.create=true \
-  --wait \
-  --timeout 10m
+kubectl apply -f ./flink-operator-node-reader.yaml
+
+kubectl auth can-i list nodes \
+  --as=system:serviceaccount:flink-operator-system:flink-operator
+
+kubectl get nodes -o name \
+  --as=system:serviceaccount:flink-operator-system:flink-operator
 ```
 
-再次执行权限检查应返回 `yes`。
+权限检查应返回 `yes`，且节点列表读取成功。无需重启 Operator 或 Flink 作业。
+在本文的 `watchNamespaces` 配置下，仅通过 Helm 开启 `nodesRule.create` 不能解决
+该问题；不要将其作为修复步骤。
+
+已有 Warning 事件不会立即消失，应检查是否还产生新的同类报错。这个权限属于
+Operator 的集群级权限，不需要针对 `flink`、`flink-dev` 分别创建绑定；某个
+Namespace 暂无事件或作业仍为 `RUNNING`，不能代替上述权限验证。
 
 ### Webhook 或证书错误
 

@@ -25,6 +25,7 @@ public class SchedulerExecutionLog {
     private String eventType;
     private String message;
     private Long tenantId;
+    private Long projectId;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

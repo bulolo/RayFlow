@@ -628,3 +628,16 @@ WHERE NOT EXISTS (
   WHERE tenant_id = :default_tenant_id
     AND job_name = 'k8s-sql-batch-demo'
 );
+
+-- setup-default 可重复执行；确保其创建或更新的 Learning 作业归属项目，
+-- 但不触碰版本快照 JSON。
+UPDATE rf_job job
+SET project_id = project.id,
+    updated_at = CURRENT_TIMESTAMP
+FROM rf_project project
+WHERE job.tenant_id = :default_tenant_id
+  AND job.project_id IS NULL
+  AND job.job_group LIKE 'learning/%'
+  AND project.tenant_id = job.tenant_id
+  AND project.project_key = 'learning'
+  AND project.deleted = 0;

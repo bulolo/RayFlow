@@ -95,6 +95,7 @@ public class FlinkSavepointService {
         savepoint.setStatus("TRIGGERED");
         savepoint.setTriggerMessage(readString(response, "status"));
         savepoint.setTenantId(job.getTenantId());
+        savepoint.setProjectId(job.getProjectId());
         flinkSavepointMapper.insert(savepoint);
         pruneByJob(job.getId(), job.getTenantId(), systemDefaultsService.savepointRetention(job.getTenantId()));
         return FlinkSavepointResponse.from(savepoint.getId(), job.getFlinkJobId(), targetDirectory, cancelJob, response);

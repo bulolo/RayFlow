@@ -22,6 +22,7 @@ public class SchedulerWorkflowEdge {
     private String toNodeKey;
     private String strategy;
     private Long tenantId;
+    private Long projectId;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

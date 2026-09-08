@@ -12,6 +12,7 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Service
@@ -20,6 +21,7 @@ public class RemoteShellExecutionService {
     private static final int MAX_CAPTURE_BYTES = 1024 * 1024;
     private final ServerConnectionService serverConnectionService;
     private final Map<String, ChannelExec> activeChannels = new ConcurrentHashMap<>();
+    private final Set<String> canceledExecutions = ConcurrentHashMap.newKeySet();
 
     public ShellResult executeScript(
             String executionKey,
@@ -29,6 +31,7 @@ public class RemoteShellExecutionService {
             String shellWorkingDirectory,
             Map<String, String> variables,
             int timeoutMinutes) {
+        throwIfCanceled(executionKey);
         ServerConnection connection = serverConnectionService.getRequiredForTenant(connectionId, tenantId);
         String payload = buildScript(script, variables);
         LimitedOutputStream stdout = new LimitedOutputStream(MAX_CAPTURE_BYTES);
@@ -41,11 +44,13 @@ public class RemoteShellExecutionService {
             channel.setOutputStream(stdout);
             channel.setErrStream(stderr);
             activeChannels.put(executionKey, channel);
+            throwIfCanceled(executionKey);
             channel.connect(10_000);
             long deadlineNanos = timeoutMinutes > 0
                     ? System.nanoTime() + Duration.ofMinutes(timeoutMinutes).toNanos()
                     : Long.MAX_VALUE;
             while (!channel.isClosed()) {
+                throwIfCanceled(executionKey);
                 if (Thread.currentThread().isInterrupted()) {
                     throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 执行被中断");
                 }
@@ -65,6 +70,7 @@ public class RemoteShellExecutionService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "远程 Shell 执行失败: " + safeMessage(e));
         } finally {
             activeChannels.remove(executionKey);
+            canceledExecutions.remove(executionKey);
             if (channel != null && channel.isConnected()) {
                 channel.disconnect();
             }
@@ -72,9 +78,16 @@ public class RemoteShellExecutionService {
     }
 
     public void cancelExecution(String executionKey) {
+        canceledExecutions.add(executionKey);
         ChannelExec channel = activeChannels.remove(executionKey);
-        if (channel != null && channel.isConnected()) {
+        if (channel != null) {
             channel.disconnect();
+        }
+    }
+
+    private void throwIfCanceled(String executionKey) {
+        if (canceledExecutions.remove(executionKey)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 执行已取消");
         }
     }
 

@@ -37,18 +37,24 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
             String versionName,
             Long tenantId,
             Long createdBy,
-            Long runtimeClusterId) {
+            Long runtimeClusterId,
+            Long projectId) {
         FlinkJobExecution execution = new FlinkJobExecution();
         execution.setJobId(jobId);
         execution.setVersionId(versionId);
         execution.setVersionName(versionName);
         execution.setTenantId(tenantId);
+        execution.setProjectId(projectId);
         execution.setCreatedBy(createdBy);
         execution.setRuntimeClusterId(runtimeClusterId);
         execution.setStatus(FlinkExecutionStatus.SUBMITTING.value());
         execution.setStartTime(LocalDateTime.now());
         this.save(execution);
         return execution;
+    }
+
+    public List<FlinkJobExecution> listInterruptedShellExecutions() {
+        return baseMapper.selectInterruptedShellExecutions();
     }
 
     public void markRunning(FlinkJobExecution execution, String flinkJobId) {
@@ -65,6 +71,29 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
         }
         execution.setStatus(FlinkExecutionStatus.RUNNING.value());
         this.updateById(execution);
+    }
+
+    public boolean markShellRunningIfSubmitting(FlinkJobExecution execution) {
+        if (execution == null || execution.getId() == null) {
+            return false;
+        }
+        boolean updated = baseMapper.markShellRunningIfSubmitting(execution.getId()) == 1;
+        if (updated) {
+            execution.setStatus(FlinkExecutionStatus.RUNNING.value());
+        }
+        return updated;
+    }
+
+    public boolean markShellTerminalIfActive(FlinkJobExecution execution, String status, String output) {
+        if (execution == null || execution.getId() == null) {
+            return false;
+        }
+        boolean updated = baseMapper.markShellTerminalIfActive(execution.getId(), status, output) == 1;
+        if (updated) {
+            execution.setStatus(status);
+            execution.setErrorLog(output);
+        }
+        return updated;
     }
 
     public void markTerminal(FlinkJobExecution execution, String trackingId, String status, String errorLog) {

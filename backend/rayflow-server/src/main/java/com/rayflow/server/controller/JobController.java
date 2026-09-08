@@ -172,18 +172,21 @@ public class JobController {
     @Operation(summary = "发布作业版本", operationId = "publishJob")
     @PostMapping("/jobs/{id}:publish")
     public R<FlinkJobVersionResponse> publish(@PathVariable Long id, @RequestBody(required = false) FlinkJobVersionRequest request) {
+        flinkJobService.getRequired(id);
         return R.ok(flinkJobVersionService.publishVersion(id, request == null ? null : request.getRemark()));
     }
 
     @Operation(summary = "查询作业版本列表", operationId = "listJobVersions")
     @GetMapping("/jobs/{id}/versions")
     public R<List<FlinkJobVersionResponse>> listVersions(@PathVariable Long id) {
+        flinkJobService.getRequired(id);
         return R.ok(flinkJobVersionService.listVersions(id));
     }
 
     @Operation(summary = "查询作业版本详情", operationId = "getJobVersion")
     @GetMapping("/jobs/{id}/versions/{versionId}")
     public R<FlinkJobVersionDetailResponse> getVersion(@PathVariable Long id, @PathVariable Long versionId) {
+        flinkJobService.getRequired(id);
         return R.ok(flinkJobVersionService.getVersionDetail(id, versionId));
     }
 
@@ -192,12 +195,14 @@ public class JobController {
     public R<FlinkJobVersionImageBuildResponse> getVersionImageBuild(
             @PathVariable Long id,
             @PathVariable Long versionId) {
+        flinkJobService.getRequired(id);
         return R.ok(flinkJobVersionService.getVersionImageBuild(id, versionId));
     }
 
     @Operation(summary = "重试 K8s 作业版本镜像构建", operationId = "retryJobVersionImageBuild")
     @PostMapping("/jobs/{id}/versions/{versionId}:retryImageBuild")
     public R<FlinkJobVersionResponse> retryVersionImageBuild(@PathVariable Long id, @PathVariable Long versionId) {
+        flinkJobService.getRequired(id);
         return R.ok(flinkJobVersionService.retryVersionImageBuild(id, versionId));
     }
 
@@ -213,6 +218,7 @@ public class JobController {
     @Operation(summary = "删除作业版本", operationId = "deleteJobVersion")
     @DeleteMapping("/jobs/{id}/versions/{versionId}")
     public R<Void> deleteVersion(@PathVariable Long id, @PathVariable Long versionId) {
+        flinkJobService.getRequired(id);
         flinkJobVersionService.deleteVersion(id, versionId);
         return R.ok();
     }

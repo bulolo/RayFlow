@@ -32,6 +32,7 @@ public class StarRocksDeploymentRecord {
     private LocalDateTime checkedAt;
 
     private Long tenantId;
+    private Long projectId;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

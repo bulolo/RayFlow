@@ -132,6 +132,7 @@ class SchedulerWorkflowServiceTest {
         ObjectMapper objectMapper = new ObjectMapper();
         SchedulerWorkflowService service = spy(new SchedulerWorkflowService(
                 tenantAccessService,
+                mock(ProjectAccessService.class),
                 definitionService,
                 versionMapper,
                 executionMapper,
@@ -241,6 +242,7 @@ class SchedulerWorkflowServiceTest {
             SchedulerWorkflowVersionMapper versionMapper) {
         return new SchedulerWorkflowService(
                 tenantAccessService,
+                mock(ProjectAccessService.class),
                 definitionService,
                 versionMapper,
                 mock(SchedulerExecutionMapper.class),

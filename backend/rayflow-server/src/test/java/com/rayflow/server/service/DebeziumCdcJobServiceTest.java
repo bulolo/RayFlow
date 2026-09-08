@@ -22,6 +22,7 @@ class DebeziumCdcJobServiceTest {
             new ObjectMapper());
     private final DebeziumCdcJobService service = new DebeziumCdcJobService(
             mock(TenantAccessService.class),
+            mock(ProjectAccessService.class),
             connectorService,
             mock(DebeziumCdcJobDeploymentMapper.class),
             new ObjectMapper(),

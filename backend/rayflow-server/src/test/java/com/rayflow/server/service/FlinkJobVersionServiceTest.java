@@ -134,6 +134,34 @@ class FlinkJobVersionServiceTest {
     }
 
     @Test
+    void legacySnapshotInheritsProjectContextWithoutRequiringProjectField() {
+        FlinkJobVersionService service = new FlinkJobVersionService(
+                mock(FlinkJobMapper.class),
+                mock(FlinkJobVersionMapper.class),
+                mock(FlinkJobExecutionMapper.class),
+                mock(TenantAccessService.class),
+                mock(SystemDefaultsService.class),
+                mock(FlinkJobImagePublisher.class),
+                mock(ImageRegistryConfigService.class),
+                mock(UserService.class),
+                new ObjectMapper());
+        FlinkJob current = new FlinkJob();
+        current.setId(91L);
+        current.setTenantId(7L);
+        current.setProjectId(13L);
+        current.setCreatedBy(5L);
+        FlinkJobVersion legacy = new FlinkJobVersion();
+        legacy.setSnapshotJson("{\"jobName\":\"legacy-shell\",\"jobType\":\"SHELL\",\"content\":\"echo ok\"}");
+
+        FlinkJob restored = service.readSnapshot(legacy, current);
+
+        assertEquals(91L, restored.getId());
+        assertEquals(7L, restored.getTenantId());
+        assertEquals(13L, restored.getProjectId());
+        assertEquals("legacy-shell", restored.getJobName());
+    }
+
+    @Test
     void refusesToDeleteTheCurrentlyRunningVersion() {
         FlinkJobMapper jobMapper = mock(FlinkJobMapper.class);
         FlinkJobVersionMapper versionMapper = mock(FlinkJobVersionMapper.class);

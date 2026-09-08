@@ -21,6 +21,7 @@ public class SchedulerWorkflowVariable {
     private String variableKey;
     private String variableValue;
     private Long tenantId;
+    private Long projectId;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
