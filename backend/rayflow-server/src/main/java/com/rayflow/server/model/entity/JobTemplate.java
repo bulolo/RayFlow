@@ -12,12 +12,14 @@ import java.time.LocalDateTime;
 
 @Data
 @TableName("rf_flink_job_template")
-public class FlinkJobTemplate {
+public class JobTemplate {
 
     @TableId(type = IdType.AUTO)
     private Long id;
 
     private String templateName;
+
+    private String jobType;
 
     private String templateCategory;
 

@@ -12,7 +12,7 @@ services:
     build:
       context: ../frontend/docs
       dockerfile: Dockerfile.prod
-    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-docs:${RAYFLOW_STATIC_IMAGE_TAG:-1.2.8}
+    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-docs:${RAYFLOW_STATIC_IMAGE_TAG:-1.2.9}
     container_name: rayflow_docs
     restart: unless-stopped
     ports:
@@ -41,7 +41,7 @@ services:
         - NEXT_PUBLIC_DOCS_URL=${RAYFLOW_WEBSITE_DOCS_URL:-http://localhost:8003}
         - NEXT_PUBLIC_ADMIN_BASE_URL=${RAYFLOW_WEBSITE_ADMIN_URL:-http://localhost:8080}
         - NEXT_PUBLIC_REPOSITORY_URL=${RAYFLOW_WEBSITE_REPOSITORY_URL:-https://github.com/bulolo/RayFlow}
-    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-website:${RAYFLOW_STATIC_IMAGE_TAG:-1.2.8}
+    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-website:${RAYFLOW_STATIC_IMAGE_TAG:-1.2.9}
     container_name: rayflow_website
     restart: unless-stopped
     ports:

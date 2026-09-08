@@ -10,11 +10,11 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.2.8"
+    "version": "1.2.9"
   },
   "servers": [
     {
-      "url": "http://localhost:3000",
+      "url": "http://127.0.0.1:3000",
       "description": "Generated server url"
     }
   ],
@@ -3949,7 +3949,7 @@
         "tags": [
           "Flink SQL Template Management"
         ],
-        "summary": "获取 Flink SQL 模板详情",
+        "summary": "获取 作业模板详情",
         "operationId": "getFlinkJobTemplate",
         "parameters": [
           {
@@ -4019,7 +4019,7 @@
         "tags": [
           "Flink SQL Template Management"
         ],
-        "summary": "更新 Flink SQL 模板",
+        "summary": "更新 作业模板",
         "operationId": "updateFlinkJobTemplate",
         "parameters": [
           {
@@ -4099,7 +4099,7 @@
         "tags": [
           "Flink SQL Template Management"
         ],
-        "summary": "删除 Flink SQL 模板",
+        "summary": "删除 作业模板",
         "operationId": "deleteFlinkJobTemplate",
         "parameters": [
           {
@@ -11106,7 +11106,7 @@
         "tags": [
           "Flink SQL Template Management"
         ],
-        "summary": "获取 Flink SQL 模板列表",
+        "summary": "获取 作业模板列表",
         "operationId": "listFlinkJobTemplates",
         "parameters": [
           {
@@ -11181,6 +11181,15 @@
               "type": "string",
               "default": "asc"
             }
+          },
+          {
+            "name": "jobType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "SQL"
+            }
           }
         ],
         "responses": {
@@ -11240,7 +11249,7 @@
         "tags": [
           "Flink SQL Template Management"
         ],
-        "summary": "创建 Flink SQL 模板",
+        "summary": "创建 作业模板",
         "operationId": "createFlinkJobTemplate",
         "requestBody": {
           "content": {
@@ -17886,8 +17895,19 @@
         "tags": [
           "Flink SQL Template Management"
         ],
-        "summary": "获取 Flink SQL 模板分类",
+        "summary": "获取 作业模板分类",
         "operationId": "listFlinkJobTemplateCategories",
+        "parameters": [
+          {
+            "name": "jobType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "SQL"
+            }
+          }
+        ],
         "responses": {
           "400": {
             "description": "Bad Request",
@@ -20186,6 +20206,10 @@
         ],
         "type": "object",
         "properties": {
+          "jobType": {
+            "pattern": "SQL|SHELL",
+            "type": "string"
+          },
           "templateName": {
             "maxLength": 128,
             "minLength": 0,
@@ -24474,6 +24498,9 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "jobType": {
+            "type": "string"
           },
           "templateName": {
             "type": "string"

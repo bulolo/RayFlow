@@ -1,16 +1,18 @@
 package com.rayflow.server.model.response.resource;
 
-import com.rayflow.server.model.entity.FlinkJobTemplate;
+import com.rayflow.server.model.entity.JobTemplate;
 import lombok.Builder;
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
+@io.swagger.v3.oas.annotations.media.Schema(name = "FlinkJobTemplateResponse")
 @Data
 @Builder
-public class FlinkJobTemplateResponse {
+public class JobTemplateResponse {
 
     private Long id;
+    private String jobType;
     private String templateName;
     private String templateCategory;
     private String description;
@@ -21,9 +23,10 @@ public class FlinkJobTemplateResponse {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
-    public static FlinkJobTemplateResponse from(FlinkJobTemplate template) {
-        return FlinkJobTemplateResponse.builder()
+    public static JobTemplateResponse from(JobTemplate template) {
+        return JobTemplateResponse.builder()
                 .id(template.getId())
+                .jobType(template.getJobType())
                 .templateName(template.getTemplateName())
                 .templateCategory(template.getTemplateCategory())
                 .description(template.getDescription())

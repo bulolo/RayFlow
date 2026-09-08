@@ -3,12 +3,12 @@ package com.rayflow.server.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.converter.ResourceConverter;
-import com.rayflow.server.model.entity.FlinkJobTemplate;
-import com.rayflow.server.model.request.resource.FlinkJobTemplateRequest;
-import com.rayflow.server.model.response.resource.FlinkJobTemplateResponse;
+import com.rayflow.server.model.entity.JobTemplate;
+import com.rayflow.server.model.request.resource.JobTemplateRequest;
+import com.rayflow.server.model.response.resource.JobTemplateResponse;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
-import com.rayflow.server.service.FlinkJobTemplateService;
+import com.rayflow.server.service.JobTemplateService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -29,19 +29,19 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/flink/job-templates")
 @RequiredArgsConstructor
-public class FlinkJobTemplateController {
+public class JobTemplateController {
 
-    private final FlinkJobTemplateService flinkJobTemplateService;
+    private final JobTemplateService jobTemplateService;
 
-    @Operation(summary = "获取 Flink SQL 模板分类", operationId = "listFlinkJobTemplateCategories")
+    @Operation(summary = "获取 作业模板分类", operationId = "listFlinkJobTemplateCategories")
     @GetMapping("/categories")
-    public R<List<String>> listCategories() {
-        return R.ok(flinkJobTemplateService.listCategories());
+    public R<List<String>> listCategories(@RequestParam(name = "jobType", defaultValue = "SQL") String jobType) {
+        return R.ok(jobTemplateService.listCategories(jobType));
     }
 
-    @Operation(summary = "获取 Flink SQL 模板列表", operationId = "listFlinkJobTemplates")
+    @Operation(summary = "获取 作业模板列表", operationId = "listFlinkJobTemplates")
     @GetMapping
-    public R<PageResponse<FlinkJobTemplateResponse>> list(
+    public R<PageResponse<JobTemplateResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size,
@@ -49,44 +49,45 @@ public class FlinkJobTemplateController {
             @RequestParam(name = "category", required = false) String category,
             @RequestParam(name = "activeOnly", required = false, defaultValue = "false") Boolean activeOnly,
             @RequestParam(name = "sort", defaultValue = "sortOrder") String sort,
-            @RequestParam(name = "order", defaultValue = "asc") String order) {
+            @RequestParam(name = "order", defaultValue = "asc") String order,
+            @RequestParam(name = "jobType", defaultValue = "SQL") String jobType) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         if (!pagination.isPaged()) {
             return R.ok(PageResponse.fromList(
-                    flinkJobTemplateService.listTemplates(keyword, category, activeOnly, sort, order),
-                    FlinkJobTemplateResponse::from
+                    jobTemplateService.listTemplates(keyword, category, activeOnly, sort, order, jobType),
+                    JobTemplateResponse::from
             ));
         }
-        IPage<FlinkJobTemplate> templates = flinkJobTemplateService.pageTemplates(
-                pagination.toPage(), keyword, category, activeOnly, sort, order
+        IPage<JobTemplate> templates = jobTemplateService.pageTemplates(
+                pagination.toPage(), keyword, category, activeOnly, sort, order, jobType
         );
-        return R.ok(PageResponse.fromPage(templates, FlinkJobTemplateResponse::from));
+        return R.ok(PageResponse.fromPage(templates, JobTemplateResponse::from));
     }
 
-    @Operation(summary = "获取 Flink SQL 模板详情", operationId = "getFlinkJobTemplate")
+    @Operation(summary = "获取 作业模板详情", operationId = "getFlinkJobTemplate")
     @GetMapping("/{id}")
-    public R<FlinkJobTemplateResponse> detail(@PathVariable Long id) {
-        return R.ok(FlinkJobTemplateResponse.from(flinkJobTemplateService.getRequired(id)));
+    public R<JobTemplateResponse> detail(@PathVariable Long id) {
+        return R.ok(JobTemplateResponse.from(jobTemplateService.getRequired(id)));
     }
 
-    @Operation(summary = "创建 Flink SQL 模板", operationId = "createFlinkJobTemplate")
+    @Operation(summary = "创建 作业模板", operationId = "createFlinkJobTemplate")
     @PostMapping
-    public R<Void> create(@Valid @RequestBody FlinkJobTemplateRequest request) {
-        flinkJobTemplateService.createTemplate(ResourceConverter.toEntity(request));
+    public R<Void> create(@Valid @RequestBody JobTemplateRequest request) {
+        jobTemplateService.createTemplate(ResourceConverter.toEntity(request));
         return R.ok();
     }
 
-    @Operation(summary = "更新 Flink SQL 模板", operationId = "updateFlinkJobTemplate")
+    @Operation(summary = "更新 作业模板", operationId = "updateFlinkJobTemplate")
     @PutMapping("/{id}")
-    public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlinkJobTemplateRequest request) {
-        flinkJobTemplateService.updateTemplate(id, ResourceConverter.toEntity(request));
+    public R<Void> update(@PathVariable Long id, @Valid @RequestBody JobTemplateRequest request) {
+        jobTemplateService.updateTemplate(id, ResourceConverter.toEntity(request));
         return R.ok();
     }
 
-    @Operation(summary = "删除 Flink SQL 模板", operationId = "deleteFlinkJobTemplate")
+    @Operation(summary = "删除 作业模板", operationId = "deleteFlinkJobTemplate")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
-        flinkJobTemplateService.deleteTemplate(id);
+        jobTemplateService.deleteTemplate(id);
         return R.ok();
     }
 }

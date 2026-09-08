@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.2.8
+ * OpenAPI spec version: 1.2.9
  */
 export interface VariableRequest {
   /**
@@ -887,6 +887,8 @@ export interface FlinkRuntimeRequest {
 }
 
 export interface FlinkJobTemplateRequest {
+  /** @pattern SQL|SHELL */
+  jobType?: string;
   /**
      * @minLength 0
      * @maxLength 128
@@ -2516,6 +2518,7 @@ export interface FlinkRuntimeLogContentResponse {
 
 export interface FlinkJobTemplateResponse {
   id?: number;
+  jobType?: string;
   templateName?: string;
   templateCategory?: string;
   description?: string;
@@ -4036,6 +4039,7 @@ category?: string;
 activeOnly?: boolean;
 sort?: string;
 order?: string;
+jobType?: string;
 };
 
 export type ListFlinkJobTemplates400 = { [key: string]: unknown };
@@ -4923,6 +4927,10 @@ export type GetFlinkRuntimeLogContent404 = { [key: string]: unknown };
 export type GetFlinkRuntimeLogContent405 = { [key: string]: unknown };
 
 export type GetFlinkRuntimeLogContent500 = { [key: string]: unknown };
+
+export type ListFlinkJobTemplateCategoriesParams = {
+jobType?: string;
+};
 
 export type ListFlinkJobTemplateCategories400 = { [key: string]: unknown };
 

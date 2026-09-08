@@ -1,11 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, FileCode2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   type FlinkJobTemplateRequest,
   type FlinkJobTemplateResponse,
+  getListFlinkJobTemplatesQueryKey,
+  getListFlinkJobTemplateCategoriesQueryKey,
   useCreateFlinkJobTemplate,
   useDeleteFlinkJobTemplate,
   useListFlinkJobTemplateCategories,
@@ -13,13 +16,15 @@ import {
   useUpdateFlinkJobTemplate,
 } from '@/shared/api';
 import { Badge, Button, ConfirmModal, Field, SelectField, SectionCard, SectionHeader, SqlCodeEditor } from '@/components/ui';
-import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
+import { TableEmpty, TablePagination, TableShell } from '@/components/data-display/table-shell';
 import { getErrorMessage } from '@/lib/error-message';
+import { ShellCodeEditor } from '@/components/ui/shell-code-editor';
 
 type TemplateForm = Required<Pick<FlinkJobTemplateRequest, 'templateName' | 'templateCategory' | 'content'>> &
   Omit<FlinkJobTemplateRequest, 'templateName' | 'templateCategory' | 'content'>;
 
 const emptyTemplateForm: TemplateForm = {
+  jobType: 'SQL',
   content: '',
   description: '',
   jobTags: '',
@@ -31,6 +36,7 @@ const emptyTemplateForm: TemplateForm = {
 
 function templateToForm(template: FlinkJobTemplateResponse): TemplateForm {
   return {
+    jobType: template.jobType ?? 'SQL',
     content: template.content ?? '',
     description: template.description ?? '',
     jobTags: template.jobTags ?? '',
@@ -50,6 +56,8 @@ function statusLabel(status?: string) {
 }
 
 export function PlatformJobTemplates() {
+  const queryClient = useQueryClient();
+  const [jobType, setJobType] = useState('SQL');
   const [keyword, setKeyword] = useState('');
   const [category, setCategory] = useState('');
   const [page, setPage] = useState(1);
@@ -60,6 +68,7 @@ export function PlatformJobTemplates() {
   const [form, setForm] = useState<TemplateForm>(emptyTemplateForm);
 
   const templates = useListFlinkJobTemplates({
+    jobType,
     isPager: 1,
     page,
     size: pageSize,
@@ -68,7 +77,7 @@ export function PlatformJobTemplates() {
     sort: 'sortOrder',
     order: 'asc',
   });
-  const categoryTemplates = useListFlinkJobTemplateCategories();
+  const categoryTemplates = useListFlinkJobTemplateCategories({ jobType });
   const createTemplate = useCreateFlinkJobTemplate();
   const updateTemplate = useUpdateFlinkJobTemplate();
   const deleteTemplate = useDeleteFlinkJobTemplate();
@@ -91,7 +100,7 @@ export function PlatformJobTemplates() {
 
   function openCreate() {
     setEditing(null);
-    setForm(emptyTemplateForm);
+    setForm({ ...emptyTemplateForm, jobType });
     setFormOpen(true);
   }
 
@@ -117,10 +126,13 @@ export function PlatformJobTemplates() {
         await createTemplate.mutateAsync({ data: form });
         toast.success(`模板「${form.templateName}」已创建`);
       }
+      setJobType(form.jobType ?? 'SQL');
+      setCategory('');
+      setPage(1);
       closeForm();
-      await templates.refetch();
+      await refreshTemplates();
     } catch (error) {
-      toast.error(getErrorMessage(error, editing ? '保存 SQL 模板失败' : '创建 SQL 模板失败'));
+      toast.error(getErrorMessage(error, editing ? '保存作业模板失败' : '创建作业模板失败'));
     }
   }
 
@@ -130,17 +142,27 @@ export function PlatformJobTemplates() {
       await deleteTemplate.mutateAsync({ id: pendingDelete.id });
       toast.success(`模板「${pendingDelete.templateName ?? pendingDelete.id}」已删除`);
       setPendingDelete(null);
-      await templates.refetch();
+      setCategory('');
+      setPage(1);
+      await refreshTemplates();
     } catch (error) {
-      toast.error(getErrorMessage(error, '删除 SQL 模板失败'));
+      toast.error(getErrorMessage(error, '删除作业模板失败'));
     }
+  }
+
+  async function refreshTemplates() {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: getListFlinkJobTemplatesQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: getListFlinkJobTemplateCategoriesQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: ['development-job-templates'] }),
+    ]);
   }
 
   return (
     <div className="max-w-6xl space-y-6">
       <SectionHeader
-        title={formOpen ? (editing ? '编辑 SQL 模板' : '新增 SQL 模板') : 'SQL 模板'}
-        description={formOpen ? '维护 SQL 模板分类和内容。' : '按分类维护新建 Flink 作业时可套用的 SQL 模板。'}
+        title={formOpen ? (editing ? '编辑作业模板' : '新增作业模板') : '作业模板'}
+        description={formOpen ? '维护作业模板分类和内容。' : '按分类维护新建 SQL / Shell 作业时可套用的作业模板。'}
         action={
           formOpen ? (
             <Button onClick={closeForm} className="h-9 px-4 text-xs font-bold">
@@ -150,7 +172,7 @@ export function PlatformJobTemplates() {
           ) : (
             <Button variant="primary" onClick={openCreate}>
               <Plus className="h-4 w-4" />
-              新增 SQL 模板
+              新增作业模板
             </Button>
           )
         }
@@ -162,6 +184,7 @@ export function PlatformJobTemplates() {
             <SectionCard title="基础信息">
               <div className="grid gap-4 p-5 md:grid-cols-2">
                 <Field label="模板名称" value={form.templateName} required error={templateNameError} onChange={(event) => setForm((current) => ({ ...current, templateName: event.target.value }))} />
+                <SelectField label="模板类型" value={form.jobType ?? 'SQL'} required onValueChange={(value) => setForm((current) => ({ ...current, jobType: value }))} options={[{ label: 'SQL', value: 'SQL' }, { label: 'Shell', value: 'SHELL' }]} />
                 <Field label="模板分类" placeholder="例如：Paimon 批式" value={form.templateCategory} required error={categoryError} onChange={(event) => setForm((current) => ({ ...current, templateCategory: event.target.value }))} />
                 <Field label="标签" placeholder="batch,paimon,quickstart" value={form.jobTags ?? ''} onChange={(event) => setForm((current) => ({ ...current, jobTags: event.target.value }))} />
                 <Field label="排序" type="number" value={String(form.sortOrder ?? 100)} onChange={(event) => setForm((current) => ({ ...current, sortOrder: Number(event.target.value) || 100 }))} />
@@ -175,15 +198,15 @@ export function PlatformJobTemplates() {
             <SectionCard title="模板内容">
               <div className="p-5">
                 <div className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  SQL 模板内容
+                 作业模板内容
                   <span className="text-rose-500">*</span>
                 </div>
                 <div className="h-[420px] overflow-hidden rounded-lg border border-border bg-slate-950">
-                  <SqlCodeEditor
+                  {form.jobType === 'SHELL' ? <ShellCodeEditor content={form.content} onChange={(content) => setForm((current) => ({ ...current, content }))} /> : <SqlCodeEditor
                     content={form.content}
                     onChange={(content) => setForm((current) => ({ ...current, content }))}
-                    placeholder="-- 编写 Flink SQL 模板"
-                  />
+                    placeholder="-- 编写 SQL 模板"
+                  />}
                 </div>
                 {contentError ? <span className="mt-1.5 block text-[11px] font-medium text-rose-600">{contentError}</span> : null}
               </div>
@@ -201,9 +224,9 @@ export function PlatformJobTemplates() {
             <div className="flex items-start gap-3">
               <FileCode2 className="mt-0.5 h-4.5 w-4.5 text-primary" />
               <div>
-                <div className="text-sm font-bold text-slate-900">SQL 模板分类建议</div>
+                <div className="text-sm font-bold text-slate-900">作业模板分类建议</div>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
-                  建议按技术域和用途分类，例如 Paimon 入湖、Paimon 汇总、Kafka Source、维表 Join。作业类型、运行模式、部署模式和提交通道仍在新建作业时选择。
+                  SQL 可按 Paimon 入湖、Kafka Source、维表 Join 分类；Shell 可按入门、巡检、运维分类。模板类型决定适用作业，运行时和目标服务器仍在创建作业时选择。
                 </p>
               </div>
             </div>
@@ -211,14 +234,24 @@ export function PlatformJobTemplates() {
         </div>
       ) : (
         <>
-          <div className="grid gap-3 md:grid-cols-[1fr_220px]">
-            <TableToolbar
-              onSearchChange={(value) => {
-                setKeyword(value);
-                setPage(1);
-              }}
-              searchPlaceholder="搜索模板名称、分类或标签"
-              searchValue={keyword}
+          <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_160px_220px]">
+            <div className="min-w-0 sm:col-span-2 lg:col-span-1">
+              <Field
+                label="搜索"
+                type="search"
+                onChange={(event) => {
+                  setKeyword(event.target.value);
+                  setPage(1);
+                }}
+                placeholder="搜索模板名称、分类或标签"
+                value={keyword}
+              />
+            </div>
+            <SelectField
+              label="模板类型"
+              value={jobType}
+              onValueChange={(value) => { setJobType(value); setCategory(''); setPage(1); }}
+              options={[{ label: 'SQL', value: 'SQL' }, { label: 'Shell', value: 'SHELL' }]}
             />
             <SelectField
               label="分类筛选"
@@ -236,7 +269,7 @@ export function PlatformJobTemplates() {
               <table className="w-full border-collapse text-left text-sm">
                 <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
                   <tr>
-                    <th className="px-5 py-3 font-semibold">SQL 模板</th>
+                    <th className="px-5 py-3 font-semibold">作业模板</th>
                     <th className="px-5 py-3 font-semibold">分类</th>
                     <th className="px-5 py-3 font-semibold">状态</th>
                     <th className="px-5 py-3 text-right font-semibold">操作</th>
@@ -265,7 +298,7 @@ export function PlatformJobTemplates() {
                       </tr>
                     ))
                   ) : (
-                    <TableEmpty colSpan={4} message="暂无 SQL 模板，新增后会在新建 Flink 作业弹窗中按分类展示。" />
+                    <TableEmpty colSpan={4} message="暂无作业模板，新增后会在新建 SQL / Shell 作业弹窗中按分类展示。" />
                   )}
                 </tbody>
               </table>
@@ -290,7 +323,7 @@ export function PlatformJobTemplates() {
 
       <ConfirmModal
         open={Boolean(pendingDelete)}
-        title="删除 SQL 模板"
+        title="删除作业模板"
         description={`删除后将移除模板「${pendingDelete?.templateName ?? ''}」。`}
         confirmLabel="删除"
         tone="danger"

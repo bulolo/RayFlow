@@ -5,8 +5,12 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+@io.swagger.v3.oas.annotations.media.Schema(name = "FlinkJobTemplateRequest")
 @Data
-public class FlinkJobTemplateRequest {
+public class JobTemplateRequest {
+
+    @Pattern(regexp = "SQL|SHELL", message = "模板类型仅支持 SQL 或 SHELL")
+    private String jobType;
 
     @NotBlank(message = "模板名称不能为空")
     @Size(max = 128, message = "模板名称不能超过 128 字符")

@@ -1,7 +1,7 @@
 package com.rayflow.server.converter;
 
 import com.rayflow.server.model.entity.FlinkJarResource;
-import com.rayflow.server.model.entity.FlinkJobTemplate;
+import com.rayflow.server.model.entity.JobTemplate;
 import com.rayflow.server.model.entity.FlussCluster;
 import com.rayflow.server.model.entity.FlussTopic;
 import com.rayflow.server.model.entity.KafkaCluster;
@@ -13,7 +13,7 @@ import com.rayflow.server.model.entity.DebeziumCdcJob;
 import com.rayflow.server.model.request.resource.DebeziumCdcJobRequest;
 import com.rayflow.server.model.request.resource.DebeziumConnectorRequest;
 import com.rayflow.server.model.request.resource.FlinkJarResourceRequest;
-import com.rayflow.server.model.request.resource.FlinkJobTemplateRequest;
+import com.rayflow.server.model.request.resource.JobTemplateRequest;
 import com.rayflow.server.model.request.resource.FlussClusterRequest;
 import com.rayflow.server.model.request.resource.FlussTopicRequest;
 import com.rayflow.server.model.request.resource.KafkaClusterRequest;
@@ -59,8 +59,9 @@ public final class ResourceConverter {
         return job;
     }
 
-    public static FlinkJobTemplate toEntity(FlinkJobTemplateRequest request) {
-        FlinkJobTemplate template = new FlinkJobTemplate();
+    public static JobTemplate toEntity(JobTemplateRequest request) {
+        JobTemplate template = new JobTemplate();
+        template.setJobType(request.getJobType());
         template.setTemplateName(request.getTemplateName());
         template.setTemplateCategory(request.getTemplateCategory());
         template.setDescription(request.getDescription());

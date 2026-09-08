@@ -14,6 +14,7 @@ import {
   getListServerConnectionsQueryKey,
 } from '@/shared/api';
 import { useDevelopmentJobTemplates, useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
+import { applyTemplateContent, templateMatchesJobType } from '@/features/development/lib/job-templates';
 import { ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import type { ExtendedJob } from '@/types/extended';
@@ -141,7 +142,7 @@ export function DevelopmentModals({
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [selectedTemplateCategory, setSelectedTemplateCategory] = useState('');
   const channels = useDevelopmentNotificationChannels(hasToken);
-  const templates = useDevelopmentJobTemplates(hasToken && createOpen);
+  const templates = useDevelopmentJobTemplates(hasToken && createOpen, newJob.jobType ?? 'SQL');
   const serverConnections = useQuery({
     queryKey: getListServerConnectionsQueryKey(),
     queryFn: listServerConnections,
@@ -169,7 +170,7 @@ export function DevelopmentModals({
     [clusterList, newJob.executionMode],
   );
   const submitTypeOptions = buildSubmitTypeOptions(newJob.jobType ?? 'SQL', newJob.executionMode ?? 'standalone');
-  const templateRows = useMemo(() => templates.data ?? [], [templates.data]);
+  const templateRows = useMemo(() => (templates.data ?? []).filter((template) => templateMatchesJobType(template, newJob.jobType)), [templates.data, newJob.jobType]);
   const templatesByCategory = useMemo(() => {
     const grouped = new Map<string, FlinkJobTemplateResponse[]>();
     for (const template of templateRows) {
@@ -189,9 +190,9 @@ export function DevelopmentModals({
     () => templateRows.find((template) => getTemplateKey(template) === selectedTemplateId) ?? null,
     [selectedTemplateId, templateRows],
   );
-  const previewSql = selectedTemplate?.content ?? newJob.content ?? '';
-  const previewLines = useMemo(() => previewSql.split(/\r?\n/), [previewSql]);
-  const previewLineCount = previewSql ? previewLines.length : 0;
+  const previewContent = selectedTemplate?.content ?? newJob.content ?? '';
+  const previewLines = useMemo(() => previewContent.split(/\r?\n/), [previewContent]);
+  const previewLineCount = previewContent ? previewLines.length : 0;
   const newJobNameError = createOpen && !newJob.jobName?.trim() ? '请输入作业名称' : undefined;
   const newJobClusterError = createOpen && newJob.jobType !== 'SHELL' && !newJob.clusterId ? '请选择 Flink 运行时' : undefined;
   const canCreateJob = Boolean(newJob.jobName?.trim()
@@ -211,10 +212,7 @@ export function DevelopmentModals({
 
   function applyJobTemplate(template: FlinkJobTemplateResponse) {
     setSelectedTemplateId(getTemplateKey(template));
-    onNewJobChange({
-      ...newJob,
-      content: template.content ?? newJob.content,
-    });
+    onNewJobChange(applyTemplateContent(newJob, template));
   }
 
   function handleTemplateSelect(templateKey: string) {
@@ -226,11 +224,11 @@ export function DevelopmentModals({
     if (template) applyJobTemplate(template);
   }
 
-  async function copyPreviewSql() {
-    if (!previewSql.trim()) return;
+  async function copyPreviewContent() {
+    if (!previewContent.trim()) return;
     try {
-      await navigator.clipboard.writeText(previewSql);
-      toast.success('SQL 已复制');
+      await navigator.clipboard.writeText(previewContent);
+      toast.success('代码已复制');
     } catch {
       toast.error('复制失败，请手动复制');
     }
@@ -282,10 +280,12 @@ export function DevelopmentModals({
             value={newJob.jobType}
             required
             onValueChange={(value) => {
+              setSelectedTemplateId(null);
+              setSelectedTemplateCategory('');
               onNewJobChange({
                 ...newJob,
-                content: value === 'SHELL' ? '#!/usr/bin/env bash\nset -euo pipefail\n\n' : newJob.content,
-                executionMode: value === 'SHELL' ? 'remote-shell' : (newJob.executionMode ?? 'standalone'),
+                content: value === 'SHELL' ? '#!/usr/bin/env bash\nset -euo pipefail\n\n' : (newJob.jobType === 'SHELL' ? '' : newJob.content),
+                executionMode: value === 'SHELL' ? 'remote-shell' : (newJob.executionMode === 'remote-shell' ? 'standalone' : (newJob.executionMode ?? 'standalone')),
                 jobType: value,
                 runtimeMode: value === 'SQL' || value === 'JAR' ? (newJob.runtimeMode || 'STREAMING') : undefined,
                 submitType: value === 'SHELL' ? 'SSH' : normalizeSubmitType(value, newJob.executionMode ?? 'standalone', newJob.submitType),
@@ -398,14 +398,14 @@ export function DevelopmentModals({
               </p>
             </div>
           ) : null}
-          {newJob.jobType === 'SQL' ? <div className="border-t border-border-subtle pt-3">
+          {newJob.jobType === 'SQL' || newJob.jobType === 'SHELL' ? <div className="border-t border-border-subtle pt-3">
             <div className="mb-2 flex items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold text-foreground">
-                  <span>SQL 模板</span>
+                  <span>作业模板</span>
                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">可选</span>
                 </div>
-                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">套用 SQL 模板只会填充 SQL 内容，不会修改作业名称、目录、运行时或其他配置。</div>
+                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">当前类型：{newJob.jobType === 'SHELL' ? 'Shell' : 'SQL'}。套用模板只填充代码，不改变作业名称、目录、运行时或目标服务器。</div>
               </div>
             </div>
             {templatesByCategory.length ? (
@@ -441,7 +441,7 @@ export function DevelopmentModals({
                           <div className="min-w-0 truncate text-xs font-bold text-slate-900">不使用模板</div>
                           {selectedTemplateId === null ? <span className="shrink-0 rounded bg-primary px-1 py-0.5 text-[10px] font-bold leading-none text-white">已选</span> : null}
                         </div>
-                        <div className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">保留当前 SQL 内容。</div>
+                        <div className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">保留当前 代码内容。</div>
                       </button>
                       {filteredTemplates.map((template) => {
                         const templateKey = getTemplateKey(template);
@@ -461,7 +461,7 @@ export function DevelopmentModals({
                               <div className="min-w-0 truncate text-xs font-bold text-slate-900">{template.templateName ?? '未命名模板'}</div>
                               {selected ? <span className="shrink-0 rounded bg-primary px-1 py-0.5 text-[10px] font-bold leading-none text-white">已选</span> : null}
                             </div>
-                            <div className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">{template.description || '点击后填充 SQL 内容'}</div>
+                            <div className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">{template.description || '点击后填充 代码内容'}</div>
                           </button>
                         );
                       })}
@@ -476,14 +476,14 @@ export function DevelopmentModals({
                 <div className="min-w-0 self-start rounded-lg border border-border-subtle bg-slate-950">
                   <div className="flex items-center justify-between gap-3 border-b border-white/10 px-3 py-2">
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-slate-100">{selectedTemplate?.templateName ?? '当前 SQL 内容'}</div>
-                      <div className="mt-0.5 text-[10px] font-semibold text-slate-400">{selectedTemplate ? '模板 SQL 预览' : '默认 SQL 预览'} · {previewLineCount} 行</div>
+                      <div className="truncate text-xs font-bold text-slate-100">{selectedTemplate?.templateName ?? '当前 代码内容'}</div>
+                      <div className="mt-0.5 text-[10px] font-semibold text-slate-400">{selectedTemplate ? '模板代码预览' : '默认代码预览'} · {previewLineCount} 行</div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => void copyPreviewSql()}
-                        disabled={!previewSql.trim()}
+                        onClick={() => void copyPreviewContent()}
+                        disabled={!previewContent.trim()}
                         className="inline-flex h-6 items-center gap-1 rounded bg-white/10 px-1.5 text-[10px] font-bold text-slate-200 transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Copy className="h-3 w-3" />
@@ -493,7 +493,7 @@ export function DevelopmentModals({
                     </div>
                   </div>
                   <div className="border-b border-white/10 px-3 py-2 text-[11px] font-medium leading-5 text-slate-300">
-                    {selectedTemplate?.description || '使用默认 SQL 内容，创建后可在编辑器中继续调整。'}
+                    {selectedTemplate?.description || '使用默认 代码内容，创建后可在编辑器中继续调整。'}
                     {selectedTemplate?.jobTags ? (
                       <div className="mt-2 flex flex-wrap gap-1">
                         {selectedTemplate.jobTags.split(',').map((tag) => tag.trim()).filter(Boolean).map((tag) => (
@@ -503,13 +503,13 @@ export function DevelopmentModals({
                     ) : null}
                   </div>
                   <pre className="h-64 overflow-auto p-3 font-mono text-[11px] leading-5 text-slate-100">
-                    <code>{previewSql || '-- 暂无 SQL 内容'}</code>
+                    <code>{previewContent || '暂无代码内容'}</code>
                   </pre>
                 </div>
               </div>
             ) : (
               <div className="rounded-lg border border-dashed border-border-subtle bg-slate-50/70 px-4 py-6 text-center text-xs font-medium text-muted-foreground">
-                暂无启用 SQL 模板，可在平台管理的 SQL 模板中维护。
+                {templates.isLoading ? '正在加载模板…' : templates.isError ? '模板加载失败，请稍后重试。' : '当前类型暂无启用模板，可在平台管理的作业模板中维护。'}
               </div>
             )}
           </div> : null}
