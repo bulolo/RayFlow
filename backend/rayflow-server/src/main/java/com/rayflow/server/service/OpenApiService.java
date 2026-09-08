@@ -3,17 +3,17 @@ package com.rayflow.server.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
-import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.OpenApiConfigMapper;
 import com.rayflow.server.mapper.OpenApiKeyMapper;
 import com.rayflow.server.mapper.TenantMapper;
-import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.OpenApiConfig;
 import com.rayflow.server.model.entity.OpenApiKey;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.request.system.OpenApiKeyRequest;
-import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
-import com.rayflow.server.model.response.flink.FlinkJobResponse;
+import com.rayflow.server.model.response.job.JobExportDocument;
+import com.rayflow.server.model.response.job.JobResponse;
 import com.rayflow.server.model.response.system.OpenApiConfigResponse;
 import com.rayflow.server.model.response.system.OpenApiKeyCreatedResponse;
 import com.rayflow.server.model.response.system.OpenApiKeyResponse;
@@ -36,9 +36,9 @@ public class OpenApiService {
     private final OpenApiConfigMapper configMapper;
     private final OpenApiKeyMapper keyMapper;
     private final TenantMapper tenantMapper;
-    private final FlinkJobMapper jobMapper;
+    private final JobMapper jobMapper;
     private final TenantAccessService tenantAccessService;
-    private final FlinkJobRuntimeService flinkJobRuntimeService;
+    private final JobRuntimeService jobRuntimeService;
 
     public OpenApiConfigResponse current() {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
@@ -110,25 +110,25 @@ public class OpenApiService {
         keyMapper.deleteById(key.getId());
     }
 
-    public FlinkJobExportDocument exportJobs(String apiKey, String jobType) {
+    public JobExportDocument exportJobs(String apiKey, String jobType) {
         Tenant tenant = requireAuthorizedWorkspace(apiKey);
-        var query = new LambdaQueryWrapper<FlinkJob>().eq(FlinkJob::getTenantId, tenant.getId())
-                .orderByAsc(FlinkJob::getJobGroup, FlinkJob::getJobName).last("LIMIT 1000");
-        if (jobType != null && !jobType.isBlank()) query.eq(FlinkJob::getJobType, jobType.trim().toUpperCase());
-        List<FlinkJobExportDocument.JobDefinition> jobs = jobMapper.selectList(query).stream().map(this::definition).toList();
-        return FlinkJobExportDocument.builder().kind(FlinkJobTransferService.DOCUMENT_KIND)
-                .schemaVersion(FlinkJobTransferService.SCHEMA_VERSION).sourceWorkspaceName(tenant.getTenantName())
+        var query = new LambdaQueryWrapper<Job>().eq(Job::getTenantId, tenant.getId())
+                .orderByAsc(Job::getJobGroup, Job::getJobName).last("LIMIT 1000");
+        if (jobType != null && !jobType.isBlank()) query.eq(Job::getJobType, jobType.trim().toUpperCase());
+        List<JobExportDocument.JobDefinition> jobs = jobMapper.selectList(query).stream().map(this::definition).toList();
+        return JobExportDocument.builder().kind(JobTransferService.DOCUMENT_KIND)
+                .schemaVersion(JobTransferService.SCHEMA_VERSION).sourceWorkspaceName(tenant.getTenantName())
                 .sourceWorkspaceSlug(tenant.getTenantSlug()).jobs(jobs).build();
     }
 
-    public FlinkJobResponse startJob(String apiKey, Long jobId) {
+    public JobResponse startJob(String apiKey, Long jobId) {
         Tenant tenant = requireAuthorizedWorkspace(apiKey);
-        return FlinkJobResponse.from(flinkJobRuntimeService.startJobForTenant(jobId, tenant.getId()));
+        return JobResponse.from(jobRuntimeService.startJobForTenant(jobId, tenant.getId()));
     }
 
     public void cancelJob(String apiKey, Long jobId) {
         Tenant tenant = requireAuthorizedWorkspace(apiKey);
-        flinkJobRuntimeService.cancelJobForTenant(jobId, tenant.getId());
+        jobRuntimeService.cancelJobForTenant(jobId, tenant.getId());
     }
 
     private Tenant requireAuthorizedWorkspace(String apiKey) {
@@ -145,8 +145,8 @@ public class OpenApiService {
         return tenant;
     }
 
-    private FlinkJobExportDocument.JobDefinition definition(FlinkJob job) {
-        return FlinkJobExportDocument.JobDefinition.builder().id(job.getId())
+    private JobExportDocument.JobDefinition definition(Job job) {
+        return JobExportDocument.JobDefinition.builder().id(job.getId())
                 .jobName(job.getJobName()).jobGroup(job.getJobGroup())
                 .jobType(job.getJobType()).content(job.getContent()).parallelism(job.getParallelism())
                 .mainClass(job.getMainClass()).args(job.getArgs()).jarUri(job.getJarUri())

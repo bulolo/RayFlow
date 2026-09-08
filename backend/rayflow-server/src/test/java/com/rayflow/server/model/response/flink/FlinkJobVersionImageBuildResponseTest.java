@@ -1,6 +1,6 @@
 package com.rayflow.server.model.response.flink;
 
-import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.entity.JobVersion;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -9,7 +9,7 @@ class FlinkJobVersionImageBuildResponseTest {
 
     @Test
     void mapsImageBuildFieldsWithoutVersionSnapshot() {
-        FlinkJobVersion version = new FlinkJobVersion();
+        JobVersion version = new JobVersion();
         version.setId(12L);
         version.setVersionNo(3);
         version.setVersionName("V3");

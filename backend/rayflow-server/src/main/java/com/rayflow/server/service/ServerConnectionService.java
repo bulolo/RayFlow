@@ -7,10 +7,10 @@ import com.jcraft.jsch.Session;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.ServerConnectionMapper;
-import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.model.entity.ServerConnection;
-import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.request.resource.ServerConnectionRequest;
@@ -34,7 +34,7 @@ public class ServerConnectionService extends ServiceImpl<ServerConnectionMapper,
 
     private final TenantAccessService tenantAccessService;
     private final SecretCipher secretCipher;
-    private final FlinkJobMapper flinkJobMapper;
+    private final JobMapper jobMapper;
     private final SchedulerWorkflowNodeMapper workflowNodeMapper;
 
     public List<ServerConnection> listCurrentTenantConnections() {
@@ -79,9 +79,9 @@ public class ServerConnectionService extends ServiceImpl<ServerConnectionMapper,
 
     public void deleteConnection(Long id) {
         ServerConnection connection = getRequired(id);
-        long jobReferences = flinkJobMapper.selectCount(new LambdaQueryWrapper<FlinkJob>()
-                .eq(FlinkJob::getServerConnectionId, id)
-                .eq(FlinkJob::getTenantId, connection.getTenantId()));
+        long jobReferences = jobMapper.selectCount(new LambdaQueryWrapper<Job>()
+                .eq(Job::getServerConnectionId, id)
+                .eq(Job::getTenantId, connection.getTenantId()));
         if (jobReferences > 0) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "服务器连接正在被 Shell 作业使用，不能删除");
         }

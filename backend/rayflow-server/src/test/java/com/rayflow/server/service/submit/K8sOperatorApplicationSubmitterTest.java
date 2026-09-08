@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.config.properties.RayflowArtifactProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
-import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.Job;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
 import io.fabric8.kubernetes.api.model.ObjectMeta;
 import org.junit.jupiter.api.Test;
@@ -67,7 +67,7 @@ class K8sOperatorApplicationSubmitterTest {
                         "rayflow-lake",
                         "us-east-1",
                         true)));
-        FlinkJob job = new FlinkJob();
+        Job job = new Job();
         job.setId(9L);
         job.setJobName("demo");
         job.setApplicationImage("registry/rayflow/demo:1");
@@ -94,7 +94,7 @@ class K8sOperatorApplicationSubmitterTest {
         K8sFlinkDeploymentManifestBuilder builder = new K8sFlinkDeploymentManifestBuilder(
                 objectMapper,
                 new RayflowArtifactProperties(null));
-        FlinkJob job = new FlinkJob();
+        Job job = new Job();
         job.setId(9L);
         job.setJobName("demo");
         job.setApplicationImage("registry/rayflow/demo:1");
@@ -129,7 +129,7 @@ class K8sOperatorApplicationSubmitterTest {
         K8sFlinkDeploymentManifestBuilder builder = new K8sFlinkDeploymentManifestBuilder(
                 objectMapper,
                 new RayflowArtifactProperties(null));
-        FlinkJob job = new FlinkJob();
+        Job job = new Job();
         job.setId(42L);
         job.setJobName("k8s-sql-batch-demo");
         job.setApplicationImage("registry/rayflow/k8s-sql-batch-demo:1");
@@ -170,7 +170,7 @@ class K8sOperatorApplicationSubmitterTest {
         K8sFlinkDeploymentManifestBuilder builder = new K8sFlinkDeploymentManifestBuilder(
                 objectMapper,
                 new RayflowArtifactProperties(null));
-        FlinkJob job = new FlinkJob();
+        Job job = new Job();
         job.setId(9L);
         job.setJobName("demo");
         job.setApplicationImage("registry/rayflow/demo:1");
@@ -188,7 +188,7 @@ class K8sOperatorApplicationSubmitterTest {
 
     @Test
     void addsReadablePerJobCheckpointAndSavepointDirectories() {
-        FlinkJob job = new FlinkJob();
+        Job job = new Job();
         job.setId(4L);
         job.setJobName("Flink K8s SQL/Datagen Demo");
         FlinkCluster cluster = new FlinkCluster();
@@ -208,7 +208,7 @@ class K8sOperatorApplicationSubmitterTest {
 
     @Test
     void preservesPvcFileUriWhenAddingPerJobStorageDirectory() {
-        FlinkJob job = new FlinkJob();
+        Job job = new Job();
         job.setId(90L);
         job.setJobName("dwd-wms-sku-prodcatalog");
 
@@ -222,7 +222,7 @@ class K8sOperatorApplicationSubmitterTest {
 
     @Test
     void preservesExplicitJobStorageDirectoryOverrides() {
-        FlinkJob job = new FlinkJob();
+        Job job = new Job();
         job.setId(4L);
         job.setJobName("demo");
         FlinkCluster cluster = new FlinkCluster();

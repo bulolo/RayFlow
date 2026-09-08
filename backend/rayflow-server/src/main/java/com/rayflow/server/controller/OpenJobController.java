@@ -2,8 +2,8 @@ package com.rayflow.server.controller;
 
 import com.rayflow.common.result.R;
 import com.rayflow.server.config.SwaggerConfig;
-import com.rayflow.server.model.response.flink.FlinkJobResponse;
-import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
+import com.rayflow.server.model.response.job.JobResponse;
+import com.rayflow.server.model.response.job.JobExportDocument;
 import com.rayflow.server.service.OpenApiService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -26,7 +26,7 @@ public class OpenJobController {
     @Operation(summary = "读取访问密钥所属工作空间的作业定义", operationId = "openListJobs")
     @SecurityRequirement(name = SwaggerConfig.OPEN_API_KEY_SCHEME)
     @GetMapping("/jobs")
-    public R<FlinkJobExportDocument> list(@Parameter(hidden = true)
+    public R<JobExportDocument> list(@Parameter(hidden = true)
                                            @RequestHeader(name = "X-RayFlow-API-Key", required = false) String apiKey,
                                            @RequestParam(required = false) String jobType) {
         return R.ok(service.exportJobs(apiKey, jobType));
@@ -35,7 +35,7 @@ public class OpenJobController {
     @Operation(summary = "启动工作空间中的作业", operationId = "openStartJob")
     @SecurityRequirement(name = SwaggerConfig.OPEN_API_KEY_SCHEME)
     @PostMapping("/jobs/{jobId}:start")
-    public R<FlinkJobResponse> start(@PathVariable Long jobId,
+    public R<JobResponse> start(@PathVariable Long jobId,
                                      @Parameter(hidden = true)
                                      @RequestHeader(name = "X-RayFlow-API-Key", required = false) String apiKey) {
         return R.ok(service.startJob(apiKey, jobId));

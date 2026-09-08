@@ -42,7 +42,7 @@ public class FlinkSqlValidationService {
         }
         try {
             String renderedSql = variableService.renderSqlForCurrentTenant(request.getSql());
-            String runtimeSql = FlinkJobDefinitionPolicy.applySqlRuntimeMode(
+            String runtimeSql = JobDefinitionPolicy.applySqlRuntimeMode(
                     renderedSql, request.getRuntimeMode());
             FlinkSqlStatementInspector.SqlAnalysis analysis = FlinkSqlStatementInspector.analyze(runtimeSql);
             if (analysis.statements().isEmpty()) {

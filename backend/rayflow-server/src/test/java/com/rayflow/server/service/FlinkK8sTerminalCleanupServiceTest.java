@@ -2,7 +2,7 @@ package com.rayflow.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
-import com.rayflow.server.model.entity.FlinkJobExecution;
+import com.rayflow.server.model.entity.JobExecution;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import org.junit.jupiter.api.Test;
 
@@ -14,7 +14,7 @@ class FlinkK8sTerminalCleanupServiceTest {
 
     @Test
     void deletesClaimedApplicationDeploymentAndMarksSuccess() {
-        FlinkJobExecutionService executionService = mock(FlinkJobExecutionService.class);
+        JobExecutionService executionService = mock(JobExecutionService.class);
         FlinkClusterService clusterService = mock(FlinkClusterService.class);
         K8sOperatorApplicationSubmitter submitter = mock(K8sOperatorApplicationSubmitter.class);
         FlinkK8sTerminalCleanupService service =
@@ -24,7 +24,7 @@ class FlinkK8sTerminalCleanupServiceTest {
         cluster.setDeploymentMode("application");
         when(clusterService.getById(3L)).thenReturn(cluster);
 
-        FlinkJobExecution execution = execution(8L, 3L, "batch-j9-e8", 1);
+        JobExecution execution = execution(8L, 3L, "batch-j9-e8", 1);
         service.cleanupClaimedExecution(execution);
 
         verify(submitter).cancel(cluster, "batch-j9-e8");
@@ -34,7 +34,7 @@ class FlinkK8sTerminalCleanupServiceTest {
 
     @Test
     void recordsFailureForRetryWhenCleanupCannotRun() {
-        FlinkJobExecutionService executionService = mock(FlinkJobExecutionService.class);
+        JobExecutionService executionService = mock(JobExecutionService.class);
         FlinkK8sTerminalCleanupService service = new FlinkK8sTerminalCleanupService(
                 executionService,
                 mock(FlinkClusterService.class),
@@ -47,8 +47,8 @@ class FlinkK8sTerminalCleanupServiceTest {
                 9L, 2, "终态执行缺少 runtimeClusterId 或 FlinkDeployment 名称");
     }
 
-    private static FlinkJobExecution execution(Long id, Long clusterId, String deploymentName, int attempts) {
-        FlinkJobExecution execution = new FlinkJobExecution();
+    private static JobExecution execution(Long id, Long clusterId, String deploymentName, int attempts) {
+        JobExecution execution = new JobExecution();
         execution.setId(id);
         execution.setRuntimeClusterId(clusterId);
         execution.setK8sDeploymentName(deploymentName);

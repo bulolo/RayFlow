@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.server.model.response.tenant.TenantUserResponse;
 import com.rayflow.server.model.entity.TenantUser;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
@@ -13,6 +14,17 @@ import java.util.List;
 
 @Mapper
 public interface TenantUserMapper extends BaseMapper<TenantUser> {
+
+    /** Bootstrap must preserve both removed memberships and manually assigned roles. */
+    @Insert("""
+            INSERT INTO rf_tenant_user (tenant_id, user_id, tenant_role)
+            VALUES (#{tenantId}, #{userId}, #{tenantRole})
+            ON CONFLICT (tenant_id, user_id) DO NOTHING
+            """)
+    int insertBootstrapMembershipIfAbsent(
+            @Param("tenantId") Long tenantId,
+            @Param("userId") Long userId,
+            @Param("tenantRole") String tenantRole);
 
     @Select("""
             <script>

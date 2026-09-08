@@ -6,8 +6,8 @@ import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.mapper.FlinkSavepointMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
-import com.rayflow.server.model.entity.FlinkJob;
-import com.rayflow.server.model.entity.FlinkJobExecution;
+import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.model.entity.JobExecution;
 import com.rayflow.server.model.entity.FlinkSavepoint;
 import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointRecordResponse;
@@ -31,10 +31,10 @@ import java.util.Map;
 @Slf4j
 public class FlinkSavepointService {
 
-    private final FlinkJobService flinkJobService;
+    private final JobService jobService;
     private final FlinkClusterService flinkClusterService;
     private final FlinkSavepointMapper flinkSavepointMapper;
-    private final FlinkJobExecutionService flinkJobExecutionService;
+    private final JobExecutionService jobExecutionService;
     private final SystemDefaultsService systemDefaultsService;
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
     private final K8sOperatorSavepointService k8sOperatorSavepointService;
@@ -42,12 +42,12 @@ public class FlinkSavepointService {
 
     @Transactional
     public FlinkSavepointResponse trigger(Long jobId, String targetDirectory, boolean cancelJob) {
-        FlinkJob job = flinkJobService.getRequired(jobId);
+        Job job = jobService.getRequired(jobId);
         // Serialize triggers for the same job so the pending-record check and the
         // Operator/Flink request correlation cannot race with another request.
-        FlinkJob lockedJob = flinkJobService.getOne(com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkJob>lambdaQuery()
-                .eq(FlinkJob::getId, job.getId())
-                .eq(FlinkJob::getTenantId, job.getTenantId())
+        Job lockedJob = jobService.getOne(com.baomidou.mybatisplus.core.toolkit.Wrappers.<Job>lambdaQuery()
+                .eq(Job::getId, job.getId())
+                .eq(Job::getTenantId, job.getTenantId())
                 .last("LIMIT 1 FOR UPDATE"));
         if (lockedJob == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
@@ -101,7 +101,7 @@ public class FlinkSavepointService {
     }
 
     public List<FlinkSavepointRecordResponse> listByJob(Long jobId) {
-        FlinkJob job = flinkJobService.getRequired(jobId);
+        Job job = jobService.getRequired(jobId);
         FlinkCluster cluster = resolveRuntimeCluster(job);
         if (FlinkK8sMode.isApplication(cluster)) {
             syncLatestK8sSavepoint(job, cluster);
@@ -132,7 +132,7 @@ public class FlinkSavepointService {
                 .toList();
         for (Long jobId : jobIds) {
             try {
-                FlinkJob job = flinkJobService.getById(jobId);
+                Job job = jobService.getById(jobId);
                 if (job == null || job.getTenantId() == null) continue;
                 FlinkCluster cluster = resolveRuntimeCluster(job);
                 if (FlinkK8sMode.isApplication(cluster)) syncLatestK8sSavepoint(job, cluster);
@@ -143,10 +143,10 @@ public class FlinkSavepointService {
         }
     }
 
-    private void syncLatestK8sSavepoint(FlinkJob job, FlinkCluster cluster) {
+    private void syncLatestK8sSavepoint(Job job, FlinkCluster cluster) {
         String deploymentName = job.getK8sDeploymentName();
         if (deploymentName == null || deploymentName.isBlank()) {
-            deploymentName = flinkJobExecutionService.listSummaryByJob(job.getId(), job.getTenantId(), 1).stream()
+            deploymentName = jobExecutionService.listSummaryByJob(job.getId(), job.getTenantId(), 1).stream()
                     .map(execution -> execution.getK8sDeploymentName())
                     .filter(value -> value != null && !value.isBlank())
                     .findFirst()
@@ -190,7 +190,7 @@ public class FlinkSavepointService {
     }
 
     @SuppressWarnings("unchecked")
-    private void syncStandaloneSavepoints(FlinkJob job, FlinkCluster cluster) {
+    private void syncStandaloneSavepoints(Job job, FlinkCluster cluster) {
         List<FlinkSavepoint> pending = flinkSavepointMapper.selectList(
                 com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkSavepoint>lambdaQuery()
                         .eq(FlinkSavepoint::getJobId, job.getId())
@@ -248,7 +248,7 @@ public class FlinkSavepointService {
     }
 
     public FlinkCheckpointResponse getCheckpoints(Long jobId) {
-        FlinkJob job = flinkJobService.getRequired(jobId);
+        Job job = jobService.getRequired(jobId);
         FlinkCluster cluster = resolveRuntimeCluster(job);
         if (FlinkK8sMode.isApplication(cluster)) {
             return getK8sCheckpoints(job, cluster);
@@ -264,7 +264,7 @@ public class FlinkSavepointService {
         return applyCheckpointRetention(job, FlinkCheckpointResponse.from(job.getFlinkJobId(), response));
     }
 
-    private FlinkCheckpointResponse getK8sCheckpoints(FlinkJob job, FlinkCluster cluster) {
+    private FlinkCheckpointResponse getK8sCheckpoints(Job job, FlinkCluster cluster) {
         String deploymentName = job.getK8sDeploymentName();
         if (deploymentName == null || deploymentName.isBlank()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "FlinkDeployment 名称为空，无法查询 K8s 作业 Checkpoint");
@@ -292,7 +292,7 @@ public class FlinkSavepointService {
         }
     }
 
-    private FlinkCheckpointResponse applyCheckpointRetention(FlinkJob job, FlinkCheckpointResponse response) {
+    private FlinkCheckpointResponse applyCheckpointRetention(Job job, FlinkCheckpointResponse response) {
         int retention = systemDefaultsService.checkpointRetention(job.getTenantId());
         List<Map<String, Object>> history = response.getHistory();
         if (history != null && history.size() > retention) {
@@ -301,8 +301,8 @@ public class FlinkSavepointService {
         return response;
     }
 
-    private FlinkCluster resolveRuntimeCluster(FlinkJob job) {
-        FlinkJobExecution execution = flinkJobExecutionService.getCurrentRuntimeReference(job);
+    private FlinkCluster resolveRuntimeCluster(Job job) {
+        JobExecution execution = jobExecutionService.getCurrentRuntimeReference(job);
         if (execution != null) {
             if (execution.getFlinkJobId() != null && !execution.getFlinkJobId().isBlank()) {
                 job.setFlinkJobId(execution.getFlinkJobId());
@@ -312,7 +312,7 @@ public class FlinkSavepointService {
             }
         }
         Long clusterId = execution == null ? job.getClusterId()
-                : flinkJobExecutionService.resolveRuntimeClusterId(execution, job.getClusterId());
+                : jobExecutionService.resolveRuntimeClusterId(execution, job.getClusterId());
         if (clusterId == null) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前执行没有可用的 Flink 运行时");
         }

@@ -1,6 +1,6 @@
 package com.rayflow.server.model.response.flink;
 
-import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.entity.JobVersion;
 import lombok.Builder;
 import lombok.Data;
 
@@ -17,7 +17,7 @@ public class FlinkJobVersionImageBuildResponse {
     private String imagePublishLog;
     private String imageBuildTaskId;
 
-    public static FlinkJobVersionImageBuildResponse from(FlinkJobVersion version) {
+    public static FlinkJobVersionImageBuildResponse from(JobVersion version) {
         return FlinkJobVersionImageBuildResponse.builder()
                 .versionId(version.getId())
                 .versionNo(version.getVersionNo())

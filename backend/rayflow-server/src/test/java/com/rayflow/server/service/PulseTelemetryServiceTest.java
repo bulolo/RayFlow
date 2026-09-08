@@ -2,7 +2,7 @@ package com.rayflow.server.service;
 
 import com.rayflow.server.config.AppVersionProvider;
 import com.rayflow.server.config.properties.RayflowCoreProperties;
-import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowMapper;
 import com.rayflow.server.mapper.TenantMapper;
 import com.rayflow.server.mapper.UserMapper;
@@ -43,7 +43,7 @@ class PulseTelemetryServiceTest {
         when(version.getVersion()).thenReturn("1.0.9");
         TenantMapper tenants = mock(TenantMapper.class);
         UserMapper users = mock(UserMapper.class);
-        FlinkJobMapper jobs = mock(FlinkJobMapper.class);
+        JobMapper jobs = mock(JobMapper.class);
         SchedulerWorkflowMapper workflows = mock(SchedulerWorkflowMapper.class);
         when(tenants.selectCount(null)).thenReturn(0L);
         when(users.selectCount(null)).thenReturn(0L);
@@ -82,7 +82,7 @@ class PulseTelemetryServiceTest {
                 mock(AppVersionProvider.class),
                 mock(TenantMapper.class),
                 mock(UserMapper.class),
-                mock(FlinkJobMapper.class),
+                mock(JobMapper.class),
                 mock(SchedulerWorkflowMapper.class));
 
         service.sendHeartbeat();

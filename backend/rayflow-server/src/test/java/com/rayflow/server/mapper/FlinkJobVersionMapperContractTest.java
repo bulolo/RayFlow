@@ -13,7 +13,7 @@ class FlinkJobVersionMapperContractTest {
 
     @Test
     void latestVersionSummaryQueryDoesNotLoadLargePayloadColumns() throws NoSuchMethodException {
-        Select select = FlinkJobVersionMapper.class
+        Select select = JobVersionMapper.class
                 .getMethod("selectLatestSummaries", Long.class, Collection.class)
                 .getAnnotation(Select.class);
         String sql = String.join(" ", Arrays.asList(select.value())).toLowerCase();

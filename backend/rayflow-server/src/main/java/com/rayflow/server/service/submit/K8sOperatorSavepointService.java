@@ -80,8 +80,8 @@ public class K8sOperatorSavepointService {
         }
         try (KubernetesClient client = client(cluster)) {
             if (!upgradeSavepoint) {
-                OperatorSavepointStatus legacyStatus = getMatchingLegacyStatus(client, cluster, deploymentName, expectedRequestId);
-                if (legacyStatus != null) return legacyStatus;
+                OperatorSavepointStatus deploymentStatus = getMatchingDeploymentSavepointStatus(client, cluster, deploymentName, expectedRequestId);
+                if (deploymentStatus != null) return deploymentStatus;
             }
             GenericKubernetesResource stateSnapshot = client.genericKubernetesResources(flinkStateSnapshotContext())
                     .inNamespace(namespace(cluster))
@@ -102,14 +102,16 @@ public class K8sOperatorSavepointService {
                 return snapshotStatus;
             }
 
-            return getMatchingLegacyStatus(client, cluster, deploymentName, expectedRequestId);
+            return getMatchingDeploymentSavepointStatus(client, cluster, deploymentName, expectedRequestId);
         } catch (Exception e) {
             log.warn("Failed to read Operator savepoint status: deployment={}, error={}", deploymentName, e.getMessage());
             return null;
         }
     }
 
-    private OperatorSavepointStatus getMatchingLegacyStatus(
+    // FlinkDeployment and FlinkStateSnapshot are distinct Operator status sources,
+    // not RayFlow release-version compatibility branches. Keep both readers.
+    private OperatorSavepointStatus getMatchingDeploymentSavepointStatus(
             KubernetesClient client,
             FlinkCluster cluster,
             String deploymentName,

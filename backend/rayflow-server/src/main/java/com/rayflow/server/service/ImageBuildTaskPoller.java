@@ -2,8 +2,8 @@ package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rayflow.server.config.properties.RayflowImagePublishProperties;
-import com.rayflow.server.mapper.FlinkJobVersionMapper;
-import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.mapper.JobVersionMapper;
+import com.rayflow.server.model.entity.JobVersion;
 import com.rayflow.server.model.enums.PublishStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,9 +33,9 @@ public class ImageBuildTaskPoller {
 
     private static final int MAX_IMAGE_BUILD_LOG_LENGTH = 512 * 1024;
 
-    private final FlinkJobVersionMapper flinkJobVersionMapper;
+    private final JobVersionMapper jobVersionMapper;
     private final ImageBuildWorkerClient workerClient;
-    private final FlinkJobVersionService flinkJobVersionService;
+    private final JobVersionService jobVersionService;
     private final RayflowImagePublishProperties imagePublishProperties;
 
     /**
@@ -43,14 +43,14 @@ public class ImageBuildTaskPoller {
      */
     @Scheduled(fixedDelay = 10_000)
     public void poll() {
-        List<FlinkJobVersion> buildingVersions = flinkJobVersionMapper.selectList(
-                new LambdaQueryWrapper<FlinkJobVersion>()
-                        .select(FlinkJobVersion::getId, FlinkJobVersion::getJobId,
-                                FlinkJobVersion::getTenantId, FlinkJobVersion::getImageBuildTaskId,
-                                FlinkJobVersion::getCreatedAt, FlinkJobVersion::getUpdatedAt)
-                        .eq(FlinkJobVersion::getImagePublishStatus, PublishStatus.BUILDING.value())
-                        .isNotNull(FlinkJobVersion::getImageBuildTaskId)
-                        .orderByAsc(FlinkJobVersion::getUpdatedAt, FlinkJobVersion::getId)
+        List<JobVersion> buildingVersions = jobVersionMapper.selectList(
+                new LambdaQueryWrapper<JobVersion>()
+                        .select(JobVersion::getId, JobVersion::getJobId,
+                                JobVersion::getTenantId, JobVersion::getImageBuildTaskId,
+                                JobVersion::getCreatedAt, JobVersion::getUpdatedAt)
+                        .eq(JobVersion::getImagePublishStatus, PublishStatus.BUILDING.value())
+                        .isNotNull(JobVersion::getImageBuildTaskId)
+                        .orderByAsc(JobVersion::getUpdatedAt, JobVersion::getId)
                         .last("LIMIT 100")
         );
 
@@ -60,7 +60,7 @@ public class ImageBuildTaskPoller {
 
         log.debug("[build-poller] checking {} building version(s)", buildingVersions.size());
 
-        for (FlinkJobVersion version : buildingVersions) {
+        for (JobVersion version : buildingVersions) {
             try {
                 pollOne(version);
             } catch (Exception e) {
@@ -69,7 +69,7 @@ public class ImageBuildTaskPoller {
         }
     }
 
-    private void pollOne(FlinkJobVersion version) {
+    private void pollOne(JobVersion version) {
         String taskId = version.getImageBuildTaskId();
         ImageBuildWorkerClient.WorkerTaskResponse status = workerClient.getTaskStatus(taskId);
 
@@ -99,12 +99,12 @@ public class ImageBuildTaskPoller {
         version.setImageUri(status.getImageUri());
         version.setImageDigest(status.getImageDigest());
         version.setImagePublishLog(truncateLog(status.getLog()));
-        flinkJobVersionMapper.updateById(version);
+        jobVersionMapper.updateById(version);
 
         if ("SUCCEEDED".equals(workerStatus) && StringUtils.hasText(status.getImageUri())) {
-            flinkJobVersionService.markVersionImagePublished(version, status.getImageUri(), status.getImageDigest(), truncateLog(status.getLog()));
+            jobVersionService.markVersionImagePublished(version, status.getImageUri(), status.getImageDigest(), truncateLog(status.getLog()));
         }
-        flinkJobVersionService.pruneByRetention(version.getJobId(), version.getTenantId());
+        jobVersionService.pruneByRetention(version.getJobId(), version.getTenantId());
 
         log.info("[build-poller] taskId={} finished with status={} versionId={} imageUri={}",
                 taskId, publishStatus, version.getId(), status.getImageUri());
@@ -117,20 +117,20 @@ public class ImageBuildTaskPoller {
                 : log;
     }
 
-    private void syncRunningLog(FlinkJobVersion version, ImageBuildWorkerClient.WorkerTaskResponse status) {
+    private void syncRunningLog(JobVersion version, ImageBuildWorkerClient.WorkerTaskResponse status) {
         String log = truncateLog(status.getLog());
         if (!StringUtils.hasText(log)) {
             return;
         }
         version.setImagePublishLog(log);
-        flinkJobVersionMapper.updateById(version);
+        jobVersionMapper.updateById(version);
     }
 
-    private boolean isTimedOut(FlinkJobVersion version) {
+    private boolean isTimedOut(JobVersion version) {
         return isTimedOut(version, imagePublishProperties.timeoutSeconds(), LocalDateTime.now());
     }
 
-    private boolean isTimedOut(FlinkJobVersion version, ImageBuildWorkerClient.WorkerTaskResponse status) {
+    private boolean isTimedOut(JobVersion version, ImageBuildWorkerClient.WorkerTaskResponse status) {
         if (status != null && StringUtils.hasText(status.getStartedAt())) {
             try {
                 Instant startedAt = Instant.parse(status.getStartedAt());
@@ -143,7 +143,7 @@ public class ImageBuildTaskPoller {
         return isTimedOut(version);
     }
 
-    static boolean isTimedOut(FlinkJobVersion version, long timeoutSeconds, LocalDateTime now) {
+    static boolean isTimedOut(JobVersion version, long timeoutSeconds, LocalDateTime now) {
         LocalDateTime buildStartedAt = version.getUpdatedAt() != null
                 ? version.getUpdatedAt()
                 : version.getCreatedAt();
@@ -156,10 +156,10 @@ public class ImageBuildTaskPoller {
                 && Duration.between(startedAt, now).getSeconds() >= Math.max(60, timeoutSeconds);
     }
 
-    private void markFailed(FlinkJobVersion version, String message) {
+    private void markFailed(JobVersion version, String message) {
         version.setImagePublishStatus(PublishStatus.FAILED.value());
         version.setImagePublishLog(message);
-        flinkJobVersionMapper.updateById(version);
+        jobVersionMapper.updateById(version);
         log.warn("[build-poller] marked missing or timed-out task as failed: taskId={} versionId={}",
                 version.getImageBuildTaskId(), version.getId());
     }

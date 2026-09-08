@@ -3,7 +3,7 @@ package com.rayflow.server.service.submit;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.model.entity.FlinkCluster;
-import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.Job;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -46,7 +46,7 @@ class SqlGatewayFlinkJobSubmitterTest {
         SqlGatewayFlinkJobSubmitter submitter = new SqlGatewayFlinkJobSubmitter(null, null, null);
         FlinkCluster cluster = new FlinkCluster();
         cluster.setGatewayAddress("http://sql-gateway:8083");
-        FlinkJob job = new FlinkJob();
+        Job job = new Job();
         job.setId(183L);
         job.setJobType("SQL");
         job.setContent("SET 'execution.runtime-mode' = 'STREAMING'; SELECT * FROM source_table");

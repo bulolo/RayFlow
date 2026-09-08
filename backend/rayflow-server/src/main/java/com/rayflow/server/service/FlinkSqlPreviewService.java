@@ -11,7 +11,7 @@ import com.rayflow.server.model.request.flink.FlinkSqlPreviewRequest;
 import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
-import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
 import com.rayflow.server.service.submit.SqlRunnerJarResolver;
 import com.rayflow.server.support.ThreadSleeper;
@@ -41,7 +41,7 @@ public class FlinkSqlPreviewService {
     private final FlinkClusterService flinkClusterService;
     private final VariableService variableService;
     private final FlinkSqlGatewayPreviewService flinkSqlGatewayPreviewService;
-    private final FlinkJobDependencyValidator dependencyValidator;
+    private final JobDependencyValidator dependencyValidator;
     private final TenantAccessService tenantAccessService;
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
     private final RayflowFlinkProperties flinkProperties;
@@ -195,7 +195,7 @@ public class FlinkSqlPreviewService {
 
     private List<FlinkJarResource> resolvePreviewDependencies(
             FlinkSqlPreviewRequest request, FlinkCluster cluster) {
-        FlinkJob previewJob = new FlinkJob();
+        Job previewJob = new Job();
         previewJob.setJobType("SQL");
         previewJob.setJobName(request.getJobName());
         previewJob.setContent(request.getSql());

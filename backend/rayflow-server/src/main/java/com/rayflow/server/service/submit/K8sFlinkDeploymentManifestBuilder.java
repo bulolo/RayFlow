@@ -6,7 +6,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowArtifactProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
-import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.service.KubernetesResourceSpecPolicy;
 import io.fabric8.kubernetes.client.utils.Serialization;
 import lombok.RequiredArgsConstructor;
@@ -32,7 +32,7 @@ class K8sFlinkDeploymentManifestBuilder {
     private final RayflowArtifactProperties artifactProperties;
 
     String build(
-            FlinkJob job,
+            Job job,
             FlinkCluster cluster,
             String namespace,
             String deploymentName,
@@ -126,7 +126,7 @@ class K8sFlinkDeploymentManifestBuilder {
         return podTemplate;
     }
 
-    private Map<String, Object> buildJobSpec(FlinkJob job) {
+    private Map<String, Object> buildJobSpec(Job job) {
         Map<String, Object> jobSpec = new LinkedHashMap<>();
         jobSpec.put("jarURI", job.getJarUri().trim());
         jobSpec.put("entryClass", job.getMainClass().trim());

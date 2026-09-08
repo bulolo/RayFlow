@@ -1,8 +1,8 @@
 package com.rayflow.server.service;
 
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
-import com.rayflow.server.mapper.FlinkJobMapper;
-import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.mapper.JobMapper;
+import com.rayflow.server.model.entity.Job;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -16,8 +16,8 @@ class FlinkJobStatusWatcherTest {
 
     @Test
     void delegatesEachActiveJobToTenantScopedReconciliation() {
-        FlinkJobMapper mapper = mock(FlinkJobMapper.class);
-        FlinkJobStatusSyncService syncService = mock(FlinkJobStatusSyncService.class);
+        JobMapper mapper = mock(JobMapper.class);
+        JobStatusSyncService syncService = mock(JobStatusSyncService.class);
         RayflowFlinkProperties properties = new RayflowFlinkProperties(
                 1, "", 1000, 1000, 1000, "",
                 new RayflowFlinkProperties.SqlGateway(1000, 1000, 1000),
@@ -25,8 +25,8 @@ class FlinkJobStatusWatcherTest {
                 new RayflowFlinkProperties.K8sCleanup(300, 300, 60, 15000, 10000),
                 new RayflowFlinkProperties.BuiltinRuntime("", "", "2.2.1", "flink:2.2.1"));
 
-        FlinkJob first = activeJob(1L, 10L);
-        FlinkJob second = activeJob(2L, 20L);
+        Job first = activeJob(1L, 10L);
+        Job second = activeJob(2L, 20L);
         when(mapper.selectList(any())).thenReturn(List.of(first, second), List.of());
 
         FlinkJobStatusWatcher watcher = new FlinkJobStatusWatcher(mapper, syncService, properties);
@@ -41,8 +41,8 @@ class FlinkJobStatusWatcherTest {
         verify(syncService).syncJobStatusForTenant(second, 20L);
     }
 
-    private static FlinkJob activeJob(Long id, Long tenantId) {
-        FlinkJob job = new FlinkJob();
+    private static Job activeJob(Long id, Long tenantId) {
+        Job job = new Job();
         job.setId(id);
         job.setTenantId(tenantId);
         job.setClusterId(100L + id);

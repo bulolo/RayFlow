@@ -1,0 +1,31 @@
+package com.rayflow.server.controller;
+import com.rayflow.common.result.R;
+import com.rayflow.server.model.request.job.JobComparisonSourceRequest;
+import com.rayflow.server.model.response.job.JobComparisonResponse;
+import com.rayflow.server.model.response.job.JobComparisonSourceResponse;
+import com.rayflow.server.model.response.job.JobExportDocument;
+import com.rayflow.server.service.JobComparisonSourceService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+@RestController @RequestMapping("/api/flink/job-comparison-source") @RequiredArgsConstructor
+// Keep the published SDK module name independent of this internal Java class name.
+@Tag(name = "flink-job-comparison-source-controller")
+public class JobComparisonSourceController {
+    private final JobComparisonSourceService service;
+    @Operation(summary = "获取作业差异对比来源", operationId = "getFlinkJobComparisonSource")
+    @GetMapping public R<JobComparisonSourceResponse> get() { return R.ok(service.get()); }
+    @Operation(summary = "保存作业差异对比来源", operationId = "saveFlinkJobComparisonSource")
+    @PutMapping public R<JobComparisonSourceResponse> save(@Valid @RequestBody JobComparisonSourceRequest request) { return R.ok(service.save(request)); }
+    @Operation(summary = "清空作业差异对比来源", operationId = "deleteFlinkJobComparisonSource")
+    @DeleteMapping public R<Void> delete() {
+        service.clear();
+        return R.ok();
+    }
+    @Operation(summary = "测试作业差异对比来源", operationId = "testFlinkJobComparisonSource")
+    @PostMapping("/test") public R<JobExportDocument> test() { return R.ok(service.test()); }
+    @Operation(summary = "实时对比已配置来源", operationId = "compareConfiguredFlinkJobSource")
+    @GetMapping("/comparison") public R<JobComparisonResponse> compare() { return R.ok(service.compare()); }
+}

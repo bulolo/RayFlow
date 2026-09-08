@@ -9,12 +9,12 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowArtifactProperties;
 import com.rayflow.server.mapper.FlinkJarResourceMapper;
-import com.rayflow.server.mapper.FlinkJobMapper;
-import com.rayflow.server.mapper.FlinkJobVersionMapper;
+import com.rayflow.server.mapper.JobMapper;
+import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkJarResource;
-import com.rayflow.server.model.entity.FlinkJob;
-import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.model.entity.JobVersion;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.enums.FlinkJarLoadTarget;
 import com.rayflow.server.model.enums.ResourceStatus;
@@ -53,8 +53,8 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     private static final Pattern JAR_VERSION_PATTERN = Pattern.compile("[-_.](v?\\d+(?:\\.\\d+){1,3}(?:[-_.]?(?:SNAPSHOT|RELEASE|FINAL|RC\\d*|BETA\\d*|ALPHA\\d*))?)$", Pattern.CASE_INSENSITIVE);
 
     private final TenantAccessService tenantAccessService;
-    private final FlinkJobMapper flinkJobMapper;
-    private final FlinkJobVersionMapper flinkJobVersionMapper;
+    private final JobMapper jobMapper;
+    private final JobVersionMapper jobVersionMapper;
     private final RayflowArtifactProperties artifactProperties;
     private final ObjectMapper objectMapper;
 
@@ -499,21 +499,21 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     }
 
     private void assertNotReferenced(FlinkJarResource resource) {
-        List<FlinkJob> jobs = flinkJobMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers
-                .lambdaQuery(FlinkJob.class)
-                .select(FlinkJob::getId, FlinkJob::getJobName, FlinkJob::getDependencyRefs, FlinkJob::getJarUri)
-                .eq(SCOPE_TENANT.equals(resource.getResourceScope()), FlinkJob::getTenantId, resource.getTenantId()));
-        for (FlinkJob job : jobs) {
+        List<Job> jobs = jobMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers
+                .lambdaQuery(Job.class)
+                .select(Job::getId, Job::getJobName, Job::getDependencyRefs, Job::getJarUri)
+                .eq(SCOPE_TENANT.equals(resource.getResourceScope()), Job::getTenantId, resource.getTenantId()));
+        for (Job job : jobs) {
             if (parseDependencyRefs(job.getDependencyRefs()).contains(resource.getId())
                     || resource.getStorageUri().equals(job.getJarUri())) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 资源已被作业引用，不能删除: " + job.getJobName());
             }
         }
-        List<FlinkJobVersion> versions = flinkJobVersionMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers
-                .lambdaQuery(FlinkJobVersion.class)
-                .select(FlinkJobVersion::getJobId, FlinkJobVersion::getVersionName, FlinkJobVersion::getSnapshotJson)
-                .eq(FlinkJobVersion::getTenantId, resource.getTenantId()));
-        for (FlinkJobVersion version : versions) {
+        List<JobVersion> versions = jobVersionMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers
+                .lambdaQuery(JobVersion.class)
+                .select(JobVersion::getJobId, JobVersion::getVersionName, JobVersion::getSnapshotJson)
+                .eq(JobVersion::getTenantId, resource.getTenantId()));
+        for (JobVersion version : versions) {
             if (snapshotReferencesResource(version.getSnapshotJson(), resource, objectMapper)) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                         "JAR 资源已被发布版本引用，不能删除: 作业 ID " + version.getJobId()

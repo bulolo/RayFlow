@@ -3,13 +3,13 @@ package com.rayflow.server.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
-import com.rayflow.server.mapper.FlinkJobMapper;
-import com.rayflow.server.mapper.FlinkJobVersionMapper;
+import com.rayflow.server.mapper.JobMapper;
+import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowEdgeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowVariableMapper;
-import com.rayflow.server.model.entity.FlinkJob;
-import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.model.entity.JobVersion;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
@@ -46,10 +46,10 @@ import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_A
 public class SchedulerWorkflowDefinitionService {
 
     private final TenantAccessService tenantAccessService;
-    private final FlinkJobService flinkJobService;
-    private final FlinkJobMapper flinkJobMapper;
-    private final FlinkJobVersionMapper flinkJobVersionMapper;
-    private final FlinkJobVersionService flinkJobVersionService;
+    private final JobService jobService;
+    private final JobMapper jobMapper;
+    private final JobVersionMapper jobVersionMapper;
+    private final JobVersionService jobVersionService;
     private final ServerConnectionService serverConnectionService;
     private final SchedulerWorkflowNodeMapper nodeMapper;
     private final SchedulerWorkflowEdgeMapper edgeMapper;
@@ -84,12 +84,12 @@ public class SchedulerWorkflowDefinitionService {
             node.setNodeKey(nodeRequest.getNodeKey().trim());
             node.setNodeType(defaultString(nodeRequest.getNodeType(), NODE_TYPE_FLINK));
             if (NODE_TYPE_SHELL.equals(node.getNodeType())) {
-                FlinkJob job = flinkJobService.getRequired(nodeRequest.getJobId());
+                Job job = jobService.getRequired(nodeRequest.getJobId());
                 if (!NODE_TYPE_SHELL.equalsIgnoreCase(job.getJobType())) {
                     throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 节点只能绑定 Shell 作业");
                 }
-                FlinkJobVersion version = flinkJobVersionService.latestVersionRequired(job.getId(), tenantId);
-                FlinkJob snapshot = flinkJobVersionService.readSnapshot(version, job);
+                JobVersion version = jobVersionService.latestVersionRequired(job.getId(), tenantId);
+                Job snapshot = jobVersionService.readSnapshot(version, job);
                 ServerConnection connection = serverConnectionService.getRequiredForTenant(snapshot.getServerConnectionId(), tenantId);
                 node.setJobId(job.getId());
                 node.setServerConnectionId(connection.getId());
@@ -98,7 +98,7 @@ public class SchedulerWorkflowDefinitionService {
                 node.setJobName(job.getJobName());
                 node.setJobType(NODE_TYPE_SHELL);
             } else {
-                FlinkJob job = flinkJobService.getRequired(nodeRequest.getJobId());
+                Job job = jobService.getRequired(nodeRequest.getJobId());
                 if (NODE_TYPE_SHELL.equalsIgnoreCase(job.getJobType())) {
                     throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 节点不能绑定 Shell 作业");
                 }
@@ -259,7 +259,7 @@ public class SchedulerWorkflowDefinitionService {
                     ? null
                     : summaries.get(node.getJobId());
             if (summary != null) {
-                FlinkJobVersion latestVersion = summary.latestVersion();
+                JobVersion latestVersion = summary.latestVersion();
                 response.setJobPublishStatus(summary.job().getPublishStatus());
                 response.setJobLatestVersion(latestVersion == null ? null : latestVersion.getVersionName());
                 response.setJobLatestVersionImagePublishStatus(latestVersion == null ? null : latestVersion.getImagePublishStatus());
@@ -272,8 +272,8 @@ public class SchedulerWorkflowDefinitionService {
         if (summary == null) {
             return "节点 " + node.getNodeKey() + " 绑定的作业不存在或无权限访问";
         }
-        FlinkJob job = summary.job();
-        FlinkJobVersion latestVersion = summary.latestVersion();
+        Job job = summary.job();
+        JobVersion latestVersion = summary.latestVersion();
         if (latestVersion == null) {
             return "节点 " + node.getNodeKey() + " 关联作业 " + job.getJobName()
                     + " 还没有发布版本，请先发布作业后再" + action;
@@ -302,24 +302,24 @@ public class SchedulerWorkflowDefinitionService {
         if (jobIds.isEmpty() || tenantId == null) {
             return Map.of();
         }
-        Map<Long, FlinkJob> jobsById = flinkJobMapper.selectList(new LambdaQueryWrapper<FlinkJob>()
-                        .select(FlinkJob::getId, FlinkJob::getJobName, FlinkJob::getPublishStatus,
-                                FlinkJob::getJobType, FlinkJob::getSubmitType, FlinkJob::getExecutionMode)
-                        .in(FlinkJob::getId, jobIds)
-                        .eq(FlinkJob::getTenantId, tenantId))
+        Map<Long, Job> jobsById = jobMapper.selectList(new LambdaQueryWrapper<Job>()
+                        .select(Job::getId, Job::getJobName, Job::getPublishStatus,
+                                Job::getJobType, Job::getSubmitType, Job::getExecutionMode)
+                        .in(Job::getId, jobIds)
+                        .eq(Job::getTenantId, tenantId))
                 .stream()
-                .collect(Collectors.toMap(FlinkJob::getId, Function.identity()));
-        Map<Long, FlinkJobVersion> latestVersionsByJobId = flinkJobVersionMapper
+                .collect(Collectors.toMap(Job::getId, Function.identity()));
+        Map<Long, JobVersion> latestVersionsByJobId = jobVersionMapper
                 .selectLatestSummaries(tenantId, jobIds)
                 .stream()
-                .collect(Collectors.toMap(FlinkJobVersion::getJobId, Function.identity()));
+                .collect(Collectors.toMap(JobVersion::getJobId, Function.identity()));
         return jobsById.values().stream()
                 .collect(Collectors.toMap(
-                        FlinkJob::getId,
+                        Job::getId,
                         job -> new NodeJobSummary(job, latestVersionsByJobId.get(job.getId()))));
     }
 
-    private record NodeJobSummary(FlinkJob job, FlinkJobVersion latestVersion) {
+    private record NodeJobSummary(Job job, JobVersion latestVersion) {
     }
 
     private SchedulerNodeRequest toNodeRequest(SchedulerWorkflowNode node) {

@@ -3,7 +3,7 @@ package com.rayflow.server.service.submit;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.FlinkCluster;
-import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.Job;
 import org.springframework.util.StringUtils;
 
 import java.text.Normalizer;
@@ -18,7 +18,7 @@ public final class K8sOperatorJobPolicy {
     private K8sOperatorJobPolicy() {
     }
 
-    public static String deploymentName(FlinkJob job) {
+    public static String deploymentName(Job job) {
         String base = INVALID_NAME_CHARS.matcher(job.getJobName().toLowerCase(Locale.ROOT)).replaceAll("-");
         base = base.replaceAll("^-+", "").replaceAll("-+$", "");
         if (!StringUtils.hasText(base)) {
@@ -55,7 +55,7 @@ public final class K8sOperatorJobPolicy {
 
     public static void appendJobStorageDirectories(
             Map<String, Object> configuration,
-            FlinkJob job,
+            Job job,
             FlinkCluster cluster) {
         putJobStorageDirectory(
                 configuration,
@@ -69,7 +69,7 @@ public final class K8sOperatorJobPolicy {
                 job);
     }
 
-    public static String jobStorageDirectory(String baseDirectory, FlinkJob job) {
+    public static String jobStorageDirectory(String baseDirectory, Job job) {
         if (!StringUtils.hasText(baseDirectory) || job == null) {
             return null;
         }
@@ -125,7 +125,7 @@ public final class K8sOperatorJobPolicy {
             Map<String, Object> configuration,
             String currentKey,
             String baseDirectory,
-            FlinkJob job) {
+            Job job) {
         if (configuration.containsKey(currentKey)) {
             return;
         }

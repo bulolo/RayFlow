@@ -3,8 +3,8 @@ package com.rayflow.server.service;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.FlinkCluster;
-import com.rayflow.server.model.entity.FlinkJob;
-import com.rayflow.server.model.entity.FlinkJobExecution;
+import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.model.entity.JobExecution;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -31,8 +31,8 @@ public class FlinkUiProxyService {
     private static final Set<String> FORWARDED_RESPONSE_HEADERS = Set.of(
             "cache-control", "content-encoding", "content-language", "content-type", "etag", "expires", "last-modified");
 
-    private final FlinkJobService jobService;
-    private final FlinkJobExecutionService executionService;
+    private final JobService jobService;
+    private final JobExecutionService executionService;
     private final FlinkClusterService clusterService;
     private final TenantAccessService tenantAccessService;
     private final K8sOperatorApplicationSubmitter submitter;
@@ -43,13 +43,13 @@ public class FlinkUiProxyService {
             .build();
 
     public ResponseEntity<byte[]> proxy(Long jobId, HttpServletRequest request) {
-        FlinkJob job = jobService.getById(jobId);
+        Job job = jobService.getById(jobId);
         if (job == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
         tenantAccessService.requireTenantAccess(job.getTenantId());
 
-        FlinkJobExecution execution = currentExecution(job);
+        JobExecution execution = currentExecution(job);
         Long clusterId = executionService.resolveRuntimeClusterId(execution, job.getClusterId());
         if (clusterId == null) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前作业没有可访问的 Flink UI");
@@ -139,8 +139,8 @@ public class FlinkUiProxyService {
         }
     }
 
-    private FlinkJobExecution currentExecution(FlinkJob job) {
-        FlinkJobExecution execution = executionService.getCurrentRuntimeReference(job);
+    private JobExecution currentExecution(Job job) {
+        JobExecution execution = executionService.getCurrentRuntimeReference(job);
         if (execution != null) {
             return execution;
         }

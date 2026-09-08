@@ -2,7 +2,7 @@ package com.rayflow.server.service;
 
 import com.rayflow.server.config.AppVersionProvider;
 import com.rayflow.server.config.properties.RayflowCoreProperties;
-import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowMapper;
 import com.rayflow.server.mapper.TenantMapper;
 import com.rayflow.server.mapper.UserMapper;
@@ -31,7 +31,7 @@ public class PulseTelemetryService {
     private final AppVersionProvider appVersionProvider;
     private final TenantMapper tenantMapper;
     private final UserMapper userMapper;
-    private final FlinkJobMapper flinkJobMapper;
+    private final JobMapper jobMapper;
     private final SchedulerWorkflowMapper schedulerWorkflowMapper;
 
     @Scheduled(
@@ -83,7 +83,7 @@ public class PulseTelemetryService {
         telemetry.put("metrics", Map.of(
                 "tenants", tenantMapper.selectCount(null),
                 "users", userMapper.selectCount(null),
-                "flink_jobs", flinkJobMapper.selectCount(null),
+                "flink_jobs", jobMapper.selectCount(null),
                 "scheduler_workflows", schedulerWorkflowMapper.selectCount(null)));
         telemetry.put("uptime_seconds", Duration.between(STARTED_AT, Instant.now()).toSeconds());
         return telemetry;

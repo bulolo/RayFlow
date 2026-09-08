@@ -2,10 +2,10 @@ package com.rayflow.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
-import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkJarResource;
-import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.User;
 import org.junit.jupiter.api.Test;
@@ -29,7 +29,7 @@ class StreamParkFlinkJobMigrationServiceTest {
 
     @Test
     void batchMigrationReadsSourceOnceAndSkipsEmptyVariableLookup() {
-        FlinkJobMapper jobMapper = mock(FlinkJobMapper.class);
+        JobMapper jobMapper = mock(JobMapper.class);
         FlinkClusterService clusterService = mock(FlinkClusterService.class);
         TenantAccessService access = mock(TenantAccessService.class);
         StreamParkSourceRepository repository = mock(StreamParkSourceRepository.class);
@@ -62,7 +62,7 @@ class StreamParkFlinkJobMigrationServiceTest {
         assertEquals(2, service.migrate(List.of("job-a", "job-b"), 9L).getMigratedCount());
         verify(repository, times(1)).fetchJobsByNames(connection, List.of("job-a", "job-b"));
         verify(repository, never()).fetchVariables(any(), any());
-        verify(jobMapper, times(2)).insert(any(FlinkJob.class));
+        verify(jobMapper, times(2)).insert(any(Job.class));
     }
 
     @Test
@@ -192,7 +192,7 @@ class StreamParkFlinkJobMigrationServiceTest {
 
     @Test
     void migratesAndValidatesK8sResourceOverrides() {
-        FlinkJob job = new FlinkJob();
+        Job job = new Job();
         job.setParallelism(1);
         StreamParkFlinkJobMigrationService.applyK8sResourceOverrides(job, Map.of(
                 "jobmanager.memory.process.size", "2048 mb",
@@ -208,7 +208,7 @@ class StreamParkFlinkJobMigrationServiceTest {
         assertEquals(3, job.getParallelism());
         assertThrows(BusinessException.class,
                 () -> StreamParkFlinkJobMigrationService.applyK8sResourceOverrides(
-                        new FlinkJob(), Map.of("taskmanager.numberOfTaskSlots", "many")));
+                        new Job(), Map.of("taskmanager.numberOfTaskSlots", "many")));
     }
 
     @Test
@@ -248,7 +248,7 @@ class StreamParkFlinkJobMigrationServiceTest {
 
     private static StreamParkFlinkJobMigrationService service(FlinkJarResourceService resourceService) {
         return new StreamParkFlinkJobMigrationService(
-                mock(FlinkJobMapper.class),
+                mock(JobMapper.class),
                 mock(FlinkClusterService.class),
                 mock(TenantAccessService.class),
                 mock(VariableService.class),

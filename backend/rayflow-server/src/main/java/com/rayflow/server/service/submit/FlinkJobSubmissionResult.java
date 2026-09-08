@@ -1,6 +1,6 @@
 package com.rayflow.server.service.submit;
 
-import com.rayflow.server.model.enums.FlinkJobStatus;
+import com.rayflow.server.model.enums.JobStatus;
 import org.springframework.util.StringUtils;
 
 public record FlinkJobSubmissionResult(String trackingId, String status, String runtimeFlinkJobId) {
@@ -9,7 +9,7 @@ public record FlinkJobSubmissionResult(String trackingId, String status, String 
         if (!StringUtils.hasText(flinkJobId)) {
             throw new IllegalArgumentException("flinkJobId is required");
         }
-        return new FlinkJobSubmissionResult(flinkJobId, FlinkJobStatus.RUNNING.value(), flinkJobId);
+        return new FlinkJobSubmissionResult(flinkJobId, JobStatus.RUNNING.value(), flinkJobId);
     }
 
     public static FlinkJobSubmissionResult finished(String operationId) {
@@ -17,10 +17,10 @@ public record FlinkJobSubmissionResult(String trackingId, String status, String 
     }
 
     public static FlinkJobSubmissionResult finished(String operationId, String runtimeFlinkJobId) {
-        return new FlinkJobSubmissionResult(operationId, FlinkJobStatus.FINISHED.value(), runtimeFlinkJobId);
+        return new FlinkJobSubmissionResult(operationId, JobStatus.FINISHED.value(), runtimeFlinkJobId);
     }
 
     public boolean terminal() {
-        return FlinkJobStatus.isTerminal(status);
+        return JobStatus.isTerminal(status);
     }
 }

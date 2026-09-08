@@ -24,7 +24,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class SchedulerDefinitionValidator {
 
-    private final FlinkJobService flinkJobService;
+    private final JobService jobService;
     private final ServerConnectionService serverConnectionService;
 
     public SchedulerValidationResponse validate(SchedulerDefinitionRequest request) {
@@ -72,9 +72,9 @@ public class SchedulerDefinitionValidator {
             } else {
                 try {
                     if (tenantId == null) {
-                        flinkJobService.getRequired(node.getJobId());
+                        jobService.getRequired(node.getJobId());
                     } else {
-                        flinkJobService.getRequiredForTenant(node.getJobId(), tenantId);
+                        jobService.getRequiredForTenant(node.getJobId(), tenantId);
                     }
                 } catch (BusinessException e) {
                     if (e.getCode() == ResultCode.NOT_FOUND.getCode()
@@ -98,9 +98,9 @@ public class SchedulerDefinitionValidator {
             return;
         }
         try {
-            com.rayflow.server.model.entity.FlinkJob job = tenantId == null
-                    ? flinkJobService.getRequired(node.getJobId())
-                    : flinkJobService.getRequiredForTenant(node.getJobId(), tenantId);
+            com.rayflow.server.model.entity.Job job = tenantId == null
+                    ? jobService.getRequired(node.getJobId())
+                    : jobService.getRequiredForTenant(node.getJobId(), tenantId);
             if (!com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_SHELL.equalsIgnoreCase(job.getJobType())) {
                 errors.add("节点 " + nodeKey + " 绑定的不是 Shell 作业");
                 return;

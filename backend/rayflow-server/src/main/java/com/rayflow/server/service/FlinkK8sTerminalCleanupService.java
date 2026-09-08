@@ -2,7 +2,7 @@ package com.rayflow.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
-import com.rayflow.server.model.entity.FlinkJobExecution;
+import com.rayflow.server.model.entity.JobExecution;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,7 +15,7 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class FlinkK8sTerminalCleanupService {
 
-    private final FlinkJobExecutionService executionService;
+    private final JobExecutionService executionService;
     private final FlinkClusterService clusterService;
     private final K8sOperatorApplicationSubmitter submitter;
     private final ObjectMapper objectMapper;
@@ -24,16 +24,16 @@ public class FlinkK8sTerminalCleanupService {
             initialDelayString = "${rayflow.flink.k8s-cleanup.initial-delay-ms:15000}",
             fixedDelayString = "${rayflow.flink.k8s-cleanup.scan-interval-ms:10000}")
     public void cleanupDueExecutions() {
-        for (FlinkJobExecution candidate : executionService.listCleanupCandidates(50)) {
+        for (JobExecution candidate : executionService.listCleanupCandidates(50)) {
             if (!executionService.claimCleanup(candidate.getId())) {
                 continue;
             }
-            FlinkJobExecution claimed = executionService.getCleanupTarget(candidate.getId());
+            JobExecution claimed = executionService.getCleanupTarget(candidate.getId());
             cleanupClaimedExecution(claimed);
         }
     }
 
-    void cleanupClaimedExecution(FlinkJobExecution execution) {
+    void cleanupClaimedExecution(JobExecution execution) {
         if (execution == null) {
             return;
         }
@@ -59,7 +59,7 @@ public class FlinkK8sTerminalCleanupService {
         }
     }
 
-    private void captureDiagnostics(FlinkJobExecution execution, FlinkCluster cluster) {
+    private void captureDiagnostics(JobExecution execution, FlinkCluster cluster) {
         String deploymentName = execution.getK8sDeploymentName();
         try {
             String snapshot = objectMapper.writeValueAsString(submitter.diagnose(

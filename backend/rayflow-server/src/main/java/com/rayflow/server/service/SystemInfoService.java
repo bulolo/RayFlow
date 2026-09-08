@@ -5,7 +5,7 @@ import com.rayflow.server.config.AppVersionProvider;
 import com.rayflow.server.config.properties.RayflowCoreProperties;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.mapper.FlinkClusterMapper;
-import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.FlussClusterMapper;
 import com.rayflow.server.mapper.PaimonCatalogMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowMapper;
@@ -43,7 +43,7 @@ public class SystemInfoService {
     private final Environment environment;
     private final TenantMapper tenantMapper;
     private final UserMapper userMapper;
-    private final FlinkJobMapper flinkJobMapper;
+    private final JobMapper jobMapper;
     private final SchedulerWorkflowMapper schedulerWorkflowMapper;
     private final PaimonCatalogMapper paimonCatalogMapper;
     private final StarRocksConnectionMapper starRocksConnectionMapper;
@@ -186,7 +186,7 @@ public class SystemInfoService {
         return SystemInfoResponse.ResourceSummary.builder()
                 .tenants(tenantMapper.selectCount(null))
                 .users(userMapper.selectCount(null))
-                .flinkJobs(flinkJobMapper.selectCount(null))
+                .flinkJobs(jobMapper.selectCount(null))
                 .schedulerWorkflows(schedulerWorkflowMapper.selectCount(null))
                 .paimonCatalogs(paimonCatalogs)
                 .starRocksConnections(starRocksConnections)

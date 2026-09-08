@@ -7,7 +7,7 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.SchedulerExecutionMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowVariableMapper;
-import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.SchedulerExecution;
 import com.rayflow.server.model.entity.SchedulerNodeExecution;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
@@ -50,8 +50,8 @@ import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_K
 @RequiredArgsConstructor
 public class SchedulerWorkflowRunner {
 
-    private final FlinkJobRuntimeService flinkJobRuntimeService;
-    private final FlinkJobStatusSyncService flinkJobStatusSyncService;
+    private final JobRuntimeService jobRuntimeService;
+    private final JobStatusSyncService jobStatusSyncService;
     private final SchedulerExecutionMapper executionMapper;
     private final SchedulerNodeExecutionMapper nodeExecutionMapper;
     private final SchedulerWorkflowVariableMapper workflowVariableMapper;
@@ -185,7 +185,7 @@ public class SchedulerWorkflowRunner {
             return;
         }
         try {
-            flinkJobRuntimeService.cancelJobForTenant(nodeExecution.getJobId(), nodeExecution.getTenantId());
+            jobRuntimeService.cancelJobForTenant(nodeExecution.getJobId(), nodeExecution.getTenantId());
         } catch (Exception e) {
             log.warn("Failed to cancel scheduler node runtime job: nodeExecutionId={}, error={}",
                     nodeExecution.getId(), e.getMessage());
@@ -278,7 +278,7 @@ public class SchedulerWorkflowRunner {
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, attempt == 0 ? "INFO" : "WARN", attempt == 0 ? "NODE_SUBMITTING" : "NODE_RETRYING", nodeExecution.getMessage());
 
             try {
-                FlinkJob runtimeJob = flinkJobRuntimeService.startLatestPublishedJobForTenant(
+                Job runtimeJob = jobRuntimeService.startLatestPublishedJobForTenant(
                         node.getJobId(),
                         execution.getTenantId(),
                         workflowVariables,
@@ -289,7 +289,7 @@ public class SchedulerWorkflowRunner {
                 nodeExecutionMapper.updateById(nodeExecution);
                 executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_SUBMITTED", nodeExecution.getMessage());
 
-                FlinkJob finishedJob = waitForTerminalJobStatus(runtimeJob, node, execution.getId(), execution.getTenantId(), nodeExecution);
+                Job finishedJob = waitForTerminalJobStatus(runtimeJob, node, execution.getId(), execution.getTenantId(), nodeExecution);
                 if (FLINK_STATUS_FINISHED.equals(finishedJob.getStatus())) {
                     nodeExecution.setStatus(EXECUTION_STATUS_SUCCESS);
                     nodeExecution.setMessage("Flink 作业运行完成: " + finishedJob.getFlinkJobId());
@@ -420,18 +420,18 @@ public class SchedulerWorkflowRunner {
                 && !message.contains("当前作业存在未发布改动");
     }
 
-    private FlinkJob waitForTerminalJobStatus(
-            FlinkJob job,
+    private Job waitForTerminalJobStatus(
+            Job job,
             SchedulerWorkflowNode node,
             Long executionId,
             Long tenantId,
             SchedulerNodeExecution nodeExecution) {
         int timeoutMinutes = defaultInt(node.getTimeoutMinutes(), 0);
         LocalDateTime deadline = resolveNodeDeadline(LocalDateTime.now(), timeoutMinutes);
-        FlinkJob current = job;
+        Job current = job;
         while (deadline == null || LocalDateTime.now().isBefore(deadline)) {
             assertExecutionRunning(executionId);
-            current = flinkJobStatusSyncService.syncJobStatusForTenant(current, tenantId);
+            current = jobStatusSyncService.syncJobStatusForTenant(current, tenantId);
             assertExecutionRunning(executionId);
             if (isTerminalFlinkStatus(current.getStatus())) {
                 executionLogService.appendNodeExecutionLog(null, nodeExecution, "INFO", "NODE_FLINK_TERMINAL", "Flink 作业进入终态: " + current.getStatus());

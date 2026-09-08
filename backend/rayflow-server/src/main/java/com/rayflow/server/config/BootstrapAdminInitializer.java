@@ -68,13 +68,7 @@ public class BootstrapAdminInitializer implements ApplicationRunner {
         }
 
         String normalizedUsername = username.trim();
-        User existing = userService.findByUsername(normalizedUsername);
-        if (existing != null) {
-            existing.setEmail(normalizedUsername);
-            existing.setNickname(nickname);
-            existing.setRole(role);
-            existing.setStatus(1);
-            userService.updateById(existing);
+        if (userService.getBaseMapper().existsBootstrapUsername(normalizedUsername)) {
             return;
         }
 

@@ -42,7 +42,7 @@ class SchedulerWorkflowRunnerTest {
         SchedulerNodeExecutionMapper nodeExecutionMapper = mock(SchedulerNodeExecutionMapper.class);
         RemoteShellExecutionService shellService = mock(RemoteShellExecutionService.class);
         SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
-                mock(FlinkJobRuntimeService.class), mock(FlinkJobStatusSyncService.class), executionMapper,
+                mock(JobRuntimeService.class), mock(JobStatusSyncService.class), executionMapper,
                 nodeExecutionMapper, mock(SchedulerWorkflowVariableMapper.class), mock(SchedulerExecutionLogService.class),
                 new SchedulerWorkflowGraphPolicy(), mock(SchedulerWorkflowAlertService.class), shellService);
         SchedulerWorkflow workflow = new SchedulerWorkflow();
@@ -75,13 +75,13 @@ class SchedulerWorkflowRunnerTest {
 
     @Test
     void skipsDisabledNodeWithoutSubmittingFlinkJob() {
-        FlinkJobRuntimeService flinkJobRuntimeService = mock(FlinkJobRuntimeService.class);
+        JobRuntimeService jobRuntimeService = mock(JobRuntimeService.class);
         SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
         SchedulerNodeExecutionMapper nodeExecutionMapper = mock(SchedulerNodeExecutionMapper.class);
         SchedulerWorkflowVariableMapper workflowVariableMapper = mock(SchedulerWorkflowVariableMapper.class);
         SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
-                flinkJobRuntimeService,
-                mock(FlinkJobStatusSyncService.class),
+                jobRuntimeService,
+                mock(JobStatusSyncService.class),
                 executionMapper,
                 nodeExecutionMapper,
                 workflowVariableMapper,
@@ -123,7 +123,7 @@ class SchedulerWorkflowRunnerTest {
         ArgumentCaptor<SchedulerNodeExecution> nodeCaptor = ArgumentCaptor.forClass(SchedulerNodeExecution.class);
         verify(nodeExecutionMapper).updateById(nodeCaptor.capture());
         assertEquals(EXECUTION_STATUS_SKIPPED, nodeCaptor.getValue().getStatus());
-        verify(flinkJobRuntimeService, never()).startLatestPublishedJobForTenant(any(), any(), any(), any());
+        verify(jobRuntimeService, never()).startLatestPublishedJobForTenant(any(), any(), any(), any());
     }
 
     @Test
@@ -138,8 +138,8 @@ class SchedulerWorkflowRunnerTest {
     void trackedExecutionHeartbeatRunsIndependentlyOfFlinkPolling() {
         SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
         SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
-                mock(FlinkJobRuntimeService.class),
-                mock(FlinkJobStatusSyncService.class),
+                mock(JobRuntimeService.class),
+                mock(JobStatusSyncService.class),
                 executionMapper,
                 mock(SchedulerNodeExecutionMapper.class),
                 mock(SchedulerWorkflowVariableMapper.class),
@@ -161,13 +161,13 @@ class SchedulerWorkflowRunnerTest {
 
     @Test
     void externallyFailedExecutionDoesNotOverwriteRecoveredNodeState() {
-        FlinkJobRuntimeService flinkJobRuntimeService = mock(FlinkJobRuntimeService.class);
+        JobRuntimeService jobRuntimeService = mock(JobRuntimeService.class);
         SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
         SchedulerNodeExecutionMapper nodeExecutionMapper = mock(SchedulerNodeExecutionMapper.class);
         SchedulerWorkflowAlertService workflowAlertService = mock(SchedulerWorkflowAlertService.class);
         SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
-                flinkJobRuntimeService,
-                mock(FlinkJobStatusSyncService.class),
+                jobRuntimeService,
+                mock(JobStatusSyncService.class),
                 executionMapper,
                 nodeExecutionMapper,
                 mock(SchedulerWorkflowVariableMapper.class),
@@ -199,7 +199,7 @@ class SchedulerWorkflowRunnerTest {
         when(executionMapper.update(any(), any())).thenReturn(1);
         when(executionMapper.selectById(10L))
                 .thenReturn(execution, execution, execution, failedExecution, failedExecution);
-        when(flinkJobRuntimeService.startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any()))
+        when(jobRuntimeService.startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any()))
                 .thenThrow(new BusinessException(ResultCode.BAD_REQUEST.getCode(), "提交连接超时"));
 
         runner.execute(workflow, execution, List.of(node), List.of(), Map.of("node_a", nodeExecution), Map.of());
@@ -211,15 +211,15 @@ class SchedulerWorkflowRunnerTest {
 
     @Test
     void doesNotRetryWhenJobHasNoPublishedVersion() {
-        FlinkJobRuntimeService flinkJobRuntimeService = mock(FlinkJobRuntimeService.class);
+        JobRuntimeService jobRuntimeService = mock(JobRuntimeService.class);
         SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
         SchedulerNodeExecutionMapper nodeExecutionMapper = mock(SchedulerNodeExecutionMapper.class);
         SchedulerWorkflowVariableMapper workflowVariableMapper = mock(SchedulerWorkflowVariableMapper.class);
         SchedulerExecutionLogService executionLogService = mock(SchedulerExecutionLogService.class);
         SchedulerWorkflowAlertService workflowAlertService = mock(SchedulerWorkflowAlertService.class);
         SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
-                flinkJobRuntimeService,
-                mock(FlinkJobStatusSyncService.class),
+                jobRuntimeService,
+                mock(JobStatusSyncService.class),
                 executionMapper,
                 nodeExecutionMapper,
                 workflowVariableMapper,
@@ -251,7 +251,7 @@ class SchedulerWorkflowRunnerTest {
         when(executionMapper.selectById(10L)).thenReturn(execution);
         when(executionMapper.update(any(), any())).thenReturn(1);
         when(workflowVariableMapper.selectList(any())).thenReturn(List.of());
-        when(flinkJobRuntimeService.startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any()))
+        when(jobRuntimeService.startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any()))
                 .thenThrow(new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业还没有发布版本，请先发布后再运行"));
 
         runner.execute(
@@ -264,7 +264,7 @@ class SchedulerWorkflowRunnerTest {
         ArgumentCaptor<SchedulerNodeExecution> nodeCaptor = ArgumentCaptor.forClass(SchedulerNodeExecution.class);
         verify(nodeExecutionMapper, times(2)).updateById(nodeCaptor.capture());
         assertEquals(EXECUTION_STATUS_FAILED, nodeCaptor.getValue().getStatus());
-        verify(flinkJobRuntimeService, times(1)).startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any());
+        verify(jobRuntimeService, times(1)).startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any());
         verify(executionLogService, never()).appendNodeExecutionLog(any(), any(), anyString(), eq("NODE_RETRY_SLEEP"), anyString());
     }
 }

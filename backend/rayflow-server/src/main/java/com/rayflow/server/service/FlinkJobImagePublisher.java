@@ -5,7 +5,7 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.config.properties.RayflowImagePublishProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
-import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.service.submit.S3JarResolver;
 import com.rayflow.server.service.submit.SqlRunnerJarResolver;
@@ -54,7 +54,7 @@ public class FlinkJobImagePublisher {
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
     private final S3JarResolver s3JarResolver;
     private final FlinkJarResourceService flinkJarResourceService;
-    private final FlinkJobDependencyValidator dependencyValidator;
+    private final JobDependencyValidator dependencyValidator;
     private final ImageBuildWorkerClient workerClient;
     private final FlinkClusterService flinkClusterService;
     private final RayflowFlinkProperties flinkProperties;
@@ -62,7 +62,7 @@ public class FlinkJobImagePublisher {
     private final PlatformSettingsService platformSettingsService;
     private final VariableService variableService;
 
-    public boolean supports(FlinkJob job) {
+    public boolean supports(Job job) {
         return ("SQL".equalsIgnoreCase(job.getJobType()) || "JAR".equalsIgnoreCase(job.getJobType()))
                 && FlinkK8sMode.isApplication(job);
     }
@@ -72,7 +72,7 @@ public class FlinkJobImagePublisher {
      *
      * @return taskId（非 K8s 作业时返回 {@code null}）
      */
-    public String submitBuild(FlinkJob job, int versionNo) {
+    public String submitBuild(Job job, int versionNo) {
         if (!supports(job)) {
             return null;
         }
@@ -133,7 +133,7 @@ public class FlinkJobImagePublisher {
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private String resolveSqlContent(FlinkJob job) {
+    private String resolveSqlContent(Job job) {
         if (!"SQL".equalsIgnoreCase(job.getJobType())) {
             return job.getContent();
         }
@@ -156,7 +156,7 @@ public class FlinkJobImagePublisher {
         }
     }
 
-    private List<ImageBuildWorkerClient.DependencyJarPayload> resolveDependencyJars(FlinkJob job) {
+    private List<ImageBuildWorkerClient.DependencyJarPayload> resolveDependencyJars(Job job) {
         List<FlinkJarResource> resources = dependencyValidator.validate(job, resolveFlinkRuntimeVersion(job));
         List<ImageBuildWorkerClient.DependencyJarPayload> jars = new ArrayList<>();
         for (FlinkJarResource resource : resources) {
@@ -181,7 +181,7 @@ public class FlinkJobImagePublisher {
         return "";
     }
 
-    private String resolveFlinkRuntimeVersion(FlinkJob job) {
+    private String resolveFlinkRuntimeVersion(Job job) {
         if (job.getClusterId() != null) {
             FlinkCluster cluster = flinkClusterService.getById(job.getClusterId());
             if (cluster != null && StringUtils.hasText(cluster.getFlinkVersion())) {
@@ -201,7 +201,7 @@ public class FlinkJobImagePublisher {
         return resource.getId() + "-" + fileName;
     }
 
-    private String resolveFlinkBaseImage(FlinkJob job) {
+    private String resolveFlinkBaseImage(Job job) {
         if (job.getClusterId() != null) {
             FlinkCluster cluster = flinkClusterService.getById(job.getClusterId());
             if (cluster != null && StringUtils.hasText(cluster.getImage())) {

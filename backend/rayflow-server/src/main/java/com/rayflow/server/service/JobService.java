@@ -1,0 +1,700 @@
+package com.rayflow.server.service;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.mapper.JobMapper;
+import com.rayflow.server.mapper.JobVersionMapper;
+import com.rayflow.server.mapper.SchedulerWorkflowMapper;
+import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
+import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.model.entity.JobExecution;
+import com.rayflow.server.model.entity.JobVersion;
+import com.rayflow.server.model.entity.SchedulerWorkflow;
+import com.rayflow.server.model.entity.SchedulerWorkflowNode;
+import com.rayflow.server.model.entity.User;
+import com.rayflow.server.model.enums.JobStatus;
+import com.rayflow.server.model.enums.PublishStatus;
+import com.rayflow.server.model.response.job.JobExecutionResponse;
+import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
+import com.rayflow.server.model.vo.SortRequestParams;
+import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * 通用作业服务，管理 Flink 与 Shell 作业。
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class JobService extends ServiceImpl<JobMapper, Job> {
+
+    private final FlinkClusterService flinkClusterService;
+    private final TenantAccessService tenantAccessService;
+    private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
+    private final JobExecutionService jobExecutionService;
+    private final JobStatusSyncService jobStatusSyncService;
+    private final JobVersionMapper jobVersionMapper;
+    private final JobVersionService jobVersionService;
+    private final SystemDefaultsService systemDefaultsService;
+    private final ImageRegistryConfigService imageRegistryConfigService;
+    private final NotificationChannelService notificationChannelService;
+    private final UserService userService;
+    private final JobDependencyValidator dependencyValidator;
+    private final ServerConnectionService serverConnectionService;
+    private final SchedulerWorkflowMapper schedulerWorkflowMapper;
+    private final SchedulerWorkflowNodeMapper schedulerWorkflowNodeMapper;
+    private final ObjectMapper objectMapper;
+
+    private static final Set<String> JOB_SORT_FIELDS = Set.of("updatedAt", "jobName", "id");
+
+    public IPage<Job> pageJobs(Page<Job> page) {
+        return pageJobs(page, null, null, null, null, null, null, null, null, null);
+    }
+
+    public IPage<Job> pageJobSummaries(Page<Job> page, String keyword) {
+        String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        IPage<Job> result = lambdaQuery()
+                .select(Job::getId, Job::getJobName, Job::getJobGroup,
+                        Job::getJobType, Job::getRuntimeMode, Job::getSubmitType,
+                        Job::getParallelism, Job::getClusterId, Job::getStatus,
+                        Job::getPublishStatus, Job::getFlinkJobId, Job::getDescription,
+                        Job::getJobTags, Job::getCreatedAt, Job::getUpdatedAt)
+                .eq(Job::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .and(StringUtils.hasText(trimmedKeyword), wrapper -> applyJobKeywordFilter(wrapper, trimmedKeyword))
+                .orderByAsc(Job::getJobName)
+                .orderByAsc(Job::getId)
+                .page(page);
+        enrichLatestVersionSummary(result.getRecords());
+        return result;
+    }
+
+    public IPage<Job> pageJobs(
+            Page<Job> page,
+            String keyword,
+            String jobName,
+            String jobTags,
+            String status,
+            String k8sStatus,
+            String jobType,
+            String runtimeMode,
+            String sort,
+            String order) {
+        IPage<Job> result = buildJobQuery(keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order)
+                .page(page);
+        enrichJobList(result.getRecords());
+        return result;
+    }
+
+    private void enrichJobList(List<Job> jobs) {
+        enrichJobList(jobs, tenantAccessService.requireCurrentTenantId());
+    }
+
+    private void enrichJobList(List<Job> jobs, Long tenantId) {
+        enrichCreatorNames(jobs);
+        enrichLatestVersionSummary(jobs, tenantId);
+        enrichCurrentRunningVersionSummary(jobs, tenantId);
+    }
+
+    private void enrichCurrentRunningVersionSummary(List<Job> jobs, Long tenantId) {
+        List<Long> executionIds = jobs.stream()
+                .filter(job -> JobStatus.isActive(job.getStatus()))
+                .map(Job::getCurrentExecutionId)
+                .filter(Objects::nonNull)
+                .toList();
+        if (executionIds.isEmpty()) {
+            return;
+        }
+        Map<Long, JobExecution> executionById = jobExecutionService
+                .listRuntimeVersionReferences(executionIds, tenantId)
+                .stream()
+                .collect(Collectors.toMap(JobExecution::getId, Function.identity()));
+        jobs.forEach(job -> {
+            JobExecution execution = executionById.get(job.getCurrentExecutionId());
+            if (execution != null) {
+                job.setCurrentRunningVersionName(execution.getVersionName());
+            }
+        });
+    }
+
+    private void enrichCreatorNames(List<Job> jobs) {
+        Set<Long> creatorIds = jobs.stream()
+                .map(Job::getCreatedBy)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (creatorIds.isEmpty()) {
+            return;
+        }
+        Map<Long, User> usersById = userService.listByIds(creatorIds).stream()
+                .collect(Collectors.toMap(User::getId, Function.identity()));
+        jobs.forEach(job -> {
+            User creator = usersById.get(job.getCreatedBy());
+            if (creator != null) {
+                job.setCreatorName(StringUtils.hasText(creator.getNickname())
+                        ? creator.getNickname()
+                        : creator.getUsername());
+            }
+        });
+    }
+
+    private void enrichLatestVersionSummary(List<Job> jobs) {
+        enrichLatestVersionSummary(jobs, tenantAccessService.requireCurrentTenantId());
+    }
+
+    private void enrichLatestVersionSummary(List<Job> jobs, Long tenantId) {
+        List<Long> jobIds = jobs.stream()
+                .map(Job::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        if (jobIds.isEmpty()) {
+            return;
+        }
+        Map<Long, JobVersion> latestVersionByJobId = jobVersionMapper
+                .selectLatestSummaries(tenantId, jobIds)
+                .stream()
+                .collect(Collectors.toMap(JobVersion::getJobId, Function.identity()));
+        jobs.forEach(job -> {
+            JobVersion version = latestVersionByJobId.get(job.getId());
+            if (version == null) {
+                return;
+            }
+            job.setLatestVersionName(version.getVersionName());
+            job.setLatestVersionImageUri(version.getImageUri());
+            job.setLatestVersionImagePublishStatus(version.getImagePublishStatus());
+            job.setLatestVersionImageBuildTaskId(version.getImageBuildTaskId());
+        });
+    }
+
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<Job> buildJobQuery(
+            String keyword,
+            String jobName,
+            String jobTags,
+            String status,
+            String k8sStatus,
+            String jobType,
+            String runtimeMode,
+            String sort,
+            String order) {
+        String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        String trimmedJobName = StringUtils.hasText(jobName) ? jobName.trim() : null;
+        String trimmedJobTags = StringUtils.hasText(jobTags) ? jobTags.trim() : null;
+        String[] statusValues = StringUtils.hasText(status) ? status.split(",") : new String[0];
+        SortRequestParams sorting = SortRequestParams.of(sort, order, "jobName", JOB_SORT_FIELDS);
+        boolean ascending = sorting.isAscending();
+        return this.lambdaQuery()
+                .eq(Job::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .and(StringUtils.hasText(trimmedKeyword), wrapper -> applyJobKeywordFilter(wrapper, trimmedKeyword))
+                .like(StringUtils.hasText(trimmedJobName), Job::getJobName, trimmedJobName)
+                .like(StringUtils.hasText(trimmedJobTags), Job::getJobTags, trimmedJobTags)
+                .in(statusValues.length > 0, Job::getStatus, (Object[]) statusValues)
+                .func(query -> applyK8sStatusFilter(query, k8sStatus))
+                .eq(StringUtils.hasText(jobType), Job::getJobType, jobType)
+                .eq(StringUtils.hasText(runtimeMode), Job::getRuntimeMode, runtimeMode)
+                .orderByAsc(sorting.isSort("jobName") && ascending, Job::getJobName)
+                .orderByDesc(sorting.isSort("jobName") && !ascending, Job::getJobName)
+                .orderByAsc(sorting.isSort("id") && ascending, Job::getId)
+                .orderByDesc(sorting.isSort("id") && !ascending, Job::getId)
+                .orderByAsc(sorting.isSort("updatedAt") && ascending, Job::getUpdatedAt)
+                .orderByDesc(sorting.isSort("updatedAt") && !ascending, Job::getUpdatedAt)
+                .orderByDesc(Job::getId);
+    }
+
+    private void applyJobKeywordFilter(LambdaQueryWrapper<Job> wrapper, String keyword) {
+        Long keywordId = parseLong(keyword);
+        if (keywordId != null) {
+            wrapper.eq(Job::getId, keywordId).or();
+        }
+        wrapper.like(Job::getJobName, keyword)
+                .or()
+                .like(Job::getJobGroup, keyword)
+                .or()
+                .like(Job::getFlinkJobId, keyword)
+                .or()
+                .like(Job::getDescription, keyword)
+                .or()
+                .like(Job::getJobTags, keyword);
+    }
+
+    private Long parseLong(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private void applyK8sStatusFilter(
+            com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<Job> query,
+            String k8sStatus) {
+        if (!StringUtils.hasText(k8sStatus) || "all".equalsIgnoreCase(k8sStatus.trim())) {
+            return;
+        }
+        String normalized = k8sStatus.trim().toLowerCase();
+        if ("non_k8s".equals(normalized) || "non-k8s".equals(normalized)) {
+            query.and(wrapper -> wrapper
+                    .ne(Job::getExecutionMode, "k8s-application")
+                    .or()
+                    .isNull(Job::getExecutionMode));
+            return;
+        }
+        if (!Set.of("not_running", "not-running", "running", "deploying", "abnormal", "finished", "canceled", "cancelled", "suspended")
+                .contains(normalized)) {
+            log.warn("Ignored unsupported K8s status filter: {}", k8sStatus);
+            return;
+        }
+        query.eq(Job::getExecutionMode, "k8s-application");
+        switch (normalized) {
+            case "not_running", "not-running" -> query.and(wrapper -> wrapper
+                    .isNull(Job::getK8sDeploymentName)
+                    .or()
+                    .eq(Job::getK8sDeploymentName, ""));
+            case "running" -> query
+                    .eq(Job::getStatus, "RUNNING")
+                    .isNotNull(Job::getK8sDeploymentName)
+                    .ne(Job::getK8sDeploymentName, "")
+                    .apply(k8sStatusExistsSql("""
+                            UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) = 'RUNNING'
+                            AND UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) IN ('', 'STABLE')
+                            AND UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobManagerDeploymentStatus', '')) IN ('', 'READY')
+                            """));
+            case "deploying" -> query
+                    .in(Job::getStatus, "SUBMITTING", "RUNNING")
+                    .apply(k8sStatusExistsSql("""
+                            UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) IN ('CREATED', 'INITIALIZING', 'RECONCILING')
+                            OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) IN ('DEPLOYING', 'DEPLOYED', 'UPGRADING', 'RECONCILING')
+                            OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobManagerDeploymentStatus', '')) IN ('DEPLOYING', 'DEPLOYED_NOT_READY', 'MISSING')
+                            """));
+            case "abnormal" -> query.in(Job::getStatus, "FAILED", "ERROR");
+            case "finished" -> query.eq(Job::getStatus, "FINISHED");
+            case "canceled", "cancelled" -> query.in(Job::getStatus, "CANCELED", "CANCELLED");
+            case "suspended" -> query.eq(Job::getStatus, "SUSPENDED");
+            default -> {
+            }
+        }
+    }
+
+    private String k8sStatusExistsSql(String condition) {
+        return """
+                EXISTS (
+                  SELECT 1
+                  FROM rf_job_execution e
+                  WHERE e.deleted = 0
+                    AND e.id = current_execution_id
+                    AND e.operator_status_snapshot IS NOT NULL
+                    AND (%s)
+                )
+                """.formatted(condition.strip());
+    }
+
+    public Job getRequired(Long id) {
+        Job job = lambdaQuery()
+                .eq(Job::getId, id)
+                .eq(Job::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .last("LIMIT 1")
+                .one();
+        if (job == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        enrichJobList(List.of(job));
+        return job;
+    }
+
+    public List<Job> listDefinitionsRequired(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<Long> uniqueIds = ids.stream().distinct().toList();
+        Map<Long, Job> jobsById = lambdaQuery()
+                .in(Job::getId, uniqueIds)
+                .eq(Job::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .list()
+                .stream()
+                .collect(Collectors.toMap(Job::getId, Function.identity()));
+        if (jobsById.size() != uniqueIds.size()) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        return uniqueIds.stream().map(jobsById::get).toList();
+    }
+
+    public Set<String> listCurrentTenantJobNames() {
+        return lambdaQuery()
+                .select(Job::getJobName)
+                .eq(Job::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .list()
+                .stream()
+                .map(Job::getJobName)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    public Job getRequiredForTenant(Long id, Long tenantId) {
+        Job job = baseMapper.selectOne(new LambdaQueryWrapper<Job>()
+                .eq(Job::getId, id)
+                .eq(Job::getTenantId, tenantId)
+                .last("LIMIT 1"));
+        if (job == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        enrichJobList(List.of(job), tenantId);
+        return job;
+    }
+
+    public FlinkK8sDiagnosticsResponse getK8sDiagnostics(Long id, Long executionId) {
+        Job job = getRequired(id);
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        JobExecution execution = resolveExecutionForDiagnostics(job, executionId, tenantId);
+        Long clusterId = resolveExecutionClusterId(execution, job.getClusterId());
+        if (clusterId == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业未绑定 Flink 运行时");
+        }
+        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(clusterId, tenantId);
+        if (!FlinkK8sMode.isApplication(cluster)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前作业不是 K8s Application 运行时");
+        }
+        String deploymentName = execution == null ? resolveK8sDeploymentName(job, null) : execution.getK8sDeploymentName();
+        if (!StringUtils.hasText(deploymentName)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到可诊断的 FlinkDeployment 名称，请先运行 K8s Application 作业");
+        }
+        return k8sOperatorApplicationSubmitter.diagnose(cluster, deploymentName, job.getId());
+    }
+
+    private JobExecution resolveExecutionForDiagnostics(Job job, Long executionId, Long tenantId) {
+        Long resolvedExecutionId = executionId != null ? executionId : job.getCurrentExecutionId();
+        if (resolvedExecutionId == null) {
+            return null;
+        }
+        JobExecution execution = jobExecutionService.getRuntimeReferenceById(resolvedExecutionId);
+        if (execution == null
+                || !job.getId().equals(execution.getJobId())
+                || !tenantId.equals(execution.getTenantId())) {
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到作业执行记录");
+        }
+        return execution;
+    }
+
+    private Long resolveExecutionClusterId(JobExecution execution, Long fallbackClusterId) {
+        return jobExecutionService.resolveRuntimeClusterId(execution, fallbackClusterId);
+    }
+
+    private String resolveK8sDeploymentName(Job job, Long executionId) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        if (executionId != null) {
+            JobExecution execution = jobExecutionService.getSummaryById(executionId);
+            if (execution == null
+                    || !job.getId().equals(execution.getJobId())
+                    || !tenantId.equals(execution.getTenantId())) {
+                throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到作业执行记录");
+            }
+            return execution.getK8sDeploymentName();
+        }
+        if (StringUtils.hasText(job.getK8sDeploymentName())) {
+            return job.getK8sDeploymentName();
+        }
+        return jobExecutionService.listSummaryByJob(job.getId(), tenantId, 1).stream()
+                .map(JobExecution::getK8sDeploymentName)
+                .filter(StringUtils::hasText)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * 同步 Flink 运行时中的作业运行状态到本地元数据库
+     */
+    public Job syncJobStatus(Job job) {
+        return jobStatusSyncService.syncJobStatus(job);
+    }
+
+    public Job syncJobStatusForTenant(Job job, Long tenantId) {
+        return jobStatusSyncService.syncJobStatusForTenant(job, tenantId);
+    }
+
+    public Job createJob(Job job) {
+        job.setTenantId(tenantAccessService.requireCurrentTenantId());
+        FlinkCluster cluster = "SHELL".equalsIgnoreCase(job.getJobType())
+                ? null
+                : flinkClusterService.getRequired(job.getClusterId());
+        validateAndNormalizeDefinition(job, cluster);
+        job.setClusterId(cluster == null ? null : cluster.getId());
+        job.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
+        job.setStatus(JobStatus.CREATED.value());
+        job.setPublishStatus(PublishStatus.UNPUBLISHED.value());
+        this.save(job);
+        log.info("Flink job created: id={}, name={}, type={}", job.getId(), job.getJobName(), job.getJobType());
+        return job;
+    }
+
+    @Transactional
+    public void deleteJob(Long id) {
+        Job job = getRequired(id);
+        if (JobStatus.isStartBlocked(job.getStatus())) {
+            job = syncJobStatus(job);
+        }
+        if (JobStatus.isStartBlocked(job.getStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业正在提交或运行中，请先取消后再删除");
+        }
+        assertNotReferencedByScheduler(job);
+        cleanupK8sResources(job);
+        List<JobVersion> versions = jobVersionMapper.selectList(new LambdaQueryWrapper<JobVersion>()
+                // Keep a non-null column in the projection. MyBatis maps a row whose selected
+                // nullable columns are all NULL to a null list element.
+                .select(JobVersion::getId, JobVersion::getImageUri, JobVersion::getImageDigest)
+                .eq(JobVersion::getJobId, job.getId())
+                .eq(JobVersion::getTenantId, job.getTenantId()));
+        Long jobTenantId = job.getTenantId();
+        versions.stream()
+                .filter(Objects::nonNull)
+                .forEach(version -> imageRegistryConfigService.deletePublishedImage(
+                        jobTenantId, version.getImageUri(), version.getImageDigest()));
+        jobVersionMapper.delete(new LambdaQueryWrapper<JobVersion>()
+                .eq(JobVersion::getJobId, job.getId())
+                .eq(JobVersion::getTenantId, job.getTenantId()));
+        removeById(id);
+    }
+
+    private void assertNotReferencedByScheduler(Job job) {
+        List<SchedulerWorkflowNode> nodes = schedulerWorkflowNodeMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowNode>()
+                .select(SchedulerWorkflowNode::getWorkflowId)
+                .eq(SchedulerWorkflowNode::getJobId, job.getId())
+                .eq(SchedulerWorkflowNode::getTenantId, job.getTenantId())
+                .groupBy(SchedulerWorkflowNode::getWorkflowId));
+        Set<Long> workflowIds = nodes.stream()
+                .map(SchedulerWorkflowNode::getWorkflowId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (workflowIds.isEmpty()) {
+            return;
+        }
+        List<SchedulerWorkflow> workflows = schedulerWorkflowMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflow>()
+                .select(SchedulerWorkflow::getId, SchedulerWorkflow::getWorkflowName)
+                .in(SchedulerWorkflow::getId, workflowIds)
+                .eq(SchedulerWorkflow::getTenantId, job.getTenantId())
+                .orderByAsc(SchedulerWorkflow::getId));
+        String workflowNames = workflows.stream()
+                .map(workflow -> StringUtils.hasText(workflow.getWorkflowName()) ? workflow.getWorkflowName() : "工作流 #" + workflow.getId())
+                .limit(5)
+                .collect(Collectors.joining("、"));
+        if (!StringUtils.hasText(workflowNames)) {
+            workflowNames = workflowIds.stream()
+                    .limit(5)
+                    .map(id -> "工作流 #" + id)
+                    .collect(Collectors.joining("、"));
+        }
+        int remaining = Math.max(workflowIds.size() - 5, 0);
+        String suffix = remaining > 0 ? " 等 " + workflowIds.size() + " 个工作流" : "";
+        throw new BusinessException(
+                ResultCode.BAD_REQUEST.getCode(),
+                "作业已被任务调度工作流引用，不能删除。请先从工作流中移除该作业节点：" + workflowNames + suffix);
+    }
+
+    private void cleanupK8sResources(Job job) {
+        if ("SHELL".equalsIgnoreCase(job.getJobType())) {
+            return;
+        }
+        java.util.Set<Long> clusterIds = new java.util.LinkedHashSet<>();
+        if (job.getClusterId() != null) {
+            clusterIds.add(job.getClusterId());
+        }
+        jobExecutionService.lambdaQuery()
+                .eq(JobExecution::getJobId, job.getId())
+                .eq(JobExecution::getTenantId, job.getTenantId())
+                .list()
+                .forEach(execution -> {
+                    Long clusterId = resolveExecutionClusterId(execution, null);
+                    if (clusterId != null) {
+                        clusterIds.add(clusterId);
+                    }
+                });
+        for (Long clusterId : clusterIds) {
+            FlinkCluster cluster = flinkClusterService.getRequiredForTenant(clusterId, job.getTenantId());
+            if (FlinkK8sMode.isApplication(cluster)) {
+                k8sOperatorApplicationSubmitter.deleteAllForJob(cluster, job.getId());
+            }
+        }
+    }
+
+    @Transactional
+    public void updateJob(Long id, Job nextJob) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        Job existing = getRequiredForTenantForUpdate(id, tenantId);
+        nextJob.setId(existing.getId());
+        nextJob.setTenantId(existing.getTenantId());
+        nextJob.setCreatedBy(existing.getCreatedBy());
+        nextJob.setFlinkJobId(existing.getFlinkJobId());
+        nextJob.setK8sDeploymentName(existing.getK8sDeploymentName());
+        nextJob.setCurrentExecutionId(existing.getCurrentExecutionId());
+        nextJob.setStatus(existing.getStatus());
+        nextJob.setApplicationImage(existing.getApplicationImage());
+        FlinkCluster cluster = "SHELL".equalsIgnoreCase(nextJob.getJobType())
+                ? null
+                : flinkClusterService.getRequiredForTenant(nextJob.getClusterId(), existing.getTenantId());
+        validateAndNormalizeDefinition(nextJob, cluster);
+        nextJob.setPublishStatus(jobVersionService.resolvePublishStatusAfterUpdate(existing, nextJob));
+        updateById(nextJob);
+    }
+
+    public void validateAndNormalizeDefinition(Job job, FlinkCluster cluster) {
+        JobDefinitionPolicy.normalize(job);
+        if ("SHELL".equalsIgnoreCase(job.getJobType())) {
+            if (job.getServerConnectionId() == null) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 作业必须绑定目标服务器");
+            }
+            serverConnectionService.getRequiredForTenant(job.getServerConnectionId(), job.getTenantId());
+            validateAlertChannel(job);
+            return;
+        }
+        JobDefinitionPolicy.validateResourceConfigOwnership(job, objectMapper);
+        JobDefinitionPolicy.validateSqlRuntimeModeConsistency(job);
+        JobDefinitionPolicy.validateRuntimeCompatibility(job, cluster);
+        validateAlertChannel(job);
+        dependencyValidator.validate(job, cluster.getFlinkVersion());
+    }
+
+    public void updateJobGroup(Long id, String jobGroup) {
+        Job job = getRequired(id);
+        lambdaUpdate()
+                .eq(Job::getId, job.getId())
+                .eq(Job::getTenantId, job.getTenantId())
+                .set(Job::getJobGroup, normalizeJobGroup(jobGroup))
+                .update();
+    }
+
+    @Transactional
+    public void renameJob(Long id, String jobName) {
+        Job job = getRequiredForTenantForUpdate(id, tenantAccessService.requireCurrentTenantId());
+        job.setJobName(jobName.trim());
+        String publishStatus = jobVersionService.resolvePublishStatusAfterUpdate(job, job);
+        lambdaUpdate()
+                .eq(Job::getId, job.getId())
+                .eq(Job::getTenantId, job.getTenantId())
+                .set(Job::getJobName, job.getJobName())
+                .set(Job::getPublishStatus, publishStatus)
+                .update();
+    }
+
+    private Job getRequiredForTenantForUpdate(Long id, Long tenantId) {
+        Job job = baseMapper.selectOne(new LambdaQueryWrapper<Job>()
+                .eq(Job::getId, id)
+                .eq(Job::getTenantId, tenantId)
+                .last("LIMIT 1 FOR UPDATE"));
+        if (job == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        return job;
+    }
+
+    @Transactional
+    public void moveJobGroup(String sourceGroup, String targetGroup) {
+        String source = normalizeJobGroup(sourceGroup);
+        if (!StringUtils.hasText(source)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "原目录不能为空");
+        }
+        String target = normalizeJobGroup(targetGroup);
+        if (source.equals(target) || (StringUtils.hasText(target) && target.startsWith(source + "/"))) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不能将目录移动到自己或自己的子目录中");
+        }
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        List<Job> jobs = lambdaQuery()
+                .select(Job::getId, Job::getJobGroup)
+                .eq(Job::getTenantId, tenantId)
+                .and(query -> query.eq(Job::getJobGroup, source)
+                        .or()
+                        .apply("left(job_group, char_length({0}) + 1) = concat({0}, '/')", source))
+                .list();
+        for (Job job : jobs) {
+            String nextGroup = remapJobGroup(job.getJobGroup(), source, target);
+            if (nextGroup.length() > 128) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "移动后的目录不能超过 128 字符");
+            }
+        }
+        baseMapper.moveGroup(tenantId, source, target);
+    }
+
+    static String remapJobGroup(String jobGroup, String source, String target) {
+        if (jobGroup.equals(source)) {
+            return target;
+        }
+        String suffix = jobGroup.substring(source.length() + 1);
+        return StringUtils.hasText(target) ? target + "/" + suffix : suffix;
+    }
+
+    private static String normalizeJobGroup(String jobGroup) {
+        return StringUtils.hasText(jobGroup) ? jobGroup.trim() : "";
+    }
+
+    public List<JobExecution> listExecutions(Long jobId) {
+        Job job = getRequired(jobId);
+        if ((StringUtils.hasText(job.getFlinkJobId()) || StringUtils.hasText(job.getK8sDeploymentName()))
+                && job.getClusterId() != null) {
+            syncJobStatus(job);
+        }
+        int retention = systemDefaultsService.jobExecutionRetention(job.getTenantId());
+        List<JobExecution> executions = jobExecutionService.listSummaryByJob(
+                job.getId(),
+                job.getTenantId(),
+                retention
+        );
+        return jobStatusSyncService.syncActiveExecutions(job, executions, retention);
+    }
+
+    public List<JobExecutionResponse> listExecutionResponses(Long jobId) {
+        List<JobExecution> executions = listExecutions(jobId);
+        Map<Long, String> creatorNames = userDisplayNames(executions.stream()
+                .map(JobExecution::getCreatedBy)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
+        return executions.stream()
+                .map(execution -> JobExecutionResponse.from(execution, creatorNames.get(execution.getCreatedBy())))
+                .toList();
+    }
+
+    public JobExecutionResponse getExecutionResponse(Long jobId, Long executionId) {
+        Job job = getRequired(jobId);
+        JobExecution execution = jobExecutionService.getDetailByJob(job.getId(), executionId, job.getTenantId());
+        if (execution == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到作业执行记录");
+        }
+        String creatorName = execution.getCreatedBy() == null
+                ? null
+                : userDisplayNames(Set.of(execution.getCreatedBy())).get(execution.getCreatedBy());
+        return JobExecutionResponse.from(execution, creatorName);
+    }
+
+    private Map<Long, String> userDisplayNames(Set<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        return userService.listByIds(userIds).stream()
+                .collect(Collectors.toMap(User::getId, JobService::displayName, (left, right) -> left));
+    }
+
+    private static String displayName(User user) {
+        return StringUtils.hasText(user.getNickname()) ? user.getNickname() : user.getUsername();
+    }
+
+    private void validateAlertChannel(Job job) {
+        if (job.getAlertChannelId() != null) {
+            notificationChannelService.getRequired(job.getAlertChannelId());
+        }
+    }
+
+}

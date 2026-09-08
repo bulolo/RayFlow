@@ -5,15 +5,15 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
-import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.constants.PaimonCdcActions;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
-import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.Variable;
 import com.rayflow.server.model.response.flink.StreamParkMigrationResultResponse;
-import com.rayflow.server.model.enums.FlinkJobStatus;
+import com.rayflow.server.model.enums.JobStatus;
 import com.rayflow.server.model.enums.ResourceStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -72,7 +72,7 @@ public class StreamParkFlinkJobMigrationService {
         return versions;
     }
 
-    private final FlinkJobMapper flinkJobMapper;
+    private final JobMapper jobMapper;
     private final FlinkClusterService flinkClusterService;
     private final TenantAccessService tenantAccessService;
     private final VariableService variableService;
@@ -120,8 +120,8 @@ public class StreamParkFlinkJobMigrationService {
                 .build();
     }
 
-    private FlinkJob migrate(StreamParkSourceRepository.SourceJob sourceJob, Long clusterId, Long tenantId, Long userId) {
-        FlinkJob job = upsertJob(
+    private Job migrate(StreamParkSourceRepository.SourceJob sourceJob, Long clusterId, Long tenantId, Long userId) {
+        Job job = upsertJob(
                 sourceJob,
                 resolveClusterId(sourceJob, clusterId, tenantId),
                 tenantId,
@@ -129,17 +129,17 @@ public class StreamParkFlinkJobMigrationService {
         return job;
     }
 
-    private FlinkJob upsertJob(
+    private Job upsertJob(
             StreamParkSourceRepository.SourceJob sourceJob,
             Long clusterId,
             Long tenantId,
             Long userId) {
-        FlinkJob existing = flinkJobMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
-                .eq(FlinkJob::getJobName, sourceJob.getJobName())
-                .eq(FlinkJob::getTenantId, tenantId)
+        Job existing = jobMapper.selectOne(new LambdaQueryWrapper<Job>()
+                .eq(Job::getJobName, sourceJob.getJobName())
+                .eq(Job::getTenantId, tenantId)
                 .last("LIMIT 1"));
 
-        FlinkJob job = existing != null ? existing : new FlinkJob();
+        Job job = existing != null ? existing : new Job();
         String decodedSql = sourceJob.getDecodedSql();
         boolean sqlJob = StringUtils.hasText(decodedSql);
         boolean cdcJarJob = isPaimonCdcActionJob(sourceJob);
@@ -183,10 +183,10 @@ public class StreamParkFlinkJobMigrationService {
         job.setCreatedBy(userId);
 
         if (existing == null) {
-            job.setStatus(FlinkJobStatus.CREATED.value());
-            flinkJobMapper.insert(job);
+            job.setStatus(JobStatus.CREATED.value());
+            jobMapper.insert(job);
         } else {
-            flinkJobMapper.updateById(job);
+            jobMapper.updateById(job);
         }
         return job;
     }
@@ -468,7 +468,7 @@ public class StreamParkFlinkJobMigrationService {
         }
     }
 
-    static void applyK8sResourceOverrides(FlinkJob job, Map<String, Object> config) {
+    static void applyK8sResourceOverrides(Job job, Map<String, Object> config) {
         String jobManagerMemory = KubernetesResourceSpecPolicy.normalizeMemoryQuantity(
                 config.get("jobmanager.memory.process.size"), "StreamPark K8s 内存配置");
         Double jobManagerCpu = positiveNumber(config.get("kubernetes.jobmanager.cpu.amount"));

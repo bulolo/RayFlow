@@ -7,8 +7,8 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
-import com.rayflow.server.model.entity.FlinkJob;
-import com.rayflow.server.service.FlinkJobDependencyValidator;
+import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.service.JobDependencyValidator;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -33,12 +33,12 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
 
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
     private final S3JarResolver s3JarResolver;
-    private final FlinkJobDependencyValidator dependencyValidator;
+    private final JobDependencyValidator dependencyValidator;
     private final ObjectMapper objectMapper;
     private final RayflowFlinkProperties flinkProperties;
 
     @Override
-    public FlinkJobSubmissionResult submit(FlinkJob job, FlinkCluster cluster) {
+    public FlinkJobSubmissionResult submit(Job job, FlinkCluster cluster) {
         FlinkRestClient probeClient = new FlinkRestClient(cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
         if (!probeClient.isHealthy()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行时连接失败，请检查运行时地址或状态: " + cluster.getAddress());
@@ -71,7 +71,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
         }
     }
 
-    private JarFileRef resolveJobJar(FlinkJob job) {
+    private JarFileRef resolveJobJar(Job job) {
         if (isBlank(job.getJarUri())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 作业包不能为空，请选择资源中心 JAR 或填写 S3 JAR URI");
         }
@@ -83,7 +83,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
         return new JarFileRef(tempFile.toFile(), true);
     }
 
-    private String submitSqlJob(FlinkRestClient restClient, FlinkJob job, FlinkCluster cluster) {
+    private String submitSqlJob(FlinkRestClient restClient, Job job, FlinkCluster cluster) {
         Set<String> existingJobIds = restClient.listJobIdsByName(job.getJobName());
         String jarId = null;
         try {
@@ -105,7 +105,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
         }
     }
 
-    private String runSqlRunner(FlinkRestClient restClient, FlinkJob job, FlinkCluster cluster, String jarId) {
+    private String runSqlRunner(FlinkRestClient restClient, Job job, FlinkCluster cluster, String jarId) {
         String sqlBase64 = Base64.getUrlEncoder()
                 .withoutPadding()
                 .encodeToString(job.getContent().getBytes(StandardCharsets.UTF_8));
@@ -129,7 +129,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
         );
     }
 
-    private Map<String, String> buildFlinkConfiguration(FlinkJob job, FlinkCluster cluster) {
+    private Map<String, String> buildFlinkConfiguration(Job job, FlinkCluster cluster) {
         Map<String, String> configuration = new LinkedHashMap<>(parseFlinkConfiguration(job));
         List<FlinkJarResource> resources = dependencyValidator.validateStandaloneJobResources(job, cluster);
         if (resources.isEmpty()) {
@@ -152,7 +152,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
         return configuration;
     }
 
-    private Map<String, String> parseFlinkConfiguration(FlinkJob job) {
+    private Map<String, String> parseFlinkConfiguration(Job job) {
         String rawConfig = job.getFlinkConfig();
         if (isBlank(rawConfig) || "{}".equals(rawConfig.trim())) {
             return Map.of();

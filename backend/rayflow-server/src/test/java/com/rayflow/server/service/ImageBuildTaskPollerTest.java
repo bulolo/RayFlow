@@ -4,8 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.rayflow.server.config.properties.RayflowImagePublishProperties;
-import com.rayflow.server.mapper.FlinkJobVersionMapper;
-import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.mapper.JobVersionMapper;
+import com.rayflow.server.model.entity.JobVersion;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeAll;
 import org.mockito.ArgumentCaptor;
@@ -28,13 +28,13 @@ class ImageBuildTaskPollerTest {
     static void initializeMybatisMetadata() {
         TableInfoHelper.initTableInfo(
                 new MapperBuilderAssistant(new MybatisConfiguration(), ""),
-                FlinkJobVersion.class);
+                JobVersion.class);
     }
 
     @Test
     void retryTimeoutUsesLatestBuildStartInsteadOfVersionCreation() {
         LocalDateTime now = LocalDateTime.of(2026, 7, 10, 12, 0);
-        FlinkJobVersion version = new FlinkJobVersion();
+        JobVersion version = new JobVersion();
         version.setCreatedAt(now.minusDays(7));
         version.setUpdatedAt(now.minusSeconds(30));
 
@@ -57,19 +57,19 @@ class ImageBuildTaskPollerTest {
     @Test
     @SuppressWarnings({"rawtypes", "unchecked"})
     void pollLoadsOnlyBoundedLightweightVersionRows() {
-        FlinkJobVersionMapper mapper = mock(FlinkJobVersionMapper.class);
+        JobVersionMapper mapper = mock(JobVersionMapper.class);
         when(mapper.selectList(any())).thenReturn(List.of());
         ImageBuildTaskPoller poller = new ImageBuildTaskPoller(
                 mapper,
                 mock(ImageBuildWorkerClient.class),
-                mock(FlinkJobVersionService.class),
+                mock(JobVersionService.class),
                 new RayflowImagePublishProperties(null, null, 900));
 
         poller.poll();
 
-        ArgumentCaptor<Wrapper<FlinkJobVersion>> captor = ArgumentCaptor.forClass((Class) Wrapper.class);
+        ArgumentCaptor<Wrapper<JobVersion>> captor = ArgumentCaptor.forClass((Class) Wrapper.class);
         verify(mapper).selectList(captor.capture());
-        Wrapper<FlinkJobVersion> query = captor.getValue();
+        Wrapper<JobVersion> query = captor.getValue();
         String projection = query.getSqlSelect().toLowerCase();
         String sql = query.getTargetSql().toLowerCase();
         assertTrue(projection.contains("image_build_task_id"));

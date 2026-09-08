@@ -2,9 +2,9 @@ package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
-import com.rayflow.server.mapper.FlinkJobMapper;
-import com.rayflow.server.model.entity.FlinkJob;
-import com.rayflow.server.model.enums.FlinkJobStatus;
+import com.rayflow.server.mapper.JobMapper;
+import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.model.enums.JobStatus;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
@@ -29,8 +29,8 @@ public class FlinkJobStatusWatcher {
     private static final int SCAN_BATCH_SIZE = 100;
     private static final int SYNC_CONCURRENCY = 4;
 
-    private final FlinkJobMapper flinkJobMapper;
-    private final FlinkJobStatusSyncService flinkJobStatusSyncService;
+    private final JobMapper jobMapper;
+    private final JobStatusSyncService jobStatusSyncService;
     private final RayflowFlinkProperties flinkProperties;
 
     private ScheduledExecutorService scheduler;
@@ -60,7 +60,7 @@ public class FlinkJobStatusWatcher {
             long lastJobId = 0L;
             int submitted = 0;
             while (true) {
-                List<FlinkJob> batch = listActiveJobsAfter(lastJobId);
+                List<Job> batch = listActiveJobsAfter(lastJobId);
                 if (batch.isEmpty()) {
                     break;
                 }
@@ -88,21 +88,21 @@ public class FlinkJobStatusWatcher {
         }
     }
 
-    private List<FlinkJob> listActiveJobsAfter(long lastJobId) {
-        return flinkJobMapper.selectList(new LambdaQueryWrapper<FlinkJob>()
-                .select(FlinkJob::getId, FlinkJob::getTenantId, FlinkJob::getClusterId,
-                        FlinkJob::getStatus, FlinkJob::getCurrentExecutionId,
-                        FlinkJob::getFlinkJobId, FlinkJob::getK8sDeploymentName)
-                .in(FlinkJob::getStatus, FlinkJobStatus.RUNNING.value(), FlinkJobStatus.SUBMITTING.value())
-                .isNotNull(FlinkJob::getClusterId)
-                .gt(FlinkJob::getId, lastJobId)
-                .orderByAsc(FlinkJob::getId)
+    private List<Job> listActiveJobsAfter(long lastJobId) {
+        return jobMapper.selectList(new LambdaQueryWrapper<Job>()
+                .select(Job::getId, Job::getTenantId, Job::getClusterId,
+                        Job::getStatus, Job::getCurrentExecutionId,
+                        Job::getFlinkJobId, Job::getK8sDeploymentName)
+                .in(Job::getStatus, JobStatus.RUNNING.value(), JobStatus.SUBMITTING.value())
+                .isNotNull(Job::getClusterId)
+                .gt(Job::getId, lastJobId)
+                .orderByAsc(Job::getId)
                 .last("LIMIT " + SCAN_BATCH_SIZE));
     }
 
-    private void syncJob(FlinkJob job) {
+    private void syncJob(Job job) {
         try {
-            flinkJobStatusSyncService.syncJobStatusForTenant(job, job.getTenantId());
+            jobStatusSyncService.syncJobStatusForTenant(job, job.getTenantId());
         } catch (Exception e) {
             log.warn("Failed to reconcile Flink job status: jobId={}, tenantId={}, error={}",
                     job.getId(), job.getTenantId(), e.getMessage());

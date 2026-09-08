@@ -1,0 +1,419 @@
+package com.rayflow.server.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.rayflow.server.mapper.JobVersionMapper;
+import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.model.entity.JobExecution;
+import com.rayflow.server.model.entity.JobVersion;
+import com.rayflow.server.model.entity.User;
+import com.rayflow.server.model.enums.JobStatus;
+import com.rayflow.server.model.response.job.JobResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class JobAlertService {
+
+    private static final DateTimeFormatter ALERT_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    private final NotificationChannelService notificationChannelService;
+    private final JobExecutionService jobExecutionService;
+    private final JobVersionMapper jobVersionMapper;
+    private final ObjectMapper objectMapper;
+    private final UserService userService;
+    private final FlinkClusterService flinkClusterService;
+
+    public void notifyStatusChange(Job job, String previousStatus, String currentStatus, String flinkJobId) {
+        notifyStatusChange(job, previousStatus, currentStatus, flinkJobId, null, null);
+    }
+
+    public void notifyStatusChange(Job job, String previousStatus, String currentStatus, String flinkJobId, String errorLog) {
+        notifyStatusChange(job, previousStatus, currentStatus, flinkJobId, errorLog, null);
+    }
+
+    public void notifyStatusChange(
+            Job job,
+            String previousStatus,
+            String currentStatus,
+            String flinkJobId,
+            String errorLog,
+            Long operatorUserId) {
+        if (job == null || !isAlertStatus(currentStatus)) {
+            return;
+        }
+        JobExecution execution = resolveCurrentExecution(job);
+        Job alertJob = resolveAlertJob(job, execution);
+        String eventName = eventName(currentStatus);
+        String title = String.format("[Flink作业] %s", eventName);
+        String content = buildContent(alertJob, execution, previousStatus, currentStatus, flinkJobId, errorLog, actorName(resolveActorUserId(job, execution, operatorUserId)));
+
+        if (alertJob.getAlertChannelId() != null) {
+            if (!rules(alertJob).contains(normalize(currentStatus))) {
+                return;
+            }
+            try {
+                notificationChannelService.sendAlert(
+                        alertJob.getAlertChannelId(),
+                        title,
+                        content,
+                        "FLINK_JOB",
+                        job.getId(),
+                        alertJob.getJobName());
+            } catch (Exception e) {
+                log.error("[JobAlertService] failed to send job alert: jobId={}, channelId={}, status={}, error={}",
+                        job.getId(), alertJob.getAlertChannelId(), currentStatus, e.getMessage());
+            }
+            return;
+        }
+    }
+
+    public void notifyRestart(
+            Job job,
+            Long executionId,
+            String previousStatus,
+            String flinkJobId,
+            String errorLog) {
+        if (job == null) {
+            return;
+        }
+        JobExecution execution = executionId == null
+                ? resolveCurrentExecution(job)
+                : jobExecutionService.getSummaryById(executionId);
+        Job alertJob = resolveAlertJob(job, execution);
+        if (alertJob.getAlertChannelId() == null || !rules(alertJob).contains(JobStatus.FAILED.value())) {
+            return;
+        }
+        String title = "[Flink作业] 自动重启告警";
+        String content = buildContent(
+                alertJob,
+                execution,
+                StringUtils.hasText(previousStatus) ? previousStatus : JobStatus.RUNNING.value(),
+                "RESTARTING",
+                flinkJobId,
+                errorLog,
+                "Flink 自动恢复");
+        try {
+            notificationChannelService.sendAlert(
+                    alertJob.getAlertChannelId(),
+                    title,
+                    content,
+                    "FLINK_JOB",
+                    job.getId(),
+                    alertJob.getJobName());
+        } catch (Exception e) {
+            log.error("[JobAlertService] failed to send job restart alert: jobId={}, channelId={}, error={}",
+                    job.getId(), alertJob.getAlertChannelId(), e.getMessage());
+        }
+    }
+
+    private JobExecution resolveCurrentExecution(Job job) {
+        if (job == null || job.getCurrentExecutionId() == null) {
+            return null;
+        }
+        return jobExecutionService.getSummaryById(job.getCurrentExecutionId());
+    }
+
+    private Job resolveAlertJob(Job currentJob, JobExecution execution) {
+        if (currentJob == null || execution == null) {
+            return currentJob;
+        }
+        if (execution.getVersionId() == null) {
+            return resolveDraftExecutionAlertJob(currentJob, execution);
+        }
+        JobVersion version = jobVersionMapper.selectOne(new LambdaQueryWrapper<JobVersion>()
+                .eq(JobVersion::getId, execution.getVersionId())
+                .eq(JobVersion::getJobId, currentJob.getId())
+                .eq(JobVersion::getTenantId, currentJob.getTenantId())
+                .last("LIMIT 1"));
+        if (version == null || !StringUtils.hasText(version.getSnapshotJson())) {
+            return currentJob;
+        }
+        try {
+            JsonNode snapshotNode = objectMapper.readTree(version.getSnapshotJson());
+            JobResponse snapshot = objectMapper.readValue(version.getSnapshotJson(), JobResponse.class);
+            Job alertJob = copyCurrentIdentity(currentJob);
+            alertJob.setJobName(StringUtils.hasText(snapshot.getJobName()) ? snapshot.getJobName() : currentJob.getJobName());
+            alertJob.setClusterId(snapshotNode.has("clusterId") ? snapshot.getClusterId() : currentJob.getClusterId());
+            alertJob.setSubmitType(snapshotNode.has("submitType") ? snapshot.getSubmitType() : currentJob.getSubmitType());
+            alertJob.setExecutionMode(snapshotNode.has("executionMode") ? snapshot.getExecutionMode() : currentJob.getExecutionMode());
+            alertJob.setAlertChannelId(snapshotNode.has("alertChannelId") ? snapshot.getAlertChannelId() : currentJob.getAlertChannelId());
+            alertJob.setAlertRule(snapshotNode.has("alertRule") ? snapshot.getAlertRule() : currentJob.getAlertRule());
+            return alertJob;
+        } catch (Exception e) {
+            log.warn("[JobAlertService] failed to read version alert snapshot: jobId={}, versionId={}, error={}",
+                    currentJob.getId(), execution.getVersionId(), e.getMessage());
+            return currentJob;
+        }
+    }
+
+    private Job resolveDraftExecutionAlertJob(Job currentJob, JobExecution execution) {
+        JobExecution runtimeReference = jobExecutionService.getRuntimeReferenceById(execution.getId());
+        if (runtimeReference == null || !StringUtils.hasText(runtimeReference.getSubmitPayload())) {
+            return currentJob;
+        }
+        try {
+            JsonNode payload = objectMapper.readTree(runtimeReference.getSubmitPayload());
+            Job alertJob = copyCurrentIdentity(currentJob);
+            if (payload.hasNonNull("jobName")) alertJob.setJobName(payload.path("jobName").asText());
+            if (payload.hasNonNull("clusterId")) alertJob.setClusterId(payload.path("clusterId").asLong());
+            if (payload.hasNonNull("submitter")) alertJob.setSubmitType(payload.path("submitter").asText());
+            if (payload.hasNonNull("executionMode")) alertJob.setExecutionMode(payload.path("executionMode").asText());
+            if (payload.has("alertChannelId")) {
+                alertJob.setAlertChannelId(payload.path("alertChannelId").isNull()
+                        ? null : payload.path("alertChannelId").asLong());
+            }
+            if (payload.hasNonNull("alertRule")) alertJob.setAlertRule(payload.path("alertRule").asText());
+            return alertJob;
+        } catch (Exception e) {
+            log.warn("[JobAlertService] failed to read draft execution alert snapshot: executionId={}, error={}",
+                    execution.getId(), e.getMessage());
+            return currentJob;
+        }
+    }
+
+    private static Job copyCurrentIdentity(Job currentJob) {
+        Job copy = new Job();
+        copy.setId(currentJob.getId());
+        copy.setTenantId(currentJob.getTenantId());
+        copy.setJobName(currentJob.getJobName());
+        copy.setCurrentExecutionId(currentJob.getCurrentExecutionId());
+        copy.setClusterId(currentJob.getClusterId());
+        copy.setSubmitType(currentJob.getSubmitType());
+        copy.setExecutionMode(currentJob.getExecutionMode());
+        copy.setCreatedBy(currentJob.getCreatedBy());
+        copy.setAlertChannelId(currentJob.getAlertChannelId());
+        copy.setAlertRule(currentJob.getAlertRule());
+        return copy;
+    }
+
+    private static Set<String> rules(Job job) {
+        String alertRule = StringUtils.hasText(job.getAlertRule()) ? job.getAlertRule() : JobStatus.FAILED.value();
+        return Arrays.stream(alertRule.split(","))
+                .map(JobAlertService::normalize)
+                .filter(StringUtils::hasText)
+                .collect(Collectors.toSet());
+    }
+
+    private static boolean isAlertStatus(String status) {
+        return JobStatus.FAILED.is(status)
+                || JobStatus.CANCELED.is(status)
+                || JobStatus.FINISHED.is(status);
+    }
+
+    private static String eventName(String status) {
+        if (JobStatus.FAILED.is(status)) {
+            return "运行失败告警";
+        }
+        if (JobStatus.CANCELED.is(status)) {
+            return "作业取消通知";
+        }
+        if (JobStatus.FINISHED.is(status)) {
+            return "运行完成通知";
+        }
+        return "状态变更通知";
+    }
+
+    private String buildContent(
+            Job job,
+            JobExecution execution,
+            String previousStatus,
+            String currentStatus,
+            String flinkJobId,
+            String errorLog,
+            String actorName) {
+        FlinkCluster runtime = resolveRuntime(job);
+        String content = String.format(
+                "作业名称: %s\n" +
+                "作业 ID: %d\n" +
+                "Flink Job ID: %s\n" +
+                "Flink 运行时: %s\n" +
+                "部署模式: %s\n" +
+                "提交方式: %s\n" +
+                "操作人: %s\n" +
+                "原状态: %s\n" +
+                "新状态: %s\n" +
+                "开始时间: %s\n" +
+                "结束时间: %s\n" +
+                "运行耗时: %s",
+                job.getJobName(),
+                job.getId(),
+                StringUtils.hasText(flinkJobId) ? flinkJobId : "未知",
+                runtimeName(job, runtime),
+                deploymentModeName(job, runtime),
+                submitTypeName(job.getSubmitType()),
+                actorName,
+                StringUtils.hasText(previousStatus) ? previousStatus : "未知",
+                currentStatus,
+                formatTime(execution == null ? null : execution.getStartTime()),
+                formatTime(execution == null ? null : execution.getEndTime()),
+                formatDuration(execution)
+        );
+        if (StringUtils.hasText(errorLog)) {
+            content += "\n错误信息: " + abbreviate(errorLog.trim(), 1200);
+        }
+        return content;
+    }
+
+    private FlinkCluster resolveRuntime(Job job) {
+        if (job == null || job.getClusterId() == null) {
+            return null;
+        }
+        try {
+            return flinkClusterService.getById(job.getClusterId());
+        } catch (Exception e) {
+            log.warn("[JobAlertService] failed to resolve runtime: clusterId={}, error={}",
+                    job.getClusterId(), e.getMessage());
+            return null;
+        }
+    }
+
+    private static String runtimeName(Job job, FlinkCluster cluster) {
+        if (job == null || job.getClusterId() == null) {
+            return "未绑定";
+        }
+        if (cluster == null) {
+            return "运行时 #" + job.getClusterId();
+        }
+        String name = StringUtils.hasText(cluster.getClusterName()) ? cluster.getClusterName() : "运行时 #" + job.getClusterId();
+        return StringUtils.hasText(cluster.getFlinkVersion())
+                ? name + " (" + cluster.getFlinkVersion() + ")"
+                : name;
+    }
+
+    private static String deploymentModeName(Job job, FlinkCluster cluster) {
+        if (job == null) {
+            return "未知";
+        }
+        String clusterMode = clusterModeName(cluster);
+        if (StringUtils.hasText(clusterMode)) {
+            return clusterMode;
+        }
+        return executionModeName(job.getExecutionMode());
+    }
+
+    private static String clusterModeName(FlinkCluster cluster) {
+        if (cluster == null) {
+            return null;
+        }
+        String clusterType = normalize(cluster.getClusterType()).toLowerCase(Locale.ROOT);
+        String deploymentMode = normalize(cluster.getDeploymentMode()).toLowerCase(Locale.ROOT);
+        if ("kubernetes".equals(clusterType) && "application".equals(deploymentMode)) {
+            return "K8s Application";
+        }
+        if ("standalone".equals(clusterType) && "session".equals(deploymentMode)) {
+            return "Standalone Session";
+        }
+        if (StringUtils.hasText(cluster.getClusterType()) || StringUtils.hasText(cluster.getDeploymentMode())) {
+            return String.join(" / ",
+                    Arrays.stream(new String[]{cluster.getClusterType(), cluster.getDeploymentMode()})
+                            .filter(StringUtils::hasText)
+                            .toList());
+        }
+        return null;
+    }
+
+    private static String executionModeName(String executionMode) {
+        if ("k8s-application".equalsIgnoreCase(executionMode)) {
+            return "K8s Application";
+        }
+        if ("standalone".equalsIgnoreCase(executionMode)) {
+            return "Standalone";
+        }
+        return StringUtils.hasText(executionMode) ? executionMode : "未知";
+    }
+
+    private static String submitTypeName(String submitType) {
+        if ("SQL_GATEWAY".equalsIgnoreCase(submitType)) {
+            return "SQL Gateway";
+        }
+        if ("K8S_APPLICATION".equalsIgnoreCase(submitType)) {
+            return "K8s Operator";
+        }
+        if ("REST".equalsIgnoreCase(submitType)) {
+            return "REST";
+        }
+        if ("RUNNER".equalsIgnoreCase(submitType)) {
+            return "Runner";
+        }
+        return StringUtils.hasText(submitType) ? submitType : "未配置";
+    }
+
+    private Long resolveActorUserId(Job job, JobExecution execution, Long operatorUserId) {
+        if (operatorUserId != null) {
+            return operatorUserId;
+        }
+        if (execution != null && execution.getCreatedBy() != null) {
+            return execution.getCreatedBy();
+        }
+        return job == null ? null : job.getCreatedBy();
+    }
+
+    private static String formatTime(LocalDateTime time) {
+        return time == null ? "-" : time.format(ALERT_TIME_FORMATTER);
+    }
+
+    private static String formatDuration(JobExecution execution) {
+        if (execution == null) {
+            return "-";
+        }
+        Long durationMs = execution.getDuration();
+        if (durationMs != null && durationMs >= 0) {
+            return formatDurationSeconds(durationMs / 1000);
+        }
+        LocalDateTime startTime = execution.getStartTime();
+        LocalDateTime endTime = execution.getEndTime();
+        if (startTime == null || endTime == null || endTime.isBefore(startTime)) {
+            return "-";
+        }
+        return formatDurationSeconds(Duration.between(startTime, endTime).getSeconds());
+    }
+
+    private static String formatDurationSeconds(long seconds) {
+        if (seconds < 60) {
+            return seconds + " 秒";
+        }
+        long minutes = seconds / 60;
+        long remainingSeconds = seconds % 60;
+        return remainingSeconds == 0 ? minutes + " 分钟" : minutes + " 分 " + remainingSeconds + " 秒";
+    }
+
+    private String actorName(Long userId) {
+        if (userId == null) {
+            return "未知";
+        }
+        User user = userService.getById(userId);
+        if (user == null) {
+            return "用户 #" + userId;
+        }
+        if (StringUtils.hasText(user.getNickname())) {
+            return user.getNickname();
+        }
+        if (StringUtils.hasText(user.getUsername())) {
+            return user.getUsername();
+        }
+        return "用户 #" + userId;
+    }
+
+    private static String normalize(String value) {
+        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static String abbreviate(String value, int maxLength) {
+        return value.length() <= maxLength ? value : value.substring(0, maxLength);
+    }
+}

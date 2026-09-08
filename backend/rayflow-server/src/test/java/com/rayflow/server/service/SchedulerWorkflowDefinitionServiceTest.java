@@ -3,13 +3,13 @@ package com.rayflow.server.service;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.rayflow.common.exception.BusinessException;
-import com.rayflow.server.mapper.FlinkJobMapper;
-import com.rayflow.server.mapper.FlinkJobVersionMapper;
+import com.rayflow.server.mapper.JobMapper;
+import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowEdgeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowVariableMapper;
-import com.rayflow.server.model.entity.FlinkJob;
-import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.model.entity.JobVersion;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.enums.PublishStatus;
@@ -36,15 +36,15 @@ class SchedulerWorkflowDefinitionServiceTest {
     @BeforeAll
     static void initTableInfo() {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
-        TableInfoHelper.initTableInfo(assistant, FlinkJob.class);
+        TableInfoHelper.initTableInfo(assistant, Job.class);
         TableInfoHelper.initTableInfo(assistant, SchedulerWorkflowNode.class);
     }
 
     @Test
     void runnableCheckAllowsOutdatedJobWhenLatestVersionExists() {
-        FlinkJob job = job(PublishStatus.OUTDATED.value(), "standalone");
-        FlinkJobMapper jobMapper = jobMapper(job);
-        FlinkJobVersionMapper versionMapper = mock(FlinkJobVersionMapper.class);
+        Job job = job(PublishStatus.OUTDATED.value(), "standalone");
+        JobMapper jobMapper = jobMapper(job);
+        JobVersionMapper versionMapper = mock(JobVersionMapper.class);
         SchedulerWorkflowDefinitionService service = service(jobMapper, versionMapper);
 
         when(versionMapper.selectLatestSummaries(2L, List.of(20L)))
@@ -55,9 +55,9 @@ class SchedulerWorkflowDefinitionServiceTest {
 
     @Test
     void runnableCheckBlocksJobWithoutPublishedVersion() {
-        FlinkJob job = job(PublishStatus.UNPUBLISHED.value(), "standalone");
-        FlinkJobMapper jobMapper = jobMapper(job);
-        FlinkJobVersionMapper versionMapper = mock(FlinkJobVersionMapper.class);
+        Job job = job(PublishStatus.UNPUBLISHED.value(), "standalone");
+        JobMapper jobMapper = jobMapper(job);
+        JobVersionMapper versionMapper = mock(JobVersionMapper.class);
         SchedulerWorkflowDefinitionService service = service(jobMapper, versionMapper);
 
         when(versionMapper.selectLatestSummaries(2L, List.of(20L))).thenReturn(List.of());
@@ -67,9 +67,9 @@ class SchedulerWorkflowDefinitionServiceTest {
 
     @Test
     void publishableCheckAllowsDisabledJobWithoutPublishedVersion() {
-        FlinkJob job = job(PublishStatus.UNPUBLISHED.value(), "standalone");
-        FlinkJobMapper jobMapper = jobMapper(job);
-        FlinkJobVersionMapper versionMapper = mock(FlinkJobVersionMapper.class);
+        Job job = job(PublishStatus.UNPUBLISHED.value(), "standalone");
+        JobMapper jobMapper = jobMapper(job);
+        JobVersionMapper versionMapper = mock(JobVersionMapper.class);
         SchedulerWorkflowNodeMapper nodeMapper = mock(SchedulerWorkflowNodeMapper.class);
         SchedulerWorkflowDefinitionService service = service(jobMapper, versionMapper, nodeMapper);
 
@@ -81,9 +81,9 @@ class SchedulerWorkflowDefinitionServiceTest {
 
     @Test
     void runnableCheckBlocksK8sApplicationWhenImageIsNotPublished() {
-        FlinkJob job = job(PublishStatus.PUBLISHED.value(), "k8s-application");
-        FlinkJobMapper jobMapper = jobMapper(job);
-        FlinkJobVersionMapper versionMapper = mock(FlinkJobVersionMapper.class);
+        Job job = job(PublishStatus.PUBLISHED.value(), "k8s-application");
+        JobMapper jobMapper = jobMapper(job);
+        JobVersionMapper versionMapper = mock(JobVersionMapper.class);
         SchedulerWorkflowDefinitionService service = service(jobMapper, versionMapper);
 
         when(versionMapper.selectLatestSummaries(2L, List.of(20L)))
@@ -94,7 +94,7 @@ class SchedulerWorkflowDefinitionServiceTest {
 
     @Test
     void versionSnapshotConversionKeepsEveryExecutableDefinitionField() {
-        SchedulerWorkflowDefinitionService service = service(mock(FlinkJobMapper.class), mock(FlinkJobVersionMapper.class));
+        SchedulerWorkflowDefinitionService service = service(mock(JobMapper.class), mock(JobVersionMapper.class));
         SchedulerDefinitionResponse snapshot = SchedulerDefinitionResponse.builder()
                 .nodes(List.of(SchedulerNodeResponse.builder()
                         .nodeKey("node_a")
@@ -142,10 +142,10 @@ class SchedulerWorkflowDefinitionServiceTest {
         SchedulerWorkflowVariableMapper variableMapper = mock(SchedulerWorkflowVariableMapper.class);
         SchedulerWorkflowDefinitionService service = new SchedulerWorkflowDefinitionService(
                 tenantAccessService,
-                mock(FlinkJobService.class),
-                mock(FlinkJobMapper.class),
-                mock(FlinkJobVersionMapper.class),
-                mock(FlinkJobVersionService.class),
+                mock(JobService.class),
+                mock(JobMapper.class),
+                mock(JobVersionMapper.class),
+                mock(JobVersionService.class),
                 mock(ServerConnectionService.class),
                 nodeMapper,
                 edgeMapper,
@@ -170,21 +170,21 @@ class SchedulerWorkflowDefinitionServiceTest {
         assertEquals("SHELL", response.getNodes().get(0).getNodeType());
     }
 
-    private static SchedulerWorkflowDefinitionService service(FlinkJobMapper jobMapper, FlinkJobVersionMapper versionMapper) {
+    private static SchedulerWorkflowDefinitionService service(JobMapper jobMapper, JobVersionMapper versionMapper) {
         return service(jobMapper, versionMapper, mock(SchedulerWorkflowNodeMapper.class));
     }
 
     private static SchedulerWorkflowDefinitionService service(
-            FlinkJobMapper jobMapper,
-            FlinkJobVersionMapper versionMapper,
+            JobMapper jobMapper,
+            JobVersionMapper versionMapper,
             SchedulerWorkflowNodeMapper nodeMapper) {
-        FlinkJobService flinkJobService = mock(FlinkJobService.class);
+        JobService jobService = mock(JobService.class);
         return new SchedulerWorkflowDefinitionService(
                 mock(TenantAccessService.class),
-                flinkJobService,
+                jobService,
                 jobMapper,
                 versionMapper,
-                mock(FlinkJobVersionService.class),
+                mock(JobVersionService.class),
                 mock(ServerConnectionService.class),
                 nodeMapper,
                 mock(SchedulerWorkflowEdgeMapper.class),
@@ -192,8 +192,8 @@ class SchedulerWorkflowDefinitionServiceTest {
                 mock(SchedulerDefinitionValidator.class));
     }
 
-    private static FlinkJobMapper jobMapper(FlinkJob job) {
-        FlinkJobMapper mapper = mock(FlinkJobMapper.class);
+    private static JobMapper jobMapper(Job job) {
+        JobMapper mapper = mock(JobMapper.class);
         when(mapper.selectList(any())).thenReturn(List.of(job));
         return mapper;
     }
@@ -210,8 +210,8 @@ class SchedulerWorkflowDefinitionServiceTest {
         return node;
     }
 
-    private static FlinkJob job(String publishStatus, String executionMode) {
-        FlinkJob job = new FlinkJob();
+    private static Job job(String publishStatus, String executionMode) {
+        Job job = new Job();
         job.setId(20L);
         job.setTenantId(2L);
         job.setJobName("dwm-order");
@@ -220,8 +220,8 @@ class SchedulerWorkflowDefinitionServiceTest {
         return job;
     }
 
-    private static FlinkJobVersion version(String versionName, String imagePublishStatus, String imageUri) {
-        FlinkJobVersion version = new FlinkJobVersion();
+    private static JobVersion version(String versionName, String imagePublishStatus, String imageUri) {
+        JobVersion version = new JobVersion();
         version.setJobId(20L);
         version.setTenantId(2L);
         version.setVersionName(versionName);

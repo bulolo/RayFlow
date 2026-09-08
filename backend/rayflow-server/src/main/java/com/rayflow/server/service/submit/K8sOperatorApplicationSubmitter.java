@@ -4,8 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.FlinkCluster;
-import com.rayflow.server.model.entity.FlinkJob;
-import com.rayflow.server.model.enums.FlinkJobStatus;
+import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.model.enums.JobStatus;
 import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.service.ImageRegistryConfigService;
 import com.rayflow.server.service.FlinkK8sMode;
@@ -45,7 +45,7 @@ public class K8sOperatorApplicationSubmitter {
     private final K8sOperatorDiagnosticsService diagnosticsService;
     private final K8sOperatorPreflightService preflightService;
 
-    public FlinkJobSubmissionResult submit(FlinkJob job, FlinkCluster cluster) {
+    public FlinkJobSubmissionResult submit(Job job, FlinkCluster cluster) {
         validate(job, cluster);
         String namespace = namespace(cluster);
         String deploymentName = K8sOperatorJobPolicy.deploymentName(job);
@@ -96,7 +96,7 @@ public class K8sOperatorApplicationSubmitter {
             );
             return new OperatorStatus(
                     K8sOperatorJobPolicy.mapStatus(jobState, lifecycleState, jobManagerDeploymentStatus, error),
-                    FlinkJobStatus.isRestartingRuntimeState(jobState),
+                    JobStatus.isRestartingRuntimeState(jobState),
                     runtimeJobId,
                     error,
                     operatorStatusSnapshot(deploymentName, jobState, lifecycleState, jobManagerDeploymentStatus, error));
@@ -150,7 +150,7 @@ public class K8sOperatorApplicationSubmitter {
                     .map(this::toOperatorDeployment)
                     .filter(Objects::nonNull)
                     .filter(deployment -> StringUtils.hasText(deployment.name()))
-                    .filter(deployment -> !FlinkJobStatus.isTerminal(deployment.status()))
+                    .filter(deployment -> !JobStatus.isTerminal(deployment.status()))
                     .sorted((left, right) -> right.name().compareTo(left.name()))
                     .findFirst()
                     .orElse(null);
@@ -339,7 +339,7 @@ public class K8sOperatorApplicationSubmitter {
         return diagnosticsService.diagnose(cluster, deploymentName, jobId);
     }
 
-    private void validate(FlinkJob job, FlinkCluster cluster) {
+    private void validate(Job job, FlinkCluster cluster) {
         if (!FlinkK8sMode.isApplication(cluster)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 作业必须选择 Kubernetes Application 运行时");
         }
@@ -354,7 +354,7 @@ public class K8sOperatorApplicationSubmitter {
         }
     }
 
-    private String ensureImagePullSecret(KubernetesClient client, String namespace, FlinkJob job) {
+    private String ensureImagePullSecret(KubernetesClient client, String namespace, Job job) {
         ImageRegistryConfigService.RegistryCredential registry =
                 imageRegistryConfigService.requireEnabledCredential(job.getTenantId());
         if (!job.getApplicationImage().trim().startsWith(registry.registryAuthority() + "/")) {

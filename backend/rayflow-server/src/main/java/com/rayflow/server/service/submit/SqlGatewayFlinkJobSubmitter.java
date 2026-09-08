@@ -10,8 +10,8 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
-import com.rayflow.server.model.entity.FlinkJob;
-import com.rayflow.server.service.FlinkJobDependencyValidator;
+import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.service.JobDependencyValidator;
 import com.rayflow.server.support.ThreadSleeper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,12 +30,12 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
     private static final String PAIMON_REMOVE_ORPHAN_JOB_NAME = "OrphanFilesClean";
     private static final long MAINTENANCE_TRACKING_WAIT_MS = 10000L;
 
-    private final FlinkJobDependencyValidator dependencyValidator;
+    private final JobDependencyValidator dependencyValidator;
     private final RayflowFlinkProperties flinkProperties;
     private final ObjectMapper objectMapper;
 
     @Override
-    public FlinkJobSubmissionResult submit(FlinkJob job, FlinkCluster cluster) {
+    public FlinkJobSubmissionResult submit(Job job, FlinkCluster cluster) {
         if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该运行时未配置 SQL Gateway 地址，无法使用 SQL_GATEWAY 提交方式");
         }
@@ -154,7 +154,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
     }
 
     private void executeDependencyJars(
-            FlinkSqlGatewayClient client, String sessionHandle, FlinkJob job, FlinkCluster cluster) {
+            FlinkSqlGatewayClient client, String sessionHandle, Job job, FlinkCluster cluster) {
         List<FlinkJarResource> resources = dependencyValidator.validateStandaloneJobResources(job, cluster);
         for (FlinkJarResource resource : resources) {
             String jarUri = resource.getStorageUri();

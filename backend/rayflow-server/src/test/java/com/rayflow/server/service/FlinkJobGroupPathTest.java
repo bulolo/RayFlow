@@ -8,17 +8,17 @@ class FlinkJobGroupPathTest {
 
     @Test
     void movesNestedGroupToRootWithoutLeadingSlash() {
-        assertEquals("daily/orders", FlinkJobService.remapJobGroup("warehouse/daily/orders", "warehouse", ""));
+        assertEquals("daily/orders", JobService.remapJobGroup("warehouse/daily/orders", "warehouse", ""));
     }
 
     @Test
     void preservesNestedPathWhenMovingBetweenGroups() {
         assertEquals("archive/daily/orders",
-                FlinkJobService.remapJobGroup("warehouse/daily/orders", "warehouse", "archive"));
+                JobService.remapJobGroup("warehouse/daily/orders", "warehouse", "archive"));
     }
 
     @Test
     void renamesTheSourceGroupItself() {
-        assertEquals("archive", FlinkJobService.remapJobGroup("warehouse", "warehouse", "archive"));
+        assertEquals("archive", JobService.remapJobGroup("warehouse", "warehouse", "archive"));
     }
 }
