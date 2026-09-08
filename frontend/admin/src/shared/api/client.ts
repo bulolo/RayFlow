@@ -1,5 +1,4 @@
 import { getStoredTenantSlug } from '@/shared/tenant/storage';
-import { getStoredProjectId } from '@/shared/project/storage';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
 const CSRF_COOKIE_NAME = 'XSRF-TOKEN';
@@ -67,11 +66,9 @@ async function getCsrfToken(): Promise<string> {
 export async function apiClient<T>(url: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   const tenantSlug = getStoredTenantSlug();
-  const projectId = getStoredProjectId(tenantSlug);
   const method = (init?.method ?? 'GET').toUpperCase();
 
   if (tenantSlug) headers.set('X-Tenant-Slug', tenantSlug);
-  if (projectId) headers.set('X-Project-Id', String(projectId));
   if (!SAFE_METHODS.has(method) && !headers.has(CSRF_HEADER_NAME)) {
     headers.set(CSRF_HEADER_NAME, await getCsrfToken());
   }

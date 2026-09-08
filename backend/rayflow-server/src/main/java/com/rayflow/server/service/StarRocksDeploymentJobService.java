@@ -37,7 +37,6 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
     private static final int BATCH_SIZE = 100;
 
     private final TenantAccessService tenantAccessService;
-    private final ProjectAccessService projectAccessService;
     private final StarRocksConnectionService connectionService;
     private final StarRocksDeploymentRecordMapper recordMapper;
 
@@ -62,7 +61,6 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
         return baseMapper.selectObjs(new LambdaQueryWrapper<StarRocksDeploymentJob>()
                         .select(StarRocksDeploymentJob::getGroupName)
                         .eq(StarRocksDeploymentJob::getTenantId, tenantAccessService.requireCurrentTenantId())
-                        .eq(StarRocksDeploymentJob::getProjectId, projectAccessService.requireCurrentProjectId())
                         .isNotNull(StarRocksDeploymentJob::getGroupName)
                         .ne(StarRocksDeploymentJob::getGroupName, "")
                         .groupBy(StarRocksDeploymentJob::getGroupName)
@@ -76,7 +74,6 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
         StarRocksDeploymentJob job = lambdaQuery()
                 .eq(StarRocksDeploymentJob::getId, id)
                 .eq(StarRocksDeploymentJob::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(StarRocksDeploymentJob::getProjectId, projectAccessService.requireCurrentProjectId())
                 .last("LIMIT 1")
                 .one();
         if (job == null) {
@@ -93,7 +90,6 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
     public void createJob(StarRocksDeploymentJob job) {
         validateJob(job, null);
         job.setTenantId(tenantAccessService.requireCurrentTenantId());
-        job.setProjectId(projectAccessService.requireCurrentProjectId());
         job.setObjectType(normalizeObjectType(job.getObjectType()));
         job.setStatus(normalizeStatus(job.getStatus()));
         job.setSortOrder(job.getSortOrder() == null ? 100 : job.getSortOrder());
@@ -105,7 +101,6 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
         validateJob(job, id);
         job.setId(existing.getId());
         job.setTenantId(existing.getTenantId());
-        job.setProjectId(existing.getProjectId());
         job.setObjectType(normalizeObjectType(job.getObjectType()));
         job.setStatus(normalizeStatus(job.getStatus()));
         job.setSortOrder(job.getSortOrder() == null ? 100 : job.getSortOrder());
@@ -159,13 +154,11 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
 
     public BatchOperationResponse syncAllDeploymentStatus() {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        Long projectId = projectAccessService.requireCurrentProjectId();
         BatchOperationAccumulator result = new BatchOperationAccumulator();
         long lastId = 0;
         while (true) {
             List<StarRocksDeploymentJob> jobs = baseMapper.selectList(new LambdaQueryWrapper<StarRocksDeploymentJob>()
                     .eq(StarRocksDeploymentJob::getTenantId, tenantId)
-                    .eq(StarRocksDeploymentJob::getProjectId, projectId)
                     .gt(StarRocksDeploymentJob::getId, lastId)
                     .orderByAsc(StarRocksDeploymentJob::getId)
                     .last("LIMIT " + BATCH_SIZE));
@@ -207,7 +200,6 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
         String normalizedGroup = StringUtils.hasText(group) ? group.trim() : null;
         return lambdaQuery()
                 .eq(StarRocksDeploymentJob::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(StarRocksDeploymentJob::getProjectId, projectAccessService.requireCurrentProjectId())
                 .eq(StringUtils.hasText(normalizedGroup), StarRocksDeploymentJob::getGroupName, normalizedGroup)
                 .and(StringUtils.hasText(normalizedKeyword), query -> query
                         .like(StarRocksDeploymentJob::getJobName, normalizedKeyword)
@@ -326,7 +318,6 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
         if (record == null) {
             record = new StarRocksDeploymentRecord();
             record.setTenantId(tenantId);
-            record.setProjectId(job.getProjectId());
             record.setJobId(job.getId());
             record.setConnectionId(connection.getId());
             record.setObjectName(job.getJobName());

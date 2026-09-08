@@ -34,7 +34,6 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
     private final PasswordEncoder passwordEncoder;
     private final BuiltinPaimonCatalogProvisioner builtinPaimonCatalogProvisioner;
     private final BuiltinNotificationChannelProvisioner builtinNotificationChannelProvisioner;
-    private final ProjectProvisioner projectProvisioner;
 
     public List<Tenant> listMyTenants(Long userId) {
         User user = userService.getById(userId);
@@ -146,7 +145,6 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         membership.setTenantRole(TenantRole.ADMIN);
         tenantUserService.save(membership);
 
-        projectProvisioner.provisionDefault(tenant, operatorUserId);
         builtinPaimonCatalogProvisioner.provision(tenant);
         builtinNotificationChannelProvisioner.provision(tenant.getId());
         return tenant;

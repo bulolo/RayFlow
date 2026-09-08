@@ -31,7 +31,6 @@ public class SchedulerWorkflow {
     private LocalDateTime lastRunTime;
     private LocalDateTime nextRunTime;
     private Long tenantId;
-    private Long projectId;
     private Long createdBy;
 
     @TableField(fill = FieldFill.INSERT)

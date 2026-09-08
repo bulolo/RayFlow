@@ -46,7 +46,6 @@ public class FlinkJobRuntimeService {
     private final FlinkJobMapper flinkJobMapper;
     private final FlinkClusterService flinkClusterService;
     private final TenantAccessService tenantAccessService;
-    private final ProjectAccessService projectAccessService;
     private final RestFlinkJobSubmitter restFlinkJobSubmitter;
     private final SqlGatewayFlinkJobSubmitter sqlGatewayFlinkJobSubmitter;
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
@@ -87,7 +86,7 @@ public class FlinkJobRuntimeService {
     public FlinkJob startJob(Long id, String savepointPath) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
-        FlinkJob job = getRequiredForCurrentProjectForUpdate(id, tenantId);
+        FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
         if (!PublishStatus.PUBLISHED.value().equals(job.getPublishStatus())) {
             String message = PublishStatus.UNPUBLISHED.value().equals(job.getPublishStatus())
                     ? "作业还没有发布版本，请先发布后再运行"
@@ -107,7 +106,7 @@ public class FlinkJobRuntimeService {
     public FlinkJob startJobVersion(Long id, Long versionId, String savepointPath) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
-        FlinkJob job = getRequiredForCurrentProjectForUpdate(id, tenantId);
+        FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
         FlinkJobVersion version = flinkJobVersionService.getVersionRequired(job.getId(), versionId, job.getTenantId());
         return startJob(job, tenantId, version, Map.of(), operatorId, savepointPath);
     }
@@ -146,7 +145,7 @@ public class FlinkJobRuntimeService {
     public FlinkJob debugJob(Long id) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
-        FlinkJob job = getRequiredForCurrentProjectForUpdate(id, tenantId);
+        FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
         return startJob(job, tenantId, null, Map.of(), operatorId, job.getSavepointPath());
     }
 
@@ -159,7 +158,7 @@ public class FlinkJobRuntimeService {
     @Transactional(noRollbackFor = BusinessException.class)
     public void forceCancelJob(Long id) {
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
-        FlinkJob job = getRequiredForCurrentProjectForUpdate(id, tenantAccessService.requireCurrentTenantId());
+        FlinkJob job = getRequiredForTenantForUpdate(id, tenantAccessService.requireCurrentTenantId());
         forceCancelJob(job, operatorId);
     }
 
@@ -172,7 +171,7 @@ public class FlinkJobRuntimeService {
     public FlinkJob recoverRuntimeJob(Long id) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
-        FlinkJob job = getRequiredForCurrentProjectForUpdate(id, tenantId);
+        FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
         FlinkJobExecution currentExecution = flinkJobExecutionService.getCurrentRuntimeReference(job);
         Long runtimeClusterId = currentExecution == null ? job.getClusterId()
                 : flinkJobExecutionService.resolveRuntimeClusterId(currentExecution, job.getClusterId());
@@ -200,8 +199,7 @@ public class FlinkJobRuntimeService {
                     version == null ? null : version.getVersionName(),
                     tenantId,
                     operatorId,
-                    cluster.getId(),
-                    job.getProjectId()
+                    cluster.getId()
             );
         }
         flinkJobExecutionService.markRunning(execution, deployment.runtimeJobId(), deployment.name());
@@ -262,8 +260,7 @@ public class FlinkJobRuntimeService {
                 version == null ? null : version.getVersionName(),
                 tenantId,
                 operatorId == null ? job.getCreatedBy() : operatorId,
-                cluster.getId(),
-                job.getProjectId()
+                cluster.getId()
         );
         runtimeJob.setCurrentExecutionId(execution.getId());
         job.setCurrentExecutionId(execution.getId());
@@ -362,8 +359,7 @@ public class FlinkJobRuntimeService {
                 version == null ? null : version.getVersionName(),
                 tenantId,
                 operatorId == null ? job.getCreatedBy() : operatorId,
-                null,
-                job.getProjectId());
+                null);
         flinkJobExecutionService.listPrunableByJob(
                         job.getId(), tenantId, systemDefaultsService.jobExecutionRetention(tenantId))
                 .forEach(pruned -> flinkJobExecutionService.removeById(pruned.getId()));
@@ -626,7 +622,6 @@ public class FlinkJobRuntimeService {
         FlinkJob job = flinkJobMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
                 .eq(FlinkJob::getId, id)
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(FlinkJob::getProjectId, projectAccessService.requireCurrentProjectId())
                 .last("LIMIT 1"));
         if (job == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
@@ -649,18 +644,6 @@ public class FlinkJobRuntimeService {
         FlinkJob job = flinkJobMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
                 .eq(FlinkJob::getId, id)
                 .eq(FlinkJob::getTenantId, tenantId)
-                .last("LIMIT 1 FOR UPDATE"));
-        if (job == null) {
-            throw new BusinessException(ResultCode.NOT_FOUND);
-        }
-        return job;
-    }
-
-    private FlinkJob getRequiredForCurrentProjectForUpdate(Long id, Long tenantId) {
-        FlinkJob job = flinkJobMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
-                .eq(FlinkJob::getId, id)
-                .eq(FlinkJob::getTenantId, tenantId)
-                .eq(FlinkJob::getProjectId, projectAccessService.requireCurrentProjectId())
                 .last("LIMIT 1 FOR UPDATE"));
         if (job == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);

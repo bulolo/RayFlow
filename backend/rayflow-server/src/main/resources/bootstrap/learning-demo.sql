@@ -1,7 +1,6 @@
 DO $$
 DECLARE
   v_tenant_id BIGINT;
-  v_project_id BIGINT;
   v_user_id BIGINT;
   v_cluster_id BIGINT;
   v_channel_id BIGINT;
@@ -36,17 +35,6 @@ BEGIN
 
   IF v_tenant_id IS NULL THEN
     RAISE EXCEPTION '默认工作空间不存在，无法初始化学习示例';
-  END IF;
-
-  SELECT id INTO v_project_id
-  FROM rf_project
-  WHERE tenant_id = v_tenant_id
-    AND project_key = 'learning'
-    AND deleted = 0
-  LIMIT 1;
-
-  IF v_project_id IS NULL THEN
-    RAISE EXCEPTION 'Learning 项目不存在，无法初始化学习示例';
   END IF;
 
   SELECT id INTO v_learning_server_id
@@ -1253,35 +1241,4 @@ $job$;
     );
 
   END IF;
-
-  -- 项目归属不是版本化作业内容的一部分；只补关系列，不修改任何快照 JSON。
-  UPDATE rf_job
-  SET project_id = v_project_id
-  WHERE tenant_id = v_tenant_id
-    AND (job_name LIKE 'learning-%' OR job_group LIKE 'learning/%');
-
-  UPDATE rf_job_version version
-  SET project_id = job.project_id
-  FROM rf_job job
-  WHERE version.job_id = job.id
-    AND version.tenant_id = v_tenant_id
-    AND job.project_id = v_project_id;
-
-  UPDATE rf_scheduler_workflow
-  SET project_id = v_project_id
-  WHERE tenant_id = v_tenant_id
-    AND workflow_name LIKE 'learning-%';
-
-  UPDATE rf_scheduler_workflow_node child SET project_id = root.project_id
-  FROM rf_scheduler_workflow root
-  WHERE child.workflow_id = root.id AND root.project_id = v_project_id;
-  UPDATE rf_scheduler_workflow_edge child SET project_id = root.project_id
-  FROM rf_scheduler_workflow root
-  WHERE child.workflow_id = root.id AND root.project_id = v_project_id;
-  UPDATE rf_scheduler_workflow_variable child SET project_id = root.project_id
-  FROM rf_scheduler_workflow root
-  WHERE child.workflow_id = root.id AND root.project_id = v_project_id;
-  UPDATE rf_scheduler_workflow_version child SET project_id = root.project_id
-  FROM rf_scheduler_workflow root
-  WHERE child.workflow_id = root.id AND root.project_id = v_project_id;
 END $$;

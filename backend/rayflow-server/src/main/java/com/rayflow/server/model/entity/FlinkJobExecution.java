@@ -37,7 +37,6 @@ public class FlinkJobExecution {
     private LocalDateTime endTime;
     private Long duration;
     private Long tenantId;
-    private Long projectId;
     private Long createdBy;
 
     @TableField(fill = FieldFill.INSERT)

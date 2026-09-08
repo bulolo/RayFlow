@@ -34,7 +34,6 @@ public class DebeziumCdcJob {
     private LocalDateTime cdcCheckedAt;
 
     private Long tenantId;
-    private Long projectId;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

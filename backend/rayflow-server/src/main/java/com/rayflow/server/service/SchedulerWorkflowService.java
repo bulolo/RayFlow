@@ -60,7 +60,6 @@ import static com.rayflow.server.model.enums.SchedulerConstants.WORKFLOW_STATUS_
 public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMapper, SchedulerWorkflow> {
 
     private final TenantAccessService tenantAccessService;
-    private final ProjectAccessService projectAccessService;
     private final SchedulerWorkflowDefinitionService definitionService;
     private final SchedulerWorkflowVersionMapper versionMapper;
     private final SchedulerExecutionMapper executionMapper;
@@ -134,7 +133,6 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         String normalizedKeyword = trimToNull(keyword);
         return new LambdaQueryWrapper<SchedulerWorkflow>()
                 .eq(SchedulerWorkflow::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(SchedulerWorkflow::getProjectId, projectAccessService.requireCurrentProjectId())
                 .and(StringUtils.hasText(normalizedKeyword), wrapper -> wrapper
                         .like(SchedulerWorkflow::getWorkflowName, normalizedKeyword)
                         .or()
@@ -233,12 +231,10 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         if (WORKFLOW_STATUS_ACTIVE.equals(request.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流尚未发布版本，新建时不能直接启用");
         }
-        Long projectId = projectAccessService.requireCurrentProjectId();
-        validateUniqueName(request.getWorkflowName(), tenantId, projectId, null);
+        validateUniqueName(request.getWorkflowName(), tenantId, null);
         SchedulerWorkflow workflow = new SchedulerWorkflow();
         applyWorkflowRequest(workflow, request);
         workflow.setTenantId(tenantId);
-        workflow.setProjectId(projectId);
         workflow.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         save(workflow);
         return toWorkflowResponse(workflow);
@@ -251,7 +247,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                 && latestVersion(workflow.getId()) == null) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流尚未发布版本，请先发布后再启用");
         }
-        validateUniqueName(request.getWorkflowName(), workflow.getTenantId(), workflow.getProjectId(), id);
+        validateUniqueName(request.getWorkflowName(), workflow.getTenantId(), id);
         applyWorkflowRequest(workflow, request);
         updateById(workflow);
         return toWorkflowResponse(workflow);
@@ -269,7 +265,6 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         SchedulerWorkflow workflow = lambdaQuery()
                 .eq(SchedulerWorkflow::getId, id)
                 .eq(SchedulerWorkflow::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(SchedulerWorkflow::getProjectId, projectAccessService.requireCurrentProjectId())
                 .last("LIMIT 1")
                 .one();
         if (workflow == null) {
@@ -344,7 +339,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         }
 
         applyWorkflowSnapshot(workflow, snapshot.getWorkflow(), parsedSnapshot.workflowNode());
-        validateUniqueName(workflow.getWorkflowName(), workflow.getTenantId(), workflow.getProjectId(), workflow.getId());
+        validateUniqueName(workflow.getWorkflowName(), workflow.getTenantId(), workflow.getId());
         updateById(workflow);
         SchedulerWorkflowResponse restoredWorkflowResponse = SchedulerWorkflowResponse.from(
                 workflow,
@@ -473,10 +468,9 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         return schedulerCronService.nextRunTime(workflow.getCron(), LocalDateTime.now(), workflow.getTimezone());
     }
 
-    private void validateUniqueName(String name, Long tenantId, Long projectId, Long currentId) {
+    private void validateUniqueName(String name, Long tenantId, Long currentId) {
         Long count = baseMapper.selectCount(new LambdaQueryWrapper<SchedulerWorkflow>()
                 .eq(SchedulerWorkflow::getTenantId, tenantId)
-                .eq(SchedulerWorkflow::getProjectId, projectId)
                 .eq(SchedulerWorkflow::getWorkflowName, name.trim())
                 .ne(currentId != null, SchedulerWorkflow::getId, currentId));
         if (count != null && count > 0) {
@@ -627,7 +621,6 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         version.setSnapshotJson(writeSnapshot(definitionService.buildDefinitionResponse(workflow, workflowResponse)));
         version.setRemark(StringUtils.hasText(remark) ? remark.trim() : "发布工作流版本 " + version.getVersionName());
         version.setTenantId(workflow.getTenantId());
-        version.setProjectId(workflow.getProjectId());
         version.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         versionMapper.insert(version);
         pruneWorkflowVersions(workflow.getId(), workflow.getTenantId(),

@@ -59,7 +59,6 @@ class SchedulerWorkflowExecutionServiceTest {
         SchedulerWorkflowRunner runner = mock(SchedulerWorkflowRunner.class);
         SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
                 mock(TenantAccessService.class),
-                mock(ProjectAccessService.class),
                 mock(SchedulerWorkflowService.class),
                 workflowMapper,
                 mock(SchedulerWorkflowNodeMapper.class),
@@ -108,7 +107,6 @@ class SchedulerWorkflowExecutionServiceTest {
         JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
         SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
                 mock(TenantAccessService.class),
-                mock(ProjectAccessService.class),
                 mock(SchedulerWorkflowService.class),
                 workflowMapper,
                 mock(SchedulerWorkflowNodeMapper.class),
@@ -144,7 +142,6 @@ class SchedulerWorkflowExecutionServiceTest {
         JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
         SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
                 mock(TenantAccessService.class),
-                mock(ProjectAccessService.class),
                 mock(SchedulerWorkflowService.class),
                 workflowMapper,
                 mock(SchedulerWorkflowNodeMapper.class),
@@ -186,7 +183,6 @@ class SchedulerWorkflowExecutionServiceTest {
         ObjectMapper objectMapper = new ObjectMapper();
         SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
                 mock(TenantAccessService.class),
-                mock(ProjectAccessService.class),
                 mock(SchedulerWorkflowService.class),
                 workflowMapper,
                 mock(SchedulerWorkflowNodeMapper.class),
@@ -286,7 +282,6 @@ class SchedulerWorkflowExecutionServiceTest {
         ObjectMapper objectMapper = new ObjectMapper();
         SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
                 mock(TenantAccessService.class),
-                mock(ProjectAccessService.class),
                 mock(SchedulerWorkflowService.class),
                 workflowMapper,
                 mock(SchedulerWorkflowNodeMapper.class),
@@ -368,7 +363,6 @@ class SchedulerWorkflowExecutionServiceTest {
         ObjectMapper objectMapper = new ObjectMapper();
         SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
                 mock(TenantAccessService.class),
-                mock(ProjectAccessService.class),
                 mock(SchedulerWorkflowService.class),
                 workflowMapper,
                 mock(SchedulerWorkflowNodeMapper.class),

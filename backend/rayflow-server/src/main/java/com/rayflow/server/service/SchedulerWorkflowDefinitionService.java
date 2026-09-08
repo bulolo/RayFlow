@@ -114,7 +114,6 @@ public class SchedulerWorkflowDefinitionService {
             node.setPositionX(defaultInt(nodeRequest.getPositionX(), 40));
             node.setPositionY(defaultInt(nodeRequest.getPositionY(), 80));
             node.setTenantId(tenantId);
-            node.setProjectId(workflow.getProjectId());
             nodeMapper.insert(node);
         }
         for (SchedulerEdgeRequest edgeRequest : safeEdges(request)) {
@@ -124,7 +123,6 @@ public class SchedulerWorkflowDefinitionService {
             edge.setToNodeKey(edgeRequest.getToNodeKey().trim());
             edge.setStrategy(defaultString(edgeRequest.getStrategy(), EDGE_STRATEGY_WAIT_SUCCESS));
             edge.setTenantId(tenantId);
-            edge.setProjectId(workflow.getProjectId());
             edgeMapper.insert(edge);
         }
         for (SchedulerVariableRequest variableRequest : safeVariables(request)) {
@@ -133,7 +131,6 @@ public class SchedulerWorkflowDefinitionService {
             variable.setVariableKey(variableRequest.getVariableKey().trim());
             variable.setVariableValue(variableRequest.getVariableValue());
             variable.setTenantId(tenantId);
-            variable.setProjectId(workflow.getProjectId());
             variableMapper.insert(variable);
         }
         return buildDefinitionResponse(workflow, workflowResponse);

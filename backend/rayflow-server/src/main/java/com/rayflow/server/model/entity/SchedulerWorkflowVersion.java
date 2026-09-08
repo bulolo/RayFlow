@@ -23,7 +23,6 @@ public class SchedulerWorkflowVersion {
     private String snapshotJson;
     private String remark;
     private Long tenantId;
-    private Long projectId;
     private Long createdBy;
 
     @TableField(fill = FieldFill.INSERT)

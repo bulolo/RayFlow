@@ -35,7 +35,6 @@ public class FlinkJobComparisonService {
 
     private final FlinkJobMapper jobMapper;
     private final TenantAccessService tenantAccessService;
-    private final ProjectAccessService projectAccessService;
     private final ObjectMapper objectMapper;
 
     public FlinkJobComparisonResponse compareDocument(FlinkJobExportDocument document) {
@@ -53,7 +52,6 @@ public class FlinkJobComparisonService {
                         FlinkJob::getJobManagerCpu, FlinkJob::getTaskManagerMemory, FlinkJob::getTaskManagerCpu,
                         FlinkJob::getTaskSlots, FlinkJob::getRuntimeMode, FlinkJob::getExecutionMode)
                 .eq(FlinkJob::getTenantId, tenantId)
-                .eq(FlinkJob::getProjectId, projectAccessService.requireCurrentProjectId())
                 .in(FlinkJob::getJobType, "SQL", "JAR")
                 .orderByAsc(FlinkJob::getJobGroup, FlinkJob::getJobName));
 

@@ -80,7 +80,6 @@ public class FlinkJobVersionService {
         version.setImagePublishStatus(isK8sBuild ? PublishStatus.BUILDING.value() : null);
         version.setImageBuildTaskId(buildTaskId);
         version.setTenantId(job.getTenantId());
-        version.setProjectId(job.getProjectId());
         version.setCreatedBy(currentUser.getId());
         flinkJobVersionMapper.insert(version);
 
@@ -358,7 +357,6 @@ public class FlinkJobVersionService {
             job.setJobTags(snapshot.getJobTags());
             job.setDocUrl(snapshot.getDocUrl());
             job.setTenantId(currentJob.getTenantId());
-            job.setProjectId(currentJob.getProjectId());
             job.setCreatedBy(currentJob.getCreatedBy());
             job.setCreatedAt(currentJob.getCreatedAt());
             job.setUpdatedAt(currentJob.getUpdatedAt());

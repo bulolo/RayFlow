@@ -344,33 +344,6 @@ export interface SchedulerDefinitionResponse {
   variables?: SchedulerVariableResponse[];
 }
 
-export interface ProjectRequest {
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  projectName: string;
-  /** @pattern [a-z0-9][a-z0-9-]{1,62} */
-  projectKey: string;
-  /**
-     * @minLength 0
-     * @maxLength 2000
-     */
-  description?: string;
-}
-
-export interface ProjectResponse {
-  id?: number;
-  projectName?: string;
-  projectKey?: string;
-  description?: string;
-  status?: string;
-  isDefault?: boolean;
-  tenantId?: number;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
 export interface StreamParkMigrationSourceRequest {
   /**
      * @minLength 0
@@ -2810,14 +2783,6 @@ export type UpdateSchedulerWorkflowDefinition405 = { [key: string]: unknown };
 
 export type UpdateSchedulerWorkflowDefinition500 = { [key: string]: unknown };
 
-export type UpdateProject400 = { [key: string]: unknown };
-
-export type UpdateProject404 = { [key: string]: unknown };
-
-export type UpdateProject405 = { [key: string]: unknown };
-
-export type UpdateProject500 = { [key: string]: unknown };
-
 export type GetStreamParkMigrationSource400 = { [key: string]: unknown };
 
 export type GetStreamParkMigrationSource404 = { [key: string]: unknown };
@@ -3556,30 +3521,6 @@ export type CancelSchedulerExecution404 = { [key: string]: unknown };
 export type CancelSchedulerExecution405 = { [key: string]: unknown };
 
 export type CancelSchedulerExecution500 = { [key: string]: unknown };
-
-export type ListProjects400 = { [key: string]: unknown };
-
-export type ListProjects404 = { [key: string]: unknown };
-
-export type ListProjects405 = { [key: string]: unknown };
-
-export type ListProjects500 = { [key: string]: unknown };
-
-export type CreateProject400 = { [key: string]: unknown };
-
-export type CreateProject404 = { [key: string]: unknown };
-
-export type CreateProject405 = { [key: string]: unknown };
-
-export type CreateProject500 = { [key: string]: unknown };
-
-export type ArchiveProject400 = { [key: string]: unknown };
-
-export type ArchiveProject404 = { [key: string]: unknown };
-
-export type ArchiveProject405 = { [key: string]: unknown };
-
-export type ArchiveProject500 = { [key: string]: unknown };
 
 export type InstallBuiltinPlugin400 = { [key: string]: unknown };
 

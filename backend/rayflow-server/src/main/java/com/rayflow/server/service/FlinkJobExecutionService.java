@@ -37,14 +37,12 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
             String versionName,
             Long tenantId,
             Long createdBy,
-            Long runtimeClusterId,
-            Long projectId) {
+            Long runtimeClusterId) {
         FlinkJobExecution execution = new FlinkJobExecution();
         execution.setJobId(jobId);
         execution.setVersionId(versionId);
         execution.setVersionName(versionName);
         execution.setTenantId(tenantId);
-        execution.setProjectId(projectId);
         execution.setCreatedBy(createdBy);
         execution.setRuntimeClusterId(runtimeClusterId);
         execution.setStatus(FlinkExecutionStatus.SUBMITTING.value());

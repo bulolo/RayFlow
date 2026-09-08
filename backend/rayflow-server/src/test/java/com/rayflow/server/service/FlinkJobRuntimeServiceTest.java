@@ -55,13 +55,11 @@ class FlinkJobRuntimeServiceTest {
     private final FlinkJobVersionService flinkJobVersionService = mock(FlinkJobVersionService.class);
     private final SystemDefaultsService systemDefaultsService = mock(SystemDefaultsService.class);
     private final TenantAccessService tenantAccessService = mock(TenantAccessService.class);
-    private final ProjectAccessService projectAccessService = mock(ProjectAccessService.class);
     private final RemoteShellExecutionService remoteShellExecutionService = mock(RemoteShellExecutionService.class);
     private final FlinkJobRuntimeService service = new FlinkJobRuntimeService(
             flinkJobMapper,
             flinkClusterService,
             tenantAccessService,
-            projectAccessService,
             restFlinkJobSubmitter,
             sqlGatewayFlinkJobSubmitter,
             k8sOperatorApplicationSubmitter,
@@ -112,7 +110,7 @@ class FlinkJobRuntimeServiceTest {
         when(flinkJobVersionService.latestVersionRequired(21L, 2L)).thenReturn(version);
         when(flinkJobVersionService.readSnapshot(version, job)).thenReturn(runtimeJob);
         when(runtimeSnapshotBuilder.copyJobForRuntime(runtimeJob, Map.of())).thenReturn(runtimeJob);
-        when(flinkJobExecutionService.createSubmitting(21L, 31L, "V1", 2L, 7L, null, null)).thenReturn(execution);
+        when(flinkJobExecutionService.createSubmitting(21L, 31L, "V1", 2L, 7L, null)).thenReturn(execution);
         when(flinkJobExecutionService.listPrunableByJob(any(), any(), any(Integer.class))).thenReturn(List.of());
         when(flinkJobExecutionService.markShellRunningIfSubmitting(execution)).thenReturn(true);
         when(flinkJobExecutionService.markShellTerminalIfActive(

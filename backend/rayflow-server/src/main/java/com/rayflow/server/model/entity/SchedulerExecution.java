@@ -27,7 +27,6 @@ public class SchedulerExecution {
     private String ownerInstanceId;
     private LocalDateTime heartbeatAt;
     private Long tenantId;
-    private Long projectId;
     private Long createdBy;
 
     @TableField(fill = FieldFill.INSERT)

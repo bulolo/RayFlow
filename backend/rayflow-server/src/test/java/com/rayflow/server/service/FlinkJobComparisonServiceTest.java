@@ -43,7 +43,7 @@ class FlinkJobComparisonServiceTest {
         TenantAccessService tenantAccessService = mock(TenantAccessService.class);
         ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
         FlinkJobComparisonService service = new FlinkJobComparisonService(
-                jobMapper, tenantAccessService, mock(ProjectAccessService.class), objectMapper);
+                jobMapper, tenantAccessService, objectMapper);
 
         FlinkJobExportDocument.JobDefinition same = definition("same", "ods", "SELECT 1;\r\n");
         same.setExecutionMode("k8s-application");
@@ -127,7 +127,7 @@ class FlinkJobComparisonServiceTest {
         TenantAccessService tenantAccessService = mock(TenantAccessService.class);
         ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
         FlinkJobComparisonService service = new FlinkJobComparisonService(
-                jobMapper, tenantAccessService, mock(ProjectAccessService.class), objectMapper);
+                jobMapper, tenantAccessService, objectMapper);
 
         Tenant localWorkspace = new Tenant();
         localWorkspace.setId(1L);

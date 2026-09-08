@@ -48,7 +48,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
 
     private final FlinkClusterService flinkClusterService;
     private final TenantAccessService tenantAccessService;
-    private final ProjectAccessService projectAccessService;
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
     private final FlinkJobExecutionService flinkJobExecutionService;
     private final FlinkJobStatusSyncService flinkJobStatusSyncService;
@@ -79,7 +78,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                         FlinkJob::getPublishStatus, FlinkJob::getFlinkJobId, FlinkJob::getDescription,
                         FlinkJob::getJobTags, FlinkJob::getCreatedAt, FlinkJob::getUpdatedAt)
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(FlinkJob::getProjectId, projectAccessService.requireCurrentProjectId())
                 .and(StringUtils.hasText(trimmedKeyword), wrapper -> applyJobKeywordFilter(wrapper, trimmedKeyword))
                 .orderByAsc(FlinkJob::getJobName)
                 .orderByAsc(FlinkJob::getId)
@@ -202,7 +200,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         boolean ascending = sorting.isAscending();
         return this.lambdaQuery()
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(FlinkJob::getProjectId, projectAccessService.requireCurrentProjectId())
                 .and(StringUtils.hasText(trimmedKeyword), wrapper -> applyJobKeywordFilter(wrapper, trimmedKeyword))
                 .like(StringUtils.hasText(trimmedJobName), FlinkJob::getJobName, trimmedJobName)
                 .like(StringUtils.hasText(trimmedJobTags), FlinkJob::getJobTags, trimmedJobTags)
@@ -313,7 +310,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         FlinkJob job = lambdaQuery()
                 .eq(FlinkJob::getId, id)
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(FlinkJob::getProjectId, projectAccessService.requireCurrentProjectId())
                 .last("LIMIT 1")
                 .one();
         if (job == null) {
@@ -331,7 +327,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         Map<Long, FlinkJob> jobsById = lambdaQuery()
                 .in(FlinkJob::getId, uniqueIds)
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(FlinkJob::getProjectId, projectAccessService.requireCurrentProjectId())
                 .list()
                 .stream()
                 .collect(Collectors.toMap(FlinkJob::getId, Function.identity()));
@@ -341,11 +336,10 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         return uniqueIds.stream().map(jobsById::get).toList();
     }
 
-    public Set<String> listCurrentProjectJobNames() {
+    public Set<String> listCurrentTenantJobNames() {
         return lambdaQuery()
                 .select(FlinkJob::getJobName)
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(FlinkJob::getProjectId, projectAccessService.requireCurrentProjectId())
                 .list()
                 .stream()
                 .map(FlinkJob::getJobName)
@@ -436,7 +430,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
 
     public FlinkJob createJob(FlinkJob job) {
         job.setTenantId(tenantAccessService.requireCurrentTenantId());
-        job.setProjectId(projectAccessService.requireCurrentProjectId());
         FlinkCluster cluster = "SHELL".equalsIgnoreCase(job.getJobType())
                 ? null
                 : flinkClusterService.getRequired(job.getClusterId());
@@ -545,7 +538,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         FlinkJob existing = getRequiredForTenantForUpdate(id, tenantId);
         nextJob.setId(existing.getId());
         nextJob.setTenantId(existing.getTenantId());
-        nextJob.setProjectId(existing.getProjectId());
         nextJob.setCreatedBy(existing.getCreatedBy());
         nextJob.setFlinkJobId(existing.getFlinkJobId());
         nextJob.setK8sDeploymentName(existing.getK8sDeploymentName());
@@ -603,7 +595,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         FlinkJob job = baseMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
                 .eq(FlinkJob::getId, id)
                 .eq(FlinkJob::getTenantId, tenantId)
-                .eq(FlinkJob::getProjectId, projectAccessService.requireCurrentProjectId())
                 .last("LIMIT 1 FOR UPDATE"));
         if (job == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
@@ -622,11 +613,9 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不能将目录移动到自己或自己的子目录中");
         }
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        Long projectId = projectAccessService.requireCurrentProjectId();
         List<FlinkJob> jobs = lambdaQuery()
                 .select(FlinkJob::getId, FlinkJob::getJobGroup)
                 .eq(FlinkJob::getTenantId, tenantId)
-                .eq(FlinkJob::getProjectId, projectId)
                 .and(query -> query.eq(FlinkJob::getJobGroup, source)
                         .or()
                         .apply("left(job_group, char_length({0}) + 1) = concat({0}, '/')", source))
@@ -637,7 +626,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "移动后的目录不能超过 128 字符");
             }
         }
-        baseMapper.moveGroup(tenantId, projectId, source, target);
+        baseMapper.moveGroup(tenantId, source, target);
     }
 
     static String remapJobGroup(String jobGroup, String source, String target) {

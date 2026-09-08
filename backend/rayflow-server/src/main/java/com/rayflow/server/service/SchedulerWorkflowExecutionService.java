@@ -76,7 +76,6 @@ import static com.rayflow.server.model.enums.SchedulerConstants.WORKFLOW_STATUS_
 public class SchedulerWorkflowExecutionService {
 
     private final TenantAccessService tenantAccessService;
-    private final ProjectAccessService projectAccessService;
     private final SchedulerWorkflowService workflowService;
     private final SchedulerWorkflowMapper workflowMapper;
     private final SchedulerWorkflowNodeMapper nodeMapper;
@@ -191,7 +190,6 @@ public class SchedulerWorkflowExecutionService {
         execution.setOwnerInstanceId(schedulerProperties.instanceId());
         execution.setHeartbeatAt(execution.getFinishedAt());
         execution.setTenantId(lockedWorkflow.getTenantId());
-        execution.setProjectId(lockedWorkflow.getProjectId());
         execution.setCreatedBy(lockedWorkflow.getCreatedBy());
         executionMapper.insert(execution);
         executionLogService.appendExecutionLog(execution, "ERROR", "SCHEDULE_TRIGGER_FAILED", execution.getMessage());
@@ -222,7 +220,6 @@ public class SchedulerWorkflowExecutionService {
         execution.setOwnerInstanceId(schedulerProperties.instanceId());
         execution.setHeartbeatAt(execution.getStartedAt());
         execution.setTenantId(workflow.getTenantId());
-        execution.setProjectId(workflow.getProjectId());
         execution.setCreatedBy(createdBy);
         executionMapper.insert(execution);
         executionLogService.appendExecutionLog(execution, "INFO", "EXECUTION_CREATED", execution.getMessage());
@@ -239,7 +236,6 @@ public class SchedulerWorkflowExecutionService {
             nodeExecution.setStatus(EXECUTION_STATUS_PENDING);
             nodeExecution.setRetryIndex(0);
             nodeExecution.setTenantId(workflow.getTenantId());
-            nodeExecution.setProjectId(workflow.getProjectId());
             nodeExecutionMapper.insert(nodeExecution);
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_PENDING", "节点已进入等待队列");
             nodeExecutions.put(node.getNodeKey(), nodeExecution);
@@ -371,7 +367,6 @@ public class SchedulerWorkflowExecutionService {
     public IPage<SchedulerExecution> pageExecutions(Page<SchedulerExecution> page, Long workflowId, String status) {
         return executionMapper.selectPage(page, new LambdaQueryWrapper<SchedulerExecution>()
                 .eq(SchedulerExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(SchedulerExecution::getProjectId, projectAccessService.requireCurrentProjectId())
                 .eq(workflowId != null, SchedulerExecution::getWorkflowId, workflowId)
                 .eq(StringUtils.hasText(status), SchedulerExecution::getStatus, status)
                 .orderByDesc(SchedulerExecution::getId));
@@ -380,7 +375,6 @@ public class SchedulerWorkflowExecutionService {
     public List<SchedulerExecution> listExecutions(Long workflowId, String status) {
         return executionMapper.selectList(new LambdaQueryWrapper<SchedulerExecution>()
                 .eq(SchedulerExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(SchedulerExecution::getProjectId, projectAccessService.requireCurrentProjectId())
                 .eq(workflowId != null, SchedulerExecution::getWorkflowId, workflowId)
                 .eq(StringUtils.hasText(status), SchedulerExecution::getStatus, status)
                 .orderByDesc(SchedulerExecution::getId));
@@ -644,7 +638,6 @@ public class SchedulerWorkflowExecutionService {
         SchedulerExecution execution = executionMapper.selectOne(new LambdaQueryWrapper<SchedulerExecution>()
                 .eq(SchedulerExecution::getId, executionId)
                 .eq(SchedulerExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(SchedulerExecution::getProjectId, projectAccessService.requireCurrentProjectId())
                 .last("LIMIT 1"));
         if (execution == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
@@ -705,7 +698,6 @@ public class SchedulerWorkflowExecutionService {
         node.setPositionX(defaultInt(response.getPositionX(), 40));
         node.setPositionY(defaultInt(response.getPositionY(), 80));
         node.setTenantId(workflow.getTenantId());
-        node.setProjectId(workflow.getProjectId());
         return node;
     }
 
@@ -716,7 +708,6 @@ public class SchedulerWorkflowExecutionService {
         edge.setToNodeKey(response.getToNodeKey());
         edge.setStrategy(defaultString(response.getStrategy(), EDGE_STRATEGY_WAIT_SUCCESS));
         edge.setTenantId(workflow.getTenantId());
-        edge.setProjectId(workflow.getProjectId());
         return edge;
     }
 
@@ -744,7 +735,6 @@ public class SchedulerWorkflowExecutionService {
         workflow.setLastRunTime(fallback.getLastRunTime());
         workflow.setNextRunTime(fallback.getNextRunTime());
         workflow.setTenantId(fallback.getTenantId());
-        workflow.setProjectId(fallback.getProjectId());
         workflow.setCreatedBy(fallback.getCreatedBy());
         workflow.setCreatedAt(fallback.getCreatedAt());
         workflow.setUpdatedAt(fallback.getUpdatedAt());

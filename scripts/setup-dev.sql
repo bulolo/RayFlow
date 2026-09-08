@@ -113,31 +113,6 @@ WHERE tenant_slug = 'dev'
 LIMIT 1
 \gset
 
--- 开发工作空间通过 SQL 创建，不经过后端 TenantService，因此在这里补齐默认项目。
-INSERT INTO rf_project (
-  project_name,
-  project_key,
-  description,
-  status,
-  is_default,
-  tenant_id
-)
-VALUES (
-  '默认项目',
-  'default',
-  '开发测试工作空间默认项目',
-  'ACTIVE',
-  TRUE,
-  :dev_tenant_id
-)
-ON CONFLICT (tenant_id, project_key) WHERE deleted = 0 DO UPDATE
-SET
-  project_name = EXCLUDED.project_name,
-  description = EXCLUDED.description,
-  status = 'ACTIVE',
-  is_default = TRUE,
-  updated_at = CURRENT_TIMESTAMP;
-
 INSERT INTO rf_tenant_user (
   tenant_id,
   user_id,

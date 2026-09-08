@@ -36,7 +36,6 @@ public class FlinkSavepoint {
     private String triggerMessage;
 
     private Long tenantId;
-    private Long projectId;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

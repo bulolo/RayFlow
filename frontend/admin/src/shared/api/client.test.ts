@@ -2,12 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/client';
 
 const originalDocument = globalThis.document;
-const originalWindow = globalThis.window;
 
 afterEach(() => {
   vi.restoreAllMocks();
   Object.defineProperty(globalThis, 'document', { configurable: true, value: originalDocument });
-  Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
 });
 
 describe('apiClient CSRF protection', () => {
@@ -44,26 +42,6 @@ describe('apiClient CSRF protection', () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/jobs');
-  });
-
-  it('sends the project selected for the current workspace', async () => {
-    const values = new Map([
-      ['rf_tenant_slug', 'dev'],
-      ['rf_project_id:dev', '23'],
-    ]);
-    Object.defineProperty(globalThis, 'window', {
-      configurable: true,
-      value: { localStorage: { getItem: (key: string) => values.get(key) ?? null } },
-    });
-    Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: '' } });
-    const fetchMock = vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response('{"code":0,"data":[]}', { status: 200 }));
-
-    await apiClient('/api/jobs');
-
-    const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
-    expect(headers.get('X-Tenant-Slug')).toBe('dev');
-    expect(headers.get('X-Project-Id')).toBe('23');
   });
 
   it('reports login 401 without treating it as an expired session', async () => {

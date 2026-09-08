@@ -75,7 +75,6 @@ public class StreamParkFlinkJobMigrationService {
     private final FlinkJobMapper flinkJobMapper;
     private final FlinkClusterService flinkClusterService;
     private final TenantAccessService tenantAccessService;
-    private final ProjectAccessService projectAccessService;
     private final VariableService variableService;
     private final StreamParkSourceRepository streamParkSourceRepository;
     private final ObjectMapper objectMapper;
@@ -88,7 +87,6 @@ public class StreamParkFlinkJobMigrationService {
         pluginService.requireInstalled(BuiltinPluginService.STREAMPARK_MIGRATION);
         tenantAccessService.requireCurrentTenantAdmin();
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        Long projectId = projectAccessService.requireCurrentProjectId();
         Long userId = tenantAccessService.requireCurrentUser().getId();
         StreamParkSourceRepository.ConnectionDetails connection = migrationSourceService.requiredConnectionDetails();
         List<String> requested = jobNames.stream()
@@ -111,7 +109,7 @@ public class StreamParkFlinkJobMigrationService {
         }
         List<String> migrated = requested.stream()
                 .map(sourceJobs::get)
-                .map(sourceJob -> migrate(sourceJob, clusterId, tenantId, projectId, userId).getJobName())
+                .map(sourceJob -> migrate(sourceJob, clusterId, tenantId, userId).getJobName())
                 .toList();
         Set<String> variableNames = new HashSet<>();
         sourceJobs.values().forEach(job -> variableNames.addAll(extractVariableNames(job)));
@@ -122,17 +120,11 @@ public class StreamParkFlinkJobMigrationService {
                 .build();
     }
 
-    private FlinkJob migrate(
-            StreamParkSourceRepository.SourceJob sourceJob,
-            Long clusterId,
-            Long tenantId,
-            Long projectId,
-            Long userId) {
+    private FlinkJob migrate(StreamParkSourceRepository.SourceJob sourceJob, Long clusterId, Long tenantId, Long userId) {
         FlinkJob job = upsertJob(
                 sourceJob,
                 resolveClusterId(sourceJob, clusterId, tenantId),
                 tenantId,
-                projectId,
                 userId);
         return job;
     }
@@ -141,12 +133,10 @@ public class StreamParkFlinkJobMigrationService {
             StreamParkSourceRepository.SourceJob sourceJob,
             Long clusterId,
             Long tenantId,
-            Long projectId,
             Long userId) {
         FlinkJob existing = flinkJobMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
                 .eq(FlinkJob::getJobName, sourceJob.getJobName())
                 .eq(FlinkJob::getTenantId, tenantId)
-                .eq(FlinkJob::getProjectId, projectId)
                 .last("LIMIT 1"));
 
         FlinkJob job = existing != null ? existing : new FlinkJob();
@@ -190,7 +180,6 @@ public class StreamParkFlinkJobMigrationService {
         job.setAlertChannelId(null);
         job.setAlertRule(null);
         job.setTenantId(tenantId);
-        job.setProjectId(projectId);
         job.setCreatedBy(userId);
 
         if (existing == null) {

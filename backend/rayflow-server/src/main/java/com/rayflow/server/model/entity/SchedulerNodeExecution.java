@@ -30,7 +30,6 @@ public class SchedulerNodeExecution {
     private LocalDateTime startedAt;
     private LocalDateTime finishedAt;
     private Long tenantId;
-    private Long projectId;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

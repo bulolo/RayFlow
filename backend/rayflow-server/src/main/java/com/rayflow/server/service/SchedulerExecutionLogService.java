@@ -24,7 +24,6 @@ public class SchedulerExecutionLogService {
         log.setEventType(eventType);
         log.setMessage(message);
         log.setTenantId(execution.getTenantId());
-        log.setProjectId(execution.getProjectId());
         executionLogMapper.insert(log);
     }
 
@@ -38,7 +37,6 @@ public class SchedulerExecutionLogService {
         log.setEventType(eventType);
         log.setMessage(message);
         log.setTenantId(execution == null ? nodeExecution.getTenantId() : execution.getTenantId());
-        log.setProjectId(execution == null ? nodeExecution.getProjectId() : execution.getProjectId());
         executionLogMapper.insert(log);
     }
 

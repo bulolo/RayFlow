@@ -36,7 +36,6 @@ class FlinkJobServiceTenantTest {
         FlinkJobService service = new FlinkJobService(
                 clusterService,
                 tenantAccessService,
-                mock(ProjectAccessService.class),
                 mock(K8sOperatorApplicationSubmitter.class),
                 mock(FlinkJobExecutionService.class),
                 mock(FlinkJobStatusSyncService.class),
@@ -90,7 +89,6 @@ class FlinkJobServiceTenantTest {
         FlinkJobService service = new FlinkJobService(
                 mock(FlinkClusterService.class),
                 tenantAccessService,
-                mock(ProjectAccessService.class),
                 mock(K8sOperatorApplicationSubmitter.class),
                 executionService,
                 mock(FlinkJobStatusSyncService.class),

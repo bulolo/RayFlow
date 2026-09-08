@@ -32,7 +32,6 @@ public class DebeziumCdcJobDeployment {
     private LocalDateTime deployedAt;
 
     private Long tenantId;
-    private Long projectId;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

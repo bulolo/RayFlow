@@ -64,7 +64,6 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
     private static final Set<String> JOB_SORT_FIELDS = Set.of("jobName", "updatedAt", "id");
 
     private final TenantAccessService tenantAccessService;
-    private final ProjectAccessService projectAccessService;
     private final DebeziumConnectorService debeziumConnectorService;
     private final DebeziumCdcJobDeploymentMapper deploymentMapper;
     private final ObjectMapper objectMapper;
@@ -98,7 +97,6 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         DebeziumCdcJob job = lambdaQuery()
                 .eq(DebeziumCdcJob::getId, id)
                 .eq(DebeziumCdcJob::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(DebeziumCdcJob::getProjectId, projectAccessService.requireCurrentProjectId())
                 .last("LIMIT 1")
                 .one();
         if (job == null) {
@@ -115,7 +113,6 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
     public void createJob(DebeziumCdcJob job) {
         validateJob(job, null);
         job.setTenantId(tenantAccessService.requireCurrentTenantId());
-        job.setProjectId(projectAccessService.requireCurrentProjectId());
         job.setConfig(normalizeConfig(job));
         job.setStatus(normalizeStatus(job.getStatus()));
         save(job);
@@ -126,7 +123,6 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         validateJob(job, id);
         job.setId(existing.getId());
         job.setTenantId(existing.getTenantId());
-        job.setProjectId(existing.getProjectId());
         job.setConfig(normalizeConfig(job));
         job.setStatus(normalizeStatus(job.getStatus()));
         updateById(job);
@@ -232,7 +228,6 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
 
     public BatchOperationResponse syncAllDeploymentStatus() {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        Long projectId = projectAccessService.requireCurrentProjectId();
         List<DebeziumConnector> connectors = debeziumConnectorService.listCurrentTenantConnectors();
         RemoteConnectorScan scan = scanRemoteConnectors(connectors);
         BatchOperationAccumulator result = new BatchOperationAccumulator();
@@ -241,7 +236,6 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
             List<DebeziumCdcJob> jobs = baseMapper.selectList(new LambdaQueryWrapper<DebeziumCdcJob>()
                     .select(DebeziumCdcJob::getId, DebeziumCdcJob::getJobName)
                     .eq(DebeziumCdcJob::getTenantId, tenantId)
-                    .eq(DebeziumCdcJob::getProjectId, projectId)
                     .gt(DebeziumCdcJob::getId, lastId)
                     .orderByAsc(DebeziumCdcJob::getId)
                     .last("LIMIT " + BATCH_SIZE));
@@ -295,7 +289,6 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
 
     public BatchOperationResponse checkAllSourceTableCdc() {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        Long projectId = projectAccessService.requireCurrentProjectId();
         BatchOperationAccumulator result = new BatchOperationAccumulator();
         long lastId = 0;
         while (true) {
@@ -303,7 +296,6 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
                     .select(DebeziumCdcJob::getId, DebeziumCdcJob::getJobName,
                             DebeziumCdcJob::getConnectorClass, DebeziumCdcJob::getConfig)
                     .eq(DebeziumCdcJob::getTenantId, tenantId)
-                    .eq(DebeziumCdcJob::getProjectId, projectId)
                     .gt(DebeziumCdcJob::getId, lastId)
                     .orderByAsc(DebeziumCdcJob::getId)
                     .last("LIMIT " + BATCH_SIZE));
@@ -380,8 +372,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         SortRequestParams sorting = SortRequestParams.of(sort, order, "jobName", JOB_SORT_FIELDS);
         boolean ascending = sorting.isAscending();
         LambdaQueryWrapper<DebeziumCdcJob> query = new LambdaQueryWrapper<DebeziumCdcJob>()
-                .eq(DebeziumCdcJob::getTenantId, tenantId)
-                .eq(DebeziumCdcJob::getProjectId, projectAccessService.requireCurrentProjectId());
+                .eq(DebeziumCdcJob::getTenantId, tenantId);
         if (StringUtils.hasText(trimmedKeyword)) {
             query.and(wrapper -> wrapper
                     .like(DebeziumCdcJob::getJobName, trimmedKeyword)
@@ -544,7 +535,6 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
             deployment.setConnectorId(connector.getId());
             deployment.setRemoteName(job.getJobName());
             deployment.setTenantId(tenantId);
-            deployment.setProjectId(job.getProjectId());
             if (refreshDeployedAt) {
                 deployment.setDeployedAt(LocalDateTime.now());
             }
