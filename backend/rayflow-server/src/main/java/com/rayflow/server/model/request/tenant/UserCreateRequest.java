@@ -12,8 +12,8 @@ import lombok.Data;
 @Data
 public class UserCreateRequest {
 
-    @NotBlank(message = "用户名不能为空")
-    @Size(max = 64, message = "用户名不能超过 64 字符")
+    @NotBlank(message = "账号不能为空")
+    @Size(max = 64, message = "账号不能超过 64 字符")
     private String username;
 
     @Size(max = 128, message = "密码不能超过 128 字符")

@@ -147,7 +147,7 @@ export function Tenants() {
     : tenantSlugPattern.test(form.tenantSlug)
       ? ''
       : '标识仅支持小写字母、数字和中划线，且长度需在 2-63 之间';
-  const adminUsernameError = !editing && !form.adminUsername.trim() ? (adminMode === 'existing' ? '初始管理员用户名或邮箱不能为空' : '初始管理员用户名不能为空') : '';
+  const adminUsernameError = !editing && !form.adminUsername.trim() ? '初始管理员账号不能为空' : '';
   const adminPasswordError = !editing && adminMode === 'new' && form.adminPassword.length < 8 ? '新用户密码至少 8 位' : '';
   const adminEmailError =
     !editing && form.adminEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.adminEmail.trim())
@@ -284,15 +284,18 @@ export function Tenants() {
                       ))}
                     </div>
                   </div>
-                  <Field
-                    label={adminMode === 'existing' ? '管理员用户名或邮箱' : '管理员用户名'}
-                    placeholder={adminMode === 'existing' ? '填写已有用户名或邮箱，例如 zhangsan 或 zhangsan@example.com' : '填写新用户名，例如 ops-admin'}
-                    value={form.adminUsername}
-                    error={adminUsernameError}
-                    required
-                    autoComplete="off"
-                    onChange={(event) => setForm((current) => ({ ...current, adminUsername: event.target.value }))}
-                  />
+                  <div className={adminMode === 'existing' ? 'min-w-0 md:col-span-2' : 'min-w-0'}>
+                    <Field
+                      label="账号"
+                      placeholder={adminMode === 'existing' ? '请输入账号' : '请输入新账号'}
+                      hint={adminMode === 'existing' ? '请填写登录时使用的账号，不支持昵称。' : undefined}
+                      value={form.adminUsername}
+                      error={adminUsernameError}
+                      required
+                      autoComplete="off"
+                      onChange={(event) => setForm((current) => ({ ...current, adminUsername: event.target.value }))}
+                    />
+                  </div>
                   {adminMode === 'new' ? (
                     <>
                       <Field
@@ -312,9 +315,9 @@ export function Tenants() {
                         onChange={(event) => setForm((current) => ({ ...current, adminNickname: event.target.value }))}
                       />
                       <Field
-                        label="管理员邮箱"
+                        label="联系邮箱"
                         type="email"
-                        placeholder="请输入邮箱"
+                        placeholder="请输入联系邮箱"
                         value={form.adminEmail}
                         error={adminEmailError}
                         autoComplete="off"
@@ -325,7 +328,7 @@ export function Tenants() {
                     <div className="rounded-lg border border-dashed border-border-subtle bg-zinc-50/70 px-4 py-3 md:col-span-2">
                       <div className="text-xs font-bold text-slate-700">加入已有账号</div>
                       <p className="mt-1 text-[11px] leading-5 text-slate-500">
-                        同一个用户可以加入多个工作空间。这里填写已有用户名或邮箱后，系统会把该用户设为新工作空间管理员。
+                        同一个用户可以加入多个工作空间，该账号将成为新工作空间管理员。
                       </p>
                     </div>
                   )}

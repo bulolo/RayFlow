@@ -98,7 +98,7 @@ export async function apiClient<T>(url: string, init?: RequestInit): Promise<T> 
   if (!response.ok) {
     if (response.status === 401) {
       if (url === '/api/auth/login') {
-        throw new ApiError(response.status, '用户名或密码错误');
+        throw new ApiError(response.status, '账号或密码错误');
       }
       handleUnauthorized();
       throw new ApiError(response.status, httpErrorMessage(response.status, response.statusText));

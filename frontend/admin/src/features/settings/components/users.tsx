@@ -171,7 +171,7 @@ export function Users() {
   const rows = users.data?.list ?? [];
   const total = users.data?.pagination?.total ?? rows.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  const usernameError = !form.username.trim() ? (memberMode === 'existing' ? '用户名或邮箱不能为空' : '用户名不能为空') : '';
+  const usernameError = !form.username.trim() ? '账号不能为空' : '';
   const passwordError = !editing && memberMode === 'new'
     ? !form.password?.trim()
       ? '新账号密码不能为空'
@@ -256,8 +256,9 @@ export function Users() {
               </div>
             ) : null}
             <Field
-              label={editing || memberMode === 'new' ? '用户名' : '用户名或邮箱'}
-              placeholder={editing ? '' : memberMode === 'existing' ? '填写当前租户内已有用户名或邮箱' : '填写新用户名'}
+              label="账号"
+              placeholder={editing ? '' : memberMode === 'existing' ? '请输入账号' : '请输入新账号'}
+              hint={!editing && memberMode === 'existing' ? '请填写登录时使用的账号，不支持昵称。' : undefined}
               value={form.username}
               disabled={Boolean(editing)}
               error={!editing ? usernameError : ''}
@@ -273,7 +274,7 @@ export function Users() {
                   onChange={(event) => setForm((current) => ({ ...current, nickname: event.target.value }))}
                 />
                 <Field
-                  label="邮箱"
+                  label="联系邮箱"
                   type="email"
                   value={form.email ?? ''}
                   error={emailError}
@@ -346,7 +347,7 @@ export function Users() {
           setKeyword(value);
           setPage(1);
         }}
-        searchPlaceholder="搜索用户名、昵称、邮箱或角色"
+        searchPlaceholder="搜索账号、昵称、联系邮箱或角色"
         searchValue={keyword}
       />
 
@@ -355,7 +356,7 @@ export function Users() {
           <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
             <tr>
               <th className="px-5 py-3 font-semibold">用户</th>
-              <th className="px-5 py-3 font-semibold">邮箱</th>
+              <th className="px-5 py-3 font-semibold">联系邮箱</th>
               <th className="px-5 py-3 font-semibold">角色</th>
               <th className="px-5 py-3 font-semibold">状态</th>
               <th className="px-5 py-3 font-semibold">最后登录</th>

@@ -25,7 +25,7 @@ public class TenantRequest {
     @Size(max = 512, message = "描述不能超过 512 字符")
     private String description;
 
-    @Size(max = 128, message = "初始工作空间管理员用户名或邮箱不能超过 128 字符")
+    @Size(max = 128, message = "初始工作空间管理员账号不能超过 128 字符")
     private String adminUsername;
 
     @Size(max = 128, message = "初始工作空间管理员密码不能超过 128 字符")

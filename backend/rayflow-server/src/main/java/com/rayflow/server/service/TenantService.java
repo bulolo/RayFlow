@@ -311,7 +311,7 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
     }
 
     private User createInitialTenantAdmin(TenantRequest request) {
-        String adminUsername = normalizeRequiredValue(request.getAdminUsername(), "平台开通工作空间时必须填写初始管理员用户名或邮箱");
+        String adminUsername = normalizeRequiredValue(request.getAdminUsername(), "平台开通工作空间时必须填写初始管理员账号");
 
         User existing = resolveInitialTenantAdminExistingUser(adminUsername, request.getAdminPassword());
         if (existing != null) {

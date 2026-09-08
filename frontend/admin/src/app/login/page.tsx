@@ -150,7 +150,7 @@ export default function LoginPage() {
 
               <form className="space-y-4" onSubmit={handleSubmit}>
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-slate-500">用户名或邮箱</span>
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-500">账号</span>
                   <div className="relative">
                     <UserRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <input
@@ -159,7 +159,7 @@ export default function LoginPage() {
                       className="h-10 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm font-medium placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
                       autoComplete="username"
                       list="remembered-login-accounts"
-                      placeholder="请输入用户名或邮箱"
+                      placeholder="请输入账号"
                     />
                     <datalist id="remembered-login-accounts">
                       {rememberedLogins.map((login) => <option key={login.username} value={login.username} />)}

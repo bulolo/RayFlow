@@ -49,6 +49,6 @@ describe('apiClient CSRF protection', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{"code":401}', { status: 401 }));
 
     await expect(apiClient('/api/auth/login', { method: 'POST', body: '{}' }))
-      .rejects.toMatchObject({ message: '用户名或密码错误', status: 401 });
+      .rejects.toMatchObject({ message: '账号或密码错误', status: 401 });
   });
 });
