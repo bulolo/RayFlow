@@ -181,8 +181,9 @@ class SchedulerWorkflowExecutionServiceTest {
         SchedulerCronService schedulerCronService = mock(SchedulerCronService.class);
         JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
         ObjectMapper objectMapper = new ObjectMapper();
+        TenantAccessService consoleAccess = mock(TenantAccessService.class);
         SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
-                mock(TenantAccessService.class),
+                consoleAccess,
                 mock(SchedulerWorkflowService.class),
                 workflowMapper,
                 mock(SchedulerWorkflowNodeMapper.class),
@@ -250,6 +251,8 @@ class SchedulerWorkflowExecutionServiceTest {
 
         service.runWorkflowBySchedule(currentWorkflow, dueTime);
 
+        // Background schedules must not depend on browser identity or console lock checks.
+        org.mockito.Mockito.verifyNoInteractions(consoleAccess);
         var workflowCaptor = forClass(SchedulerWorkflow.class);
         var executionCaptor = forClass(SchedulerExecution.class);
         verify(runner).execute(

@@ -12,6 +12,8 @@ import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.request.system.OpenApiKeyRequest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 import java.util.List;
@@ -21,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class OpenApiServiceTest {
@@ -108,8 +111,9 @@ class OpenApiServiceTest {
         });
     }
 
-    @Test
-    void startsJobWithAnyValidWorkspaceKey() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void startsJobWithAnyValidWorkspaceKeyRegardlessOfConsoleLock(boolean locked) {
         OpenApiConfigMapper configMapper = mock(OpenApiConfigMapper.class);
         OpenApiKeyMapper keyMapper = mock(OpenApiKeyMapper.class);
         TenantMapper tenantMapper = mock(TenantMapper.class);
@@ -118,6 +122,7 @@ class OpenApiServiceTest {
         OpenApiKey key = new OpenApiKey(); key.setTenantId(2L);
         Tenant tenant = new Tenant(); tenant.setId(2L); tenant.setTenantSlug("prod");
         FlinkJob job = new FlinkJob(); job.setId(21L); job.setJobName("orders");
+        tenant.setLocked(locked);
         when(keyMapper.selectOne(any())).thenReturn(key);
         when(configMapper.selectOne(any())).thenReturn(config);
         when(tenantMapper.selectById(2L)).thenReturn(tenant);
@@ -131,8 +136,9 @@ class OpenApiServiceTest {
         verify(runtimeService).startJobForTenant(21L, 2L);
     }
 
-    @Test
-    void cancelsJobOnlyInKeyBoundWorkspace() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void cancelsJobOnlyInKeyBoundWorkspaceRegardlessOfConsoleLock(boolean locked) {
         OpenApiConfigMapper configMapper = mock(OpenApiConfigMapper.class);
         OpenApiKeyMapper keyMapper = mock(OpenApiKeyMapper.class);
         TenantMapper tenantMapper = mock(TenantMapper.class);
@@ -140,6 +146,7 @@ class OpenApiServiceTest {
         OpenApiConfig config = new OpenApiConfig(); config.setTenantId(2L); config.setEnabled(true);
         OpenApiKey key = new OpenApiKey(); key.setTenantId(2L);
         Tenant tenant = new Tenant(); tenant.setId(2L); tenant.setTenantSlug("prod");
+        tenant.setLocked(locked);
         when(keyMapper.selectOne(any())).thenReturn(key);
         when(configMapper.selectOne(any())).thenReturn(config);
         when(tenantMapper.selectById(2L)).thenReturn(tenant);
@@ -149,6 +156,37 @@ class OpenApiServiceTest {
         service.cancelJob("rfk_example", 21L);
 
         verify(runtimeService).cancelJobForTenant(21L, 2L);
+    }
+
+    @Test
+    void rejectsInvalidKeyForAutomationWithoutCallingRuntime() {
+        FlinkJobRuntimeService runtimeService = mock(FlinkJobRuntimeService.class);
+        OpenApiService service = new OpenApiService(mock(OpenApiConfigMapper.class),
+                mock(OpenApiKeyMapper.class), mock(TenantMapper.class),
+                mock(FlinkJobMapper.class), mock(TenantAccessService.class), runtimeService);
+
+        assertThatThrownBy(() -> service.startJob("invalid", 21L)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.cancelJob("invalid", 21L)).isInstanceOf(BusinessException.class);
+        verifyNoInteractions(runtimeService);
+    }
+
+    @Test
+    void rejectsAutomationWhenWorkspaceOpenApiIsDisabled() {
+        OpenApiConfigMapper configMapper = mock(OpenApiConfigMapper.class);
+        OpenApiKeyMapper keyMapper = mock(OpenApiKeyMapper.class);
+        FlinkJobRuntimeService runtimeService = mock(FlinkJobRuntimeService.class);
+        OpenApiKey key = new OpenApiKey();
+        key.setTenantId(2L);
+        OpenApiConfig config = new OpenApiConfig();
+        config.setEnabled(false);
+        when(keyMapper.selectOne(any())).thenReturn(key);
+        when(configMapper.selectOne(any())).thenReturn(config);
+        OpenApiService service = new OpenApiService(configMapper, keyMapper, mock(TenantMapper.class),
+                mock(FlinkJobMapper.class), mock(TenantAccessService.class), runtimeService);
+
+        assertThatThrownBy(() -> service.startJob("test-key", 21L)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.cancelJob("test-key", 21L)).isInstanceOf(BusinessException.class);
+        verifyNoInteractions(runtimeService);
     }
 
     @Test

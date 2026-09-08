@@ -56,7 +56,11 @@ public class TenantAccessService {
     }
 
     public void rejectLockedTenantMutation(HttpServletRequest request) {
-        if (isSafeMethod(request.getMethod()) || isPlatformApi(request) || isAuthApi(request)) {
+        // Console mutations use the session workspace. Open API automation authenticates
+        // independently in OpenApiService and derives its workspace from the API key.
+        // Never require a browser session or X-Tenant-Slug for that execution path.
+        if (isSafeMethod(request.getMethod()) || isPlatformApi(request) || isAuthApi(request)
+                || normalizedPath(request).startsWith("/api/open/v1/")) {
             return;
         }
         Tenant tenant = requireCurrentTenant();
