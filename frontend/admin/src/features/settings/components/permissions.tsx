@@ -1,185 +1,85 @@
 'use client';
 
-import { Info, Lock, RotateCcw } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { Button, SectionHeader } from '@/components/ui';
-import {
-  buildPermissionDefaults,
-  PERMISSION_GROUPS,
-  PERMISSION_ROLES,
-  type PermissionCap,
-  type PermissionRole,
-} from '@/features/settings/config';
-import { cn } from '@/lib/utils';
+import { useState } from 'react';
+import Link from 'next/link';
+import { Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { Button, ConfirmModal, Field, Modal, SectionHeader } from '@/components/ui';
+import { cn } from '@/lib/utils';
+import { usePermissionPlan } from '../hooks/use-permission-plan';
+import { PERMISSION_CATALOG, changePermission } from '../lib/permission-catalog';
+import { removeRole, roleNameError, type LocalRole } from '../lib/permission-model';
 
 export function Permissions() {
-  const [activeGroupLabel, setActiveGroupLabel] = useState(PERMISSION_GROUPS[0].label);
-  const [grants, setGrants] = useState<Set<string>>(() => buildPermissionDefaults(PERMISSION_GROUPS));
-  const defaults = useMemo(() => buildPermissionDefaults(PERMISSION_GROUPS), []);
+  const store = usePermissionPlan();
+  return <RolePermissions key={store.scopeKey ?? 'loading'} store={store} />;
+}
 
-  const activeGroup = useMemo(
-    () => PERMISSION_GROUPS.find((group) => group.label === activeGroupLabel) ?? PERMISSION_GROUPS[0],
-    [activeGroupLabel],
-  );
-
-  const isDirty = useMemo(() => {
-    if (grants.size !== defaults.size) return true;
-    for (const key of grants) {
-      if (!defaults.has(key)) return true;
+function RolePermissions({ store }: { store: ReturnType<typeof usePermissionPlan> }) {
+  const { plan, update } = store;
+  const [selectedId, setSelectedId] = useState('viewer');
+  const [keyword, setKeyword] = useState('');
+  const [draft, setDraft] = useState<{ id?: string; name: string; description: string } | null>(null);
+  const [deleting, setDeleting] = useState<LocalRole | null>(null);
+  const selected = plan.roles.find((role) => role.id === selectedId) ?? plan.roles[0];
+  const nameError = draft ? roleNameError(plan.roles, draft.name, draft.id) : '';
+  const groups = PERMISSION_CATALOG.map((group) => ({ ...group, actions: group.actions.filter((action) => `${group.section} ${group.label} ${action.label} ${action.key}`.toLowerCase().includes(keyword.trim().toLowerCase())) })).filter((group) => group.actions.length);
+  function saveRole() {
+    if (!draft || nameError) return;
+    const id = draft.id ?? crypto.randomUUID();
+    if (update((current) => {
+      const message = roleNameError(current.roles, draft.name, draft.id);
+      if (message) throw new Error(message);
+      if (draft.id && !current.roles.some((role) => role.id === draft.id)) throw new Error('角色已被删除，请重新选择');
+      const existing = current.roles.find((role) => role.id === id);
+      const role = { id, name: draft.name.trim(), description: draft.description.trim(), grants: existing?.grants ?? [] };
+      return { ...current, roles: existing ? current.roles.map((item) => item.id === id ? role : item) : [...current.roles, role] };
+    })) {
+      setSelectedId(id);
+      setDraft(null);
+      toast.success('角色已加入界面演示，可到成员管理预览分配');
     }
-    return false;
-  }, [defaults, grants]);
-
-  const hasPermission = (capKey: string, roleKey: PermissionRole['key']) => grants.has(`${capKey}|${roleKey}`);
-  const isLocked = (cap: PermissionCap, role: PermissionRole) => Boolean(role.locked || cap.baseline);
-
-  function togglePermission(cap: PermissionCap, role: PermissionRole) {
-    if (isLocked(cap, role)) return;
-    setGrants((current) => {
-      const next = new Set(current);
-      const key = `${cap.key}|${role.key}`;
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
   }
-
-  function restoreDefaults() {
-    setGrants(buildPermissionDefaults(PERMISSION_GROUPS));
-    toast.success('已恢复默认权限矩阵');
-  }
-
-  function savePermissions() {
-    toast.success('权限矩阵已保存到前端演示状态');
-  }
-
-  return (
-    <div className="w-full space-y-6">
-      <SectionHeader
-        action={
-          <>
-            <Button className="h-9 gap-1.5 px-3 text-xs font-bold" onClick={restoreDefaults}>
-              <RotateCcw className="h-3.5 w-3.5" />
-              恢复默认
-            </Button>
-            <Button className="h-9 px-4 text-xs font-bold shadow-sm" disabled={!isDirty} onClick={savePermissions} variant="primary">
-              保存更改
-            </Button>
-          </>
-        }
-        description="参考 OwlApi 的权限矩阵样式，按栏目维护工作空间角色的查看与管理能力。"
-        title="权限管理"
-      />
-
-      <div className="flex items-start gap-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs text-muted-foreground">
-        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary/80" />
-        <p className="leading-5">
-          <span className="font-bold text-foreground">管理员</span> 默认拥有全部权限且不可取消
-          <Lock className="mx-1 inline h-3 w-3 -translate-y-px" />。
-          各模块的查看权限为基础能力，成员默认可见。平台管理仍由超级管理员单独控制，不在当前工作空间矩阵内编辑。
-        </p>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[220px_minmax(0,1fr)]">
-        <div className="border-r border-border-subtle pr-4">
-          {PERMISSION_GROUPS.map((group, index) => {
-            const Icon = group.icon;
-            const prevSection = index > 0 ? PERMISSION_GROUPS[index - 1].section : undefined;
-            const showSectionHeader = index === 0 || prevSection !== group.section;
-            const active = group.label === activeGroupLabel;
-
-            return (
-              <div key={group.label}>
-                {showSectionHeader ? (
-                  <div className="px-2 pb-1 pt-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">
-                    {group.section}
-                  </div>
-                ) : null}
-                <button
-                  className={cn(
-                    'flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs font-bold transition-all',
-                    active ? 'border-primary/20 bg-primary/5 text-primary shadow-sm' : 'border-transparent text-muted-foreground hover:bg-zinc-50 hover:text-foreground',
-                  )}
-                  onClick={() => setActiveGroupLabel(group.label)}
-                  type="button"
-                >
-                  <Icon className={cn('h-3.5 w-3.5', active ? 'text-primary' : 'text-muted-foreground')} />
-                  <span className="truncate">{group.label}</span>
-                </button>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <section className="overflow-hidden rounded-xl border border-border-subtle bg-white shadow-card">
-            <div
-              className="grid items-end gap-0 border-b border-border-subtle bg-zinc-50/60 px-5 py-3"
-              style={{ gridTemplateColumns: `minmax(0,1fr) repeat(${PERMISSION_ROLES.length}, 136px)` }}
-            >
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                {activeGroup.label} 模块 / 操作
-              </span>
-              {PERMISSION_ROLES.map((role) => (
-                <div key={role.key} className="px-1 text-center">
-                  <div className="flex items-center justify-center gap-1">
-                    <span className="text-xs font-bold text-foreground">{role.label}</span>
-                    {role.locked ? <Lock className="h-3 w-3 text-muted-foreground" /> : null}
-                  </div>
-                  <span className="text-[10px] font-medium text-muted-foreground">{role.hint}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="divide-y divide-border-subtle/50">
-              {activeGroup.caps.map((cap) => (
-                <div
-                  key={cap.key}
-                  className="grid items-center gap-0 px-5 py-3.5 transition-colors hover:bg-zinc-50/40"
-                  style={{ gridTemplateColumns: `minmax(0,1fr) repeat(${PERMISSION_ROLES.length}, 136px)` }}
-                >
-                  <div className="min-w-0 pr-4">
-                    <p className="truncate text-sm font-semibold text-foreground">{cap.label}</p>
-                    {cap.desc ? <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{cap.desc}</p> : null}
-                  </div>
-
-                  {PERMISSION_ROLES.map((role) => {
-                    const locked = isLocked(cap, role);
-                    const checked = role.locked ? true : hasPermission(cap.key, role.key);
-                    return (
-                      <div key={`${cap.key}-${role.key}`} className="flex justify-center">
-                        <label
-                          className={cn(
-                            'flex h-6 w-6 items-center justify-center rounded border transition-colors',
-                            checked ? 'border-primary/25 bg-primary/10 text-primary' : 'border-slate-200 bg-white text-transparent',
-                            locked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer hover:border-primary/30 hover:bg-primary/5',
-                          )}
-                        >
-                          <input
-                            checked={checked}
-                            className="sr-only"
-                            disabled={locked}
-                            onChange={() => togglePermission(cap, role)}
-                            type="checkbox"
-                          />
-                          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 16 16">
-                            <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-                          </svg>
-                        </label>
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <p className="mt-4 text-[11px] leading-5 text-muted-foreground">
-            当前版本仍以角色档位为后端真实门控，这里先把权限管理前端做成 OwlApi 同类矩阵界面，用于统一系统设置的设计语言与后续 RBAC 演进。
-          </p>
-        </div>
-      </div>
+  return <div className="space-y-5">
+    <SectionHeader title="角色与权限" description="创建角色、绑定权限，再到成员管理给用户分配角色。" action={<Button variant="primary" onClick={() => setDraft({ name: '', description: '' })}><Plus className="mr-1 h-4 w-4" />创建角色</Button>} />
+    <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs leading-6 text-muted-foreground">
+      <strong className="text-foreground">界面原型：</strong>仅演示角色配置与分配流程，刷新后重置，不保存到浏览器或后台，不改变现有账号身份与实际权限。平台管理和平台作业模板不在工作空间授权范围内。
+      <Link href="/config-center?tab=users" className="ml-2 font-semibold text-primary underline">前往成员管理分配角色</Link>
     </div>
-  );
+    <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <aside className="space-y-2">
+        <p className="px-1 text-xs text-muted-foreground">角色 · {plan.roles.length}</p>
+        {plan.roles.map((role) => <button key={role.id} type="button" onClick={() => setSelectedId(role.id)} className={cn('w-full rounded-xl border p-3 text-left transition', selected?.id === role.id ? 'border-primary/30 bg-primary/5' : 'border-border bg-white hover:bg-slate-50')}>
+          <div className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4 shrink-0" /><span className="truncate">{role.name}</span></div>
+          <p className="mt-2 text-xs text-muted-foreground">{role.grants.length} 项权限 · {Object.values(plan.assignments).filter((ids) => ids.includes(role.id)).length} 个用户</p>
+        </button>)}
+        {!plan.roles.length && <p className="rounded-xl border border-dashed p-4 text-xs text-muted-foreground">还没有角色，请先创建。</p>}
+      </aside>
+      {selected ? <section className="min-w-0 rounded-xl border border-border bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
+          <div><h3 className="font-semibold">{selected.name}</h3><p className="mt-1 text-xs text-muted-foreground">{selected.description || '未填写描述'}</p></div>
+          <div className="flex gap-2">
+            <Button onClick={() => setDraft({ id: selected.id, name: selected.name, description: selected.description })}><Pencil className="mr-1 h-3.5 w-3.5" />编辑</Button>
+            <Button onClick={() => setDeleting(selected)}><Trash2 className="mr-1 h-3.5 w-3.5" />删除</Button>
+          </div>
+        </div>
+        <div className="space-y-4 p-4">
+          <Field label="查找权限" placeholder="搜索模块、操作或权限标识" value={keyword} onChange={(event) => setKeyword(event.target.value)} />
+          <p className="text-xs leading-5 text-muted-foreground">勾选仅更新当前演示。操作权限自动包含查看权限；取消查看会清除该模块其他操作。多个角色取权限并集。</p>
+          {groups.map((group) => <fieldset key={group.key} className="rounded-lg border border-border p-3">
+            <legend className="px-1 text-xs font-semibold">{group.section} / {group.label}</legend>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{group.actions.map((action) => <label key={action.key} className="flex cursor-pointer items-start gap-2 text-xs">
+              <input type="checkbox" className="mt-0.5 accent-primary" checked={selected.grants.includes(action.key)} onChange={(event) => update((current) => ({ ...current, roles: current.roles.map((role) => role.id === selected.id ? { ...role, grants: changePermission(role.grants, action.key, event.target.checked) } : role) }))} />
+              <span>{action.label}<span className="mt-0.5 block break-all text-[10px] text-muted-foreground">{action.key}</span></span>
+            </label>)}</div>
+          </fieldset>)}
+          {!groups.length && <p className="text-sm text-muted-foreground">没有匹配的权限。</p>}
+        </div>
+      </section> : <div className="rounded-xl border border-dashed p-8 text-sm text-muted-foreground">创建角色后，在这里绑定权限。</div>}
+    </div>
+    <Modal open={Boolean(draft)} onOpenChange={(open) => { if (!open) setDraft(null); }} title={draft?.id ? '编辑角色' : '创建角色'} submitLabel="确认" submitDisabled={Boolean(nameError)} onSubmit={saveRole} size="compact">
+      <div className="space-y-4"><Field label="角色名称" required maxLength={40} error={nameError} value={draft?.name ?? ''} onChange={(event) => setDraft((current) => current && { ...current, name: event.target.value })} /><Field label="角色描述" maxLength={200} value={draft?.description ?? ''} onChange={(event) => setDraft((current) => current && { ...current, description: event.target.value })} /></div>
+    </Modal>
+    <ConfirmModal open={Boolean(deleting)} onClose={() => setDeleting(null)} title="删除角色" description={`删除「${deleting?.name ?? ''}」？已分配给用户的角色需先在成员管理解除分配。`} onConfirm={() => { if (deleting && update((current) => removeRole(current, deleting.id))) setDeleting(null); }} />
+  </div>;
 }

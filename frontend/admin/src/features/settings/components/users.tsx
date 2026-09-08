@@ -20,6 +20,7 @@ import { useTenantStore } from '@/stores/tenant-store';
 import { Badge, Button, ConfirmModal, Field, Modal, SelectField, SectionHeader } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { getErrorMessage } from '@/lib/error-message';
+import { MemberRolePreview } from './member-role-preview';
 
 type MemberMode = 'existing' | 'new';
 
@@ -291,7 +292,7 @@ export function Users() {
               </div>
             )}
             <SelectField
-              label="角色"
+              label="当前身份"
               value={form.role}
               required
               onValueChange={(value) => setForm((current) => ({ ...current, role: value as 'ADMIN' | 'MEMBER' }))}
@@ -357,7 +358,8 @@ export function Users() {
             <tr>
               <th className="px-5 py-3 font-semibold">用户</th>
               <th className="px-5 py-3 font-semibold">联系邮箱</th>
-              <th className="px-5 py-3 font-semibold">角色</th>
+              <th className="px-5 py-3 font-semibold">当前身份</th>
+              <th className="px-5 py-3 font-semibold">自定义角色（界面演示）</th>
               <th className="px-5 py-3 font-semibold">状态</th>
               <th className="px-5 py-3 font-semibold">最后登录</th>
               <th className="px-5 py-3 text-right font-semibold">操作</th>
@@ -377,6 +379,7 @@ export function Users() {
                   <td className="px-5 py-3">
                     <Badge tone={user.role === 'ADMIN' ? 'info' : 'neutral'}>{user.role === 'ADMIN' ? '管理员' : '成员'}</Badge>
                   </td>
+                  <td className="px-5 py-3">{user.id ? <MemberRolePreview userId={user.id} username={user.username ?? user.nickname ?? String(user.id)} /> : '-'}</td>
                   <td className="px-5 py-3">
                     <Badge tone={user.status === 1 ? 'success' : 'neutral'}>{user.status === 1 ? '启用' : '停用'}</Badge>
                   </td>
@@ -411,7 +414,7 @@ export function Users() {
                 </tr>
               ))
             ) : (
-              <TableEmpty colSpan={6} message="暂无成员" />
+              <TableEmpty colSpan={7} message="暂无成员" />
             )}
           </tbody>
         </table>
