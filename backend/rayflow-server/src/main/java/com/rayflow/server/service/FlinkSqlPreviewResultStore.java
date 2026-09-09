@@ -24,10 +24,14 @@ public class FlinkSqlPreviewResultStore {
     }
 
     public String create(long waitTimeoutMs) {
+        return create(waitTimeoutMs, false);
+    }
+
+    public String create(long waitTimeoutMs, boolean streaming) {
         long now = clock.millis();
         sessions.entrySet().removeIf(entry -> entry.getValue().expireAt() <= now);
         String id = UUID.randomUUID().toString();
-        sessions.put(id, new Session(null, now + waitTimeoutMs + SESSION_TTL_MS));
+        sessions.put(id, new Session(null, streaming ? Long.MAX_VALUE : now + waitTimeoutMs + SESSION_TTL_MS));
         return id;
     }
 

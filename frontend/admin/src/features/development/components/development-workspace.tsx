@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { PlayCircle } from 'lucide-react';
 import {
   type JobResponse,
@@ -112,7 +112,12 @@ export function DevelopmentWorkspace({
   const draftCacheByJobId = deferredDraftState.cacheByJobId;
   const draftBaselineByJobId = deferredDraftState.baselineByJobId;
   const previewDefaults = useGetSystemDefaults();
-  const [previewConfigOpen, setPreviewConfigOpen] = useState(false);
+  const [previewConfigOpen, setPreviewConfigOpen] = useState<{ jobId: number | null | undefined } | null>(null);
+  const previewDialogRequestRef = useRef(0);
+  useEffect(() => {
+    previewDialogRequestRef.current += 1;
+    return () => { previewDialogRequestRef.current += 1; };
+  }, [selectedJobId]);
   const [previewParallelism, setPreviewParallelism] = useState('1');
   const [previewTimeoutSeconds, setPreviewTimeoutSeconds] = useState('60');
   const validPreviewTimeout = /^\d+$/.test(previewTimeoutSeconds)
@@ -932,14 +937,16 @@ export function DevelopmentWorkspace({
           onOpsTypeFilterChange={handleOpsTypeFilterChange}
           onOpsModeFilterChange={handleOpsModeFilterChange}
           onPreview={async () => {
+            const dialogRequest = ++previewDialogRequestRef.current;
             const result = await previewDefaults.refetch();
+            if (dialogRequest !== previewDialogRequestRef.current) return;
             if (result.isError) {
               toast.error('读取预览默认设置失败，请重试');
               return;
             }
             setPreviewParallelism(String(result.data?.previewParallelism ?? 1));
             setPreviewTimeoutSeconds(String(result.data?.previewTimeoutSeconds ?? 60));
-            setPreviewConfigOpen(true);
+            setPreviewConfigOpen({ jobId: selectedJobId });
           }}
           onPreviewResizeStart={startVerticalResize}
           onRun={async () => {
@@ -1094,15 +1101,15 @@ export function DevelopmentWorkspace({
       />
 
       <Modal
-        open={previewConfigOpen}
-        onOpenChange={setPreviewConfigOpen}
+        open={previewConfigOpen !== null && previewConfigOpen.jobId === selectedJobId}
+        onOpenChange={(open) => { if (!open) setPreviewConfigOpen(null); }}
         title="调试预览"
         size="sm"
         submitLabel="开始预览"
         submitDisabled={!validPreviewParallelism || (batchPreview && !validPreviewTimeout)}
         onSubmit={() => {
           if (!validPreviewParallelism || (batchPreview && !validPreviewTimeout)) return;
-          setPreviewConfigOpen(false);
+          setPreviewConfigOpen(null);
           setSqlCheckOutputText('');
           resetDraftOutput();
           setPreviewTab('result');

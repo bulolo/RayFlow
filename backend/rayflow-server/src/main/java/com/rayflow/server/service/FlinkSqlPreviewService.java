@@ -113,7 +113,7 @@ public class FlinkSqlPreviewService {
             File runnerJar = sqlRunnerJarResolver.resolve();
             RunnerJarCacheKey runnerJarKey = RunnerJarCacheKey.from(cluster.getAddress(), runnerJar);
             String jarId = getCachedRunnerJarId(restClient, runnerJarKey, runnerJar);
-            previewId = previewResultStore.create(previewTimeoutMs(request));
+            previewId = previewResultStore.create(previewTimeoutMs(request), isStreaming(request));
             try {
                 jobId = runJarWithArgs(restClient, jarId, request, targetLimit, dependencies, previewId);
             } catch (org.springframework.web.client.HttpClientErrorException.NotFound runError) {
@@ -361,8 +361,7 @@ public class FlinkSqlPreviewService {
         }
         try {
             String state = restClient.getJobState(jobId);
-            if (!List.of("FINISHED", "FAILED", "CANCELED", "SUSPENDED")
-                    .contains(state == null ? "" : state.toUpperCase())) {
+            if (!isTerminal(state)) {
                 restClient.cancelJob(jobId);
             }
         } catch (Exception e) {

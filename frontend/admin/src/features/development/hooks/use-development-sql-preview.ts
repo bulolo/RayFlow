@@ -7,7 +7,7 @@ import type { PreviewData } from '@/features/development/components/job-editor-p
 import { getSqlRuntimeModeWarning } from '@/features/development/lib/job-command-preview';
 import { SQL_PREVIEW_LIMIT } from '@/features/development/lib/job-forms';
 import { getErrorMessage } from '@/lib/error-message';
-import { getFlinkSqlPreview, stopFlinkSqlPreview } from '@/shared/api';
+import { ApiError, getFlinkSqlPreview, stopFlinkSqlPreview } from '@/shared/api';
 
 type PreviewMutation = {
   mutateAsync: (input: { data: FlinkSqlPreviewRequest & { jobName?: string } }) => Promise<PreviewResponseLike | undefined>;
@@ -164,6 +164,11 @@ export function useDevelopmentSqlPreview({
         });
       } catch (error) {
         if (!disposed && requestGenerationsRef.current.get(pollingContext) === generation) {
+          if (error instanceof ApiError && error.status === 404) {
+            updateSession(pollingContext, { activePreview: null, previewLoading: false });
+            toast.error('预览会话已失效，请到 Flink UI 确认作业状态', { id: `preview-poll-${activePreview.jobId}` });
+            return;
+          }
           // Keep the job handle so a transient read failure does not orphan the running job.
           updateSession(pollingContext, { previewLoading: false });
           toast.error(getErrorMessage(error, '读取调试结果失败，将继续重试，可手动停止'), { id: `preview-poll-${activePreview.jobId}` });
@@ -272,6 +277,11 @@ export function useDevelopmentSqlPreview({
       });
       return true;
     } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        updateSession(key, { activePreview: null, previewLoading: false });
+        toast.error('预览会话已失效，请到 Flink UI 确认作业状态');
+        return true;
+      }
       toast.error(getErrorMessage(error, '停止调试失败，预览任务仍可能在 Flink 中运行'));
       return false;
     }

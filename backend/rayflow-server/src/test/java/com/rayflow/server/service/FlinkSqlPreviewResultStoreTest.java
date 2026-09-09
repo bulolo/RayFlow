@@ -27,6 +27,21 @@ class FlinkSqlPreviewResultStoreTest {
     }
 
     @Test
+    void retainsIdleStreamingPreviewUntilExplicitCleanup() {
+        Clock clock = mock(Clock.class);
+        when(clock.millis()).thenReturn(0L);
+        var store = new FlinkSqlPreviewResultStore(clock);
+        String id = store.create(60000, true);
+        when(clock.millis()).thenReturn(Duration.ofHours(2).toMillis());
+        store.create(60000);
+        var result = new FlinkSqlPreviewResponse();
+        store.update(id, result);
+        assertThat(store.get(id)).isSameAs(result);
+        store.remove(id);
+        assertThat(store.get(id)).isNull();
+    }
+
+    @Test
     void cleansAbandonedSessionsAfterDeadlineAndGracePeriod() {
         Clock clock = mock(Clock.class);
         when(clock.millis()).thenReturn(0L);
