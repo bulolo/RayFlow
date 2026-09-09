@@ -9,8 +9,8 @@ data:
   RAYFLOW_EDITION: {{ .Values.edition | quote }}
   RAYFLOW_ENVIRONMENT: {{ .Values.environment | quote }}
   RAYFLOW_TIMEZONE: {{ .Values.global.timezone | quote }}
-  {{- if eq .Values.edition "enterprise" }}
-  PULSE_PRODUCT_PUBLIC_KEY: {{ required "backend.env.PULSE_PRODUCT_PUBLIC_KEY is required for enterprise edition" .Values.backend.env.PULSE_PRODUCT_PUBLIC_KEY | quote }}
+  {{- if or (eq .Values.edition "enterprise") (ne (default "" .Values.licenseKey) "") }}
+  PULSE_PRODUCT_PUBLIC_KEY: {{ required "backend.env.PULSE_PRODUCT_PUBLIC_KEY is required when a license is configured" .Values.backend.env.PULSE_PRODUCT_PUBLIC_KEY | quote }}
   {{- end }}
   RAYFLOW_CORS_ALLOWED_ORIGINS: {{ default "" .Values.backend.env.RAYFLOW_CORS_ALLOWED_ORIGINS | quote }}
   RAYFLOW_DB_HOST: {{ include "rayflow.postgresHost" . | quote }}

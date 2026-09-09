@@ -47,7 +47,7 @@ public class EditionService {
     }
 
     public boolean isLicensed() {
-        return isEnterprise() && licenseInfo() != null;
+        return licenseInfo() != null;
     }
 
     public boolean hasFeature(String feature) {
@@ -61,7 +61,7 @@ public class EditionService {
         if (cached != null && cacheExpiresAt.isAfter(now)) {
             return cached;
         }
-        if (!isEnterprise() || !StringUtils.hasText(coreProperties.licenseKey())) {
+        if (!StringUtils.hasText(coreProperties.licenseKey())) {
             cachedLicenseInfo = null;
             cacheExpiresAt = Instant.EPOCH;
             return null;

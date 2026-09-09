@@ -39,7 +39,7 @@ public class PulseTelemetryService {
             fixedDelayString = "${PULSE_HEARTBEAT_INTERVAL_SECONDS:240}",
             timeUnit = TimeUnit.SECONDS)
     public void sendHeartbeat() {
-        if (!editionService.isEnterprise()) {
+        if (editionService.licenseInfo() == null) {
             return;
         }
         try {
