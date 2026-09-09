@@ -4,12 +4,13 @@ import { AlertTriangle, CheckCircle2, FileJson2, Loader2, Upload } from 'lucide-
 import type {
   FlinkRuntimeResponse,
   JobCopyRequest,
+  JobExportDocument,
   JobImportValidationResponse,
   JobResponse,
   NotificationChannelResponse,
 } from '@/shared/api';
 import { Field, Modal, SelectField } from '@/components/ui';
-import { DEFAULT_JOB_GROUP } from '@/features/development/lib/job-groups';
+import { DEFAULT_JOB_GROUP, normalizeGroupPath } from '@/features/development/lib/job-groups';
 import type { ImportGroupMode } from '@/features/development/hooks/use-development-job-transfer';
 
 export function JobTransferModals({
@@ -28,6 +29,7 @@ export function JobTransferModals({
   importAlertNames,
   importRuntimeMappings,
   importRuntimeNames,
+  importSourceDocument,
   importTargetGroup,
   importValidation,
   notificationChannels,
@@ -58,6 +60,7 @@ export function JobTransferModals({
   importAlertNames: string[];
   importRuntimeMappings: Record<string, number>;
   importRuntimeNames: string[];
+  importSourceDocument: JobExportDocument | null;
   importTargetGroup: string;
   importValidation: JobImportValidationResponse | null;
   notificationChannels: NotificationChannelResponse[];
@@ -120,20 +123,21 @@ export function JobTransferModals({
               value={importGroupMode}
               onValueChange={(value) => void onImportGroupModeChange(value as ImportGroupMode)}
               options={[
-                { label: '指定导入位置', value: 'TARGET' },
                 { label: '保留源目录结构', value: 'PRESERVE' },
+                { label: '指定导入位置', value: 'TARGET' },
               ]}
             />
-            <SelectField
-              label="导入位置"
-              value={importTargetGroup || DEFAULT_JOB_GROUP}
-              onValueChange={(value) => void onImportTargetGroupChange(value === DEFAULT_JOB_GROUP ? '' : value)}
-              options={[
-                { label: '根目录（未分组）', value: DEFAULT_JOB_GROUP },
-                ...groupOptions.map((group) => ({ label: group, value: group })),
-              ]}
-              disabled={importGroupMode === 'PRESERVE'}
-            />
+            {importGroupMode === 'TARGET' ? (
+              <SelectField
+                label="导入位置"
+                value={importTargetGroup || DEFAULT_JOB_GROUP}
+                onValueChange={(value) => void onImportTargetGroupChange(value === DEFAULT_JOB_GROUP ? '' : value)}
+                options={[
+                  { label: '根目录（未分组）', value: DEFAULT_JOB_GROUP },
+                  ...groupOptions.map((group) => ({ label: group, value: group })),
+                ]}
+              />
+            ) : null}
           </div>
           <p className="text-xs leading-5 text-muted-foreground">
             {importGroupMode === 'PRESERVE'
@@ -152,6 +156,41 @@ export function JobTransferModals({
               onChange={(event) => void onImportFile(event.target.files?.[0])}
             />
           </label>
+
+          {Array.isArray(importSourceDocument?.jobs) && importSourceDocument.jobs.length > 0 ? (
+            <section aria-label="源目录结构" className="overflow-hidden rounded-xl border border-border-subtle">
+              <div className="border-b border-border-subtle bg-slate-50 px-4 py-3">
+                <div className="text-sm font-bold text-foreground">源目录结构</div>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  {importGroupMode === 'PRESERVE'
+                    ? '以下为导出文件中各作业的完整目录路径，导入后将保留这些路径。'
+                    : '以下为源目录；导入后所有作业将统一放入指定位置。'}
+                </p>
+              </div>
+              <div className="max-h-48 overflow-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="text-muted-foreground">
+                    <tr>
+                      <th scope="col" className="px-4 py-2 font-medium">源目录路径</th>
+                      <th scope="col" className="px-4 py-2 font-medium">作业名称</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-subtle">
+                    {importSourceDocument.jobs.map((job, index) => (
+                      <tr key={index}>
+                        <td className="break-all px-4 py-2 text-muted-foreground">
+                          {normalizeGroupPath(typeof job?.jobGroup === 'string' ? job.jobGroup : '') || '根目录（未分组）'}
+                        </td>
+                        <td className="break-all px-4 py-2 text-foreground">
+                          {typeof job?.jobName === 'string' && job.jobName ? job.jobName : `作业 ${index + 1}`}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : null}
 
           {importError ? (
             <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">

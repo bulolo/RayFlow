@@ -43,7 +43,7 @@ export function useDevelopmentJobTransfer({
   const [importSourceDocument, setImportSourceDocument] = useState<JobExportDocument | null>(null);
   const [importValidation, setImportValidation] = useState<JobImportValidationResponse | null>(null);
   const [importError, setImportError] = useState('');
-  const [importGroupMode, setImportGroupModeState] = useState<ImportGroupMode>('TARGET');
+  const [importGroupMode, setImportGroupModeState] = useState<ImportGroupMode>('PRESERVE');
   const [importTargetGroup, setImportTargetGroupState] = useState('');
   const [importRuntimeMappings, setImportRuntimeMappings] = useState<Record<string, number>>({});
   const [importAlertMappings, setImportAlertMappings] = useState<Record<string, number>>({});
@@ -100,7 +100,7 @@ export function useDevelopmentJobTransfer({
     setImportSourceDocument(null);
     setImportValidation(null);
     setImportError('');
-    setImportGroupModeState('TARGET');
+    setImportGroupModeState('PRESERVE');
     setImportTargetGroupState('');
     setImportRuntimeMappings({});
     setImportAlertMappings({});
@@ -254,6 +254,7 @@ export function useDevelopmentJobTransfer({
     importAlertNames,
     importRuntimeMappings,
     importRuntimeNames,
+    importSourceDocument,
     importTargetGroup,
     importValidation,
     openCopy,

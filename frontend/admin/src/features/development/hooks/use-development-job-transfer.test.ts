@@ -23,11 +23,11 @@ describe('applyImportPlacement', () => {
     expect(document.jobs.map((job) => job.jobGroup)).toEqual(['source/streaming', 'source/batch']);
   });
 
-  it('places jobs at root without recreating source directories by default', () => {
+  it('places jobs at root when target mode has no directory selected', () => {
     expect(applyImportPlacement(document, 'TARGET', '').jobs.map((job) => job.jobGroup)).toEqual(['', '']);
   });
 
-  it('preserves source directories only when explicitly requested', () => {
+  it('preserves source directories in preserve mode', () => {
     expect(applyImportPlacement(document, 'PRESERVE', '')).toBe(document);
   });
 

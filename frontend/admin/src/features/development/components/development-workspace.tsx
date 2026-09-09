@@ -1039,6 +1039,7 @@ export function DevelopmentWorkspace({
         copySource={jobTransfer.copySource}
         importError={jobTransfer.importError}
         importFileName={jobTransfer.importFileName}
+        importSourceDocument={jobTransfer.importSourceDocument}
         importGroupMode={jobTransfer.importGroupMode}
         groupOptions={groupOptions}
         importOpen={jobTransfer.importOpen}
