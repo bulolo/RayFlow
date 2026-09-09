@@ -11,6 +11,7 @@ import {
   useExecuteFlinkSqlPreview,
   useForceCancelJob,
   useGetJob,
+  useGetSystemDefaults,
   useListFlinkRuntimes,
   useListJobs,
   useMoveJobGroup,
@@ -22,7 +23,7 @@ import {
   useUpdateJob,
   useRenameJob,
 } from '@/shared/api';
-import { ConfirmModal, Tooltip } from '@/components/ui';
+import { ConfirmModal, Field, Modal, Tooltip } from '@/components/ui';
 import { DevelopmentContextMenus } from '@/features/development/components/development-context-menus';
 import { DevelopmentJobSidebar } from '@/features/development/components/development-job-sidebar';
 import { DevelopmentMainContent } from '@/features/development/components/development-main-content';
@@ -110,6 +111,15 @@ export function DevelopmentWorkspace({
   const deferredDraft = deferredDraftState.current;
   const draftCacheByJobId = deferredDraftState.cacheByJobId;
   const draftBaselineByJobId = deferredDraftState.baselineByJobId;
+  const previewDefaults = useGetSystemDefaults();
+  const [previewConfigOpen, setPreviewConfigOpen] = useState(false);
+  const [previewParallelism, setPreviewParallelism] = useState('1');
+  const [previewTimeoutSeconds, setPreviewTimeoutSeconds] = useState('60');
+  const validPreviewTimeout = /^\d+$/.test(previewTimeoutSeconds)
+    && Number(previewTimeoutSeconds) >= 1 && Number(previewTimeoutSeconds) <= 1800;
+  const batchPreview = draft.runtimeMode === 'BATCH';
+  const validPreviewParallelism = /^\d+$/.test(previewParallelism)
+    && Number(previewParallelism) >= 1 && Number(previewParallelism) <= 1024;
   const [previewTab, setPreviewTab] = useState<'result' | 'output'>('result');
   const [draftSource, setDraftSource] = useState<{ clusterId?: number; jobId: number | null } | null>(null);
   const [jobSearch, setJobSearch] = useState('');
@@ -921,11 +931,15 @@ export function DevelopmentWorkspace({
           onOpsStatusFilterChange={handleOpsFilterChange}
           onOpsTypeFilterChange={handleOpsTypeFilterChange}
           onOpsModeFilterChange={handleOpsModeFilterChange}
-          onPreview={() => {
-            setSqlCheckOutputText('');
-            resetDraftOutput();
-            setPreviewTab('result');
-            void handlePreview(previewHeight);
+          onPreview={async () => {
+            const result = await previewDefaults.refetch();
+            if (result.isError) {
+              toast.error('读取预览默认设置失败，请重试');
+              return;
+            }
+            setPreviewParallelism(String(result.data?.previewParallelism ?? 1));
+            setPreviewTimeoutSeconds(String(result.data?.previewTimeoutSeconds ?? 60));
+            setPreviewConfigOpen(true);
           }}
           onPreviewResizeStart={startVerticalResize}
           onRun={async () => {
@@ -1078,6 +1092,51 @@ export function DevelopmentWorkspace({
         title="关闭未保存作业"
         tone="danger"
       />
+
+      <Modal
+        open={previewConfigOpen}
+        onOpenChange={setPreviewConfigOpen}
+        title="调试预览"
+        size="sm"
+        submitLabel="开始预览"
+        submitDisabled={!validPreviewParallelism || (batchPreview && !validPreviewTimeout)}
+        onSubmit={() => {
+          if (!validPreviewParallelism || (batchPreview && !validPreviewTimeout)) return;
+          setPreviewConfigOpen(false);
+          setSqlCheckOutputText('');
+          resetDraftOutput();
+          setPreviewTab('result');
+          void handlePreview(previewHeight, Number(previewParallelism),
+            batchPreview ? Number(previewTimeoutSeconds) : undefined);
+        }}
+      >
+        <Field
+          label="预览并行度"
+          type="number"
+          min={1}
+          max={1024}
+          step={1}
+          value={previewParallelism}
+          onChange={(event) => setPreviewParallelism(event.target.value)}
+          error={validPreviewParallelism ? undefined : '请输入 1～1024 的整数'}
+          autoFocus
+        />
+        {batchPreview && (
+          <div className="mt-4">
+            <Field
+              label="预览超时（秒）"
+              type="number"
+              min={1}
+              max={1800}
+              step={1}
+              value={previewTimeoutSeconds}
+              onChange={(event) => setPreviewTimeoutSeconds(event.target.value)}
+              error={validPreviewTimeout ? undefined : '请输入 1～1800 的整数'}
+              hint="等待结果的最长时间，超时后自动取消预览。"
+            />
+          </div>
+        )}
+      </Modal>
 
       <DevelopmentModals
         batchSavepointJobs={batchSavepointJobs}

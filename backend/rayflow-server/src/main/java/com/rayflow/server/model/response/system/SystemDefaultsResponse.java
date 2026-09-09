@@ -9,6 +9,8 @@ import lombok.Data;
 @Builder
 public class SystemDefaultsResponse {
 
+    private Integer previewParallelism;
+    private Integer previewTimeoutSeconds;
     private Integer defaultParallelism;
     private Integer savepointRetention;
     private Integer checkpointRetention;
@@ -18,6 +20,8 @@ public class SystemDefaultsResponse {
 
     public static SystemDefaultsResponse from(Tenant tenant) {
         return SystemDefaultsResponse.builder()
+                .previewParallelism(defaultNumber(tenant.getPreviewParallelism(), 1))
+                .previewTimeoutSeconds(defaultNumber(tenant.getPreviewTimeoutSeconds(), 60))
                 .defaultParallelism(defaultNumber(tenant.getDefaultParallelism(), SystemDefaultsService.DEFAULT_PARALLELISM))
                 .savepointRetention(defaultNumber(tenant.getSavepointRetention(), SystemDefaultsService.DEFAULT_SAVEPOINT_RETENTION))
                 .checkpointRetention(defaultNumber(tenant.getCheckpointRetention(), SystemDefaultsService.DEFAULT_CHECKPOINT_RETENTION))

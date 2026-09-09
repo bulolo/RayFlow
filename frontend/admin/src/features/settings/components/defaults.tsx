@@ -13,6 +13,8 @@ import {
 import { getErrorMessage } from '@/lib/error-message';
 
 type DefaultsDraft = {
+  previewParallelism: number;
+  previewTimeoutSeconds: number;
   defaultParallelism: number;
   checkpointRetention: number;
   jobExecutionRetention: number;
@@ -22,6 +24,8 @@ type DefaultsDraft = {
 };
 
 const fallbackDefaults: DefaultsDraft = {
+  previewParallelism: 1,
+  previewTimeoutSeconds: 60,
   defaultParallelism: 1,
   checkpointRetention: 10,
   jobExecutionRetention: 10,
@@ -36,6 +40,8 @@ function normalizeNumber(value: number | undefined, fallback: number) {
 
 function toDefaults(source?: SystemDefaultsRequest): DefaultsDraft {
   return {
+    previewParallelism: normalizeNumber(source?.previewParallelism, 1),
+    previewTimeoutSeconds: normalizeNumber(source?.previewTimeoutSeconds, 60),
     defaultParallelism: normalizeNumber(source?.defaultParallelism, fallbackDefaults.defaultParallelism),
     checkpointRetention: normalizeNumber(source?.checkpointRetention, fallbackDefaults.checkpointRetention),
     jobExecutionRetention: normalizeNumber(source?.jobExecutionRetention, fallbackDefaults.jobExecutionRetention),
@@ -60,6 +66,10 @@ export function DefaultSettings() {
   }
 
   async function handleSave() {
+    if (current.previewParallelism > 1024 || current.previewTimeoutSeconds > 1800) {
+      toast.error('预览并行度范围为 1～1024，超时范围为 1～1800 秒');
+      return;
+    }
     try {
       const saved = await updateDefaults.mutateAsync({ data: current });
       setDraft(toDefaults(saved));
@@ -86,6 +96,14 @@ export function DefaultSettings() {
         </SectionRow>
         <SectionRow label="Flink Checkpoint 保留数量" description="作业未显式配置时，作为 state.checkpoints.num-retained 的默认值；修改后需重新启动作业生效。">
           <NumberInput value={current.checkpointRetention} onChange={(value) => setNumber('checkpointRetention', value)} disabled={loading || saving} />
+        </SectionRow>
+      </SectionCard>
+      <SectionCard title="SQL 调试预览默认值">
+        <SectionRow label="默认预览并行度" description="调试预览时自动填入，可在启动前临时修改；范围 1～1024。">
+          <NumberInput value={current.previewParallelism} onChange={(value) => setNumber('previewParallelism', value)} disabled={loading || saving} />
+        </SectionRow>
+        <SectionRow label="默认预览超时（秒）" description="批处理预览等待结果的最长时间，超时后取消预览；范围 1～1800 秒。">
+          <NumberInput value={current.previewTimeoutSeconds} onChange={(value) => setNumber('previewTimeoutSeconds', value)} disabled={loading || saving} />
         </SectionRow>
       </SectionCard>
       <SectionCard title="Flink 作业历史保留">

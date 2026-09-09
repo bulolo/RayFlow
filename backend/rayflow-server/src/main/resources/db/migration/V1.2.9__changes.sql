@@ -20,3 +20,8 @@ VALUES ('服务器基本信息', 'Shell 入门', 'SHELL', '只读查看主机、
     E'#!/usr/bin/env bash\nset -euo pipefail\n\nif ! command -v ss >/dev/null 2>&1; then\n  printf "缺少 ss 命令，请先由管理员安装 iproute2。\\n" >&2\n  exit 1\nfi\nss -lntu\n', 130, 'ACTIVE'),
     ('Docker 容器状态检查', 'Shell 运维巡检', 'SHELL', '列出容器状态和一次性资源统计，需要 Docker CLI 及访问权限；不清理或重启容器。',
     E'#!/usr/bin/env bash\nset -euo pipefail\n\nif ! command -v docker >/dev/null 2>&1; then\n  printf "缺少 Docker CLI，请检查目标服务器。\\n" >&2\n  exit 1\nfi\ndocker ps -a --format "table {{.Names}}\\t{{.Image}}\\t{{.Status}}"\nprintf "\\n运行中容器资源使用\\n"\ndocker stats --no-stream --format "table {{.Name}}\\t{{.CPUPerc}}\\t{{.MemUsage}}"\n', 140, 'ACTIVE');
+
+-- Workspace defaults for SQL debug previews.
+ALTER TABLE rf_tenant
+    ADD COLUMN preview_parallelism INTEGER NOT NULL DEFAULT 1 CHECK (preview_parallelism BETWEEN 1 AND 1024),
+    ADD COLUMN preview_timeout_seconds INTEGER NOT NULL DEFAULT 60 CHECK (preview_timeout_seconds BETWEEN 1 AND 1800);
