@@ -9,6 +9,14 @@ public class SystemDefaultsRequest {
 
     @Min(1)
     @Max(1024)
+    private Integer previewParallelism;
+
+    @Min(1)
+    @Max(1800)
+    private Integer previewTimeoutSeconds;
+
+    @Min(1)
+    @Max(1024)
     private Integer defaultParallelism;
 
     @Min(1)

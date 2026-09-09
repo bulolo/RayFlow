@@ -26,6 +26,12 @@ public class SystemDefaultsService {
 
     public SystemDefaultsResponse updateCurrentTenantDefaults(SystemDefaultsRequest request) {
         Tenant tenant = tenantAccessService.requireCurrentTenant();
+        if (request.getPreviewParallelism() != null) {
+            tenant.setPreviewParallelism(request.getPreviewParallelism());
+        }
+        if (request.getPreviewTimeoutSeconds() != null) {
+            tenant.setPreviewTimeoutSeconds(request.getPreviewTimeoutSeconds());
+        }
         tenant.setDefaultParallelism(normalize(request.getDefaultParallelism(), DEFAULT_PARALLELISM));
         tenant.setSavepointRetention(normalize(request.getSavepointRetention(), DEFAULT_SAVEPOINT_RETENTION));
         tenant.setCheckpointRetention(normalize(request.getCheckpointRetention(), DEFAULT_CHECKPOINT_RETENTION));
