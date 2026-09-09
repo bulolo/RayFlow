@@ -178,6 +178,7 @@ RAYFLOW_EDITION=community' "$env_path"
 RAYFLOW_LICENSE_KEY=' "$env_path"
         fi
         sedi '/^PULSE_HEARTBEAT_/d' "$env_path"
+        sedi '/^PULSE_PRODUCT_PUBLIC_KEY=/d' "$env_path"
         log_info "  - [⚙️  锁定] $env_path"
     fi
 done
