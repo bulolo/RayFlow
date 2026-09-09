@@ -43,7 +43,6 @@ public class FlinkSqlPreviewService {
     private final FlinkSqlGatewayPreviewService flinkSqlGatewayPreviewService;
     private final JobDependencyValidator dependencyValidator;
     private final TenantAccessService tenantAccessService;
-    private final SystemDefaultsService systemDefaultsService;
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
     private final RayflowFlinkProperties flinkProperties;
     private final RayflowPreviewProperties previewProperties;
@@ -54,9 +53,6 @@ public class FlinkSqlPreviewService {
     private final ConcurrentHashMap<String, ActivePreview> activePreviews = new ConcurrentHashMap<>();
 
     public FlinkSqlPreviewResponse executePreview(FlinkSqlPreviewRequest request) {
-        var defaults = systemDefaultsService.getCurrentTenantDefaults();
-        if (request.getParallelism() == null) request.setParallelism(defaults.getPreviewParallelism());
-        if (request.getTimeoutSeconds() == null) request.setTimeoutSeconds(defaults.getPreviewTimeoutSeconds());
         FlinkCluster cluster = flinkClusterService.getRequired(request.getClusterId());
         request.setSql(variableService.renderSqlForCurrentTenant(request.getSql()));
         List<FlinkJarResource> dependencies = resolvePreviewDependencies(request, cluster);
@@ -72,7 +68,7 @@ public class FlinkSqlPreviewService {
             return executeRunnerPreview(cluster, request, analysis, limit, dependencies);
         }
         if (isGatewayPreviewQueryLike(lastStmt)) {
-            return flinkSqlGatewayPreviewService.execute(cluster, analysis, limit, dependencies, previewTimeoutMs(request));
+            return flinkSqlGatewayPreviewService.execute(cluster, analysis, limit, dependencies);
         }
         throw new BusinessException(
                 ResultCode.BAD_REQUEST.getCode(),
@@ -124,7 +120,7 @@ public class FlinkSqlPreviewService {
             if (isStreaming(request)) {
                 return emptyRunningResponse(jobId, analysis.hasInsert() ? "SINK_TABLE" : "TABLE");
             }
-            FlinkSqlPreviewResponse response = waitPreviewResult(jobId, restClient, previewTimeoutMs(request));
+            FlinkSqlPreviewResponse response = waitPreviewResult(jobId, restClient);
             response.setJobId(jobId);
             response.setStatus("FINISHED");
             ActivePreview completed = activePreviews.remove(jobId);
@@ -170,10 +166,9 @@ public class FlinkSqlPreviewService {
                 .withoutPadding()
                 .encodeToString(normalizePreviewJobName(request.getJobName()).getBytes(StandardCharsets.UTF_8));
 
-        int parallelism = request.getParallelism();
         String programArgs = "--sql-base64 " + sqlBase64
                 + " --job-name-base64 " + jobNameBase64
-                + " --parallelism " + parallelism
+                + " --parallelism " + 1
                 + " --preview true"
                 + " --preview-limit " + targetLimit
                 + " --preview-runtime-mode " + (isStreaming(request) ? "STREAMING" : "BATCH")
@@ -192,7 +187,7 @@ public class FlinkSqlPreviewService {
                 jarId,
                 SQL_RUNNER_MAIN_CLASS,
                 programArgs,
-                parallelism,
+                1,
                 null,
                 flinkConfiguration
         );
@@ -209,12 +204,8 @@ public class FlinkSqlPreviewService {
         return dependencyValidator.validateStandaloneJobResources(previewJob, cluster);
     }
 
-    private static long previewTimeoutMs(FlinkSqlPreviewRequest request) {
-        return request.getTimeoutSeconds() * 1000L;
-    }
-
-    private FlinkSqlPreviewResponse waitPreviewResult(String jobId, FlinkRestClient restClient, long timeoutMs) {
-        long deadline = System.currentTimeMillis() + timeoutMs;
+    private FlinkSqlPreviewResponse waitPreviewResult(String jobId, FlinkRestClient restClient) {
+        long deadline = System.currentTimeMillis() + previewProperties.waitTimeoutMs();
         while (System.currentTimeMillis() < deadline) {
             String state = restClient.getJobState(jobId);
             if ("FINISHED".equalsIgnoreCase(state)) {

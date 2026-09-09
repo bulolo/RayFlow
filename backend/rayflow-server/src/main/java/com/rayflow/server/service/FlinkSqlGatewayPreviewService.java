@@ -5,6 +5,7 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.flink.client.FlinkErrorParser;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
+import com.rayflow.server.config.properties.RayflowPreviewProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
@@ -22,14 +23,14 @@ import java.util.Map;
 public class FlinkSqlGatewayPreviewService {
 
     private final RayflowFlinkProperties flinkProperties;
+    private final RayflowPreviewProperties previewProperties;
     private final FlinkSqlGatewayResultParser resultParser;
 
     public FlinkSqlPreviewResponse execute(
             FlinkCluster cluster,
             FlinkSqlStatementInspector.SqlAnalysis analysis,
             int targetLimit,
-            List<FlinkJarResource> dependencies,
-            long timeoutMs
+            List<FlinkJarResource> dependencies
     ) {
         if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该运行时未配置 SQL Gateway，当前语句无法进行查询预览");
@@ -45,20 +46,19 @@ public class FlinkSqlGatewayPreviewService {
 
         String sessionHandle = client.openSession("rayflow-preview-session-" + System.currentTimeMillis());
         String previewOpHandle = null;
-        long deadline = System.currentTimeMillis() + timeoutMs;
         try {
             for (FlinkJarResource dependency : dependencies) {
                 String addJarHandle = client.executeStatement(
                         sessionHandle,
                         "ADD JAR '" + escapeSqlLiteral(dependency.getStorageUri()) + "'");
-                waitOperationFinished(client, sessionHandle, addJarHandle, deadline - System.currentTimeMillis());
+                waitOperationFinished(client, sessionHandle, addJarHandle, previewProperties.waitTimeoutMs());
             }
             List<String> statements = analysis.statements();
             for (int i = 0; i < statements.size(); i++) {
                 boolean resultStatement = i == statements.size() - 1;
                 String statement = statements.get(i);
                 previewOpHandle = client.executeStatement(sessionHandle, statement);
-                waitOperationFinished(client, sessionHandle, previewOpHandle, deadline - System.currentTimeMillis());
+                waitOperationFinished(client, sessionHandle, previewOpHandle, previewProperties.waitTimeoutMs());
                 if (!resultStatement) {
                     previewOpHandle = null;
                 }
@@ -67,7 +67,7 @@ public class FlinkSqlGatewayPreviewService {
             if (previewOpHandle == null) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "查询预览未找到可执行的结果语句");
             }
-            return collectPreviewResult(client, sessionHandle, previewOpHandle, targetLimit, deadline);
+            return collectPreviewResult(client, sessionHandle, previewOpHandle, targetLimit);
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
@@ -111,13 +111,13 @@ public class FlinkSqlGatewayPreviewService {
             FlinkSqlGatewayClient client,
             String sessionHandle,
             String operationHandle,
-            int targetLimit,
-            long deadline
+            int targetLimit
     ) {
         List<FlinkSqlGatewayResultParser.QueryColumn> columns = new ArrayList<>();
         List<Map<String, Object>> rows = new ArrayList<>();
         boolean truncated = false;
         String token = "0";
+        long deadline = System.currentTimeMillis() + previewProperties.waitTimeoutMs();
 
         while (token != null && !token.isBlank()) {
             Map<String, Object> page = client.getExecutionResult(sessionHandle, operationHandle, token);

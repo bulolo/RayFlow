@@ -176,7 +176,7 @@ export function useDevelopmentSqlPreview({
     };
   }, [activePreview, contextKey, updateSession]);
 
-  async function handlePreview(previewHeight: number, parallelism = 1, timeoutSeconds?: number) {
+  async function handlePreview(previewHeight: number) {
     if (!draft.clusterId) {
       toast.error('请先选择 Flink 运行时');
       return;
@@ -213,8 +213,6 @@ export function useDevelopmentSqlPreview({
           jobName: draft.jobName,
           dependencyRefs: draft.dependencyRefs,
           limit: SQL_PREVIEW_LIMIT,
-          parallelism,
-          timeoutSeconds,
           runtimeMode: draft.runtimeMode ?? 'STREAMING',
         },
       });

@@ -29,10 +29,6 @@ public class Tenant {
 
     private Integer defaultParallelism;
 
-    private Integer previewParallelism;
-
-    private Integer previewTimeoutSeconds;
-
     private Integer savepointRetention;
 
     private Integer checkpointRetention;

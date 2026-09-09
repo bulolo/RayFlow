@@ -46,8 +46,6 @@ export interface UserUpdateRequest {
 }
 
 export interface SystemDefaultsRequest {
-  previewParallelism?: number;
-  previewTimeoutSeconds?: number;
   /**
      * @minimum 1
      * @maximum 1024
@@ -81,8 +79,6 @@ export interface SystemDefaultsRequest {
 }
 
 export interface SystemDefaultsResponse {
-  previewParallelism?: number;
-  previewTimeoutSeconds?: number;
   defaultParallelism?: number;
   savepointRetention?: number;
   checkpointRetention?: number;
@@ -1542,10 +1538,6 @@ export interface FlinkSqlValidateResponse {
 }
 
 export interface FlinkSqlPreviewRequest {
-  /** @minimum 1 @maximum 1800 */
-  timeoutSeconds?: number;
-  /** @minimum 1 @maximum 1024 */
-  parallelism?: number;
   clusterId: number;
   sql: string;
   jobName?: string;

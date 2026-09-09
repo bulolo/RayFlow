@@ -96,8 +96,7 @@ public class RayFlowSqlRunner {
                 decodeOptional(parameters.get("preview-callback-token-base64")));
         try {
             StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
-            int parallelism = Math.max(parseInt(parameters.get("parallelism"), 1), 1);
-            env.setParallelism(parallelism);
+            env.setParallelism(1);
 
             boolean streamingPreview = !resolveBatchRuntime(
                     sql,
@@ -106,6 +105,9 @@ public class RayFlowSqlRunner {
                     ? EnvironmentSettings.newInstance().inStreamingMode().build()
                     : EnvironmentSettings.newInstance().inBatchMode().build();
             StreamTableEnvironment tableEnv = StreamTableEnvironment.create(env, settings);
+            // Preview is intentionally lightweight and must not inherit a large
+            // cluster-wide SQL default parallelism (which can exhaust network buffers).
+            tableEnv.getConfig().getConfiguration().setString("table.exec.resource.default-parallelism", "1");
 
             List<String> statements = splitStatements(sql);
             if (statements.isEmpty()) {
@@ -140,10 +142,6 @@ public class RayFlowSqlRunner {
                     tableEnv.executeSql(normalized);
                 }
             }
-
-            // Use the explicitly selected preview parallelism instead of cluster defaults.
-            tableEnv.getConfig().getConfiguration().setString(
-                    "table.exec.resource.default-parallelism", String.valueOf(parallelism));
 
             if (insertStatement != null && queryStatement != null) {
                 throw new IllegalArgumentException("Preview mode does not support mixing query preview and INSERT preview in one request");

@@ -18747,18 +18747,6 @@
             "minimum": 1,
             "type": "integer",
             "format": "int32"
-          },
-          "previewParallelism": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "maximum": 1024
-          },
-          "previewTimeoutSeconds": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "maximum": 1800
           }
         }
       },
@@ -18786,14 +18774,6 @@
             "format": "int32"
           },
           "jobExecutionRetention": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "previewParallelism": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "previewTimeoutSeconds": {
             "type": "integer",
             "format": "int32"
           }
@@ -21681,18 +21661,6 @@
           "runtimeMode": {
             "pattern": "BATCH|STREAMING",
             "type": "string"
-          },
-          "parallelism": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "maximum": 1024
-          },
-          "timeoutSeconds": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "maximum": 1800
           }
         }
       },
