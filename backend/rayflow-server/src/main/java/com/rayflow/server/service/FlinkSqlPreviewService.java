@@ -59,6 +59,7 @@ public class FlinkSqlPreviewService {
         if (request.getTimeoutSeconds() == null) request.setTimeoutSeconds(defaults.getPreviewTimeoutSeconds());
         FlinkCluster cluster = flinkClusterService.getRequired(request.getClusterId());
         request.setSql(variableService.renderSqlForCurrentTenant(request.getSql()));
+        validatePreviewRuntimeMode(request);
         List<FlinkJarResource> dependencies = resolvePreviewDependencies(request, cluster);
 
         FlinkSqlStatementInspector.SqlAnalysis analysis = FlinkSqlStatementInspector.analyze(request.getSql());
@@ -107,14 +108,16 @@ public class FlinkSqlPreviewService {
         }
 
         String jobId = null;
+        String previewId = null;
         try {
             File runnerJar = sqlRunnerJarResolver.resolve();
             RunnerJarCacheKey runnerJarKey = RunnerJarCacheKey.from(cluster.getAddress(), runnerJar);
             String jarId = getCachedRunnerJarId(restClient, runnerJarKey, runnerJar);
-            String previewId = previewResultStore.create();
+            previewId = previewResultStore.create(previewTimeoutMs(request));
             try {
                 jobId = runJarWithArgs(restClient, jarId, request, targetLimit, dependencies, previewId);
-            } catch (Exception runError) {
+            } catch (org.springframework.web.client.HttpClientErrorException.NotFound runError) {
+                // Only retry a missing cached JAR; an ambiguous timeout may already have started a job.
                 String refreshedJarId = refreshCachedRunnerJarId(restClient, runnerJarKey, runnerJar, jarId);
                 jobId = runJarWithArgs(restClient, refreshedJarId, request, targetLimit, dependencies, previewId);
             }
@@ -132,9 +135,11 @@ public class FlinkSqlPreviewService {
             return response;
         } catch (BusinessException e) {
             cancelPreviewIfActive(jobId, restClient);
+            previewResultStore.remove(previewId);
             throw e;
         } catch (Exception e) {
             cancelPreviewIfActive(jobId, restClient);
+            previewResultStore.remove(previewId);
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "查询预览提交失败: " + FlinkErrorParser.parse(e), e);
         }
     }
@@ -327,6 +332,18 @@ public class FlinkSqlPreviewService {
             return count == 0 ? "运行中，正在等待首条数据" : "运行中，已接收 " + count + " 个变更事件";
         }
         return "FINISHED".equalsIgnoreCase(state) ? "调试作业已完成" : "调试作业状态: " + state;
+    }
+
+    static void validatePreviewRuntimeMode(FlinkSqlPreviewRequest request) {
+        String sqlMode = null;
+        for (String statement : FlinkSqlStatementInspector.splitStatements(request.getSql())) {
+            String mode = FlinkSqlStatementInspector.setOptionValue(statement, "execution.runtime-mode");
+            if (mode != null) sqlMode = mode;
+        }
+        if (sqlMode != null && !sqlMode.equalsIgnoreCase(request.getRuntimeMode())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "SQL SET 的运行模式与预览运行模式不一致，请同步运行模式后再预览");
+        }
     }
 
     private boolean isStreaming(FlinkSqlPreviewRequest request) {

@@ -1,6 +1,9 @@
 package com.rayflow.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rayflow.server.model.request.flink.FlinkSqlPreviewRequest;
+import com.rayflow.common.exception.BusinessException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
 import org.junit.jupiter.api.Test;
 
@@ -10,6 +13,26 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class FlinkSqlPreviewServiceTest {
+
+    @Test
+    void rejectsSqlModeThatWouldBypassBatchTimeout() {
+        var request = new FlinkSqlPreviewRequest();
+        request.setRuntimeMode("STREAMING");
+        request.setSql("SET 'execution.runtime-mode' = 'BATCH'; SELECT 1");
+        assertThatThrownBy(() -> FlinkSqlPreviewService.validatePreviewRuntimeMode(request))
+                .isInstanceOf(BusinessException.class);
+        request.setRuntimeMode("BATCH");
+        FlinkSqlPreviewService.validatePreviewRuntimeMode(request);
+    }
+
+    @Test
+    void usesLastRuntimeSetAndIgnoresCommentedSettings() {
+        var request = new FlinkSqlPreviewRequest();
+        request.setRuntimeMode("STREAMING");
+        request.setSql("SET 'execution.runtime-mode' = 'BATCH'; SET 'execution.runtime-mode' = 'STREAMING'; -- SET 'execution.runtime-mode' = 'BATCH';\nSELECT 1");
+        FlinkSqlPreviewService.validatePreviewRuntimeMode(request);
+    }
+
 
     @Test
     void parsesPreviewResultFromFlinkAccumulator() {

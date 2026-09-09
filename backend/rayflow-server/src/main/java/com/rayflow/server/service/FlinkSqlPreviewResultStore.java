@@ -4,6 +4,7 @@ import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.time.Clock;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -12,17 +13,27 @@ public class FlinkSqlPreviewResultStore {
     private static final long SESSION_TTL_MS = Duration.ofMinutes(10).toMillis();
     private final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
 
-    public String create() {
-        long now = System.currentTimeMillis();
+    private final Clock clock;
+
+    public FlinkSqlPreviewResultStore() {
+        this(Clock.systemUTC());
+    }
+
+    FlinkSqlPreviewResultStore(Clock clock) {
+        this.clock = clock;
+    }
+
+    public String create(long waitTimeoutMs) {
+        long now = clock.millis();
         sessions.entrySet().removeIf(entry -> entry.getValue().expireAt() <= now);
         String id = UUID.randomUUID().toString();
-        sessions.put(id, new Session(null, now + SESSION_TTL_MS));
+        sessions.put(id, new Session(null, now + waitTimeoutMs + SESSION_TTL_MS));
         return id;
     }
 
     public void update(String id, FlinkSqlPreviewResponse result) {
         sessions.computeIfPresent(id, (key, ignored) ->
-                new Session(result, System.currentTimeMillis() + SESSION_TTL_MS));
+                new Session(result, Math.max(ignored.expireAt(), clock.millis() + SESSION_TTL_MS)));
     }
 
     public FlinkSqlPreviewResponse get(String id) {

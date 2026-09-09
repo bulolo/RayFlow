@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { toast } from 'sonner';
 import type { ColumnInfo, JobRequest, FlinkSqlPreviewRequest } from '@/shared/api';
 import type { PreviewData } from '@/features/development/components/job-editor-panels';
+import { getSqlRuntimeModeWarning } from '@/features/development/lib/job-command-preview';
 import { SQL_PREVIEW_LIMIT } from '@/features/development/lib/job-forms';
 import { getErrorMessage } from '@/lib/error-message';
 import { getFlinkSqlPreview, stopFlinkSqlPreview } from '@/shared/api';
@@ -104,6 +105,7 @@ export function useDevelopmentSqlPreview({
 }: UseDevelopmentSqlPreviewOptions) {
   const [sessionStore] = useState(createPreviewSessionStore);
   const pollingRef = useRef(false);
+  const submittingContextsRef = useRef(new Set<PreviewContextKey>());
   const requestGenerationsRef = useRef(new Map<PreviewContextKey, number>());
 
   const sessionFor = useCallback((key: PreviewContextKey) => {
@@ -150,9 +152,10 @@ export function useDevelopmentSqlPreview({
     const poll = async () => {
       if (pollingRef.current) return;
       pollingRef.current = true;
+      const generation = requestGenerationsRef.current.get(pollingContext);
       try {
         const result = await getFlinkSqlPreview(activePreview.jobId, { clusterId: activePreview.clusterId });
-        if (disposed) return;
+        if (disposed || requestGenerationsRef.current.get(pollingContext) !== generation) return;
         const terminal = ['FINISHED', 'FAILED', 'CANCELED', 'SUSPENDED'].includes(result.status ?? '');
         updateSession(pollingContext, {
           previewData: toPreviewData(result as unknown as PreviewResponseLike),
@@ -160,9 +163,10 @@ export function useDevelopmentSqlPreview({
           previewLoading: false,
         });
       } catch (error) {
-        if (!disposed) {
-          updateSession(pollingContext, { activePreview: null, previewLoading: false });
-          toast.error(getErrorMessage(error, '读取流式调试结果失败'));
+        if (!disposed && requestGenerationsRef.current.get(pollingContext) === generation) {
+          // Keep the job handle so a transient read failure does not orphan the running job.
+          updateSession(pollingContext, { previewLoading: false });
+          toast.error(getErrorMessage(error, '读取调试结果失败，将继续重试，可手动停止'), { id: `preview-poll-${activePreview.jobId}` });
         }
       } finally {
         pollingRef.current = false;
@@ -176,7 +180,7 @@ export function useDevelopmentSqlPreview({
     };
   }, [activePreview, contextKey, updateSession]);
 
-  async function handlePreview(previewHeight: number, parallelism = 1, timeoutSeconds?: number) {
+  async function handlePreview(previewHeight: number, parallelism?: number, timeoutSeconds?: number) {
     if (!draft.clusterId) {
       toast.error('请先选择 Flink 运行时');
       return;
@@ -185,64 +189,80 @@ export function useDevelopmentSqlPreview({
       toast.error('请输入 SQL 内容');
       return;
     }
+    const runtimeWarning = getSqlRuntimeModeWarning(draft.content, draft.runtimeMode);
+    if (runtimeWarning) {
+      toast.error(runtimeWarning);
+      return;
+    }
+    if (submittingContextsRef.current.has(contextKey)) return;
     if (previewHeight < 140) setPreviewHeight(224);
 
     const requestContext = contextKey;
-    const generation = nextGeneration(requestContext);
-    const previous = sessionFor(requestContext).activePreview;
-    if (!previous && activePreviewJobIds.length >= 3) {
-      toast.error('最多同时运行 3 个调试预览，请先停止或关闭一个预览标签');
-      return;
-    }
-    if (previous) {
-      try {
-        await stopFlinkSqlPreview(previous.jobId, { clusterId: previous.clusterId });
-      } catch (error) {
-        toast.error(getErrorMessage(error, '旧调试预览停止失败，已取消新预览提交'));
-        return;
-      }
-      if (requestGenerationsRef.current.get(requestContext) !== generation) return;
-    }
-    updateSession(requestContext, { activePreview: null, previewData: null, previewLoading: true });
-
+    submittingContextsRef.current.add(requestContext);
     try {
-      const res = await previewSql.mutateAsync({
-        data: {
-          clusterId: draft.clusterId,
-          sql: draft.content,
-          jobName: draft.jobName,
-          dependencyRefs: draft.dependencyRefs,
-          limit: SQL_PREVIEW_LIMIT,
-          parallelism,
-          timeoutSeconds,
-          runtimeMode: draft.runtimeMode ?? 'STREAMING',
-        },
-      });
-      if (requestGenerationsRef.current.get(requestContext) !== generation) {
-        if (res?.jobId && res.status === 'RUNNING') {
-          await stopFlinkSqlPreview(res.jobId, { clusterId: draft.clusterId }).catch(() => undefined);
-        }
+      const generation = nextGeneration(requestContext);
+      const previous = sessionFor(requestContext).activePreview;
+      const activeCount = Array.from(sessionStore.entries())
+        .filter(([, session]) => session.activePreview || session.previewLoading).length;
+      if (!previous && activeCount >= 3) {
+        toast.error('最多同时运行 3 个调试预览，请先停止或关闭一个预览标签');
         return;
       }
-      const nextPreview = res?.jobId && res.status === 'RUNNING'
-        ? { clusterId: draft.clusterId, jobId: res.jobId }
-        : null;
-      updateSession(requestContext, {
-        previewData: toPreviewData(res),
-        activePreview: nextPreview,
-        previewLoading: false,
-      });
-    } catch (error) {
-      if (requestGenerationsRef.current.get(requestContext) !== generation) return;
-      updateSession(requestContext, { previewLoading: false });
-      toast.error(getErrorMessage(error, 'SQL 调试预览失败'));
+      if (previous) {
+        try {
+          await stopFlinkSqlPreview(previous.jobId, { clusterId: previous.clusterId });
+        } catch (error) {
+          toast.error(getErrorMessage(error, '旧调试预览停止失败，已取消新预览提交'));
+          return;
+        }
+        if (requestGenerationsRef.current.get(requestContext) !== generation) return;
+      }
+      updateSession(requestContext, { activePreview: null, previewData: null, previewLoading: true });
+
+      try {
+        const res = await previewSql.mutateAsync({
+          data: {
+            clusterId: draft.clusterId,
+            sql: draft.content,
+            jobName: draft.jobName,
+            dependencyRefs: draft.dependencyRefs,
+            limit: SQL_PREVIEW_LIMIT,
+            parallelism,
+            timeoutSeconds,
+            runtimeMode: draft.runtimeMode ?? 'STREAMING',
+          },
+        });
+        if (requestGenerationsRef.current.get(requestContext) !== generation) {
+          if (res?.jobId && res.status === 'RUNNING') {
+            await stopFlinkSqlPreview(res.jobId, { clusterId: draft.clusterId }).catch(() => undefined);
+          }
+          return;
+        }
+        const nextPreview = res?.jobId && res.status === 'RUNNING'
+          ? { clusterId: draft.clusterId, jobId: res.jobId }
+          : null;
+        updateSession(requestContext, {
+          previewData: toPreviewData(res),
+          activePreview: nextPreview,
+          previewLoading: false,
+        });
+      } catch (error) {
+        if (requestGenerationsRef.current.get(requestContext) !== generation) return;
+        updateSession(requestContext, { previewLoading: false });
+        toast.error(getErrorMessage(error, 'SQL 调试预览失败'));
+      }
+    } finally {
+      submittingContextsRef.current.delete(requestContext);
     }
   }
 
   async function stopPreviewForContext(key: PreviewContextKey, showResult = false) {
     nextGeneration(key);
     const preview = sessionFor(key).activePreview;
-    if (!preview) return true;
+    if (!preview) {
+      updateSession(key, { previewLoading: false });
+      return true;
+    }
     try {
       const result = await stopFlinkSqlPreview(preview.jobId, { clusterId: preview.clusterId });
       updateSession(key, {
