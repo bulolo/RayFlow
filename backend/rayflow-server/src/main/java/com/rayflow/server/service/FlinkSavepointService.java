@@ -340,7 +340,7 @@ public class FlinkSavepointService {
     }
 
     private FlinkCheckpointResponse applyCheckpointRetention(Job job, FlinkCheckpointResponse response) {
-        int retention = systemDefaultsService.checkpointHistoryRetention(job.getTenantId());
+        int retention = effectiveCheckpointHistoryRetention(job);
         List<Map<String, Object>> history = response.getHistory();
         if (history != null && history.size() > retention) {
             response.setHistory(List.copyOf(history.subList(0, retention)));
@@ -366,7 +366,7 @@ public class FlinkSavepointService {
             }
             if (!merged.isEmpty()) {
                 List<Map<String, Object>> history = new ArrayList<>(merged.values());
-                retained.setHistory(history.subList(0, Math.min(history.size(), systemDefaultsService.checkpointHistoryRetention(job.getTenantId()))));
+                retained.setHistory(history.subList(0, Math.min(history.size(), effectiveCheckpointHistoryRetention(job))));
             }
         }
         return retained;
@@ -386,7 +386,7 @@ public class FlinkSavepointService {
                 log.warn("Failed to persist Checkpoint: jobId={}, checkpointId={}, error={}", job.getId(), checkpointId, e.getMessage());
             }
         }
-        int retention = systemDefaultsService.checkpointHistoryRetention(job.getTenantId());
+        int retention = effectiveCheckpointHistoryRetention(job);
         jdbcTemplate.update("DELETE FROM rf_flink_checkpoint_history WHERE job_id=? AND tenant_id=? AND id NOT IN (SELECT id FROM rf_flink_checkpoint_history WHERE job_id=? AND tenant_id=? ORDER BY id DESC LIMIT ?)",
                 job.getId(), job.getTenantId(), job.getId(), job.getTenantId(), Math.max(1, retention));
     }
@@ -399,7 +399,7 @@ public class FlinkSavepointService {
                         row.put("json", rs.getString("checkpoint_json"));
                         row.put("flinkJobId", rs.getString("flink_job_id"));
                         return row;
-                    }, job.getId(), job.getTenantId(), Math.max(1, systemDefaultsService.checkpointHistoryRetention(job.getTenantId())));
+                    }, job.getId(), job.getTenantId(), Math.max(1, effectiveCheckpointHistoryRetention(job)));
             List<Map<String, Object>> history = new ArrayList<>();
             String flinkJobId = job.getFlinkJobId();
             for (Map<String, Object> row : rows) {
@@ -418,6 +418,24 @@ public class FlinkSavepointService {
             log.debug("Persisted Checkpoint lookup skipped: jobId={}, error={}", job.getId(), e.getMessage());
             return null;
         }
+    }
+
+    private int effectiveCheckpointHistoryRetention(Job job) {
+        int configuredHistory = systemDefaultsService.checkpointHistoryRetention(job.getTenantId());
+        int runtimeRetention = systemDefaultsService.checkpointRetention(job.getTenantId());
+        try {
+            if (job.getFlinkConfig() != null && !job.getFlinkConfig().isBlank()) {
+                Map<String, Object> config = objectMapper.readValue(job.getFlinkConfig(), new TypeReference<Map<String, Object>>() {});
+                Object value = config.get("state.checkpoints.num-retained");
+                if (value != null) {
+                    int parsed = Integer.parseInt(String.valueOf(value));
+                    if (parsed > 0) runtimeRetention = parsed;
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Failed to read job Checkpoint retention: jobId={}, error={}", job.getId(), e.getMessage());
+        }
+        return Math.max(1, Math.min(configuredHistory, runtimeRetention));
     }
 
     private FlinkCluster resolveRuntimeCluster(Job job) {
