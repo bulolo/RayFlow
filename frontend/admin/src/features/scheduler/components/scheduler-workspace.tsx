@@ -623,6 +623,50 @@ export function SchedulerWorkspace() {
     }
   }
 
+  function autoLayoutWorkflow() {
+    if (designerNodes.length < 2 || isRunning) return;
+    const nodeIds = new Set(designerNodes.map((node) => node.id));
+    const indegree = new Map(designerNodes.map((node) => [node.id, 0]));
+    const outgoing = new Map(designerNodes.map((node) => [node.id, [] as string[]]));
+    designerEdges.forEach((edge) => {
+      if (!nodeIds.has(edge.from) || !nodeIds.has(edge.to)) return;
+      indegree.set(edge.to, (indegree.get(edge.to) ?? 0) + 1);
+      outgoing.get(edge.from)?.push(edge.to);
+    });
+    const layer = new Map(designerNodes.map((node) => [node.id, 0]));
+    const queue = designerNodes
+      .filter((node) => (indegree.get(node.id) ?? 0) === 0)
+      .sort((left, right) => left.y - right.y || left.x - right.x || left.jobName.localeCompare(right.jobName));
+    const visited = new Set<string>();
+    while (queue.length) {
+      const current = queue.shift();
+      if (!current || visited.has(current.id)) continue;
+      visited.add(current.id);
+      (outgoing.get(current.id) ?? []).forEach((nextId) => {
+        layer.set(nextId, Math.max(layer.get(nextId) ?? 0, (layer.get(current.id) ?? 0) + 1));
+        const nextDegree = (indegree.get(nextId) ?? 0) - 1;
+        indegree.set(nextId, nextDegree);
+        if (nextDegree === 0) queue.push(designerNodes.find((node) => node.id === nextId)!);
+      });
+    }
+    const columns = new Map<number, WorkflowNode[]>();
+    designerNodes.forEach((node) => {
+      const column = visited.has(node.id) ? (layer.get(node.id) ?? 0) : 0;
+      const nodes = columns.get(column) ?? [];
+      nodes.push(node);
+      columns.set(column, nodes);
+    });
+    columns.forEach((nodes) => nodes.sort((left, right) => left.y - right.y || left.x - right.x || left.jobName.localeCompare(right.jobName)));
+    const nextNodes = designerNodes.map((node) => {
+      const column = [...columns.entries()].find(([, nodes]) => nodes.some((item) => item.id === node.id));
+      const row = column ? column[1].findIndex((item) => item.id === node.id) : 0;
+      return { ...node, x: 60 + (column?.[0] ?? 0) * 340, y: 80 + row * 210 };
+    });
+    setDesignerNodes(nextNodes);
+    setConnectingFromId(null);
+    showToast('已按依赖关系整理节点位置');
+  }
+
   return (
     <main className={`${viewMode === 'designer' ? 'flex h-[calc(100vh-4rem)] min-h-0 flex-col overflow-hidden' : 'min-h-0 overflow-y-auto'} px-6 py-5 lg:px-8 animate-in fade-in-50 duration-200`}>
       <div className={`${viewMode === 'designer' ? 'mb-3 shrink-0 pb-3' : 'mb-6 pb-4'} flex flex-col gap-4 border-b border-border`}>
@@ -868,6 +912,7 @@ export function SchedulerWorkspace() {
             setNodeConfigModalOpen(true);
           }}
           onNodeMouseDown={handleNodeMouseDown}
+          onAutoLayout={autoLayoutWorkflow}
           onReorderExecutionOrder={(nextOrder) => {
             if (nextOrder.length === 0) return;
             const xStart = Math.max(40, Math.min(...nextOrder.map((node) => node.x)));

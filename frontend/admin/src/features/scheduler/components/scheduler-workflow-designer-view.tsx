@@ -1,10 +1,9 @@
 'use client';
 
-import { Tooltip } from '@/components/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
-import { AlertCircle, ChevronLeft, ChevronRight, ExternalLink, Link2, Search, Sliders, Terminal, Trash2, X } from 'lucide-react';
-import { Badge } from '@/components/ui';
+import { AlertCircle, ChevronLeft, ChevronRight, ExternalLink, LayoutGrid, Link2, Search, Sliders, Terminal, Trash2, X } from 'lucide-react';
+import { Badge, Button, Tooltip } from '@/components/ui';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import { schedulerStatusLabel } from '@/features/scheduler/status';
 import type { WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
@@ -117,6 +116,7 @@ export function WorkflowDesignerView({
   onJobSearchChange,
   onNodeConfigOpen,
   onNodeMouseDown,
+  onAutoLayout,
   onReorderExecutionOrder,
   onToggleEdgeStrategy,
 }: {
@@ -141,6 +141,7 @@ export function WorkflowDesignerView({
   onJobSearchChange: (value: string) => void;
   onNodeConfigOpen: (node: WorkflowNode) => void;
   onNodeMouseDown: (event: React.MouseEvent, nodeId: string) => void;
+  onAutoLayout: () => void;
   onReorderExecutionOrder: (nodes: WorkflowNode[]) => void;
   onToggleEdgeStrategy: (event: React.MouseEvent, edge: WorkflowEdge) => void;
 }) {
@@ -400,7 +401,22 @@ export function WorkflowDesignerView({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-xl border border-border-subtle bg-white shadow-card">
           <div className="flex items-center justify-between border-b border-border-subtle bg-zinc-50/50 px-4 py-3 backdrop-blur-sm">
             <span className="text-xs font-bold text-foreground">DAG 可视化拓扑连线画布</span>
-            <span className="text-xs font-medium text-muted-foreground">双击节点可配置执行状态、重试和超时策略</span>
+            <div className="flex items-center gap-3">
+              <span className="hidden text-xs font-medium text-muted-foreground md:inline">双击节点可配置执行状态、重试和超时策略</span>
+              <Tooltip asChild content={isRunning ? '运行中不可整理节点' : '按依赖关系自动整理节点位置'}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={onAutoLayout}
+                  disabled={isRunning || designerNodes.length < 2}
+                  className="h-7 gap-1.5 px-2 text-[11px] font-semibold"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  一键整理
+                </Button>
+              </Tooltip>
+            </div>
           </div>
           <div className="flex min-h-0 flex-1">
           <div ref={canvasRef} onDragOver={(event) => event.preventDefault()} onDrop={isRunning ? undefined : onCanvasDrop} className={`data-stream-bg flex-1 overflow-auto bg-slate-50/20 select-none ${isCanvasPanning ? 'cursor-grabbing' : 'cursor-grab'}`} onClick={onCanvasClick}>
