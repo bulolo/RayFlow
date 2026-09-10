@@ -284,6 +284,7 @@ export function useSchedulerWorkflowState({
     setWorkflowToDelete,
     workflowsLoading: workflowsQuery.isLoading,
     workflowsRefreshing: workflowsQuery.isFetching,
+    workflowsError: workflowsQuery.error ? getErrorMessage(workflowsQuery.error, '任务调度加载失败') : null,
     workflowKeyword,
     workflowAlertFilter,
     workflowConfigMode,

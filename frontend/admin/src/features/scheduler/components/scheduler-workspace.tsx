@@ -38,6 +38,7 @@ import { getErrorMessage } from '@/lib/error-message';
 import type { SchedulerRunRequest } from '@/shared/api';
 import { collectAllPages } from '@/shared/api/pagination';
 import { getStoredTenantSlug } from '@/shared/tenant/storage';
+import { useUIStore } from '@/stores/ui-store';
 import { draftFingerprint, formatExecutionLogs, formatSchedulerTime, workflowConfigFingerprint } from '@/features/scheduler/lib/runtime';
 
 const MODE_PARAM = 'mode';
@@ -53,6 +54,7 @@ export function SchedulerWorkspace() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
+  const setPlatformOpen = useUIStore((state) => state.setPlatformOpen);
   const channelsQuery = useListNotificationChannels();
   const channelsList = channelsQuery.data?.list ?? [];
   const tenantSlug = getStoredTenantSlug();
@@ -224,6 +226,7 @@ export function SchedulerWorkspace() {
     workflowTotal,
     workflowsLoading,
     workflowsRefreshing,
+    workflowsError,
   } = useSchedulerWorkflowState({
     selectedWorkflow,
     setSelectedWorkflow,
@@ -864,6 +867,7 @@ export function SchedulerWorkspace() {
           onPageChange={setWorkflowPage}
           onCancelRun={() => void cancelRunningWorkflow()}
           onRefresh={() => void handleRefreshWorkflows()}
+          onOpenPlatformSettings={() => setPlatformOpen(true)}
           onScheduleOpen={handleOpenScheduleConfig}
           onRun={runWorkflowFromList}
           runningWorkflowId={runningWorkflowId}
@@ -882,6 +886,7 @@ export function SchedulerWorkspace() {
           sortOrder={workflowSortOrder}
           statusFilter={workflowStatusFilter}
           total={workflowTotal}
+          workflowsError={workflowsError}
         />
       ) : null}
 
