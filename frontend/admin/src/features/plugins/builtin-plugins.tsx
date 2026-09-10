@@ -14,6 +14,8 @@ import {
   type PlatformBuiltinPluginResponse,
 } from '@/shared/api';
 import { Button, ConfirmModal, SectionHeader } from '@/components/ui';
+import { LicenseFeatureNotice } from '@/components/license-feature-notice';
+import { ApiError } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { isPlatformSuperAdmin } from '@/shared/auth/roles';
 import { useAuthStore } from '@/stores/auth-store';
@@ -78,6 +80,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
     : (workspacePlugins.data ?? []);
   const marketLoading = scope === 'platform' ? platformPlugins.isLoading : workspacePlugins.isLoading;
   const loadError = scope === 'platform' ? platformPlugins.error : workspacePlugins.error;
+  const licenseError = loadError instanceof ApiError && loadError.status === 403 && loadError.message.includes('plugins');
   const refetchPlugins = scope === 'platform' ? platformPlugins.refetch : workspacePlugins.refetch;
   const requestedPluginInstalled = plugins.some((plugin) => (
     plugin.pluginKey === requestedConfiguration && plugin.installed
@@ -141,8 +144,8 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
         : '按需添加平台内置插件，并在当前工作空间维护插件配置与使用入口。'}
     />
     {marketLoading ? <div className="flex items-center justify-center rounded-xl border border-border bg-white py-16 text-sm text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />正在读取内置插件…</div> : null}
-    {!marketLoading && loadError ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-6 py-10 text-center">
-      <p className="text-sm font-semibold text-rose-700">{getErrorMessage(loadError, '读取插件失败')}</p>
+    {!marketLoading && loadError ? <div className={licenseError ? '' : 'rounded-xl border border-rose-200 bg-rose-50 px-6 py-10 text-center'}>
+      {licenseError ? <LicenseFeatureNotice feature="插件市场" description="上传有效授权后才能查看和使用平台插件。" /> : <p className="text-sm font-semibold text-rose-700">{getErrorMessage(loadError, '读取插件失败')}</p>}
       <Button className="mt-4" variant="secondary" onClick={() => void refetchPlugins()}>重新加载</Button>
     </div> : null}
     {!marketLoading && !loadError ? <div className="grid gap-4 xl:grid-cols-2">

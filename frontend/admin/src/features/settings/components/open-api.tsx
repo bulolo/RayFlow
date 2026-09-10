@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 import { Copy, KeyRound, Power, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, ConfirmModal, SectionCard, SectionHeader, SectionRow } from '@/components/ui';
+import { LicenseFeatureNotice } from '@/components/license-feature-notice';
 import {
+  ApiError,
   createOpenApiKey,
   getOpenApiConfig,
   revokeOpenApiKey,
@@ -20,6 +22,7 @@ export function OpenApiSettings() {
   const [createdKey, setCreatedKey] = useState<OpenApiKeyCreatedResponse | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState<{ id: number; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [licenseError, setLicenseError] = useState(false);
   const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
   useEffect(() => {
     let active = true;
@@ -30,6 +33,7 @@ export function OpenApiSettings() {
       setKeyName('');
       setPendingRevoke(null);
     }).catch((error) => {
+      setLicenseError(error instanceof ApiError && error.status === 403 && error.message.includes('open_api'));
       if (active) toast.error(getErrorMessage(error, '读取开放接口配置失败'));
     });
     return () => {
@@ -89,6 +93,7 @@ export function OpenApiSettings() {
     name: '取消 Flink 作业',
     description: '按作业 ID 取消当前运行实例。',
   }] : [];
+  if (licenseError) return <div className="w-full space-y-6"><SectionHeader title="开放 API" description="为第三方系统提供受控接口，并独立管理访问密钥。" /><LicenseFeatureNotice feature="开放 API" description="上传有效授权后才能配置和使用开放 API。" /></div>;
   return <div className="w-full space-y-6">
     <SectionHeader title="开放 API" description="为第三方系统提供受控接口，并独立管理访问密钥。" />
     <SectionCard title="访问控制">
