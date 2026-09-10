@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Paintbrush, RotateCcw, Save } from 'lucide-react';
+import { LockKeyhole, Paintbrush, RotateCcw, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   DEFAULT_PLATFORM_BRANDING,
@@ -17,8 +17,10 @@ import {
 import { PlatformBrandMark } from '@/shared/platform/brand-mark';
 import { getErrorMessage } from '@/lib/error-message';
 import { Button, Field, SectionCard, SectionHeader, SectionRow, Toggle } from '@/components/ui';
+import { useGetPlatformSystemInfo } from '@/shared/api';
 
 export function PlatformGlobalConfig() {
+  const systemInfo = useGetPlatformSystemInfo({ query: { staleTime: 30_000 } });
   const settingsQuery = useQuery({
     queryKey: platformSettingsQueryKey,
     queryFn: getPlatformSettings,
@@ -26,7 +28,11 @@ export function PlatformGlobalConfig() {
   const settings = useMemo(() => normalizePlatformSettings(settingsQuery.data), [settingsQuery.data]);
   const formKey = `${settings.platformName}\n${settings.platformTagline}\n${settings.logoUrl}\n${settings.buildkitImage}`;
 
-  return <PlatformGlobalConfigForm key={formKey} initialSettings={settings} loading={settingsQuery.isLoading} />;
+  const enabled = systemInfo.data?.system?.licenseFeatures?.includes('platform_branding');
+  return <div className="space-y-4">
+    {systemInfo.data && !enabled ? <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900"><LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" /><div><div className="text-sm font-bold">品牌外观需要企业版授权</div><div className="mt-1 text-xs leading-5 text-amber-800">上传有效授权后才能修改平台品牌外观。</div></div></div> : null}
+    <PlatformGlobalConfigForm key={formKey} initialSettings={settings} loading={settingsQuery.isLoading} />
+  </div>;
 }
 
 function PlatformGlobalConfigForm({
