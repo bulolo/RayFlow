@@ -79,6 +79,7 @@ export function useSchedulerExecutionPolling({
             return {
               ...node,
               status: (nodeExecution.status ?? 'PENDING') as WorkflowNode['status'],
+              flinkRuntimeJobId: nodeExecution.flinkRuntimeJobId ?? node.flinkRuntimeJobId,
               duration: formatBackendUtcDuration(nodeExecution.startedAt, nodeExecution.finishedAt),
             };
           }),

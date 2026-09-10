@@ -173,6 +173,7 @@ export function useSchedulerDesignerState({
       prev.map((node) => ({
         ...node,
         status: node.executionEnabled ? 'RUNNING' : 'SKIPPED',
+        flinkRuntimeJobId: undefined,
         duration: node.executionEnabled ? '后端执行中' : '禁止执行',
       })),
     );

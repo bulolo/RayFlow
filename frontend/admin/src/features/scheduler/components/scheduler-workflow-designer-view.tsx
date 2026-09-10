@@ -3,13 +3,14 @@
 import { Tooltip } from '@/components/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
-import { AlertCircle, ChevronLeft, ChevronRight, Link2, Search, Sliders, Terminal, Trash2, X } from 'lucide-react';
+import { AlertCircle, ChevronLeft, ChevronRight, ExternalLink, Link2, Search, Sliders, Terminal, Trash2, X } from 'lucide-react';
 import { Badge } from '@/components/ui';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import { schedulerStatusLabel } from '@/features/scheduler/status';
 import type { WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import { SchedulerRunVersionBadge } from '@/features/scheduler/components/scheduler-run-version-badge';
 import { useSchedulerDesignerLayout } from '@/features/scheduler/hooks/use-scheduler-designer-layout';
+import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 
 const workflowNodeWidth = 256;
 const workflowNodeHeight = 164;
@@ -456,6 +457,9 @@ export function WorkflowDesignerView({
                   ? `服务器：${node.serverConnectionName ?? '待配置'}`
                   : node.jobDescription ?? (node.jobId ? jobDescriptionById.get(node.jobId) : '') ?? '';
                 const runtimeBadges = nodeRuntimeBadges(node);
+                const flinkUiUrl = node.nodeType === 'FLINK' && node.status === 'RUNNING' && node.jobId && node.flinkRuntimeJobId
+                  ? getFlinkUiUrl('', { id: node.jobId, flinkJobId: node.flinkRuntimeJobId, status: node.status })
+                  : null;
                 return (
                 <Tooltip key={node.id} asChild content={node.executionEnabled ? '双击配置节点级调度属性' : '此节点已禁止执行，运行时会自动跳过'}><div
                   style={{ left: `${node.x}px`, top: `${node.y}px` }}
@@ -527,18 +531,31 @@ export function WorkflowDesignerView({
                         </span></Tooltip>
                         <span className="truncate">{node.executionEnabled ? `耗时 ${node.duration}` : '运行时跳过'}</span>
                       </div>
-                      <Tooltip asChild content="编辑运行策略"><button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          if (!isRunning) onNodeConfigOpen(node);
-                        }}
-                        disabled={isRunning}
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-primary/8 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
-
-                      >
-                        <Sliders className="h-3.5 w-3.5" />
-                      </button></Tooltip>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {flinkUiUrl ? (
+                          <Tooltip asChild content="打开 Flink UI"><a
+                            href={flinkUiUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            onMouseDown={(event) => event.stopPropagation()}
+                            onClick={(event) => event.stopPropagation()}
+                            className="flex h-6 w-6 items-center justify-center rounded-md text-primary transition-colors hover:bg-primary/8"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a></Tooltip>
+                        ) : null}
+                        <Tooltip asChild content="编辑运行策略"><button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            if (!isRunning) onNodeConfigOpen(node);
+                          }}
+                          disabled={isRunning}
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-primary/8 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Sliders className="h-3.5 w-3.5" />
+                        </button></Tooltip>
+                      </div>
                     </div>
                   </div>
                   {!isRunning ? (

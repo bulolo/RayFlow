@@ -152,14 +152,15 @@ public class StreamParkFlinkJobMigrationService {
         boolean sqlJob = StringUtils.hasText(decodedSql);
         boolean cdcJarJob = isPaimonCdcActionJob(sourceJob);
         boolean cdcRuntimeJob = isCdcRuntimeJob(sourceJob);
+        boolean k8sApplicationRuntime = cdcRuntimeJob && isKubernetesApplicationRuntime(clusterId, tenantId);
         job.setJobName(sourceJob.getJobName());
         job.setJobGroup(buildJobGroup(sourceJob.getJobName(), sourceJob.getTags()));
         job.setJobType(sqlJob ? "SQL" : "JAR");
         job.setRuntimeMode(cdcRuntimeJob ? "STREAMING" : (isBatchJob(sourceJob) ? "BATCH" : "STREAMING"));
         job.setClusterId(clusterId);
         job.setContent(decodedSql);
-        job.setSubmitType(cdcRuntimeJob ? "K8S_APPLICATION" : (sqlJob ? "SQL_GATEWAY" : "REST"));
-        job.setExecutionMode(cdcRuntimeJob ? "k8s-application" : "standalone");
+        job.setSubmitType(k8sApplicationRuntime ? "K8S_APPLICATION" : (sqlJob ? "SQL_GATEWAY" : "REST"));
+        job.setExecutionMode(k8sApplicationRuntime ? "k8s-application" : "standalone");
         job.setMainClass(sqlJob ? "com.rayflow.flink.sqlrunner.RayFlowSqlRunner" : sourceJob.getMainClass());
         job.setArgs(normalizePaimonActionArgs(sourceJob.getMainClass(), sourceJob.getArgs()));
         if (!sqlJob && PAIMON_ACTION_MAIN_CLASS.equals(normalizeText(sourceJob.getMainClass()))) {
@@ -172,7 +173,7 @@ public class StreamParkFlinkJobMigrationService {
         job.setParallelism(sourceJob.getParallelism() != null
                 ? sourceJob.getParallelism()
                 : (configuredParallelism != null ? configuredParallelism : 1));
-        if (cdcRuntimeJob) {
+        if (k8sApplicationRuntime) {
             applyK8sResourceOverrides(job, flinkConfig);
             K8S_RESOURCE_CONFIG_KEYS.forEach(flinkConfig::remove);
             K8S_RUNTIME_STORAGE_CONFIG_KEYS.forEach(flinkConfig::remove);
@@ -348,9 +349,6 @@ public class StreamParkFlinkJobMigrationService {
     private Long resolveClusterId(StreamParkSourceRepository.SourceJob sourceJob, Long requestedClusterId, Long tenantId) {
         if (requestedClusterId != null) {
             FlinkCluster requested = flinkClusterService.getRequiredForTenant(requestedClusterId, tenantId);
-            if (isCdcRuntimeJob(sourceJob) && !FlinkClusterRuntimePolicy.isKubernetesApplication(requested)) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "CDC 作业必须选择 K8s Application 运行时");
-            }
             return requested.getId();
         }
         if (isCdcRuntimeJob(sourceJob)) {
@@ -364,11 +362,9 @@ public class StreamParkFlinkJobMigrationService {
                     .and(q -> q.eq(FlinkCluster::getTenantId, tenantId).or().eq(FlinkCluster::getClusterScope, "PLATFORM"))
                     .last("LIMIT 1")
                     .one();
-            if (cluster == null) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
-                        "当前工作空间缺少 K8s Application 运行时，请先配置运行时");
+            if (cluster != null) {
+                return cluster.getId();
             }
-            return cluster.getId();
         }
         if (isBatchJob(sourceJob)) {
             Long clusterId = resolveDefaultClusterId("standalone", tenantId);
@@ -388,6 +384,14 @@ public class StreamParkFlinkJobMigrationService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到可用的 Flink 运行时，请先配置 Flink 运行时");
         }
         return clusters.get(0).getId();
+    }
+
+    private boolean isKubernetesApplicationRuntime(Long clusterId, Long tenantId) {
+        if (clusterId == null) {
+            return false;
+        }
+        return FlinkClusterRuntimePolicy.isKubernetesApplication(
+                flinkClusterService.getRequiredForTenant(clusterId, tenantId));
     }
 
     private Long resolveDefaultClusterId(String clusterName, Long tenantId) {
