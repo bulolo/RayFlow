@@ -356,12 +356,12 @@ public class FlinkSavepointService {
             Map<String, Map<String, Object>> merged = new LinkedHashMap<>();
             if (retained.getHistory() != null) {
                 for (Map<String, Object> row : retained.getHistory()) {
-                    String id = readString(row, "id");
+                    String id = readString(row, "platform_flink_job_id") + ":" + readString(row, "id");
                     if (id != null) merged.put(id, row);
                 }
             }
             for (Map<String, Object> row : stored.getHistory()) {
-                String id = readString(row, "id");
+                String id = readString(row, "platform_flink_job_id") + ":" + readString(row, "id");
                 if (id != null) merged.putIfAbsent(id, row);
             }
             if (!merged.isEmpty()) {
@@ -377,11 +377,13 @@ public class FlinkSavepointService {
         for (Map<String, Object> checkpoint : response.getHistory()) {
             String checkpointId = readString(checkpoint, "id");
             if (checkpointId == null || checkpointId.isBlank()) continue;
+            String storageKey = (response.getFlinkJobId() == null ? "unknown" : response.getFlinkJobId()) + ":" + checkpointId;
             try {
                 String json = objectMapper.writeValueAsString(checkpoint);
                 jdbcTemplate.update("INSERT INTO rf_flink_checkpoint_history(job_id, tenant_id, execution_id, flink_job_id, checkpoint_id, checkpoint_json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (job_id, checkpoint_id) DO UPDATE SET checkpoint_json=EXCLUDED.checkpoint_json, flink_job_id=EXCLUDED.flink_job_id, execution_id=EXCLUDED.execution_id, updated_at=CURRENT_TIMESTAMP",
-                        job.getId(), job.getTenantId(), job.getCurrentExecutionId(), response.getFlinkJobId(), checkpointId, json);
+                        job.getId(), job.getTenantId(), job.getCurrentExecutionId(), response.getFlinkJobId(), storageKey, json);
                 checkpoint.put("platform_persisted", true);
+                checkpoint.put("platform_flink_job_id", response.getFlinkJobId());
             } catch (Exception e) {
                 log.warn("Failed to persist Checkpoint: jobId={}, checkpointId={}, error={}", job.getId(), checkpointId, e.getMessage());
             }
@@ -405,6 +407,7 @@ public class FlinkSavepointService {
             for (Map<String, Object> row : rows) {
                 Map<String, Object> checkpoint = objectMapper.readValue(String.valueOf(row.get("json")), new TypeReference<Map<String, Object>>() {});
                 checkpoint.put("platform_persisted", true);
+                checkpoint.put("platform_flink_job_id", row.get("flinkJobId"));
                 history.add(checkpoint);
                 if (flinkJobId == null) flinkJobId = (String) row.get("flinkJobId");
             }
