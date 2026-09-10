@@ -21,7 +21,6 @@ import { TablePagination } from '@/components/data-display/table-shell';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
-import { useAutoCheckUntestedConnections } from '@/features/resource-center/hooks/use-auto-check-untested-connections';
 import {
   connectionStatusLabel,
   emptyFlinkRuntimeForm,
@@ -108,22 +107,13 @@ export function FlinkRuntimePanel() {
   const updateFlinkRuntime = useUpdateFlinkRuntime();
   const deleteFlinkRuntime = useDeleteFlinkRuntime();
   const runtimes = useMemo(() => runtimeSettings.runtimes.data?.list ?? [], [runtimeSettings.runtimes.data]);
-  const checking = checkFlinkRuntime.isPending || runtimeSettings.runtimes.isFetching;
+  const [checkingRuntimeId, setCheckingRuntimeId] = useState<number | null>(null);
   const mutating = createFlinkRuntime.isPending || updateFlinkRuntime.isPending || deleteFlinkRuntime.isPending;
   const initialLoading = hasToken && !runtimeSettings.runtimes.data && (runtimeSettings.runtimes.isLoading || runtimeSettings.runtimes.isFetching);
-  const autoCheckRuntime = useCallback(async (runtime: FlinkRuntimeResponse) => {
-    if (!runtime.id) return;
-    await checkFlinkRuntime.mutateAsync({ id: runtime.id });
-  }, [checkFlinkRuntime]);
-  useAutoCheckUntestedConnections({
-    enabled: hasToken && canManage && !initialLoading,
-    items: runtimes,
-    onCheck: autoCheckRuntime,
-    onRefetch: runtimeSettings.runtimes.refetch,
-  });
 
   async function handleCheckRuntime(cluster: FlinkRuntimeResponse) {
     if (!cluster.id) return;
+    setCheckingRuntimeId(cluster.id);
     try {
       const result = await checkFlinkRuntime.mutateAsync({ id: cluster.id });
       await runtimeSettings.runtimes.refetch();
@@ -151,6 +141,8 @@ export function FlinkRuntimePanel() {
     } catch (error) {
       await runtimeSettings.runtimes.refetch();
       toast.error(getErrorMessage(error, '检测 Flink 运行时失败'));
+    } finally {
+      setCheckingRuntimeId(null);
     }
   }
 
@@ -200,7 +192,7 @@ export function FlinkRuntimePanel() {
 
   return (
     <FlinkRuntimeContent
-      checking={checking}
+      checkingRuntimeId={checkingRuntimeId}
       canManage={canManage}
       initialLoading={initialLoading}
       mutating={mutating}
@@ -215,7 +207,7 @@ export function FlinkRuntimePanel() {
 
 function FlinkRuntimeContent({
   canManage,
-  checking,
+  checkingRuntimeId,
   initialLoading,
   mutating,
   onCheck,
@@ -225,7 +217,7 @@ function FlinkRuntimeContent({
   runtimes,
 }: {
   canManage: boolean;
-  checking: boolean;
+  checkingRuntimeId: number | null;
   initialLoading: boolean;
   mutating: boolean;
   onCheck: (runtime: FlinkRuntimeResponse) => Promise<void>;
@@ -393,7 +385,7 @@ function FlinkRuntimeContent({
                         </Tooltip>
                       ) : null}
                       <ResourceActionButton
-                        disabled={!canManage || checking || mutating}
+                        disabled={!canManage || checkingRuntimeId === runtime.id || mutating}
                         label="测试连接"
                         onClick={(event) => {
                           event.stopPropagation();
@@ -435,7 +427,7 @@ function FlinkRuntimeContent({
           </div>
         </div>
         <TablePagination
-          disabled={checking || mutating}
+          disabled={checkingRuntimeId !== null || mutating}
           end={Math.min(page * pageSize, total)}
           onPageChange={(nextPage) => {
             setSelectedId(null);

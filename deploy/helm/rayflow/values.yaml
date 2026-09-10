@@ -1,6 +1,6 @@
 global:
   imageRegistry: ccr.ccs.tencentyun.com/rayflow
-  imageTag: "1.3.0"
+  imageTag: "1.3.1"
   imagePullPolicy: IfNotPresent
   imagePullSecrets: []
   storageClass: ""

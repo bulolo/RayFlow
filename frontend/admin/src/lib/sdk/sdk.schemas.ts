@@ -46,7 +46,15 @@ export interface UserUpdateRequest {
 }
 
 export interface SystemDefaultsRequest {
+  /**
+     * @minimum 1
+     * @maximum 1024
+     */
   previewParallelism?: number;
+  /**
+     * @minimum 1
+     * @maximum 1800
+     */
   previewTimeoutSeconds?: number;
   /**
      * @minimum 1
@@ -1542,14 +1550,20 @@ export interface FlinkSqlValidateResponse {
 }
 
 export interface FlinkSqlPreviewRequest {
-  /** @minimum 1 @maximum 1800 */
-  timeoutSeconds?: number;
-  /** @minimum 1 @maximum 1024 */
-  parallelism?: number;
   clusterId: number;
   sql: string;
   jobName?: string;
   dependencyRefs?: string;
+  /**
+     * @minimum 1
+     * @maximum 1024
+     */
+  parallelism?: number;
+  /**
+     * @minimum 1
+     * @maximum 1800
+     */
+  timeoutSeconds?: number;
   limit?: number;
   /** @pattern BATCH|STREAMING */
   runtimeMode?: string;

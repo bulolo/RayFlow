@@ -53,7 +53,15 @@ public class StreamParkFlinkJobMigrationService {
     private static final Set<String> K8S_RUNTIME_STORAGE_CONFIG_KEYS = Set.of(
             "execution.checkpointing.dir",
             "execution.checkpointing.savepoint-dir");
-    private static final Set<String> PLATFORM_CONTROLLED_CONFIG_KEYS = Set.of("pipeline.name");
+    /** These values are represented by RayFlow's job fields, not raw Flink config. */
+    private static final Set<String> PLATFORM_CONTROLLED_CONFIG_KEYS = Set.of(
+            "pipeline.name",
+            "execution.runtime-mode");
+    private static final Set<String> STANDALONE_CONTROLLED_CONFIG_KEYS = Set.of(
+            "pipeline.name",
+            "execution.runtime-mode",
+            "parallelism.default",
+            "taskmanager.numberOfTaskSlots");
     private static final Map<String, String> PLATFORM_DEPENDENCY_VERSIONS = platformDependencyVersions();
 
     private static Map<String, String> platformDependencyVersions() {
@@ -159,8 +167,11 @@ public class StreamParkFlinkJobMigrationService {
                     BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE,
                     BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION).getStorageUri());
         }
-        job.setParallelism(sourceJob.getParallelism() != null ? sourceJob.getParallelism() : 1);
         Map<String, Object> flinkConfig = buildFlinkConfig(sourceJob);
+        Integer configuredParallelism = extractConfiguredParallelism(sourceJob);
+        job.setParallelism(sourceJob.getParallelism() != null
+                ? sourceJob.getParallelism()
+                : (configuredParallelism != null ? configuredParallelism : 1));
         if (cdcRuntimeJob) {
             applyK8sResourceOverrides(job, flinkConfig);
             K8S_RESOURCE_CONFIG_KEYS.forEach(flinkConfig::remove);
@@ -172,6 +183,7 @@ public class StreamParkFlinkJobMigrationService {
             job.setTaskManagerMemory(null);
             job.setTaskManagerCpu(null);
             job.setTaskSlots(null);
+            removeStandaloneControlledConfig(flinkConfig);
         }
         job.setFlinkConfig(writeFlinkConfig(flinkConfig));
         job.setDependencyRefs(resolveDependencyRefsForMigration(sourceJob, sqlJob, job.getDependencyRefs()));
@@ -455,8 +467,21 @@ public class StreamParkFlinkJobMigrationService {
         return config;
     }
 
+    private Integer extractConfiguredParallelism(StreamParkSourceRepository.SourceJob job) {
+        Map<String, Object> config = new HashMap<>();
+        mergeJsonConfig(config, job.getOptions(), "streampark.options");
+        mergeJsonConfig(config, job.getHotParams(), "streampark.hot_params");
+        mergeDynamicProperties(config, job.getDynamicProperties());
+        return positiveInteger(config.get("parallelism.default"));
+    }
+
     static void removePlatformControlledConfig(Map<String, Object> config) {
         config.keySet().removeIf(key -> PLATFORM_CONTROLLED_CONFIG_KEYS.stream()
+                .anyMatch(controlledKey -> controlledKey.equalsIgnoreCase(key)));
+    }
+
+    static void removeStandaloneControlledConfig(Map<String, Object> config) {
+        config.keySet().removeIf(key -> STANDALONE_CONTROLLED_CONFIG_KEYS.stream()
                 .anyMatch(controlledKey -> controlledKey.equalsIgnoreCase(key)));
     }
 
