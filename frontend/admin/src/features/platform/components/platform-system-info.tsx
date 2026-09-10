@@ -38,9 +38,13 @@ const LICENSE_FEATURE_LABELS: Record<string, string> = {
   plugin_job_difference_comparison: '作业差异对比插件',
 };
 
-function formatLicenseFeatures(features?: string[]) {
+function formatLicenseFeatures(features?: string[]): ReactNode {
   if (!features?.length) return '-';
-  return features.map((feature) => LICENSE_FEATURE_LABELS[feature] ?? feature).join('、');
+  return <span className="flex max-w-full flex-wrap justify-end gap-1.5">
+    {features.map((feature) => <span key={feature} className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+      {LICENSE_FEATURE_LABELS[feature] ?? feature}
+    </span>)}
+  </span>;
 }
 
 function formatNumber(value?: number) {
@@ -57,7 +61,7 @@ function InfoRow({ label, mono, value }: { label: string; mono?: boolean; value?
   return (
     <div className="flex items-center justify-between gap-4 border-t border-white/70 py-2 first:border-t-0">
       <span className="text-xs font-semibold text-slate-500">{label}</span>
-      <Tooltip asChild content={typeof value === 'string' ? value : undefined}><span className={cn('min-w-0 truncate text-right text-xs font-bold text-slate-800', mono && 'font-mono')}>
+      <Tooltip asChild content={typeof value === 'string' ? value : undefined}><span className={cn('min-w-0 text-right text-xs font-bold text-slate-800', typeof value === 'string' && 'truncate', mono && 'font-mono')}>
         {value || '-'}
       </span></Tooltip>
     </div>
