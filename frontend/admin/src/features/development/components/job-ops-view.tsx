@@ -298,7 +298,7 @@ export function JobOpsView({
                     options={modeFilterOptions}
                   />
                 </th>
-                <th className="px-5 py-2 font-semibold">运行目标</th>
+                <th className="px-5 py-2 font-semibold">运行时</th>
                 <th className="px-5 py-2 font-semibold">
                   <ColumnFilterHeader
                     activeValue={k8sStatusFilterValue}
