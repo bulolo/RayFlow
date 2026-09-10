@@ -625,7 +625,7 @@ export function SchedulerWorkspace() {
                 onClick={leaveDesigner}
                 variant="secondary"
                 size="sm"
-                disabled={isRunning}
+                title={isRunning ? '返回列表（后台运行不会被取消）' : '返回工作流列表'}
               >
                 返回列表
               </Button>
@@ -634,7 +634,7 @@ export function SchedulerWorkspace() {
                 variant="secondary"
                 size="sm"
                 className="active:scale-95 transition-all"
-                disabled={isRunning}
+                title={isRunning ? '查看历史版本（运行中仅允许查看，不可回滚）' : '查看历史版本'}
               >
                 <History className="h-3.5 w-3.5" />
                 历史版本
