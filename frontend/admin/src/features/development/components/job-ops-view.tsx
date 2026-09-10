@@ -298,7 +298,7 @@ export function JobOpsView({
                     options={modeFilterOptions}
                   />
                 </th>
-                <th className="px-5 py-2 font-semibold">运行时</th>
+                <th className="px-5 py-2 font-semibold">执行位置</th>
                 <th className="px-5 py-2 font-semibold">
                   <ColumnFilterHeader
                     activeValue={k8sStatusFilterValue}
@@ -486,7 +486,7 @@ export function JobOpsView({
                     <td className="max-w-[180px] px-5 py-2 text-xs font-semibold text-slate-500">
                       <Tooltip content={isShell ? (job.serverConnectionId ? `服务器连接 #${job.serverConnectionId}` : '未绑定服务器') : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>
                         <div className="truncate">
-                          {isShell ? (job.serverConnectionId ? `服务器 #${job.serverConnectionId}` : '未绑定服务器') : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}
+                          {isShell ? (job.serverConnectionId ? `服务器连接 #${job.serverConnectionId}` : '未绑定服务器') : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定运行时'}
                         </div>
                       </Tooltip>
                     </td>
