@@ -146,7 +146,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
     {marketLoading ? <div className="flex items-center justify-center rounded-xl border border-border bg-white py-16 text-sm text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />正在读取内置插件…</div> : null}
     {!marketLoading && loadError ? <div className={licenseError ? '' : 'rounded-xl border border-rose-200 bg-rose-50 px-6 py-10 text-center'}>
       {licenseError ? <LicenseFeatureNotice feature="插件市场" description="上传有效授权后才能查看和使用平台插件。" /> : <p className="text-sm font-semibold text-rose-700">{getErrorMessage(loadError, '读取插件失败')}</p>}
-      <Button className="mt-4" variant="secondary" onClick={() => void refetchPlugins()}>重新加载</Button>
+      {!licenseError ? <Button className="mt-4" variant="secondary" onClick={() => void refetchPlugins()}>重新加载</Button> : null}
     </div> : null}
     {!marketLoading && !loadError ? <div className="grid gap-4 xl:grid-cols-2">
       {plugins.map((plugin) => {
