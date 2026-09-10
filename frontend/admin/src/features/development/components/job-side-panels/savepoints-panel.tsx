@@ -121,6 +121,7 @@ export function SavepointsPanel({
   const [startingRestorePath, setStartingRestorePath] = useState<string | null>(null);
   const statusMeta = getJobStatusMeta(job?.status);
   const isK8sApplication = isK8sApplicationJob(job);
+  const hasRuntimeReference = Boolean(job?.flinkJobId || job?.k8sDeploymentName || job?.currentExecutionId);
   const hasToken = useAuthStore((state) => state.authenticated);
   const savepoints = useListFlinkSavepoints(job?.id ?? 0, {
     query: {
@@ -130,7 +131,7 @@ export function SavepointsPanel({
   });
   const checkpoints = useGetFlinkCheckpoints(job?.id ?? 0, {
     query: {
-      enabled: hasToken && Boolean(job?.id && (job?.flinkJobId || job?.k8sDeploymentName)),
+      enabled: hasToken && Boolean(job?.id && hasRuntimeReference),
       refetchOnMount: 'always',
       retry: false,
     },
@@ -198,12 +199,12 @@ export function SavepointsPanel({
               <div className="text-xs font-bold text-muted-foreground">Checkpoint 记录</div>
               <div className="mt-0.5 text-[11px] font-medium text-slate-400">自动快照的状态、耗时、大小和外部路径。</div>
             </div>
-            <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => void checkpoints.refetch()} disabled={!(job?.flinkJobId || job?.k8sDeploymentName) || checkpoints.isFetching}>
+            <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => void checkpoints.refetch()} disabled={!hasRuntimeReference || checkpoints.isFetching}>
               <RefreshCw className={`h-3.5 w-3.5 ${checkpoints.isFetching ? 'animate-spin [animation-duration:1.8s]' : ''}`} />
               刷新
             </Button>
           </div>
-          {!(job?.flinkJobId || job?.k8sDeploymentName) ? (
+          {!hasRuntimeReference ? (
             <div className="rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-5 text-center text-xs font-semibold text-muted-foreground">
               作业尚未提交到 Flink，暂无 Checkpoint 状态。
             </div>
