@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getListSchedulerWorkflowsQueryKey,
+  ApiError,
   useCreateSchedulerWorkflow,
   useDeleteSchedulerWorkflow,
   useListSchedulerWorkflows,
@@ -285,6 +286,9 @@ export function useSchedulerWorkflowState({
     workflowsLoading: workflowsQuery.isLoading,
     workflowsRefreshing: workflowsQuery.isFetching,
     workflowsError: workflowsQuery.error ? getErrorMessage(workflowsQuery.error, '任务调度加载失败') : null,
+    workflowsLicenseError: workflowsQuery.error instanceof ApiError
+      && workflowsQuery.error.status === 403
+      && workflowsQuery.error.message.includes('advanced_scheduler'),
     workflowKeyword,
     workflowAlertFilter,
     workflowConfigMode,

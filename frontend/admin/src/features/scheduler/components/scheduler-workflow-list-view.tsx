@@ -69,6 +69,7 @@ export function WorkflowListView({
   statusFilter,
   total,
   workflowsError,
+  workflowsLicenseError,
 }: {
   alertFilter: WorkflowAlertFilter;
   channelsList: Array<{ id?: number; name?: string }>;
@@ -104,6 +105,7 @@ export function WorkflowListView({
   statusFilter: WorkflowStatusFilter;
   total: number;
   workflowsError?: string | null;
+  workflowsLicenseError?: boolean;
 }) {
   const statusFilterOptions: Array<ColumnFilterOption<WorkflowStatusFilter>> = [
     { key: 'all', label: '全部' },
@@ -176,12 +178,12 @@ export function WorkflowListView({
           <div className="flex min-w-0 items-start gap-3">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             <div className="min-w-0">
-              <div className="text-sm font-bold">任务调度暂不可用</div>
-              <div className="mt-1 text-xs leading-5 text-amber-800">当前实例需要企业版授权才能使用高级任务调度。请联系管理员开通企业版或检查授权连接。</div>
+              <div className="text-sm font-bold">{workflowsLicenseError ? '任务调度授权不可用' : '任务调度加载失败'}</div>
+              <div className="mt-1 text-xs leading-5 text-amber-800">{workflowsLicenseError ? '当前实例需要企业版授权才能使用高级任务调度。请联系管理员开通企业版或检查授权连接。' : '任务调度数据加载失败，请检查网络或后端服务状态后重试。'}</div>
               <div className="mt-1 truncate text-[11px] text-amber-700/80">接口提示：{workflowsError}</div>
             </div>
           </div>
-          <Button onClick={onOpenPlatformSettings} variant="secondary" className="h-8 shrink-0 px-3 text-xs font-bold">查看授权状态</Button>
+          {workflowsLicenseError ? <Button onClick={onOpenPlatformSettings} variant="secondary" className="h-8 shrink-0 px-3 text-xs font-bold">查看授权状态</Button> : null}
         </div>
       ) : null}
 

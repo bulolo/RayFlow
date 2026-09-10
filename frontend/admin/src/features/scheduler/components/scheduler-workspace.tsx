@@ -227,6 +227,7 @@ export function SchedulerWorkspace() {
     workflowsLoading,
     workflowsRefreshing,
     workflowsError,
+    workflowsLicenseError,
   } = useSchedulerWorkflowState({
     selectedWorkflow,
     setSelectedWorkflow,
@@ -887,6 +888,7 @@ export function SchedulerWorkspace() {
           statusFilter={workflowStatusFilter}
           total={workflowTotal}
           workflowsError={workflowsError}
+          workflowsLicenseError={workflowsLicenseError}
         />
       ) : null}
 
