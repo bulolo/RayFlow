@@ -231,12 +231,12 @@ export function PlatformSystemInfo() {
                     </span>
                   }
                 />
-                <p className="mt-1 text-[11px] text-slate-400 md:col-span-2">
-                  用于 Pulse 授权绑定，不代表服务器 IP 或硬件序列号。
-                </p>
                 <InfoRow label="时区" value={data.system?.timezone || '-'} />
                 <InfoRow label="Java" value={data.system?.javaVersion || '-'} />
               </div>
+              <p className="mt-1 text-[11px] text-slate-400">
+                部署实例 ID 用于 Pulse 授权绑定，不代表服务器 IP 或硬件序列号。
+              </p>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
                 <div className="text-xs text-slate-500">
                   上传有效授权后启用企业功能；清除授权将自动回退社区版。
