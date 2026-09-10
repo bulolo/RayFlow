@@ -35,7 +35,6 @@ const LICENSE_FEATURE_LABELS: Record<string, string> = {
   advanced_scheduler: '高级任务调度',
   multi_tenant_admin: '多租户管理',
   open_api: '开放 API',
-  plugins: '插件市场',
   plugin_job_difference_comparison: '作业差异对比插件',
 };
 

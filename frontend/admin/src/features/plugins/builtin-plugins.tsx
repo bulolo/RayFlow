@@ -150,7 +150,6 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
         ? '统一展示平台提供的内置插件；各工作空间可按需添加。'
         : '按需添加平台内置插件，并在当前工作空间维护插件配置与使用入口。'}
     />
-    {systemInfo.data && !paidPluginEnabled ? <LicenseFeatureNotice feature="部分插件" description="当前可查看插件目录；作业差异对比等付费插件需要单独授权，StreamPark 迁移可直接使用。" /> : null}
     {marketLoading ? <div className="flex items-center justify-center rounded-xl border border-border bg-white py-16 text-sm text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />正在读取内置插件…</div> : null}
     {!marketLoading && loadError ? <div className={licenseError ? '' : 'rounded-xl border border-rose-200 bg-rose-50 px-6 py-10 text-center'}>
       {licenseError ? <LicenseFeatureNotice feature="插件市场" description="当前无法读取插件目录，请检查企业版授权。" /> : <p className="text-sm font-semibold text-rose-700">{getErrorMessage(loadError, '读取插件失败')}</p>}

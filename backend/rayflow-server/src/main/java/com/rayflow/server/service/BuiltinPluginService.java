@@ -95,7 +95,7 @@ public class BuiltinPluginService {
         String feature = switch (pluginKey) {
             case JOB_DIFFERENCE_COMPARISON -> "plugin_job_difference_comparison";
             case STREAMPARK_MIGRATION -> null;
-            default -> "plugins";
+            default -> null;
         };
         if (feature != null) editionService.requireFeature(feature);
     }
