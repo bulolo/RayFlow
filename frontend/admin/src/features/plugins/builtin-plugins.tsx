@@ -169,7 +169,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-bold text-foreground">{plugin.name}</h3>
                   <span className="text-[11px] text-muted-foreground">v{plugin.version}</span>
-                  {plugin.pluginKey === 'job-difference-comparison' && paidPluginEnabled === false ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">受限</span> : null}
+                  {plugin.pluginKey === 'job-difference-comparison' && paidPluginEnabled === false ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">企业版功能</span> : null}
                   {scope === 'workspace' && plugin.installedVersion && plugin.installedVersion !== plugin.version
                     ? <span className="text-[11px] font-semibold text-amber-700">已装 v{plugin.installedVersion}</span>
                     : null}
