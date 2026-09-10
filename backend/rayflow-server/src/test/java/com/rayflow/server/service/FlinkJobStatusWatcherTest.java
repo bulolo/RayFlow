@@ -29,7 +29,7 @@ class FlinkJobStatusWatcherTest {
         Job second = activeJob(2L, 20L);
         when(mapper.selectList(any())).thenReturn(List.of(first, second), List.of());
 
-        FlinkJobStatusWatcher watcher = new FlinkJobStatusWatcher(mapper, syncService, properties);
+        FlinkJobStatusWatcher watcher = new FlinkJobStatusWatcher(mapper, syncService, mock(FlinkSavepointService.class), properties);
         watcher.start();
         try {
             watcher.doWatch();
