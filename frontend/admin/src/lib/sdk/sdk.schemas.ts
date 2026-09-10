@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.3.0
+ * OpenAPI spec version: 1.3.1
  */
 export interface VariableRequest {
   /**
@@ -71,6 +71,10 @@ export interface SystemDefaultsRequest {
      * @maximum 1000
      */
   checkpointRetention?: number;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
   checkpointHistoryRetention?: number;
   /**
      * @minimum 1
@@ -3616,6 +3620,30 @@ export type UploadPlatformObjectStorageObject404 = { [key: string]: unknown };
 export type UploadPlatformObjectStorageObject405 = { [key: string]: unknown };
 
 export type UploadPlatformObjectStorageObject500 = { [key: string]: unknown };
+
+export type UploadPlatformLicenseBody = {
+  file: Blob;
+};
+
+export type UploadPlatformLicense200 = { [key: string]: unknown };
+
+export type UploadPlatformLicense400 = { [key: string]: unknown };
+
+export type UploadPlatformLicense404 = { [key: string]: unknown };
+
+export type UploadPlatformLicense405 = { [key: string]: unknown };
+
+export type UploadPlatformLicense500 = { [key: string]: unknown };
+
+export type DeletePlatformLicense200 = { [key: string]: unknown };
+
+export type DeletePlatformLicense400 = { [key: string]: unknown };
+
+export type DeletePlatformLicense404 = { [key: string]: unknown };
+
+export type DeletePlatformLicense405 = { [key: string]: unknown };
+
+export type DeletePlatformLicense500 = { [key: string]: unknown };
 
 export type ListPaimonCatalogsParams = {
 isPager?: number;

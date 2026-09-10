@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.3.0"
+    "version": "1.3.1"
   },
   "servers": [
     {
@@ -7629,6 +7629,144 @@
             }
           }
         },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/license": {
+      "post": {
+        "tags": [
+          "Platform License"
+        ],
+        "summary": "上传许可证文件",
+        "operationId": "uploadPlatformLicense",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Platform License"
+        ],
+        "summary": "删除许可证",
+        "operationId": "deletePlatformLicense",
         "responses": {
           "400": {
             "description": "Bad Request",
@@ -18742,6 +18880,12 @@
             "type": "integer",
             "format": "int32"
           },
+          "checkpointHistoryRetention": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
           "jobVersionRetention": {
             "maximum": 1000,
             "minimum": 1,
@@ -18782,6 +18926,10 @@
             "format": "int32"
           },
           "checkpointRetention": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "checkpointHistoryRetention": {
             "type": "integer",
             "format": "int32"
           },
@@ -22777,6 +22925,9 @@
             "type": "string"
           },
           "javaVersion": {
+            "type": "string"
+          },
+          "installationId": {
             "type": "string"
           },
           "edition": {
