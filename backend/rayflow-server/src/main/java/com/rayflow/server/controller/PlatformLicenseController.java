@@ -3,6 +3,8 @@ package com.rayflow.server.controller;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.result.R;
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.security.RequirePlatformAdmin;
 import com.rayflow.server.service.EditionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,11 +33,22 @@ public class PlatformLicenseController {
     @PostMapping(consumes = "multipart/form-data")
     public R<Void> upload(@RequestPart("file") MultipartFile file) throws Exception {
         if (file == null || file.isEmpty() || file.getSize() > 1024 * 1024) {
-            throw new IllegalArgumentException("许可证文件不能为空且不能超过 1MB");
+            throw badRequest("许可证文件不能为空且不能超过 1MB");
         }
         String content = new String(file.getBytes(), StandardCharsets.UTF_8).trim();
-        String licenseKey = extractLicenseKey(content);
-        editionService.saveLicenseKey(licenseKey, null);
+        String licenseKey;
+        try {
+            licenseKey = extractLicenseKey(content);
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw badRequest("授权文件格式不正确，应为 Pulse 导出的 JSON 文件");
+        }
+        try {
+            editionService.saveLicenseKey(licenseKey, null);
+        } catch (IllegalArgumentException ex) {
+            throw badRequest(ex.getMessage());
+        }
         return R.ok();
     }
 
@@ -53,8 +66,12 @@ public class PlatformLicenseController {
                 JsonNode value = root.get(field);
                 if (value != null && value.isTextual() && !value.asText().isBlank()) return value.asText().trim();
             }
-            throw new IllegalArgumentException("授权文件中未找到 licenseKey");
+            throw badRequest("授权文件中未找到 signed_token");
         }
         return content;
+    }
+
+    private BusinessException badRequest(String message) {
+        return new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
     }
 }
