@@ -65,7 +65,14 @@ export function useSchedulerWorkflowState({
     status: workflowStatusFilter === 'all' ? undefined : workflowStatusFilter,
   }, {
     query: {
-      refetchInterval: 5000,
+      refetchInterval: (query) => {
+        const error = query.state.error;
+        return error instanceof ApiError
+          && error.status === 403
+          && error.message.includes('advanced_scheduler')
+          ? false
+          : 5000;
+      },
       refetchIntervalInBackground: false,
       refetchOnWindowFocus: true,
       staleTime: 2000,
