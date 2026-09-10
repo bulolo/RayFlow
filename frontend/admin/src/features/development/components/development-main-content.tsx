@@ -86,6 +86,7 @@ interface DevelopmentMainContentProps {
   onFormatSql: () => void;
   onJobNameKeywordChange: (value: string) => void;
   onOpsBatchCancel: (jobs: ExtendedJob[]) => void;
+  onOpsBatchDelete: (jobs: ExtendedJob[]) => void;
   onOpsBatchExport: (jobs: ExtendedJob[]) => void;
   onOpsBatchPublish: (jobs: ExtendedJob[]) => void;
   onOpsBatchRun: (jobs: ExtendedJob[]) => void;
@@ -197,6 +198,7 @@ export function DevelopmentMainContent({
   onFormatSql,
   onJobNameKeywordChange,
   onOpsBatchCancel,
+  onOpsBatchDelete,
   onOpsBatchExport,
   onOpsBatchPublish,
   onOpsBatchRun,
@@ -498,6 +500,7 @@ export function DevelopmentMainContent({
           onEdit={onEditJob}
           onForceCancel={onForceCancelJob}
           onBatchCancel={onOpsBatchCancel}
+          onBatchDelete={onOpsBatchDelete}
           onBatchExport={onOpsBatchExport}
           onBatchPublish={onOpsBatchPublish}
           onBatchRun={onOpsBatchRun}

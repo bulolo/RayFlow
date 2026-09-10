@@ -36,6 +36,7 @@ export function JobOpsView({
   loading,
   operatingJobIds,
   onBatchCancel,
+  onBatchDelete,
   onBatchExport,
   onBatchPublish,
   onBatchRun,
@@ -88,6 +89,7 @@ export function JobOpsView({
   loading: boolean;
   operatingJobIds: Record<number, 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | 'recover' | boolean>;
   onBatchCancel: (jobs: ExtendedJob[]) => void;
+  onBatchDelete: (jobs: ExtendedJob[]) => void;
   onBatchExport: (jobs: ExtendedJob[]) => void;
   onBatchPublish: (jobs: ExtendedJob[]) => void;
   onBatchRun: (jobs: ExtendedJob[]) => void;
@@ -784,6 +786,16 @@ export function JobOpsView({
             >
               <Square className="h-3.5 w-3.5" />
               取消
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700 disabled:text-slate-300"
+              disabled={loading || !selectedJobs.length}
+              onClick={() => onBatchDelete(selectedJobs)}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              删除
             </Button>
             <Button
               size="sm"

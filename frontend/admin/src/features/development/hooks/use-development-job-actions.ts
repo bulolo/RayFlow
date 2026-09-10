@@ -434,6 +434,33 @@ export function useDevelopmentJobActions({
     }
   }
 
+  function handleBatchDeleteJobs(rows: ExtendedJob[]) {
+    const deletable = rows.filter((job): job is ExtendedJob & { id: number } => (
+      Boolean(job.id) && !isActiveJobStatus(job.status) && !operatingJobIds[job.id!]
+    ));
+    if (!deletable.length) {
+      toast.info('没有可删除的作业');
+      return;
+    }
+    setConfirmDialog({
+      title: '批量删除作业',
+      description: `确认删除选中的 ${deletable.length} 个作业？此操作只删除 RayFlow 内的作业配置。运行中或正在处理的作业不会被删除。`,
+      submitLabel: '删除作业',
+      onConfirm: async () => {
+        const results = await Promise.allSettled(deletable.map((job) => deleteJobImmediately(job, { notify: false, refetch: false })));
+        const failed = deletable.filter((_, index) => results[index].status === 'rejected');
+        await jobsRefetch();
+        setSelectedOpsJobIds(failed.map((job) => job.id));
+        setConfirmDialog(null);
+        if (failed.length) {
+          toast.error(`批量删除完成，成功 ${deletable.length - failed.length} 个，失败 ${failed.length} 个`);
+        } else {
+          toast.success(`已删除 ${deletable.length} 个作业`);
+        }
+      },
+    });
+  }
+
   async function handleBatchRunJobs(rows: ExtendedJob[]) {
     const runnable = rows.filter(canRunPublishedJob);
     if (!runnable.length) {
@@ -630,6 +657,7 @@ export function useDevelopmentJobActions({
     batchSavepointJobs,
     createOpen,
     handleBatchCancelJobs,
+    handleBatchDeleteJobs,
     handleBatchRunJobs,
     handleCancel,
     handleCancelJob,

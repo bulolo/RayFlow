@@ -402,6 +402,7 @@ export function DevelopmentWorkspace({
     closeSavepointDialog,
     createOpen,
     handleBatchCancelJobs,
+    handleBatchDeleteJobs,
     handleBatchRunJobs,
     handleCancel,
     handleCancelJob,
@@ -916,6 +917,7 @@ export function DevelopmentWorkspace({
           onTagKeywordChange={handleOpsTagSearchChange}
           onUpdateJobTags={handleUpdateJobTags}
           onOpsBatchCancel={handleBatchCancelJobs}
+          onOpsBatchDelete={handleBatchDeleteJobs}
           onOpsBatchExport={(rows) => void jobTransfer.exportJobs(rows)}
           onOpsBatchPublish={handleBatchPublishJobs}
           onOpsBatchRun={handleBatchRunJobs}
