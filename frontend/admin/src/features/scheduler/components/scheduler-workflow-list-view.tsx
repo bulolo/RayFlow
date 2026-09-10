@@ -189,7 +189,7 @@ export function WorkflowListView({
                 {workflowsLicenseError ? <span className="rounded-full bg-amber-200/70 px-2 py-0.5 text-[10px] font-bold text-amber-800">企业版功能</span> : null}
               </div>
               <div className="mt-1 text-xs leading-5 text-amber-800">{workflowsLicenseError ? '当前实例尚未启用高级任务调度，请开通企业版授权后继续使用。' : '任务调度数据加载失败，请检查网络或后端服务状态后重试。'}</div>
-              {workflowsLicenseError ? <div className="mt-2 text-[11px] text-amber-700/80">如已配置授权，请检查授权文件、部署实例 ID 和 Pulse 连接状态。</div> : <div className="mt-1 truncate text-[11px] text-amber-700/80">接口提示：{workflowsError}</div>}
+              {workflowsLicenseError ? <div className="mt-2 text-[11px] text-amber-700/80">如已配置授权，请检查授权文件、部署实例 ID 和授权服务连接状态。</div> : <div className="mt-1 truncate text-[11px] text-amber-700/80">接口提示：{workflowsError}</div>}
             </div>
           </div>
           {workflowsLicenseError ? <div className="shrink-0 px-5 py-4"><Button onClick={onOpenPlatformSettings} variant="secondary" className="h-8 px-3 text-xs font-bold">查看授权状态</Button></div> : null}
