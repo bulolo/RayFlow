@@ -182,12 +182,12 @@ export function SchedulerExecutionLogsModal({
                       return (
                       <div key={node.id ?? node.nodeKey} className="rounded-lg border border-border bg-slate-50/70 p-3">
                         <div className="flex items-center justify-between gap-2">
-                          <Tooltip asChild content={node.nodeKey}><span className="truncate text-xs font-bold text-slate-900">{jobName ?? node.nodeKey ?? '-'}</span></Tooltip>
+                          <Tooltip asChild content={jobName ?? node.nodeKey}><span className="truncate text-xs font-bold text-slate-900">{jobName ?? node.nodeKey ?? '-'}</span></Tooltip>
                           <Badge tone={executionStatusTone(node.status)} className="font-semibold">
                             {schedulerStatusLabel(node.status)}
                           </Badge>
                         </div>
-                        {jobName && node.nodeKey ? <div className="mt-0.5 truncate font-mono text-[10px] text-slate-400">节点：{node.nodeKey}</div> : null}
+                        {node.nodeKey ? <div className="mt-0.5 truncate font-mono text-[10px] text-slate-400">节点 ID：{node.nodeKey}</div> : null}
                         <div className="mt-2 text-xs font-medium text-slate-500">
                           重试：{node.retryIndex ?? 0} | 耗时：{formatBackendUtcDuration(node.startedAt, node.finishedAt)}
                         </div>
