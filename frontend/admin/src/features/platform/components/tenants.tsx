@@ -2,7 +2,7 @@
 
 import { Tooltip } from '@/components/ui';
 import { useState } from 'react';
-import { ArrowLeft, CircleAlert, Lock, LockKeyhole, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { ArrowLeft, CircleAlert, Lock, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import {
   type TenantRequest,
   type TenantResponse,
@@ -18,6 +18,7 @@ import { Badge, Button, Card as UiCard, ConfirmModal, Field, SelectField, Textar
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { toast } from 'sonner';
 import { getErrorMessage } from '@/lib/error-message';
+import { LicenseFeatureNotice } from '@/components/license-feature-notice';
 
 type TenantForm = Omit<Required<TenantRequest>, 'status' | 'description' | 'locked'> & {
   status: 'ACTIVE' | 'INACTIVE';
@@ -172,7 +173,7 @@ export function Tenants() {
 
   return (
     <div className="max-w-5xl space-y-6">
-      {systemInfo.data && !tenantFeatureEnabled ? <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900"><LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" /><div><div className="text-sm font-bold">多租户管理需要企业版授权</div><div className="mt-1 text-xs leading-5 text-amber-800">上传有效授权后才能进行工作空间管理。</div></div></div> : null}
+      {systemInfo.data && !tenantFeatureEnabled ? <LicenseFeatureNotice feature="多租户管理" description="上传有效授权后才能进行工作空间管理。" /> : null}
       <SectionHeader
         title={formOpen ? (editing ? '编辑工作空间' : '开通工作空间') : '工作空间'}
         description={formOpen ? '填写工作空间基础信息，并指定初始管理员。' : '在平台侧统一开通工作空间，并维护空间状态。'}
