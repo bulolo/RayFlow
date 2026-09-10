@@ -33,8 +33,9 @@ export function OpenApiSettings() {
       setKeyName('');
       setPendingRevoke(null);
     }).catch((error) => {
-      setLicenseError(error instanceof ApiError && error.status === 403 && error.message.includes('open_api'));
-      if (active) toast.error(getErrorMessage(error, '读取开放接口配置失败'));
+      const restricted = error instanceof ApiError && error.status === 403 && error.message.includes('open_api');
+      setLicenseError(restricted);
+      if (active && !restricted) toast.error(getErrorMessage(error, '读取开放接口配置失败'));
     });
     return () => {
       active = false;
