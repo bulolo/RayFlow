@@ -90,8 +90,7 @@ function SnapshotRecordCard({
         <span className="line-clamp-2 break-all font-mono text-[10px] leading-4 text-slate-600">{pathValue}</span>
       </div>
       {restorePath && onStart ? (
-        <div className="mt-1.5 flex items-center justify-between gap-2">
-          <Badge tone="success">可用于恢复</Badge>
+        <div className="mt-1.5 flex items-center justify-end gap-2">
           <Button
             type="button"
             size="sm"
