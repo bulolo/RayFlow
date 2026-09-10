@@ -31,6 +31,7 @@ public class JobStatusSyncService {
     private final JobAlertService jobAlertService;
     private final FlinkJobFailureDiagnosisService flinkJobFailureDiagnosisService;
     private final RayflowFlinkProperties flinkProperties;
+    private final FlinkSavepointService flinkSavepointService;
 
     public Job syncJobStatus(Job job) {
         if (job == null || job.getId() == null) {
@@ -175,6 +176,12 @@ public class JobStatusSyncService {
                         job.getFlinkJobId());
                 return job;
             }
+            // The watcher runs periodically for active jobs. Capture the current
+            // checkpoint list here so a sudden failure/cancel still has a recent
+            // platform-side history even when nobody opened the UI.
+            if (JobStatus.isActive(runtimeStatus.status())) {
+                flinkSavepointService.captureCheckpoints(job);
+            }
             syncExecutionStatus(job.getCurrentExecutionId(), cluster, runtimeStatus, trackingId);
             boolean statusChanged = !runtimeStatus.status().equals(job.getStatus());
             boolean clearCurrentFlinkJobId = shouldClearCurrentFlinkJobId(runtimeStatus.status(), trackingId);
@@ -182,6 +189,9 @@ public class JobStatusSyncService {
                     && StringUtils.hasText(runtimeStatus.flinkJobId())
                     && !runtimeStatus.flinkJobId().equals(job.getFlinkJobId());
             if (statusChanged || clearCurrentFlinkJobId || trackingChanged) {
+                if (JobStatus.isTerminal(runtimeStatus.status())) {
+                    flinkSavepointService.captureCheckpoints(job);
+                }
                 String previousStatus = job.getStatus();
                 String currentFlinkJobId = job.getFlinkJobId();
                 if (!updateObservedJobRuntimeState(

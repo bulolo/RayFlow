@@ -17,6 +17,7 @@ type DefaultsDraft = {
   previewTimeoutSeconds: number;
   defaultParallelism: number;
   checkpointRetention: number;
+  checkpointHistoryRetention: number;
   jobExecutionRetention: number;
   jobVersionRetention: number;
   workflowVersionRetention: number;
@@ -28,6 +29,7 @@ const fallbackDefaults: DefaultsDraft = {
   previewTimeoutSeconds: 60,
   defaultParallelism: 1,
   checkpointRetention: 10,
+  checkpointHistoryRetention: 10,
   jobExecutionRetention: 10,
   jobVersionRetention: 5,
   workflowVersionRetention: 5,
@@ -44,6 +46,7 @@ function toDefaults(source?: SystemDefaultsRequest): DefaultsDraft {
     previewTimeoutSeconds: normalizeNumber(source?.previewTimeoutSeconds, 60),
     defaultParallelism: normalizeNumber(source?.defaultParallelism, fallbackDefaults.defaultParallelism),
     checkpointRetention: normalizeNumber(source?.checkpointRetention, fallbackDefaults.checkpointRetention),
+    checkpointHistoryRetention: normalizeNumber(source?.checkpointHistoryRetention, fallbackDefaults.checkpointHistoryRetention),
     jobExecutionRetention: normalizeNumber(source?.jobExecutionRetention, fallbackDefaults.jobExecutionRetention),
     jobVersionRetention: normalizeNumber(source?.jobVersionRetention, fallbackDefaults.jobVersionRetention),
     workflowVersionRetention: normalizeNumber(source?.workflowVersionRetention, fallbackDefaults.workflowVersionRetention),
@@ -109,6 +112,9 @@ export function DefaultSettings() {
       <SectionCard title="Flink 作业历史保留">
         <SectionRow label="Savepoint 记录保留数量" description="每个 Flink 作业保留最近的 Savepoint 记录数。">
           <NumberInput value={current.savepointRetention} onChange={(value) => setNumber('savepointRetention', value)} disabled={loading || saving} />
+        </SectionRow>
+        <SectionRow label="Checkpoint 元数据保留数量" description="每个 Flink 作业在平台数据库中保留最近的 Checkpoint 记录数，不影响 Flink 运行时文件和状态。">
+          <NumberInput value={current.checkpointHistoryRetention} onChange={(value) => setNumber('checkpointHistoryRetention', value)} disabled={loading || saving} />
         </SectionRow>
         <SectionRow label="发布版本保留数量" description="每个 Flink 作业保留最近发布的版本快照；K8s Application 版本会同步尝试清理对应镜像。">
           <NumberInput value={current.jobVersionRetention} onChange={(value) => setNumber('jobVersionRetention', value)} disabled={loading || saving} />

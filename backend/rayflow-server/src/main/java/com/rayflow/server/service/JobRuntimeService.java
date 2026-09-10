@@ -58,6 +58,7 @@ public class JobRuntimeService {
     private final ObjectMapper objectMapper;
     private final RayflowFlinkProperties flinkProperties;
     private final RemoteShellExecutionService remoteShellExecutionService;
+    private final FlinkSavepointService flinkSavepointService;
 
     @Resource(name = "shellJobTaskExecutor")
     private Executor shellJobExecutor;
@@ -520,6 +521,7 @@ public class JobRuntimeService {
     }
 
     private void cancelJob(Job job, Long tenantId, Long operatorId) {
+        flinkSavepointService.captureCheckpoints(job);
         JobExecution execution = jobExecutionService.getCurrentRuntimeReference(job);
         if (isShellExecution(execution, job)) {
             cancelShellJob(job, operatorId);

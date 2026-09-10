@@ -71,6 +71,7 @@ export interface SystemDefaultsRequest {
      * @maximum 1000
      */
   checkpointRetention?: number;
+  checkpointHistoryRetention?: number;
   /**
      * @minimum 1
      * @maximum 1000
@@ -94,6 +95,7 @@ export interface SystemDefaultsResponse {
   defaultParallelism?: number;
   savepointRetention?: number;
   checkpointRetention?: number;
+  checkpointHistoryRetention?: number;
   jobVersionRetention?: number;
   workflowVersionRetention?: number;
   jobExecutionRetention?: number;

@@ -37,6 +37,8 @@ public class Tenant {
 
     private Integer checkpointRetention;
 
+    private Integer checkpointHistoryRetention;
+
     private Integer jobVersionRetention;
 
     private Integer workflowVersionRetention;

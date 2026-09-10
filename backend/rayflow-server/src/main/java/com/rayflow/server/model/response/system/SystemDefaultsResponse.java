@@ -14,6 +14,7 @@ public class SystemDefaultsResponse {
     private Integer defaultParallelism;
     private Integer savepointRetention;
     private Integer checkpointRetention;
+    private Integer checkpointHistoryRetention;
     private Integer jobVersionRetention;
     private Integer workflowVersionRetention;
     private Integer jobExecutionRetention;
@@ -25,6 +26,7 @@ public class SystemDefaultsResponse {
                 .defaultParallelism(defaultNumber(tenant.getDefaultParallelism(), SystemDefaultsService.DEFAULT_PARALLELISM))
                 .savepointRetention(defaultNumber(tenant.getSavepointRetention(), SystemDefaultsService.DEFAULT_SAVEPOINT_RETENTION))
                 .checkpointRetention(defaultNumber(tenant.getCheckpointRetention(), SystemDefaultsService.DEFAULT_CHECKPOINT_RETENTION))
+                .checkpointHistoryRetention(defaultNumber(tenant.getCheckpointHistoryRetention(), SystemDefaultsService.DEFAULT_CHECKPOINT_HISTORY_RETENTION))
                 .jobVersionRetention(defaultNumber(tenant.getJobVersionRetention(), SystemDefaultsService.DEFAULT_JOB_VERSION_RETENTION))
                 .workflowVersionRetention(defaultNumber(tenant.getWorkflowVersionRetention(), SystemDefaultsService.DEFAULT_WORKFLOW_VERSION_RETENTION))
                 .jobExecutionRetention(defaultNumber(tenant.getJobExecutionRetention(), SystemDefaultsService.DEFAULT_JOB_EXECUTION_RETENTION))

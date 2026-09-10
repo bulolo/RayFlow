@@ -40,6 +40,7 @@ function SnapshotRecordCard({
   id,
   status,
   statusTone,
+  persisted,
   timestamp,
   metrics,
   pathLabel,
@@ -52,6 +53,7 @@ function SnapshotRecordCard({
   id: ReactNode;
   status: string;
   statusTone: 'success' | 'danger' | 'warning' | 'neutral';
+  persisted?: boolean;
   timestamp: string;
   metrics: Array<{ label: string; value: ReactNode }>;
   pathLabel: string;
@@ -67,6 +69,7 @@ function SnapshotRecordCard({
         <div className="flex min-w-0 items-center gap-2">
           <span className="font-mono text-xs font-bold text-slate-800">#{id}</span>
           <Badge tone={statusTone}>{status}</Badge>
+          {persisted ? <Badge tone="neutral">已保存</Badge> : null}
         </div>
         <time className="shrink-0 text-[10px] font-medium text-slate-500">{timestamp}</time>
       </div>
@@ -249,6 +252,7 @@ export function SavepointsPanel({
                         id={String(item.id ?? '-')}
                         status={status}
                         statusTone={checkpointStatusTone(status)}
+                        persisted={Boolean(item.platform_persisted)}
                         timestamp={formatEpochMillis(item.trigger_timestamp)}
                         metrics={[
                           { label: '耗时', value: formatMillis(item.end_to_end_duration) },

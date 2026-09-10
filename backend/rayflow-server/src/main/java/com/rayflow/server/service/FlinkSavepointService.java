@@ -2,6 +2,8 @@ package com.rayflow.server.service;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.mapper.FlinkSavepointMapper;
@@ -17,11 +19,14 @@ import com.rayflow.server.service.submit.K8sOperatorSavepointService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 
 /**
  * Flink Savepoint 服务
@@ -39,6 +44,8 @@ public class FlinkSavepointService {
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
     private final K8sOperatorSavepointService k8sOperatorSavepointService;
     private final RayflowFlinkProperties flinkProperties;
+    private final JdbcTemplate jdbcTemplate;
+    private final ObjectMapper objectMapper;
 
     @Transactional
     public FlinkSavepointResponse trigger(Long jobId, String targetDirectory, boolean cancelJob) {
@@ -251,17 +258,31 @@ public class FlinkSavepointService {
         Job job = jobService.getRequired(jobId);
         FlinkCluster cluster = resolveRuntimeCluster(job);
         if (FlinkK8sMode.isApplication(cluster)) {
-            return getK8sCheckpoints(job, cluster);
+            try {
+                return getK8sCheckpoints(job, cluster);
+            } catch (Exception e) {
+                FlinkCheckpointResponse stored = loadPersistedCheckpoints(job);
+                if (stored != null) return stored;
+                throw e;
+            }
         }
         if (job.getFlinkJobId() == null || job.getFlinkJobId().isBlank()) {
+            FlinkCheckpointResponse stored = loadPersistedCheckpoints(job);
+            if (stored != null) return stored;
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink Job ID 为空，无法查询 Checkpoint");
         }
-        Map<String, Object> response = new FlinkRestClient(
-                cluster.getAddress(),
-                flinkProperties.restConnectTimeoutMs(),
-                flinkProperties.restReadTimeoutMs())
-                .getJobCheckpoints(job.getFlinkJobId());
-        return applyCheckpointRetention(job, FlinkCheckpointResponse.from(job.getFlinkJobId(), response));
+        try {
+            Map<String, Object> response = new FlinkRestClient(
+                    cluster.getAddress(),
+                    flinkProperties.restConnectTimeoutMs(),
+                    flinkProperties.restReadTimeoutMs())
+                    .getJobCheckpoints(job.getFlinkJobId());
+            return applyCheckpointRetentionAndPersist(job, FlinkCheckpointResponse.from(job.getFlinkJobId(), response));
+        } catch (Exception e) {
+            FlinkCheckpointResponse stored = loadPersistedCheckpoints(job);
+            if (stored != null) return stored;
+            throw e;
+        }
     }
 
     private FlinkCheckpointResponse getK8sCheckpoints(Job job, FlinkCluster cluster) {
@@ -287,18 +308,116 @@ public class FlinkSavepointService {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                         "未在 K8s Flink REST Service 中找到可查询的 Flink Job");
             }
-            Map<String, Object> response = restClient.getJobCheckpoints(runtimeJobId);
-            return applyCheckpointRetention(job, FlinkCheckpointResponse.from(runtimeJobId, response));
+            try {
+                Map<String, Object> response = restClient.getJobCheckpoints(runtimeJobId);
+                return applyCheckpointRetentionAndPersist(job, FlinkCheckpointResponse.from(runtimeJobId, response));
+            } catch (Exception e) {
+                FlinkCheckpointResponse stored = loadPersistedCheckpoints(job);
+                if (stored != null) return stored;
+                throw e;
+            }
+        }
+    }
+
+    /** Capture the last available Checkpoint list before a terminal transition. */
+    public void captureCheckpoints(Job job) {
+        try {
+            JobExecution execution = jobExecutionService.getCurrentRuntimeReference(job);
+            if (execution != null) {
+                if (execution.getFlinkJobId() != null) job.setFlinkJobId(execution.getFlinkJobId());
+                if (execution.getK8sDeploymentName() != null) job.setK8sDeploymentName(execution.getK8sDeploymentName());
+            }
+            FlinkCluster cluster = resolveRuntimeCluster(job);
+            if (FlinkK8sMode.isApplication(cluster)) getK8sCheckpoints(job, cluster);
+            else if (job.getFlinkJobId() != null && !job.getFlinkJobId().isBlank()) {
+                Map<String, Object> raw = new FlinkRestClient(cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs())
+                        .getJobCheckpoints(job.getFlinkJobId());
+                persistCheckpoints(job, FlinkCheckpointResponse.from(job.getFlinkJobId(), raw));
+            }
+        } catch (Exception e) {
+            log.debug("Checkpoint capture skipped: jobId={}, error={}", job == null ? null : job.getId(), e.getMessage());
         }
     }
 
     private FlinkCheckpointResponse applyCheckpointRetention(Job job, FlinkCheckpointResponse response) {
-        int retention = systemDefaultsService.checkpointRetention(job.getTenantId());
+        int retention = systemDefaultsService.checkpointHistoryRetention(job.getTenantId());
         List<Map<String, Object>> history = response.getHistory();
         if (history != null && history.size() > retention) {
             response.setHistory(List.copyOf(history.subList(0, retention)));
         }
         return response;
+    }
+
+    private FlinkCheckpointResponse applyCheckpointRetentionAndPersist(Job job, FlinkCheckpointResponse response) {
+        persistCheckpoints(job, response);
+        FlinkCheckpointResponse retained = applyCheckpointRetention(job, response);
+        FlinkCheckpointResponse stored = loadPersistedCheckpoints(job);
+        if (stored != null && stored.getHistory() != null && !stored.getHistory().isEmpty()) {
+            Map<String, Map<String, Object>> merged = new LinkedHashMap<>();
+            if (retained.getHistory() != null) {
+                for (Map<String, Object> row : retained.getHistory()) {
+                    String id = readString(row, "id");
+                    if (id != null) merged.put(id, row);
+                }
+            }
+            for (Map<String, Object> row : stored.getHistory()) {
+                String id = readString(row, "id");
+                if (id != null) merged.putIfAbsent(id, row);
+            }
+            if (!merged.isEmpty()) {
+                List<Map<String, Object>> history = new ArrayList<>(merged.values());
+                retained.setHistory(history.subList(0, Math.min(history.size(), systemDefaultsService.checkpointHistoryRetention(job.getTenantId()))));
+            }
+        }
+        return retained;
+    }
+
+    private void persistCheckpoints(Job job, FlinkCheckpointResponse response) {
+        if (job == null || response == null || response.getHistory() == null) return;
+        for (Map<String, Object> checkpoint : response.getHistory()) {
+            String checkpointId = readString(checkpoint, "id");
+            if (checkpointId == null || checkpointId.isBlank()) continue;
+            try {
+                String json = objectMapper.writeValueAsString(checkpoint);
+                jdbcTemplate.update("INSERT INTO rf_flink_checkpoint_history(job_id, tenant_id, execution_id, flink_job_id, checkpoint_id, checkpoint_json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (job_id, checkpoint_id) DO UPDATE SET checkpoint_json=EXCLUDED.checkpoint_json, flink_job_id=EXCLUDED.flink_job_id, execution_id=EXCLUDED.execution_id, updated_at=CURRENT_TIMESTAMP",
+                        job.getId(), job.getTenantId(), job.getCurrentExecutionId(), response.getFlinkJobId(), checkpointId, json);
+                checkpoint.put("platform_persisted", true);
+            } catch (Exception e) {
+                log.warn("Failed to persist Checkpoint: jobId={}, checkpointId={}, error={}", job.getId(), checkpointId, e.getMessage());
+            }
+        }
+        int retention = systemDefaultsService.checkpointHistoryRetention(job.getTenantId());
+        jdbcTemplate.update("DELETE FROM rf_flink_checkpoint_history WHERE job_id=? AND tenant_id=? AND id NOT IN (SELECT id FROM rf_flink_checkpoint_history WHERE job_id=? AND tenant_id=? ORDER BY id DESC LIMIT ?)",
+                job.getId(), job.getTenantId(), job.getId(), job.getTenantId(), Math.max(1, retention));
+    }
+
+    private FlinkCheckpointResponse loadPersistedCheckpoints(Job job) {
+        try {
+            List<Map<String, Object>> rows = jdbcTemplate.query("SELECT checkpoint_json, flink_job_id FROM rf_flink_checkpoint_history WHERE job_id=? AND tenant_id=? ORDER BY id DESC LIMIT ?",
+                    (rs, rowNum) -> {
+                        Map<String, Object> row = new LinkedHashMap<>();
+                        row.put("json", rs.getString("checkpoint_json"));
+                        row.put("flinkJobId", rs.getString("flink_job_id"));
+                        return row;
+                    }, job.getId(), job.getTenantId(), Math.max(1, systemDefaultsService.checkpointHistoryRetention(job.getTenantId())));
+            List<Map<String, Object>> history = new ArrayList<>();
+            String flinkJobId = job.getFlinkJobId();
+            for (Map<String, Object> row : rows) {
+                Map<String, Object> checkpoint = objectMapper.readValue(String.valueOf(row.get("json")), new TypeReference<Map<String, Object>>() {});
+                checkpoint.put("platform_persisted", true);
+                history.add(checkpoint);
+                if (flinkJobId == null) flinkJobId = (String) row.get("flinkJobId");
+            }
+            if (history.isEmpty()) return null;
+            Map<String, Object> raw = new LinkedHashMap<>();
+            raw.put("history", history);
+            raw.put("latest", Map.of("completed", history.get(0)));
+            raw.put("counts", Map.of("total", history.size(), "completed", history.size()));
+            return FlinkCheckpointResponse.from(flinkJobId, raw);
+        } catch (Exception e) {
+            log.debug("Persisted Checkpoint lookup skipped: jobId={}, error={}", job.getId(), e.getMessage());
+            return null;
+        }
     }
 
     private FlinkCluster resolveRuntimeCluster(Job job) {
