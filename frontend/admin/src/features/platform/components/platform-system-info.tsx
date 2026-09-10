@@ -34,6 +34,8 @@ const LICENSE_FEATURE_LABELS: Record<string, string> = {
   platform_branding: '品牌外观',
   advanced_scheduler: '高级任务调度',
   multi_tenant_admin: '多租户管理',
+  open_api: '开放 API',
+  plugins: '插件市场',
 };
 
 function formatLicenseFeatures(features?: string[]) {

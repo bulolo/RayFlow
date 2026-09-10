@@ -5,6 +5,7 @@ import com.rayflow.server.config.SwaggerConfig;
 import com.rayflow.server.model.response.job.JobResponse;
 import com.rayflow.server.model.response.job.JobExportDocument;
 import com.rayflow.server.service.OpenApiService;
+import com.rayflow.server.security.RequireLicenseFeature;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/open/v1")
+@RequireLicenseFeature("open_api")
 @RequiredArgsConstructor
 public class OpenJobController {
     private final OpenApiService service;

@@ -3,6 +3,7 @@ package com.rayflow.server.controller;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.response.system.BuiltinPluginResponse;
 import com.rayflow.server.service.BuiltinPluginService;
+import com.rayflow.server.security.RequireLicenseFeature;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -16,6 +17,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/plugins")
+@RequireLicenseFeature("plugins")
 @RequiredArgsConstructor
 public class BuiltinPluginController {
     private final BuiltinPluginService service;
