@@ -1036,6 +1036,8 @@ export function SchedulerWorkspace() {
         onSelectExecution={(executionId) => {
           void loadExecutionDetails(executionId);
         }}
+        workflowNodes={designerNodes}
+        jobNamesById={Object.fromEntries(atomicJobs.map((job) => [job.id, job.name]))}
       />
     </main>
   );

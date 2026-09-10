@@ -1,11 +1,12 @@
 'use client';
 
 import { Tooltip } from '@/components/ui';
+import { useEffect, useRef, useState } from 'react';
 import { RefreshCw, Terminal } from 'lucide-react';
 import { Button, Modal, Badge } from '@/components/ui';
 import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 import { executionStatusTone, schedulerStatusLabel } from '@/features/scheduler/status';
-import type { Workflow } from '@/features/scheduler/types';
+import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
 import { formatBackendUtcDateTime, formatBackendUtcDuration } from '@/lib/date';
 import type {
   SchedulerExecutionLogResponse,
@@ -34,6 +35,8 @@ export function SchedulerExecutionLogsModal({
   open,
   selectedExecutionId,
   workflow,
+  workflowNodes,
+  jobNamesById,
 }: {
   detailsError?: string;
   executions: SchedulerExecutionResponse[];
@@ -47,8 +50,39 @@ export function SchedulerExecutionLogsModal({
   open: boolean;
   selectedExecutionId: number | null;
   workflow: Workflow | null;
+  workflowNodes?: WorkflowNode[];
+  jobNamesById?: Record<number, string>;
 }) {
   const selectedExecution = executions.find((execution) => execution.id === selectedExecutionId);
+  const splitRef = useRef<HTMLDivElement>(null);
+  const [nodePanelRatio, setNodePanelRatio] = useState(34);
+  const [resizing, setResizing] = useState(false);
+  const nodeOrder = new Map((workflowNodes ?? []).map((node, index) => [node.id, index]));
+  const orderedNodes = [...nodes].sort((left, right) => {
+    const leftOrder = nodeOrder.get(left.nodeKey ?? '') ?? Number.MAX_SAFE_INTEGER;
+    const rightOrder = nodeOrder.get(right.nodeKey ?? '') ?? Number.MAX_SAFE_INTEGER;
+    return leftOrder - rightOrder
+      || String(left.createdAt ?? '').localeCompare(String(right.createdAt ?? ''))
+      || (left.id ?? 0) - (right.id ?? 0);
+  });
+
+  useEffect(() => {
+    if (!resizing) return;
+    const handleMouseMove = (event: MouseEvent) => {
+      const container = splitRef.current;
+      if (!container) return;
+      const bounds = container.getBoundingClientRect();
+      const ratio = ((event.clientY - bounds.top) / bounds.height) * 100;
+      setNodePanelRatio(Math.min(70, Math.max(20, ratio)));
+    };
+    const handleMouseUp = () => setResizing(false);
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [resizing]);
 
   return (
     <Modal
@@ -129,27 +163,35 @@ export function SchedulerExecutionLogsModal({
             ) : null}
           </div>
 
-          <div className="grid min-h-0 flex-1 grid-rows-[minmax(10rem,34%)_minmax(0,1fr)]">
+          <div
+            ref={splitRef}
+            style={{ gridTemplateRows: `${nodePanelRatio}% 0.375rem minmax(0, 1fr)` }}
+            className={`grid min-h-0 flex-1 ${resizing ? 'select-none' : ''}`}
+          >
             <div className="flex min-h-0 flex-col border-b border-border-subtle">
               <div className="flex shrink-0 items-center justify-between px-5 py-3">
                 <div className="text-sm font-bold text-slate-900">节点明细</div>
                 <Badge tone="neutral" className="text-[10px] font-bold">{nodes.length} 个节点</Badge>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-                {nodes.length ? (
+                {orderedNodes.length ? (
                   <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                    {nodes.map((node) => (
+                    {orderedNodes.map((node) => {
+                      const shellNode = node as typeof node & { nodeType?: string };
+                      const jobName = node.jobId ? jobNamesById?.[node.jobId] : undefined;
+                      return (
                       <div key={node.id ?? node.nodeKey} className="rounded-lg border border-border bg-slate-50/70 p-3">
                         <div className="flex items-center justify-between gap-2">
-                          <Tooltip asChild content={node.nodeKey}><span className="truncate text-xs font-bold text-slate-900">{node.nodeKey ?? '-'}</span></Tooltip>
+                          <Tooltip asChild content={node.nodeKey}><span className="truncate text-xs font-bold text-slate-900">{jobName ?? node.nodeKey ?? '-'}</span></Tooltip>
                           <Badge tone={executionStatusTone(node.status)} className="font-semibold">
                             {schedulerStatusLabel(node.status)}
                           </Badge>
                         </div>
+                        {jobName && node.nodeKey ? <div className="mt-0.5 truncate font-mono text-[10px] text-slate-400">节点：{node.nodeKey}</div> : null}
                         <div className="mt-2 text-xs font-medium text-slate-500">
                           重试：{node.retryIndex ?? 0} | 耗时：{formatBackendUtcDuration(node.startedAt, node.finishedAt)}
                         </div>
-                        {(node as typeof node & { nodeType?: string; serverConnectionId?: number }).nodeType === 'SHELL' ? (
+                        {shellNode.nodeType === 'SHELL' ? (
                           <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-500">
                             服务器连接 ID：{(node as typeof node & { serverConnectionId?: number }).serverConnectionId ?? '-'}
                           </div>
@@ -160,7 +202,8 @@ export function SchedulerExecutionLogsModal({
                         )}
                         {node.message ? <Tooltip asChild content={node.message}><div className="mt-1 truncate text-xs text-slate-400">{node.message}</div></Tooltip> : null}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="rounded-lg border border-dashed border-border bg-slate-50 p-4 text-sm font-medium text-muted-foreground">
@@ -170,6 +213,21 @@ export function SchedulerExecutionLogsModal({
               </div>
             </div>
 
+            <div
+              role="separator"
+              aria-label="调整节点明细和执行日志高度"
+              aria-valuemin={20}
+              aria-valuemax={70}
+              aria-valuenow={Math.round(nodePanelRatio)}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                setResizing(true);
+              }}
+              className="group relative z-10 h-1.5 cursor-row-resize border-y border-border-subtle bg-slate-100 hover:bg-primary/20"
+              title="拖动调整节点明细和执行日志高度"
+            >
+              <span className="absolute inset-x-1/2 top-1/2 h-0.5 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-300 group-hover:bg-primary/50" />
+            </div>
             <div className="flex min-h-0 flex-col bg-slate-950">
               <div className="flex h-10 shrink-0 items-center gap-2 border-b border-slate-800 px-4 text-xs font-bold text-zinc-400">
                 <Terminal className="h-3.5 w-3.5 text-amber-500" />
