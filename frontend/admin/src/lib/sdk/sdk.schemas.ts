@@ -1932,6 +1932,7 @@ export interface SystemInfoSummary {
   environment?: string;
   timezone?: string;
   javaVersion?: string;
+  installationId?: string;
   edition?: string;
   licensed?: boolean;
   licenseCustomer?: string;

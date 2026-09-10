@@ -27,6 +27,7 @@ public class SystemInfoResponse {
         private String environment;
         private String timezone;
         private String javaVersion;
+        private String installationId;
         private String edition;
         private Boolean licensed;
         private String licenseCustomer;

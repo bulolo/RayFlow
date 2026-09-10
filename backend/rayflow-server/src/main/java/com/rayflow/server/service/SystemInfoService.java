@@ -53,6 +53,7 @@ public class SystemInfoService {
     private final RayflowCoreProperties coreProperties;
     private final RayflowFlinkProperties flinkProperties;
     private final EditionService editionService;
+    private final InstallationIdentityService installationIdentityService;
 
     public SystemInfoResponse getSystemInfo() {
         return SystemInfoResponse.builder()
@@ -73,6 +74,7 @@ public class SystemInfoService {
                 .environment(resolveEnvironment())
                 .timezone(coreProperties.timezone())
                 .javaVersion(System.getProperty("java.version"))
+                .installationId(installationIdentityService.getInstallationId())
                 .edition(editionService.edition())
                 .licensed(editionService.isLicensed())
                 .licenseCustomer(licenseInfo != null ? licenseInfo.customer() : null)
