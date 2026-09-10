@@ -202,10 +202,10 @@ export function SavepointsPanel({
       </div>
       {activeSnapshotTab === 'checkpoints' ? (
         <div className="mt-4">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <div>
-              <div className="text-xs font-bold text-muted-foreground">Checkpoint 记录</div>
-              <div className="mt-0.5 text-[11px] font-medium text-slate-400">自动快照的状态、耗时、大小和外部路径。</div>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-muted-foreground">Checkpoint 记录</div>
+                  <div className="mt-0.5 text-[11px] font-medium text-slate-400">自动快照的状态、耗时、大小和外部路径；平台当前保留 {checkpointHistory.length} 条记录。</div>
             </div>
             <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => void checkpoints.refetch()} disabled={!hasRuntimeReference || checkpoints.isFetching}>
               <RefreshCw className={`h-3.5 w-3.5 ${checkpoints.isFetching ? 'animate-spin [animation-duration:1.8s]' : ''}`} />
@@ -230,8 +230,8 @@ export function SavepointsPanel({
             <div className="space-y-3">
               <div className="grid grid-cols-3 gap-2 text-center">
                 {[
-                  ['成功', readNumber(checkpointCounts, 'completed')],
-                  ['失败', readNumber(checkpointCounts, 'failed')],
+                  ['累计成功', readNumber(checkpointCounts, 'completed')],
+                  ['累计失败', readNumber(checkpointCounts, 'failed')],
                   ['进行中', readNumber(checkpointCounts, 'in_progress')],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-lg border border-border bg-slate-50 px-2 py-2">
