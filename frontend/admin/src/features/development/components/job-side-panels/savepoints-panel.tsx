@@ -1,6 +1,6 @@
 'use client';
 
-import { Camera, Loader2, Play, RefreshCw } from 'lucide-react';
+import { Camera, Database, Loader2, Play, RefreshCw } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -69,7 +69,11 @@ function SnapshotRecordCard({
         <div className="flex min-w-0 items-center gap-2">
           <span className="font-mono text-xs font-bold text-slate-800">#{id}</span>
           <Badge tone={statusTone}>{status}</Badge>
-          {persisted ? <Badge tone="neutral">已保存</Badge> : null}
+          {persisted ? (
+            <span className="inline-flex items-center text-emerald-600" title="Checkpoint 元数据已落库" aria-label="Checkpoint 元数据已落库">
+              <Database className="h-3.5 w-3.5" />
+            </span>
+          ) : null}
         </div>
         <time className="shrink-0 text-[10px] font-medium text-slate-500">{timestamp}</time>
       </div>
