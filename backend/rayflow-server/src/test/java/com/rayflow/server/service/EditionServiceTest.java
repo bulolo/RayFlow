@@ -2,6 +2,8 @@ package com.rayflow.server.service;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.config.properties.RayflowCoreProperties;
+import com.rayflow.server.security.SecretCipher;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -23,11 +25,15 @@ class EditionServiceTest {
 
     private InstallationIdentityService identity;
     private PulseAgentClient agent;
+    private JdbcTemplate jdbcTemplate;
+    private SecretCipher secretCipher;
 
     @BeforeEach
     void setUp() throws Exception {
         identity = mock(InstallationIdentityService.class);
         agent = mock(PulseAgentClient.class);
+        jdbcTemplate = mock(JdbcTemplate.class);
+        secretCipher = mock(SecretCipher.class);
         when(identity.getInstallationId()).thenReturn(INSTALLATION_ID);
     }
 
@@ -39,9 +45,9 @@ class EditionServiceTest {
     }
 
     @Test
-    void enterpriseRequiresLicenseKey() {
+    void missingLicenseFallsBackToCommunity() {
         EditionService service = service("enterprise", "");
-        assertTrue(service.isEnterprise());
+        assertFalse(service.isEnterprise());
         assertFalse(service.isLicensed());
         assertThrows(BusinessException.class, () -> service.requireFeature("platform_branding"));
     }
@@ -104,6 +110,6 @@ class EditionServiceTest {
     private EditionService service(String edition, String token) {
         RayflowCoreProperties properties = new RayflowCoreProperties(
                 "UTC", edition, token, "test", new RayflowCoreProperties.Pulse(240, 30));
-        return new EditionService(properties, identity, agent);
+        return new EditionService(properties, identity, agent, jdbcTemplate, secretCipher);
     }
 }
