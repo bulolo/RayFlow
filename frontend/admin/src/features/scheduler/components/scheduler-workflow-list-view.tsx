@@ -2,7 +2,7 @@
 
 import { Tooltip } from '@/components/ui';
 import { useMemo } from 'react';
-import { AlertCircle, CalendarClock, GitBranch, Play, Plus, RefreshCw, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
+import { AlertCircle, CalendarClock, GitBranch, LockKeyhole, Play, Plus, RefreshCw, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
 import { Button, Badge } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
@@ -174,16 +174,25 @@ export function WorkflowListView({
       />
 
       {workflowsError ? (
-        <div className="flex items-start justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 shadow-sm">
-          <div className="flex min-w-0 items-start gap-3">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <div className={workflowsLicenseError
+          ? 'overflow-hidden rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-orange-50 shadow-sm'
+          : 'flex items-start justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 shadow-sm'}>
+          <div className={workflowsLicenseError ? 'flex items-start gap-4 px-5 py-4' : 'flex min-w-0 items-start gap-3'}>
+            {workflowsLicenseError ? (
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                <LockKeyhole className="h-5 w-5" />
+              </div>
+            ) : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />}
             <div className="min-w-0">
-              <div className="text-sm font-bold">{workflowsLicenseError ? '任务调度授权不可用' : '任务调度加载失败'}</div>
-              <div className="mt-1 text-xs leading-5 text-amber-800">{workflowsLicenseError ? '当前实例需要企业版授权才能使用高级任务调度。请联系管理员开通企业版或检查授权连接。' : '任务调度数据加载失败，请检查网络或后端服务状态后重试。'}</div>
-              <div className="mt-1 truncate text-[11px] text-amber-700/80">接口提示：{workflowsError}</div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="text-sm font-bold text-amber-950">{workflowsLicenseError ? '高级任务调度暂不可用' : '任务调度加载失败'}</div>
+                {workflowsLicenseError ? <span className="rounded-full bg-amber-200/70 px-2 py-0.5 text-[10px] font-bold text-amber-800">企业版功能</span> : null}
+              </div>
+              <div className="mt-1 text-xs leading-5 text-amber-800">{workflowsLicenseError ? '当前实例尚未启用高级任务调度，请开通企业版授权后继续使用。' : '任务调度数据加载失败，请检查网络或后端服务状态后重试。'}</div>
+              {workflowsLicenseError ? <div className="mt-2 text-[11px] text-amber-700/80">如已配置授权，请检查授权文件、部署实例 ID 和 Pulse 连接状态。</div> : <div className="mt-1 truncate text-[11px] text-amber-700/80">接口提示：{workflowsError}</div>}
             </div>
           </div>
-          {workflowsLicenseError ? <Button onClick={onOpenPlatformSettings} variant="secondary" className="h-8 shrink-0 px-3 text-xs font-bold">查看授权状态</Button> : null}
+          {workflowsLicenseError ? <div className="shrink-0 px-5 py-4"><Button onClick={onOpenPlatformSettings} variant="secondary" className="h-8 px-3 text-xs font-bold">查看授权状态</Button></div> : null}
         </div>
       ) : null}
 
