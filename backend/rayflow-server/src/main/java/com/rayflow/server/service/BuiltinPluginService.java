@@ -26,6 +26,7 @@ public class BuiltinPluginService {
 
     private final PluginInstallationMapper mapper;
     private final TenantAccessService tenantAccessService;
+    private final EditionService editionService;
 
     public List<PlatformBuiltinPluginResponse> listPlatformCatalog() {
         return DEFINITIONS.values().stream()
@@ -54,6 +55,7 @@ public class BuiltinPluginService {
     public BuiltinPluginResponse install(String pluginKey) {
         tenantAccessService.requireCurrentTenantAdmin();
         Definition definition = requiredDefinition(pluginKey);
+        requireLicensed(definition.pluginKey());
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         PluginInstallation installation = find(tenantId, pluginKey);
         if (installation == null) {
@@ -70,7 +72,8 @@ public class BuiltinPluginService {
     @Transactional
     public void uninstall(String pluginKey) {
         tenantAccessService.requireCurrentTenantAdmin();
-        requiredDefinition(pluginKey);
+        Definition definition = requiredDefinition(pluginKey);
+        requireLicensed(definition.pluginKey());
         PluginInstallation installation = find(tenantAccessService.requireCurrentTenantId(), pluginKey);
         if (installation != null) {
             mapper.deleteById(installation.getId());
@@ -82,9 +85,19 @@ public class BuiltinPluginService {
     }
 
     public void requireInstalled(String pluginKey) {
+        requireLicensed(pluginKey);
         if (!isInstalled(pluginKey)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请先将“" + requiredDefinition(pluginKey).name() + "”添加到当前工作空间");
         }
+    }
+
+    private void requireLicensed(String pluginKey) {
+        String feature = switch (pluginKey) {
+            case JOB_DIFFERENCE_COMPARISON -> "plugin_job_difference_comparison";
+            case STREAMPARK_MIGRATION -> null;
+            default -> "plugins";
+        };
+        if (feature != null) editionService.requireFeature(feature);
     }
 
     private PluginInstallation find(Long tenantId, String pluginKey) {
