@@ -141,7 +141,7 @@ export function JarConfigPanel({
         </div>
       </div>
 
-      <div className="flex min-h-[38px] shrink-0 items-center justify-between gap-3 border-b border-border bg-slate-50/50 px-3 py-1">
+      <div className="flex min-h-[38px] shrink-0 items-center justify-start gap-1.5 border-b border-border bg-slate-50/50 px-3 py-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <EditorToolButton
             onClick={onSave}
@@ -152,7 +152,7 @@ export function JarConfigPanel({
             <Save className="h-4 w-4" />
           </EditorToolButton>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <EditorToolButton
             onClick={onPublish}
             disabled={publishDisabled}

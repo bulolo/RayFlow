@@ -25,5 +25,15 @@ export function formatBackendUtcDuration(startedAt?: string, finishedAt?: string
   if (!started) return '-';
   const finished = finishedAt ? parseBackendUtcTime(finishedAt) : new Date();
   if (!finished || finished.getTime() < started.getTime()) return '-';
-  return `${Math.max(Math.round((finished.getTime() - started.getTime()) / 1000), 1)}s`;
+  const totalSeconds = Math.max(Math.round((finished.getTime() - started.getTime()) / 1000), 1);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const parts: string[] = [];
+  if (days) parts.push(`${days}天`);
+  if (hours) parts.push(`${hours}时`);
+  if (minutes) parts.push(`${minutes}分`);
+  if (seconds || !parts.length) parts.push(`${seconds}秒`);
+  return parts.join(' ');
 }
