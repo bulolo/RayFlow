@@ -78,6 +78,7 @@ export interface VersionSnapshot {
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
   variables: Array<{ key: string; value: string }>;
+  workflowConfig?: Pick<Workflow, 'name' | 'description' | 'cron' | 'period' | 'timezone' | 'status' | 'executionMode' | 'failureStrategy' | 'concurrentPolicy' | 'alertChannelId' | 'alertRule'>;
   remark: string;
   currentRunning?: boolean;
   creatorName?: string;

@@ -12,7 +12,39 @@ export function delay(ms: number) {
 }
 
 export function draftFingerprint(workflow: Workflow, nodes: WorkflowNode[], edges: WorkflowEdge[]) {
-  return JSON.stringify(toDefinitionRequest(workflow, nodes, edges));
+  const definition = toDefinitionRequest(workflow, nodes, edges);
+  return JSON.stringify({
+    ...definition,
+    workflow: {
+      workflowName: workflow.name,
+      description: workflow.description,
+      cron: workflow.cron,
+      period: workflow.period,
+      timezone: workflow.timezone,
+      status: workflow.status,
+      executionMode: workflow.executionMode,
+      failureStrategy: workflow.failureStrategy,
+      concurrentPolicy: workflow.concurrentPolicy,
+      alertChannelId: workflow.alertChannelId ?? null,
+      alertRule: workflow.alertRule,
+    },
+  });
+}
+
+export function workflowConfigFingerprint(workflow: Pick<Workflow, 'name' | 'description' | 'cron' | 'period' | 'timezone' | 'status' | 'executionMode' | 'failureStrategy' | 'concurrentPolicy' | 'alertChannelId' | 'alertRule'>) {
+  return JSON.stringify({
+    workflowName: workflow.name,
+    description: workflow.description,
+    cron: workflow.cron,
+    period: workflow.period,
+    timezone: workflow.timezone,
+    status: workflow.status,
+    executionMode: workflow.executionMode,
+    failureStrategy: workflow.failureStrategy,
+    concurrentPolicy: workflow.concurrentPolicy,
+    alertChannelId: workflow.alertChannelId ?? null,
+    alertRule: workflow.alertRule,
+  });
 }
 
 export function formatExecutionLogs(workflow: Workflow, logs: SchedulerExecutionLogResponse[]) {

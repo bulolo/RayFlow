@@ -38,7 +38,7 @@ import { getErrorMessage } from '@/lib/error-message';
 import type { SchedulerRunRequest } from '@/shared/api';
 import { collectAllPages } from '@/shared/api/pagination';
 import { getStoredTenantSlug } from '@/shared/tenant/storage';
-import { draftFingerprint, formatExecutionLogs, formatSchedulerTime } from '@/features/scheduler/lib/runtime';
+import { draftFingerprint, formatExecutionLogs, formatSchedulerTime, workflowConfigFingerprint } from '@/features/scheduler/lib/runtime';
 
 const MODE_PARAM = 'mode';
 const WORKFLOW_ID_PARAM = 'workflowId';
@@ -83,6 +83,7 @@ export function SchedulerWorkspace() {
   const [runningExecutionId, setRunningExecutionId] = useState<number | null>(null);
   const [runMenuOpen, setRunMenuOpen] = useState(false);
   const [savedDraftFingerprint, setSavedDraftFingerprint] = useState<string | null>(null);
+  const [draftChangedSincePublish, setDraftChangedSincePublish] = useState(false);
   const loadingDesignerWorkflowIdRef = useRef<number | null>(null);
   const loadedDesignerWorkflowIdRef = useRef<number | null>(null);
   const runMenuTriggerRef = useRef<HTMLElement | null>(null);
@@ -253,6 +254,31 @@ export function SchedulerWorkspace() {
   );
   const draftBaselineReady = selectedWorkflow !== null && savedDraftFingerprint !== null;
   const hasUnsavedDraftChanges = draftBaselineReady && currentDraftFingerprint !== savedDraftFingerprint;
+  const latestPublishedSnapshot = selectedWorkflow?.id
+    ? workflowVersions[selectedWorkflow.id]?.[0]
+    : undefined;
+  const publishedDraftFingerprint = useMemo(() => {
+    if (!selectedWorkflow || !latestPublishedSnapshot) return null;
+    return draftFingerprint(
+      { ...selectedWorkflow, ...latestPublishedSnapshot.workflowConfig, variables: latestPublishedSnapshot.variables },
+      latestPublishedSnapshot.nodes,
+      latestPublishedSnapshot.edges,
+    );
+  }, [latestPublishedSnapshot, selectedWorkflow]);
+  const publishedWorkflowConfigFingerprint = selectedWorkflow && latestPublishedSnapshot?.workflowConfig
+    ? workflowConfigFingerprint({ ...selectedWorkflow, ...latestPublishedSnapshot.workflowConfig })
+    : null;
+  const currentWorkflowConfigFingerprint = selectedWorkflow ? workflowConfigFingerprint(selectedWorkflow) : null;
+  const hasUnpublishedDraftChanges = Boolean(
+    currentDraftFingerprint && (
+      draftChangedSincePublish
+      ||
+      !selectedWorkflow?.latestVersion?.trim()
+      || (publishedDraftFingerprint !== null && currentDraftFingerprint !== publishedDraftFingerprint)
+      || (publishedWorkflowConfigFingerprint !== null && currentWorkflowConfigFingerprint !== publishedWorkflowConfigFingerprint)
+    ),
+  );
+  const showPublishAttention = draftChangedSincePublish || hasUnsavedDraftChanges || hasUnpublishedDraftChanges;
 
   const replaceSchedulerUrl = useCallback((nextViewMode: 'workflows' | 'designer', workflowId?: number) => {
     const nextParams = new URLSearchParams(searchParams.toString());
@@ -277,6 +303,7 @@ export function SchedulerWorkspace() {
     setDesignerEdges([]);
     setConnectingFromId(null);
     setSavedDraftFingerprint(null);
+    setDraftChangedSincePublish(false);
     setIsRunning(false);
     setRunningWorkflowId(null);
     setRunningExecutionId(null);
@@ -374,7 +401,8 @@ export function SchedulerWorkspace() {
       const nextWorkflow = toWorkflowFromDefinition(definition);
       if (nextWorkflow) {
         setSelectedWorkflow(nextWorkflow);
-        setSavedDraftFingerprint(draftFingerprint(nextWorkflow, loadedNodes, loadedEdges));
+      setSavedDraftFingerprint(draftFingerprint(nextWorkflow, loadedNodes, loadedEdges));
+      setDraftChangedSincePublish(false);
       }
       loadedDesignerWorkflowIdRef.current = workflowId;
       if (nextWorkflow) void recoverLoadedWorkflowExecution(nextWorkflow);
@@ -384,6 +412,7 @@ export function SchedulerWorkspace() {
       replaceSchedulerUrl('workflows');
       setSelectedWorkflow(null);
       setSavedDraftFingerprint(null);
+      setDraftChangedSincePublish(false);
       setViewMode('workflows');
       setDesignerNodes([]);
       setDesignerEdges([]);
@@ -490,6 +519,7 @@ export function SchedulerWorkspace() {
       const nextWorkflow = toWorkflowFromDefinition(definition);
       if (nextWorkflow) setSelectedWorkflow(nextWorkflow);
       setSavedDraftFingerprint(draftFingerprint(nextWorkflow ?? workflow, nodes, edges));
+      setDraftChangedSincePublish(true);
       void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
       return nextWorkflow ?? workflow;
     } catch (error) {
@@ -505,6 +535,7 @@ export function SchedulerWorkspace() {
     }
     const updatedWorkflow = await saveWorkflowConfigFields({ deferCompletion: true });
     if (!updatedWorkflow) return;
+    setDraftChangedSincePublish(true);
     const savedDefinition = await saveCurrentDefinition(updatedWorkflow, designerNodes, designerEdges);
     if (!savedDefinition) return;
     setWorkflowConfigModalOpen(false);
@@ -614,7 +645,7 @@ export function SchedulerWorkspace() {
                 <span>当前编排</span>
                 {draftBaselineReady ? (
                   <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${hasUnsavedDraftChanges ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-100' : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100'}`}>
-                    {hasUnsavedDraftChanges ? '未保存' : '已保存'}
+                    {hasUnsavedDraftChanges ? '未保存' : !selectedWorkflow.latestVersion?.trim() ? '未发布' : hasUnpublishedDraftChanges ? '待发布' : '已发布'}
                   </span>
                 ) : null}
               </div>
@@ -734,16 +765,20 @@ export function SchedulerWorkspace() {
                 {updateDefinitionMutation.isPending ? '保存中' : hasUnsavedDraftChanges ? '保存草稿' : '已保存'}
               </Button>
               <Button
-                variant="primary"
+                variant="secondary"
                 size="sm"
-                className="active:scale-95 transition-all"
+                className="relative active:scale-95 transition-all"
                 onClick={async () => {
                   const saved = await saveCurrentDefinition();
                   if (saved) handleSaveClick();
                 }}
                 disabled={isRunning || updateDefinitionMutation.isPending}
+                title={hasUnpublishedDraftChanges ? '发布版本：当前草稿与最新发布版本不一致' : '发布版本'}
               >
-                <Rocket className="h-3.5 w-3.5" />
+                <span className="relative inline-flex">
+                  <Rocket className="h-3.5 w-3.5" />
+                  {showPublishAttention ? <span aria-hidden="true" className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" /> : null}
+                </span>
                 发布版本
               </Button>
             </div>
@@ -955,7 +990,10 @@ export function SchedulerWorkspace() {
         versionRemark={versionRemark}
         onRemarkChange={setVersionRemark}
         onClose={() => setSaveRemarkModalOpen(false)}
-        onConfirm={handleConfirmSaveVersion}
+        onConfirm={async () => {
+          const published = await handleConfirmSaveVersion();
+          if (published) setDraftChangedSincePublish(false);
+        }}
       />
 
       <WorkflowConfigModal

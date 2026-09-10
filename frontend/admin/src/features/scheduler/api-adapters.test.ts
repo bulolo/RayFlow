@@ -32,4 +32,26 @@ describe('toVersionSnapshot', () => {
     });
     expect(snapshot.variables).toEqual([{ key: 'biz_date', value: '2026-09-01' }]);
   });
+
+  it('restores workflow alert settings from the published snapshot', () => {
+    const snapshot = toVersionSnapshot({
+      id: 32,
+      snapshotJson: JSON.stringify({
+        workflow: {
+          workflowName: 'sales-workflow',
+          alertChannelId: 7,
+          alertRule: 'FAILED,CANCELED',
+        },
+        nodes: [],
+        edges: [],
+        variables: [],
+      }),
+    });
+
+    expect(snapshot.workflowConfig).toMatchObject({
+      name: 'sales-workflow',
+      alertChannelId: 7,
+      alertRule: 'FAILED,CANCELED',
+    });
+  });
 });

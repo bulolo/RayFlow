@@ -189,15 +189,16 @@ export function toVersionSnapshot(version: SchedulerVersionResponse): VersionSna
     nodes: snapshot.nodes,
     edges: snapshot.edges,
     variables: snapshot.variables,
+    workflowConfig: snapshot.workflowConfig,
     remark: version.remark ?? '',
     currentRunning: version.currentRunning ?? false,
     creatorName: version.creatorName,
   };
 }
 
-function parseVersionSnapshot(snapshotJson?: string): Pick<VersionSnapshot, 'nodes' | 'edges' | 'variables'> {
+function parseVersionSnapshot(snapshotJson?: string): Pick<VersionSnapshot, 'nodes' | 'edges' | 'variables' | 'workflowConfig'> {
   if (!snapshotJson) {
-    return { nodes: [], edges: [], variables: [] };
+    return { nodes: [], edges: [], variables: [], workflowConfig: undefined };
   }
   try {
     const snapshot = JSON.parse(snapshotJson) as SchedulerDefinitionResponse;
@@ -208,8 +209,21 @@ function parseVersionSnapshot(snapshotJson?: string): Pick<VersionSnapshot, 'nod
         key: variable.variableKey ?? '',
         value: variable.variableValue ?? '',
       })),
+      workflowConfig: snapshot.workflow ? {
+        name: snapshot.workflow.workflowName ?? '',
+        description: snapshot.workflow.description ?? '',
+        cron: snapshot.workflow.cron ?? '',
+        period: snapshot.workflow.period ?? '',
+        timezone: snapshot.workflow.timezone,
+        status: snapshot.workflow.status === 'ACTIVE' ? 'ACTIVE' : 'PAUSED',
+        executionMode: snapshot.workflow.executionMode === 'SERIAL_QUEUE' ? 'SERIAL_QUEUE' : 'TOPOLOGY',
+        failureStrategy: snapshot.workflow.failureStrategy === 'CONTINUE_NEXT' ? 'CONTINUE_NEXT' : 'BLOCK_ALL',
+        concurrentPolicy: snapshot.workflow.concurrentPolicy === 'CONCURRENT' ? 'CONCURRENT' : 'SERIAL_RUNS',
+        alertChannelId: snapshot.workflow.alertChannelId,
+        alertRule: snapshot.workflow.alertRule ?? '',
+      } : undefined,
     };
   } catch {
-    return { nodes: [], edges: [], variables: [] };
+    return { nodes: [], edges: [], variables: [], workflowConfig: undefined };
   }
 }

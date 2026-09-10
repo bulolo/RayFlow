@@ -48,10 +48,10 @@ export function useSchedulerVersionState({
   }
 
   async function handleConfirmSaveVersion() {
-    if (!selectedWorkflow) return;
+    if (!selectedWorkflow) return false;
     if (designerNodes.length === 0) {
       showToast('请先添加至少一个作业节点');
-      return;
+      return false;
     }
     try {
       const version = await publishMutation.mutateAsync({
@@ -67,8 +67,10 @@ export function useSchedulerVersionState({
       });
       setSaveRemarkModalOpen(false);
       showToast(`版本 ${version.versionName ?? ''} 发布成功`);
+      return true;
     } catch (error) {
       showToast(getErrorMessage(error, '发布版本失败，请先保存当前编排并检查依赖'));
+      return false;
     }
   }
 
