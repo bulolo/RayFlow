@@ -102,7 +102,9 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
       await refetchPlugins();
       toast.success(`已将“${plugin.name}”添加到当前工作空间`);
     } catch (error) {
-      toast.error(getErrorMessage(error, '安装插件失败'));
+      toast.error(error instanceof ApiError && error.status === 403 && error.message.includes('plugins')
+        ? '插件功能需要企业版授权'
+        : getErrorMessage(error, '安装插件失败'));
     } finally {
       setBusyKey(null);
     }
@@ -117,7 +119,9 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
       setPendingUninstall(null);
       toast.success(`已从当前工作空间移除“${plugin.name}”`);
     } catch (error) {
-      toast.error(getErrorMessage(error, '卸载插件失败'));
+      toast.error(error instanceof ApiError && error.status === 403 && error.message.includes('plugins')
+        ? '插件功能需要企业版授权'
+        : getErrorMessage(error, '卸载插件失败'));
     } finally {
       setBusyKey(null);
     }
@@ -145,7 +149,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
     />
     {marketLoading ? <div className="flex items-center justify-center rounded-xl border border-border bg-white py-16 text-sm text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />正在读取内置插件…</div> : null}
     {!marketLoading && loadError ? <div className={licenseError ? '' : 'rounded-xl border border-rose-200 bg-rose-50 px-6 py-10 text-center'}>
-      {licenseError ? <LicenseFeatureNotice feature="插件市场" description="上传有效授权后才能查看和使用平台插件。" /> : <p className="text-sm font-semibold text-rose-700">{getErrorMessage(loadError, '读取插件失败')}</p>}
+      {licenseError ? <LicenseFeatureNotice feature="插件市场" description="当前无法读取插件目录，请检查企业版授权。" /> : <p className="text-sm font-semibold text-rose-700">{getErrorMessage(loadError, '读取插件失败')}</p>}
       {!licenseError ? <Button className="mt-4" variant="secondary" onClick={() => void refetchPlugins()}>重新加载</Button> : null}
     </div> : null}
     {!marketLoading && !loadError ? <div className="grid gap-4 xl:grid-cols-2">

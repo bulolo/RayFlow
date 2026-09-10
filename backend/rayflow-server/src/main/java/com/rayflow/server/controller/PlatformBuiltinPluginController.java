@@ -14,7 +14,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/platform/plugins")
-@RequireLicenseFeature("plugins")
 @RequiredArgsConstructor
 public class PlatformBuiltinPluginController {
     private final BuiltinPluginService service;
