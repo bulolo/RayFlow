@@ -36,10 +36,6 @@ public class SecuritySettingsValidator {
         if (jwtSecret == null || jwtSecret.length() < 32) {
             throw new IllegalStateException("RAYFLOW_JWT_SECRET must be at least 32 characters.");
         }
-        if ("enterprise".equalsIgnoreCase(coreProperties.edition())
-                && (coreProperties.licenseKey() == null || coreProperties.licenseKey().isBlank())) {
-            throw new IllegalStateException("RAYFLOW_LICENSE_KEY is required when RAYFLOW_EDITION=enterprise.");
-        }
         if (!Arrays.asList("local", "development", "staging", "production", "test")
                 .contains(coreProperties.environment())) {
             throw new IllegalStateException("RAYFLOW_ENVIRONMENT has an unsupported value.");

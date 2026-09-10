@@ -1,15 +1,19 @@
 'use client';
 
 import { Tooltip } from '@/components/ui';
-import type { ReactNode } from 'react';
-import { Activity, CheckCircle2, Database, Layers3, RefreshCw, Server, Waypoints, XCircle, Zap } from 'lucide-react';
+import { useRef, type ReactNode } from 'react';
+import { Activity, CheckCircle2, Database, Layers3, RefreshCw, Server, Trash2, Upload, Waypoints, XCircle, Zap } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button, SectionHeader } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import {
   type SystemInfoConnectionStatus,
   type SystemInfoResourceTypeCount,
+  useDeletePlatformLicense,
   useGetPlatformSystemInfo,
+  useUploadPlatformLicense,
 } from '@/shared/api';
+import { getErrorMessage } from '@/lib/error-message';
 
 function statusText(ok?: boolean) {
   return ok ? '连接正常' : '连接失败';
@@ -135,9 +139,40 @@ function ResourceBreakdown({ items }: { items?: SystemInfoResourceTypeCount[] })
 }
 
 export function PlatformSystemInfo() {
+  const fileInput = useRef<HTMLInputElement>(null);
   const systemInfo = useGetPlatformSystemInfo({ query: { staleTime: 30_000, retry: 1 } });
+  const uploadLicense = useUploadPlatformLicense();
+  const deleteLicense = useDeletePlatformLicense();
   const data = systemInfo.data;
   const refreshing = systemInfo.isFetching;
+  const licenseBusy = uploadLicense.isPending || deleteLicense.isPending;
+
+  async function handleLicenseFile(file?: File) {
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      toast.error('授权文件不能超过 1 MB');
+      return;
+    }
+    try {
+      await uploadLicense.mutateAsync({ file });
+      await systemInfo.refetch();
+      toast.success('授权文件已更新');
+    } catch (error) {
+      toast.error(getErrorMessage(error, '授权文件无效或校验失败'));
+    } finally {
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  }
+
+  async function handleClearLicense() {
+    try {
+      await deleteLicense.mutateAsync();
+      await systemInfo.refetch();
+      toast.success('已清除授权，平台已切换为社区版');
+    } catch (error) {
+      toast.error(getErrorMessage(error, '清除授权失败'));
+    }
+  }
 
   return (
     <div className="max-w-5xl space-y-6">
@@ -174,6 +209,40 @@ export function PlatformSystemInfo() {
                 <InfoRow label="运行环境" value={data.system?.environment || '-'} />
                 <InfoRow label="时区" value={data.system?.timezone || '-'} />
                 <InfoRow label="Java" value={data.system?.javaVersion || '-'} />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                <div className="text-xs text-slate-500">
+                  上传有效授权后启用企业功能；清除授权将自动回退社区版。
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept=".json,.license,.txt,application/json,text/plain"
+                    className="hidden"
+                    onChange={(event) => void handleLicenseFile(event.target.files?.[0])}
+                  />
+                  <Button
+                    variant="secondary"
+                    className="h-8 px-3 text-xs"
+                    disabled={licenseBusy}
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    上传授权
+                  </Button>
+                  {data.system?.licensed ? (
+                    <Button
+                      variant="ghost"
+                      className="h-8 px-3 text-xs text-rose-600 hover:text-rose-700"
+                      disabled={licenseBusy}
+                      onClick={() => void handleClearLicense()}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      清除授权
+                    </Button>
+                  ) : null}
+                </div>
               </div>
             </EngineCard>
           </div>

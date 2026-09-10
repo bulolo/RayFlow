@@ -1,0 +1,60 @@
+package com.rayflow.server.controller;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rayflow.common.result.R;
+import com.rayflow.server.security.RequirePlatformAdmin;
+import com.rayflow.server.service.EditionService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.nio.charset.StandardCharsets;
+
+@Tag(name = "Platform License")
+@RestController
+@RequestMapping("/api/platform/license")
+@RequirePlatformAdmin
+@RequiredArgsConstructor
+public class PlatformLicenseController {
+
+    private final EditionService editionService;
+    private final ObjectMapper objectMapper;
+
+    @Operation(summary = "上传许可证文件", operationId = "uploadPlatformLicense")
+    @PostMapping(consumes = "multipart/form-data")
+    public R<Void> upload(@RequestPart("file") MultipartFile file) throws Exception {
+        if (file == null || file.isEmpty() || file.getSize() > 1024 * 1024) {
+            throw new IllegalArgumentException("许可证文件不能为空且不能超过 1MB");
+        }
+        String content = new String(file.getBytes(), StandardCharsets.UTF_8).trim();
+        String licenseKey = extractLicenseKey(content);
+        editionService.saveLicenseKey(licenseKey, null);
+        return R.ok();
+    }
+
+    @Operation(summary = "删除许可证", operationId = "deletePlatformLicense")
+    @DeleteMapping
+    public R<Void> clear() {
+        editionService.clearLicenseKey();
+        return R.ok();
+    }
+
+    private String extractLicenseKey(String content) throws Exception {
+        if (content.startsWith("{") || content.startsWith("[")) {
+            JsonNode root = objectMapper.readTree(content);
+            for (String field : new String[]{"licenseKey", "license_key", "signed_token", "RAYFLOW_LICENSE_KEY"}) {
+                JsonNode value = root.get(field);
+                if (value != null && value.isTextual() && !value.asText().isBlank()) return value.asText().trim();
+            }
+            throw new IllegalArgumentException("授权文件中未找到 licenseKey");
+        }
+        return content;
+    }
+}

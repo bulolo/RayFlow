@@ -25,6 +25,7 @@ export * from './open-job-controller';
 export * from './paimon-management';
 export * from './platform-builtin-plugin-controller';
 export * from './platform-object-storage';
+export * from './platform-license';
 export * from './platform-settings';
 export * from './platform-system';
 export * from './platform-tenant-management';
