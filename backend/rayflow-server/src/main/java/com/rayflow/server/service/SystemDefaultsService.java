@@ -35,8 +35,10 @@ public class SystemDefaultsService {
         }
         tenant.setDefaultParallelism(normalize(request.getDefaultParallelism(), DEFAULT_PARALLELISM));
         tenant.setSavepointRetention(normalize(request.getSavepointRetention(), DEFAULT_SAVEPOINT_RETENTION));
-        tenant.setCheckpointRetention(normalize(request.getCheckpointRetention(), DEFAULT_CHECKPOINT_RETENTION));
-        tenant.setCheckpointHistoryRetention(normalize(request.getCheckpointHistoryRetention(), DEFAULT_CHECKPOINT_HISTORY_RETENTION));
+        int checkpointRetention = normalize(request.getCheckpointRetention(), DEFAULT_CHECKPOINT_RETENTION);
+        tenant.setCheckpointRetention(checkpointRetention);
+        int checkpointHistoryRetention = normalize(request.getCheckpointHistoryRetention(), DEFAULT_CHECKPOINT_HISTORY_RETENTION);
+        tenant.setCheckpointHistoryRetention(Math.min(checkpointHistoryRetention, checkpointRetention));
         tenant.setJobVersionRetention(normalize(request.getJobVersionRetention(), DEFAULT_JOB_VERSION_RETENTION));
         tenant.setWorkflowVersionRetention(normalize(request.getWorkflowVersionRetention(), DEFAULT_WORKFLOW_VERSION_RETENTION));
         tenant.setJobExecutionRetention(normalize(request.getJobExecutionRetention(), DEFAULT_JOB_EXECUTION_RETENTION));
