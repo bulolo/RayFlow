@@ -166,7 +166,7 @@ export function PlatformSystemInfo() {
       return;
     }
     try {
-      await uploadLicense.mutateAsync({ file });
+      await uploadLicense.mutateAsync({ data: { file } });
       await systemInfo.refetch();
       toast.success('授权文件已更新');
     } catch (error) {
