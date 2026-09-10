@@ -14,7 +14,8 @@ import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
 import com.rayflow.server.service.submit.SqlRunnerJarResolver;
-import com.rayflow.server.support.ThreadSleeper;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -26,6 +27,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.ArrayList;
 
 @Slf4j
@@ -52,6 +56,24 @@ public class FlinkSqlPreviewService {
     private final PreviewCallbackTokenProvider previewCallbackTokenProvider;
     private final ConcurrentHashMap<RunnerJarCacheKey, String> runnerJarIds = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, ActivePreview> activePreviews = new ConcurrentHashMap<>();
+    private final java.util.Set<String> timedOutPreviews = ConcurrentHashMap.newKeySet();
+    private ScheduledExecutorService previewTimeoutScheduler;
+
+    @PostConstruct
+    void startPreviewTimeoutScheduler() {
+        previewTimeoutScheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "flink-preview-timeout");
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
+
+    @PreDestroy
+    void stopPreviewTimeoutScheduler() {
+        if (previewTimeoutScheduler != null) {
+            previewTimeoutScheduler.shutdownNow();
+        }
+    }
 
     public FlinkSqlPreviewResponse executePreview(FlinkSqlPreviewRequest request) {
         var defaults = systemDefaultsService.getCurrentTenantDefaults();
@@ -127,12 +149,8 @@ public class FlinkSqlPreviewService {
             if (isStreaming(request)) {
                 return emptyRunningResponse(jobId, analysis.hasInsert() ? "SINK_TABLE" : "TABLE");
             }
-            FlinkSqlPreviewResponse response = waitPreviewResult(jobId, restClient, previewTimeoutMs(request));
-            response.setJobId(jobId);
-            response.setStatus("FINISHED");
-            ActivePreview completed = activePreviews.remove(jobId);
-            deletePreviewResult(completed);
-            return response;
+            scheduleBatchPreviewTimeout(jobId, restClient, previewTimeoutMs(request));
+            return emptyRunningResponse(jobId, analysis.hasInsert() ? "SINK_TABLE" : "TABLE");
         } catch (BusinessException e) {
             cancelPreviewIfActive(jobId, restClient);
             previewResultStore.remove(previewId);
@@ -218,31 +236,19 @@ public class FlinkSqlPreviewService {
         return request.getTimeoutSeconds() * 1000L;
     }
 
-    private FlinkSqlPreviewResponse waitPreviewResult(String jobId, FlinkRestClient restClient, long timeoutMs) {
-        long deadline = System.currentTimeMillis() + timeoutMs;
-        while (System.currentTimeMillis() < deadline) {
-            String state = restClient.getJobState(jobId);
-            if ("FINISHED".equalsIgnoreCase(state)) {
-                FlinkSqlPreviewResponse response = readPreviewResult(activePreviews.get(jobId));
-                if (response == null) response = readPreviewAccumulator(jobId, restClient);
-                if (response != null) {
-                    response.setMessage("SINK_TABLE".equals(response.getPreviewType())
-                            ? "INSERT 预览结果，不会写入真实目标"
-                            : "查询预览结果");
-                    return response;
+    private void scheduleBatchPreviewTimeout(String jobId, FlinkRestClient restClient, long timeoutMs) {
+        previewTimeoutScheduler.schedule(() -> {
+            if (!activePreviews.containsKey(jobId)) return;
+            try {
+                if (!isTerminal(restClient.getJobState(jobId))) {
+                    restClient.cancelJob(jobId);
+                    timedOutPreviews.add(jobId);
+                    log.info("Batch preview timed out and was canceled: {}", jobId);
                 }
-            } else if ("FAILED".equalsIgnoreCase(state)
-                    || "CANCELED".equalsIgnoreCase(state)
-                    || "SUSPENDED".equalsIgnoreCase(state)) {
-                String failure = restClient.getJobExceptionLog(jobId);
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
-                        failure == null || failure.isBlank()
-                                ? "查询预览作业已" + state
-                                : FlinkErrorParser.parse(new RuntimeException(failure)));
+            } catch (Exception e) {
+                log.warn("Failed to cancel timed-out preview job {}: {}", jobId, e.getMessage());
             }
-            ThreadSleeper.sleepQuietly(500);
-        }
-        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待查询预览结果超时");
+        }, timeoutMs, TimeUnit.MILLISECONDS);
     }
 
     public FlinkSqlPreviewResponse getPreview(Long clusterId, String jobId) {
@@ -262,7 +268,9 @@ public class FlinkSqlPreviewService {
         }
         response.setJobId(jobId);
         response.setStatus(state == null ? "UNKNOWN" : state);
-        if ("FAILED".equalsIgnoreCase(state)) {
+        if (timedOutPreviews.contains(jobId)) {
+            response.setMessage("预览超时，作业已停止");
+        } else if ("FAILED".equalsIgnoreCase(state)) {
             String failure = restClient.getJobExceptionLog(jobId);
             response.setMessage(failure == null || failure.isBlank()
                     ? "调试作业运行失败"
@@ -273,6 +281,7 @@ public class FlinkSqlPreviewService {
         if (isTerminal(state)) {
             ActivePreview completed = activePreviews.remove(jobId);
             deletePreviewResult(completed);
+            timedOutPreviews.remove(jobId);
         }
         return response;
     }
@@ -300,6 +309,7 @@ public class FlinkSqlPreviewService {
         response.setMessage("调试作业已停止");
         activePreviews.remove(jobId);
         deletePreviewResult(preview);
+        timedOutPreviews.remove(jobId);
         return response;
     }
 
@@ -369,6 +379,7 @@ public class FlinkSqlPreviewService {
         } finally {
             ActivePreview preview = activePreviews.remove(jobId);
             deletePreviewResult(preview);
+            timedOutPreviews.remove(jobId);
         }
     }
 
