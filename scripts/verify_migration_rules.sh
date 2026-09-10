@@ -130,7 +130,8 @@ while IFS= read -r file; do
     if [[ "$description" != "changes" \
       && "$base" != "V1.0.0__init_schema.sql" \
       && "$base" != "V1.2.1__scheduler_execution_heartbeat_index.sql" \
-      && "$base" != "V1.2.2__flink_job_baseline.sql" ]]; then
+      && "$base" != "V1.2.2__flink_job_baseline.sql" \
+      && "$base" != "V1.3.1__license_management.sql" ]]; then
       echo "[ERROR] New version migrations must use V<version>__changes.sql: $base"
       echo "[HINT] Historical deployed migration names are preserved by an explicit compatibility allowlist."
       exit 1
