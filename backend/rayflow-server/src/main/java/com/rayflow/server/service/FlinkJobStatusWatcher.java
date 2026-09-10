@@ -31,6 +31,7 @@ public class FlinkJobStatusWatcher {
 
     private final JobMapper jobMapper;
     private final JobStatusSyncService jobStatusSyncService;
+    private final FlinkSavepointService flinkSavepointService;
     private final RayflowFlinkProperties flinkProperties;
 
     private ScheduledExecutorService scheduler;
@@ -102,6 +103,10 @@ public class FlinkJobStatusWatcher {
 
     private void syncJob(Job job) {
         try {
+            // Capture before reconciliation can clear the runtime reference on a
+            // terminal transition. The watcher already runs periodically for
+            // active Flink jobs, so this provides the durable history heartbeat.
+            flinkSavepointService.captureCheckpoints(job);
             jobStatusSyncService.syncJobStatusForTenant(job, job.getTenantId());
         } catch (Exception e) {
             log.warn("Failed to reconcile Flink job status: jobId={}, tenantId={}, error={}",
