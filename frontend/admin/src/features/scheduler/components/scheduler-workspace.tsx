@@ -293,6 +293,19 @@ export function SchedulerWorkspace() {
     router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
   }, [pathname, router, searchParams]);
 
+  const pushSchedulerUrl = useCallback((nextViewMode: 'workflows' | 'designer', workflowId?: number) => {
+    const nextParams = new URLSearchParams(searchParams.toString());
+    if (nextViewMode === 'designer' && workflowId) {
+      nextParams.set(MODE_PARAM, 'designer');
+      nextParams.set(WORKFLOW_ID_PARAM, String(workflowId));
+    } else {
+      nextParams.delete(MODE_PARAM);
+      nextParams.delete(WORKFLOW_ID_PARAM);
+    }
+    const nextQuery = nextParams.toString();
+    router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
+  }, [pathname, router, searchParams]);
+
   const resetDesignerState = useCallback(() => {
     cancelExecutionPolling();
     loadingDesignerWorkflowIdRef.current = null;
@@ -379,7 +392,7 @@ export function SchedulerWorkspace() {
 
     loadingDesignerWorkflowIdRef.current = workflowId;
     cancelExecutionPolling();
-    if (syncUrl) replaceSchedulerUrl('designer', workflowId);
+    if (syncUrl) pushSchedulerUrl('designer', workflowId);
     if (initialWorkflow) setSelectedWorkflow(initialWorkflow);
     setViewMode('designer');
     setDesignerNodes([]);
@@ -428,6 +441,7 @@ export function SchedulerWorkspace() {
     }
   }, [
     replaceSchedulerUrl,
+    pushSchedulerUrl,
     setDesignerEdges,
     setDesignerNodes,
     setIsRunning,
