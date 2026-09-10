@@ -412,7 +412,10 @@ public class FlinkSavepointService {
             Map<String, Object> raw = new LinkedHashMap<>();
             raw.put("history", history);
             raw.put("latest", Map.of("completed", history.get(0)));
-            raw.put("counts", Map.of("total", history.size(), "completed", history.size()));
+            // The database stores retained records, not Flink's lifetime
+            // counters. Do not present the retained row count as cumulative
+            // success count when the runtime REST endpoint is unavailable.
+            raw.put("counts", Map.of());
             return FlinkCheckpointResponse.from(flinkJobId, raw);
         } catch (Exception e) {
             log.debug("Persisted Checkpoint lookup skipped: jobId={}, error={}", job.getId(), e.getMessage());
