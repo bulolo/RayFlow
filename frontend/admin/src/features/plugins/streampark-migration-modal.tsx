@@ -7,9 +7,10 @@ import {
   getStreamParkMigrationSource,
   listStreamParkSourceJobs,
   migrateStreamParkJobs,
+  useListFlinkRuntimes,
   type StreamParkSourceJobResponse,
 } from '@/shared/api';
-import { Button, ConfirmModal, Modal } from '@/components/ui';
+import { Button, ConfirmModal, Modal, Select } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
 
 const MAX_MIGRATION_JOBS = 2000;
@@ -30,6 +31,15 @@ export function StreamParkMigrationModal({
   const [busy, setBusy] = useState<'load' | 'migrate' | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [confirmationOpen, setConfirmationOpen] = useState(false);
+  const [selectedClusterId, setSelectedClusterId] = useState('');
+  const runtimes = useListFlinkRuntimes(undefined, { query: { enabled: open && configured } });
+  const runtimeOptions = useMemo(() => [
+    { label: '自动选择（按作业类型）', value: '' },
+    ...(runtimes.data?.list ?? []).filter((runtime) => runtime.id).map((runtime) => ({
+      label: `${runtime.clusterName ?? `运行时 ${runtime.id}`} · ${runtime.clusterType === 'kubernetes' ? 'K8s' : 'Standalone'}`,
+      value: String(runtime.id),
+    })),
+  ], [runtimes.data?.list]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -40,6 +50,7 @@ export function StreamParkMigrationModal({
       setJobs([]);
       setSelected(new Set());
       setKeyword('');
+      setSelectedClusterId('');
       setLoadFailed(false);
       setConfirmationOpen(false);
       try {
@@ -87,7 +98,10 @@ export function StreamParkMigrationModal({
     if (!jobNames.length) return;
     setBusy('migrate');
     try {
-      const result = await migrateStreamParkJobs({ jobNames });
+      const result = await migrateStreamParkJobs({
+        jobNames,
+        clusterId: selectedClusterId ? Number(selectedClusterId) : undefined,
+      });
       setConfirmationOpen(false);
       toast.success(`迁移完成，共处理 ${result.migratedCount ?? jobNames.length} 个作业`);
     } catch (error) {
@@ -148,6 +162,19 @@ export function StreamParkMigrationModal({
       <section className="overflow-hidden rounded-xl border border-border">
         <div className="flex flex-wrap items-center gap-3 border-b border-border bg-white px-4 py-3">
           <div className="font-bold">来源作业 <span className="ml-1 text-xs font-medium text-muted-foreground">共 {jobs.length} 个，已选 {selected.size} 个；单次最多 {MAX_MIGRATION_JOBS} 个</span></div>
+          <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+            <span className="shrink-0">目标运行时</span>
+            <Select
+              className="w-64"
+              disabled={Boolean(busy) || runtimes.isLoading}
+              loading={runtimes.isLoading}
+              loadingText="正在读取运行时…"
+              onValueChange={setSelectedClusterId}
+              options={runtimeOptions}
+              placeholder="选择 Flink 运行时"
+              value={selectedClusterId}
+            />
+          </div>
           <label className="relative ml-auto min-w-56">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <input className="h-9 w-full rounded-lg border border-border pl-9 pr-3 text-sm outline-none focus:border-primary" value={keyword} placeholder="搜索作业或标签" onChange={(event) => setKeyword(event.target.value)} />
@@ -169,7 +196,7 @@ export function StreamParkMigrationModal({
     open={open && confirmationOpen}
     title="迁移 StreamPark 作业"
     confirmLabel="确认迁移"
-    description={`确定迁移选中的 ${selected.size} 个作业吗？同名作业将更新为 StreamPark 中的最新定义。`}
+    description={`确定迁移选中的 ${selected.size} 个作业吗？${selectedClusterId ? '作业将迁移到所选 Flink 运行时。' : '运行时将按作业类型自动选择。'}同名作业将更新为 StreamPark 中的最新定义。`}
     loading={busy === 'migrate'}
     onClose={() => setConfirmationOpen(false)}
     onConfirm={migrateSelected}
