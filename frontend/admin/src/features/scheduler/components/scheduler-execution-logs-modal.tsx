@@ -57,6 +57,7 @@ export function SchedulerExecutionLogsModal({
   const splitRef = useRef<HTMLDivElement>(null);
   const [nodePanelRatio, setNodePanelRatio] = useState(34);
   const [resizing, setResizing] = useState(false);
+  const definitionNodeByKey = new Map((workflowNodes ?? []).map((node) => [node.id, node]));
   const nodeOrder = new Map((workflowNodes ?? []).map((node, index) => [node.id, index]));
   const orderedNodes = [...nodes].sort((left, right) => {
     const leftOrder = nodeOrder.get(left.nodeKey ?? '') ?? Number.MAX_SAFE_INTEGER;
@@ -187,7 +188,7 @@ export function SchedulerExecutionLogsModal({
                             {schedulerStatusLabel(node.status)}
                           </Badge>
                         </div>
-                        {node.nodeKey ? <div className="mt-0.5 truncate font-mono text-[10px] text-slate-400">节点 ID：{node.nodeKey}</div> : null}
+                        {node.nodeKey ? <div className="mt-0.5 truncate font-mono text-[10px] text-slate-400">节点 ID：{definitionNodeByKey.get(node.nodeKey)?.recordId ?? '-'}</div> : null}
                         <div className="mt-2 text-xs font-medium text-slate-500">
                           重试：{node.retryIndex ?? 0} | 耗时：{formatBackendUtcDuration(node.startedAt, node.finishedAt)}
                         </div>
