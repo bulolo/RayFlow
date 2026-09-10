@@ -282,7 +282,12 @@ export function SchedulerWorkspace() {
       || (publishedWorkflowConfigFingerprint !== null && currentWorkflowConfigFingerprint !== publishedWorkflowConfigFingerprint)
     ),
   );
-  const showPublishAttention = draftChangedSincePublish || hasUnsavedDraftChanges || hasUnpublishedDraftChanges;
+  // The publish dot represents persisted draft changes, not transient canvas
+  // edits. Auto-layout changes remain unsaved until the user clicks Save Draft.
+  const savedDraftDiffersFromPublished = Boolean(
+    savedDraftFingerprint && publishedDraftFingerprint && savedDraftFingerprint !== publishedDraftFingerprint,
+  );
+  const showPublishAttention = draftChangedSincePublish || savedDraftDiffersFromPublished;
 
   const replaceSchedulerUrl = useCallback((nextViewMode: 'workflows' | 'designer', workflowId?: number) => {
     const nextParams = new URLSearchParams(searchParams.toString());
