@@ -45,7 +45,8 @@ class JobStatusSyncServiceTest {
                 mock(K8sOperatorApplicationSubmitter.class),
                 mock(JobAlertService.class),
                 mock(FlinkJobFailureDiagnosisService.class),
-                flinkProperties));
+                flinkProperties,
+                mock(FlinkSavepointService.class)));
         Job job = new Job();
         job.setId(30L);
         job.setTenantId(2L);
@@ -96,7 +97,8 @@ class JobStatusSyncServiceTest {
                 mock(K8sOperatorApplicationSubmitter.class),
                 alertService,
                 mock(FlinkJobFailureDiagnosisService.class),
-                flinkProperties));
+                flinkProperties,
+                mock(FlinkSavepointService.class)));
         Job job = new Job();
         job.setId(30L);
         job.setTenantId(2L);

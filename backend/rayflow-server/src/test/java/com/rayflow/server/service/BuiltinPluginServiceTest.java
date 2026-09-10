@@ -28,7 +28,7 @@ class BuiltinPluginServiceTest {
         when(access.requireCurrentTenantId()).thenReturn(7L);
         when(mapper.selectList(any())).thenReturn(List.of(installation));
 
-        BuiltinPluginService service = new BuiltinPluginService(mapper, access);
+        BuiltinPluginService service = new BuiltinPluginService(mapper, access, mock(EditionService.class));
         var plugins = service.listWorkspaceCatalog();
 
         assertThat(plugins).extracting("pluginKey")
@@ -43,7 +43,7 @@ class BuiltinPluginServiceTest {
         PluginInstallationMapper mapper = mock(PluginInstallationMapper.class);
         TenantAccessService access = mock(TenantAccessService.class);
 
-        var plugins = new BuiltinPluginService(mapper, access).listPlatformCatalog();
+        var plugins = new BuiltinPluginService(mapper, access, mock(EditionService.class)).listPlatformCatalog();
 
         assertThat(plugins).allSatisfy(plugin -> {
             assertThat(plugin.getPluginKey()).isNotBlank();
@@ -60,7 +60,7 @@ class BuiltinPluginServiceTest {
         user.setId(11L);
         when(access.requireCurrentTenantId()).thenReturn(7L);
         when(access.requireCurrentUser()).thenReturn(user);
-        BuiltinPluginService service = new BuiltinPluginService(mapper, access);
+        BuiltinPluginService service = new BuiltinPluginService(mapper, access, mock(EditionService.class));
 
         var response = service.install(BuiltinPluginService.STREAMPARK_MIGRATION);
 
@@ -78,7 +78,7 @@ class BuiltinPluginServiceTest {
     @Test
     void rejectsUnknownPlugin() {
         BuiltinPluginService service = new BuiltinPluginService(
-                mock(PluginInstallationMapper.class), mock(TenantAccessService.class));
+                mock(PluginInstallationMapper.class), mock(TenantAccessService.class), mock(EditionService.class));
 
         assertThatThrownBy(() -> service.install("unknown"))
                 .isInstanceOf(BusinessException.class)
@@ -94,7 +94,7 @@ class BuiltinPluginServiceTest {
         when(access.requireCurrentTenantId()).thenReturn(7L);
         when(mapper.selectOne(any())).thenReturn(installation);
 
-        new BuiltinPluginService(mapper, access).uninstall(BuiltinPluginService.STREAMPARK_MIGRATION);
+        new BuiltinPluginService(mapper, access, mock(EditionService.class)).uninstall(BuiltinPluginService.STREAMPARK_MIGRATION);
 
         verify(access).requireCurrentTenantAdmin();
         verify(mapper).deleteById(23L);

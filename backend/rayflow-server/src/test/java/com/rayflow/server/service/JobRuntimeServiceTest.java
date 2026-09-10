@@ -71,7 +71,8 @@ class JobRuntimeServiceTest {
             systemDefaultsService,
             new ObjectMapper(),
             flinkProperties(),
-            remoteShellExecutionService);
+            remoteShellExecutionService,
+            mock(FlinkSavepointService.class));
 
     @BeforeEach
     void configureSynchronousShellExecutor() {

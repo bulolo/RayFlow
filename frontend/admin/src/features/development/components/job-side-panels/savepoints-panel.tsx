@@ -136,6 +136,8 @@ export function SavepointsPanel({
     query: {
       enabled: hasToken && Boolean(job?.id && hasRuntimeReference),
       refetchOnMount: 'always',
+      refetchInterval: hasRuntimeReference ? 10_000 : false,
+      refetchIntervalInBackground: false,
       retry: false,
     },
   });

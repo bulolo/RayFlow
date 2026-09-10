@@ -113,7 +113,7 @@ export function DefaultSettings() {
         <SectionRow label="Savepoint 记录保留数量" description="每个 Flink 作业保留最近的 Savepoint 记录数。">
           <NumberInput value={current.savepointRetention} onChange={(value) => setNumber('savepointRetention', value)} disabled={loading || saving} />
         </SectionRow>
-        <SectionRow label="Checkpoint 元数据保留数量" description="每个 Flink 作业在平台数据库中保留最近的 Checkpoint 记录数，不影响 Flink 运行时文件和状态。">
+        <SectionRow label="Checkpoint 元数据保留数量" description="每个 Flink 作业在平台数据库中保留最近的 Checkpoint 记录数；可大于 Flink 运行时数量，用于跨多次运行保留历史，不影响运行时文件和状态。">
           <NumberInput value={current.checkpointHistoryRetention} onChange={(value) => setNumber('checkpointHistoryRetention', value)} disabled={loading || saving} />
         </SectionRow>
         <SectionRow label="发布版本保留数量" description="每个 Flink 作业保留最近发布的版本快照；K8s Application 版本会同步尝试清理对应镜像。">
