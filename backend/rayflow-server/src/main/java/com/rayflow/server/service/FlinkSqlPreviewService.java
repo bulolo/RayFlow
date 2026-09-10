@@ -39,6 +39,7 @@ public class FlinkSqlPreviewService {
 
     private static final int DEFAULT_PREVIEW_LIMIT = 50;
     private static final int MAX_PREVIEW_LIMIT = 200;
+    private static final long TERMINAL_PREVIEW_RETENTION_MS = TimeUnit.MINUTES.toMillis(10);
     private static final String SQL_RUNNER_MAIN_CLASS = "com.rayflow.flink.sqlrunner.RayFlowSqlRunner";
     private static final String PREVIEW_ACCUMULATOR_NAME = "rayflow.preview.result";
 
@@ -241,14 +242,34 @@ public class FlinkSqlPreviewService {
             if (!activePreviews.containsKey(jobId)) return;
             try {
                 if (!isTerminal(restClient.getJobState(jobId))) {
-                    restClient.cancelJob(jobId);
                     timedOutPreviews.add(jobId);
+                    restClient.cancelJob(jobId);
                     log.info("Batch preview timed out and was canceled: {}", jobId);
                 }
             } catch (Exception e) {
+                timedOutPreviews.remove(jobId);
                 log.warn("Failed to cancel timed-out preview job {}: {}", jobId, e.getMessage());
             }
         }, timeoutMs, TimeUnit.MILLISECONDS);
+        previewTimeoutScheduler.schedule(() -> cleanupCompletedBatchPreview(jobId, restClient),
+                timeoutMs + TERMINAL_PREVIEW_RETENTION_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private void cleanupCompletedBatchPreview(String jobId, FlinkRestClient restClient) {
+        if (!activePreviews.containsKey(jobId)) return;
+        try {
+            if (isTerminal(restClient.getJobState(jobId))) {
+                ActivePreview completed = activePreviews.remove(jobId);
+                deletePreviewResult(completed);
+                timedOutPreviews.remove(jobId);
+                return;
+            }
+            restClient.cancelJob(jobId);
+        } catch (Exception e) {
+            log.warn("Failed to clean up expired batch preview {}: {}", jobId, e.getMessage());
+        }
+        previewTimeoutScheduler.schedule(() -> cleanupCompletedBatchPreview(jobId, restClient),
+                TimeUnit.MINUTES.toMillis(1), TimeUnit.MILLISECONDS);
     }
 
     public FlinkSqlPreviewResponse getPreview(Long clusterId, String jobId) {
