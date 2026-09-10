@@ -10,6 +10,7 @@ import {
   uninstallBuiltinPlugin,
   useListBuiltinPlugins,
   useListPlatformBuiltinPlugins,
+  useGetPlatformSystemInfo,
   type BuiltinPluginResponse,
   type PlatformBuiltinPluginResponse,
 } from '@/shared/api';
@@ -69,6 +70,8 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
     return () => window.clearTimeout(timer);
   }, [selectedTenantSlug]);
   const platformPlugins = useListPlatformBuiltinPlugins({ query: { enabled: scope === 'platform' } });
+  const systemInfo = useGetPlatformSystemInfo({ query: { staleTime: 30_000 } });
+  const pluginFeatureEnabled = systemInfo.data?.system?.licenseFeatures?.includes('plugins');
   const workspacePlugins = useListBuiltinPlugins({
     query: {
       enabled: scope === 'workspace',
@@ -147,6 +150,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
         ? '统一展示平台提供的内置插件；各工作空间可按需添加。'
         : '按需添加平台内置插件，并在当前工作空间维护插件配置与使用入口。'}
     />
+    {systemInfo.data && !pluginFeatureEnabled ? <LicenseFeatureNotice feature="插件市场" description="当前可查看插件目录，但添加和使用插件需要企业版授权。" /> : null}
     {marketLoading ? <div className="flex items-center justify-center rounded-xl border border-border bg-white py-16 text-sm text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />正在读取内置插件…</div> : null}
     {!marketLoading && loadError ? <div className={licenseError ? '' : 'rounded-xl border border-rose-200 bg-rose-50 px-6 py-10 text-center'}>
       {licenseError ? <LicenseFeatureNotice feature="插件市场" description="当前无法读取插件目录，请检查企业版授权。" /> : <p className="text-sm font-semibold text-rose-700">{getErrorMessage(loadError, '读取插件失败')}</p>}
@@ -184,7 +188,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
             {plugin.installed && plugin.pluginKey !== 'streampark-migration' && meta?.actionLabel && plugin.entryPath ? <Button asChild variant="secondary"><Link href={plugin.entryPath}><PlugZap className="h-4 w-4" />{meta.actionLabel}</Link></Button> : null}
             {!canManageWorkspacePlugins ? <span className="self-center text-xs text-muted-foreground">仅工作空间管理员可管理插件</span> : null}
             {canManageWorkspacePlugins && plugin.installed ? <Button variant="ghost" className="text-rose-600" disabled={busy} onClick={() => setPendingUninstall(plugin)}><Trash2 className="h-4 w-4" />移除</Button> : null}
-            {canManageWorkspacePlugins && !plugin.installed ? <Button disabled={busy} onClick={() => void install(plugin)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}添加到工作空间</Button> : null}
+            {canManageWorkspacePlugins && !plugin.installed ? <Button disabled={busy || pluginFeatureEnabled === false} onClick={() => void install(plugin)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}{pluginFeatureEnabled === false ? '需要企业版授权' : '添加到工作空间'}</Button> : null}
           </div> : null}
         </article>;
       })}
