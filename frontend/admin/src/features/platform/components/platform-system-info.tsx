@@ -214,14 +214,14 @@ export function PlatformSystemInfo() {
                 ) : null}
                 <InfoRow label="运行环境" value={data.system?.environment || '-'} />
                 <InfoRow
-                  label="安装 ID"
+                  label="部署实例 ID"
                   value={
                     <span className="inline-flex max-w-full items-center gap-1.5">
                       <span className="truncate font-mono">{data.system?.installationId || '-'}</span>
                       {data.system?.installationId ? (
                         <button
                           type="button"
-                          title="复制安装 ID"
+                          title="复制部署实例 ID"
                           className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                           onClick={() => void copyInstallationId(data.system?.installationId)}
                         >
@@ -231,6 +231,9 @@ export function PlatformSystemInfo() {
                     </span>
                   }
                 />
+                <p className="mt-1 text-[11px] text-slate-400 md:col-span-2">
+                  用于 Pulse 授权绑定，不代表服务器 IP 或硬件序列号。
+                </p>
                 <InfoRow label="时区" value={data.system?.timezone || '-'} />
                 <InfoRow label="Java" value={data.system?.javaVersion || '-'} />
               </div>
