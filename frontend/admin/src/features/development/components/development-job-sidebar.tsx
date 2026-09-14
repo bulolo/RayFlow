@@ -4,6 +4,7 @@ import { FolderPlus, Plus, RefreshCw, Search, Upload } from 'lucide-react';
 import { Button, Tooltip } from '@/components/ui';
 import { JobGroupNode } from '@/features/development/components/job-group-node';
 import { JobTreeItem } from '@/features/development/components/job-tree-item';
+import { useJobTreeAutoScroll } from '@/features/development/hooks/use-job-tree-auto-scroll';
 import type { GroupTreeNode } from '@/features/development/lib/job-groups';
 import type { ExtendedJob } from '@/types/extended';
 
@@ -77,6 +78,7 @@ export function DevelopmentJobSidebar({
   ungroupedJobs,
 }: DevelopmentJobSidebarProps) {
   const isEmpty = groupTree.length === 0 && ungroupedJobs.length === 0;
+  const scrollRef = useJobTreeAutoScroll(draggingJobId !== null || draggingGroupKey !== null);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -131,7 +133,7 @@ export function DevelopmentJobSidebar({
           </Tooltip>
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto p-2">
         {loading ? (
           <div className="space-y-2 p-1.5" aria-label="作业列表加载中">
             <div className="mb-3 h-9 animate-pulse rounded-lg border border-dashed border-slate-200 bg-slate-50" />

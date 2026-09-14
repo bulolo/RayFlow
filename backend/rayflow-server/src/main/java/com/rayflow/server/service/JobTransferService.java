@@ -52,6 +52,9 @@ public class JobTransferService {
         if (request != null && request.getJobGroup() != null) {
             copy.setJobGroup(request.getJobGroup());
         }
+        if (request != null && request.getJobTags() != null) {
+            copy.setJobTags(request.getJobTags());
+        }
         return jobService.createJob(copy);
     }
 

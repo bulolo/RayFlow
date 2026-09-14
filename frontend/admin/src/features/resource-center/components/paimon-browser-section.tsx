@@ -3,6 +3,7 @@
 import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useEffectEvent, useState } from 'react';
 import { ChevronLeft, Columns3, Database, Eye, File, FileText, Folder, FolderTree, History, RefreshCw, Table2, Trash2 } from 'lucide-react';
 import {
+  ApiError,
   type PaimonCatalogResponse,
   type PaimonSnapshotLineageResponse,
   type PaimonTableFileContentResponse,
@@ -229,7 +230,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
   }
 
   async function handleDelete() {
-    if (!pendingDelete) return;
+    if (!pendingDelete || deleteTable.isPending || deleteDatabase.isPending) return;
     try {
       if (pendingDelete.type === 'table') {
         await deleteTable.mutateAsync({
@@ -259,6 +260,11 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
       }
       setPendingDelete(null);
     } catch (error) {
+      if (pendingDelete.type === 'table' && error instanceof ApiError && [0, 502, 504].includes(error.status)) {
+        toast.error('删除请求连接中断或超时，后台可能仍在删除。请稍后刷新表列表确认结果，勿重复提交删除。');
+        setPendingDelete(null);
+        return;
+      }
       toast.error(getErrorMessage(error, pendingDelete.type === 'table' ? '删除 Paimon Table 失败' : '删除 Paimon Database 失败'));
     }
   }
@@ -530,9 +536,10 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
         </div>
       </div>
       <ConfirmModal
-        confirmLabel="删除"
+        confirmLabel={deleteTable.isPending || deleteDatabase.isPending ? '删除中…' : '删除'}
+        loading={deleteTable.isPending || deleteDatabase.isPending}
         description={pendingDelete?.type === 'table'
-          ? `删除后将永久移除 Table「${pendingDelete.databaseName}.${pendingDelete.tableName}」及其数据，此操作不可恢复。`
+          ? `删除后将永久移除 Table「${pendingDelete.databaseName}.${pendingDelete.tableName}」及其数据，此操作不可恢复。大表清理可能耗时较长，请耐心等待，勿重复提交。`
           : `仅空 Database 可以删除。确认删除 Database「${pendingDelete?.databaseName ?? ''}」吗？`}
         onClose={() => setPendingDelete(null)}
         onConfirm={() => void handleDelete()}

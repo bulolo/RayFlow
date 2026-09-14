@@ -21719,6 +21719,11 @@
             "maxLength": 128,
             "minLength": 0,
             "type": "string"
+          },
+          "jobTags": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
           }
         }
       },

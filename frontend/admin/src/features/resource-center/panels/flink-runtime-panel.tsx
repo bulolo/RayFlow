@@ -35,6 +35,7 @@ import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { codeMirrorChinesePhrases } from '@/components/ui/codemirror-localization';
+import { floatingSearch } from '@/components/ui/codemirror-search';
 
 function serviceExposureTypeLabel(value?: string) {
   const labels: Record<string, string> = {
@@ -891,7 +892,7 @@ function FlinkRuntimeFormModal({
                       highlightActiveLineGutter: true,
                       lineNumbers: true,
                     }}
-                    extensions={[codeMirrorChinesePhrases, yaml(), yamlEditorTheme]}
+                    extensions={[codeMirrorChinesePhrases, floatingSearch, yaml(), yamlEditorTheme]}
                     placeholder="留空使用容器 /root/.kube/config；也可以填写 kubeconfig 路径或粘贴 kubeconfig 内容"
                     onChange={(value) => onFormChange({ ...form, kubeConfigRef: trimLeadingBlankLines(value) })}
                   />
@@ -922,7 +923,7 @@ function FlinkRuntimeFormModal({
                       highlightActiveLineGutter: true,
                       lineNumbers: true,
                     }}
-                    extensions={[codeMirrorChinesePhrases, yaml(), yamlEditorTheme]}
+                    extensions={[codeMirrorChinesePhrases, floatingSearch, yaml(), yamlEditorTheme]}
                     placeholder="apiVersion: v1&#10;kind: Pod&#10;metadata:&#10;  name: pod-template"
                     onChange={(value) => onFormChange({ ...form, podTemplate: trimLeadingBlankLines(value) })}
                   />

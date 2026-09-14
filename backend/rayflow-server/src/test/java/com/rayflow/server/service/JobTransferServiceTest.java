@@ -96,6 +96,25 @@ class JobTransferServiceTest {
     }
 
     @Test
+    void copyAllowsReplacingOrClearingTagsAndOtherwisePreservesThem() {
+        Job source = job(1L, "orders", "SQL", null);
+        source.setJobTags("production,orders");
+        when(jobService.getRequired(1L)).thenReturn(source);
+        when(jobService.createJob(any(Job.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        JobCopyRequest request = new JobCopyRequest();
+
+        assertThat(service.copy(1L, request).getJobTags()).isEqualTo("production,orders");
+        assertThat(service.copy(1L, null).getJobTags()).isEqualTo("production,orders");
+
+        request.setJobTags("test,orders");
+        assertThat(service.copy(1L, request).getJobTags()).isEqualTo("test,orders");
+
+        request.setJobTags("");
+        assertThat(service.copy(1L, request).getJobTags()).isEmpty();
+        assertThat(source.getJobTags()).isEqualTo("production,orders");
+    }
+
+    @Test
     void singleAndBatchExportContainDefinitionsOnly() throws Exception {
         FlinkCluster cluster = cluster(7L, "production-compatible-runtime");
         FlinkJarResource sourceMainJar = resource(

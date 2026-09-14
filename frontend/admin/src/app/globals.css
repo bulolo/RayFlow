@@ -159,6 +159,13 @@ a {
 
 .cm-editor {
   position: relative;
+  /* Keep CodeMirror panels and tooltips below application menus and modals. */
+  isolation: isolate;
+  min-height: 0;
+}
+
+.cm-editor .cm-scroller {
+  min-height: 0;
 }
 
 .cm-editor .cm-panels.cm-panels-top,
@@ -168,8 +175,9 @@ a {
   right: 12px;
   bottom: auto;
   left: auto;
-  z-index: 20;
-  max-width: min(420px, calc(100% - 24px));
+  width: min(420px, calc(100% - 24px));
+  max-height: 50%;
+  overflow: auto;
   border: 0;
   background: transparent;
 }
@@ -201,7 +209,8 @@ a {
 .cm-editor .cm-panel.cm-search input[name='search'],
 .cm-editor .cm-panel.cm-search input[name='replace'] {
   height: 26px !important;
-  min-width: 150px;
+  min-width: 0;
+  max-width: 100%;
   margin: 0 !important;
   border: 1px solid hsl(var(--border)) !important;
   border-radius: 7px !important;

@@ -12,4 +12,7 @@ public class JobCopyRequest {
 
     @Size(max = 128, message = "作业目录不能超过 128 字符")
     private String jobGroup;
+
+    @Size(max = 512, message = "作业标签不能超过 512 字符")
+    private String jobTags;
 }

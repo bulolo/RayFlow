@@ -102,6 +102,13 @@ export function JobTransferModals({
             onValueChange={(value) => onCopyDraftChange({ ...copyDraft, jobGroup: value })}
             options={[{ label: '未分组', value: '' }, ...groupOptions.map((group) => ({ label: group, value: group }))]}
           />
+          <Field
+            label="标签"
+            placeholder="多个标签以逗号分隔"
+            value={copyDraft.jobTags ?? ''}
+            maxLength={512}
+            onChange={(event) => onCopyDraftChange({ ...copyDraft, jobTags: event.target.value })}
+          />
         </div>
       </Modal>
 

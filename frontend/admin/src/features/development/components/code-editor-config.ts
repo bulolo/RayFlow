@@ -1,5 +1,6 @@
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView } from '@codemirror/view';
+import { floatingSearch } from '@/components/ui/codemirror-search';
 
 export const CODE_EDITOR_BASIC_SETUP = {
   autocompletion: true,
@@ -12,6 +13,7 @@ export const CODE_EDITOR_BASIC_SETUP = {
 };
 
 export const CODE_EDITOR_VISUAL_EXTENSIONS = [
+  floatingSearch,
   oneDark,
   EditorView.lineWrapping,
   EditorView.theme({
@@ -22,7 +24,8 @@ export const CODE_EDITOR_VISUAL_EXTENSIONS = [
     },
     '.cm-editor': { height: '100%' },
     '.cm-scroller': {
-      height: '100%',
+      flex: '1 1 0',
+      minHeight: '0',
       overflow: 'auto',
       fontFamily: 'var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace',
       lineHeight: '1.6',

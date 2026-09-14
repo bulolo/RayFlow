@@ -1526,6 +1526,11 @@ export interface JobCopyRequest {
      * @maxLength 128
      */
   jobGroup?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  jobTags?: string;
 }
 
 export interface FlinkSqlValidateRequest {

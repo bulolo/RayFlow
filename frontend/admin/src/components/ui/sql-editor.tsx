@@ -8,6 +8,7 @@ import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView, keymap } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
 import { codeMirrorChinesePhrases } from '@/components/ui/codemirror-localization';
+import { floatingSearch } from '@/components/ui/codemirror-search';
 
 export type SqlSchemaMap = Record<string, string[]>;
 
@@ -182,6 +183,7 @@ export function SqlCodeEditor({
   const editorExtensions = useMemo(
     () => [
       codeMirrorChinesePhrases,
+      floatingSearch,
       sql({ schema: sqlSchema, upperCaseKeywords: true }),
       oneDark,
       EditorView.lineWrapping,
