@@ -4,6 +4,7 @@
 -- ==============================================================================
 
 \set ON_ERROR_STOP on
+BEGIN;
 
 SELECT id AS default_tenant_id
 FROM rf_tenant
@@ -215,8 +216,40 @@ WHERE NOT EXISTS (
 );
 
 -- ------------------------------------------------------------------------------
--- Learning / K8s Application SQL 示例
--- 首次运行前需要在界面发布版本，由 RayFlow 构建并推送作业镜像。
+-- Kubernetes Session：沿用 k8s 的基础配置，但只初始化缺失记录。
+-- 重跑 setup-default 不改写已有 Session 的状态、凭据或集群规格，不启动集群。
+INSERT INTO rf_flink_cluster (
+  cluster_name, cluster_type, deployment_mode, status, flink_version,
+  namespace_name, service_account, image, image_pull_policy, service_exposure_type,
+  kube_config_ref, pod_template, default_parallelism,
+  default_job_manager_memory, default_job_manager_cpu,
+  default_task_manager_memory, default_task_manager_cpu, default_task_slots,
+  checkpoint_dir, savepoint_dir, jar_baseline, gateway_status, cluster_scope,
+  description, tenant_id
+)
+SELECT 'k8s-session', 'kubernetes', 'session', 'STOPPED', source.flink_version,
+  source.namespace_name, source.service_account, source.image, source.image_pull_policy,
+  source.service_exposure_type, source.kube_config_ref, source.pod_template, 1,
+  '1024Mi', 0.5, '1024Mi', 0.5, 1,
+  source.checkpoint_dir, source.savepoint_dir, 'UNKNOWN', 'NOT_CONFIGURED', 'TENANT',
+  '默认工作空间 Kubernetes Session Flink Runtime；创建后需手动启动', :default_tenant_id
+FROM rf_flink_cluster source
+WHERE source.cluster_name = 'k8s' AND source.tenant_id = :default_tenant_id AND source.deleted = 0
+  AND NOT EXISTS (
+    SELECT 1 FROM rf_flink_cluster existing
+    WHERE existing.cluster_name = 'k8s-session' AND existing.tenant_id = :default_tenant_id
+  )
+ORDER BY source.id LIMIT 1;
+
+-- 避免同名的非 Session / 已删除记录导致示例绑定错误。
+SELECT id AS session_cluster_id FROM rf_flink_cluster
+WHERE cluster_name = 'k8s-session' AND tenant_id = :default_tenant_id
+  AND cluster_type = 'kubernetes' AND deployment_mode = 'session' AND deleted = 0
+ORDER BY id LIMIT 1
+\gset
+
+-- Learning / Kubernetes SQL 示例
+-- 流任务保留 Application；批任务使用 Session（先启动运行时，再发布/运行作业）。
 -- ------------------------------------------------------------------------------
 
 -- 迁移早期示例名称，作业名只表达用途，不暴露 DataGen 实现细节。
@@ -432,17 +465,9 @@ SET
   job_group = 'learning/k8s',
   job_type = 'SQL',
   runtime_mode = 'BATCH',
-  submit_type = 'K8S_APPLICATION',
-  execution_mode = 'k8s-application',
-  cluster_id = (
-    SELECT id
-    FROM rf_flink_cluster
-    WHERE cluster_name = 'k8s'
-      AND tenant_id = :default_tenant_id
-      AND deleted = 0
-    ORDER BY id
-    LIMIT 1
-  ),
+  submit_type = 'REST',
+  execution_mode = 'k8s-session',
+  cluster_id = :session_cluster_id,
   status = 'CREATED',
   publish_status = 'UNPUBLISHED',
   content = $job$
@@ -472,23 +497,19 @@ FROM k8s_learning_batch_source;
 $job$,
   main_class = 'com.rayflow.flink.sqlrunner.RayFlowSqlRunner',
   args = '',
-  flink_config = $config$
-{
-  "kubernetes.jobmanager.cpu.limit-factor": "10",
-  "kubernetes.taskmanager.cpu.limit-factor": "2"
-}
-$config$,
+  flink_config = '{}',
   parallelism = 1,
-  job_manager_memory = '1024Mi',
-  job_manager_cpu = 0.1,
-  task_manager_memory = '1024Mi',
-  task_manager_cpu = 1,
+  job_manager_memory = NULL,
+  job_manager_cpu = NULL,
+  task_manager_memory = NULL,
+  task_manager_cpu = NULL,
+  task_slots = NULL,
   savepoint_path = NULL,
   application_image = NULL,
   jar_uri = NULL,
   dependency_refs = NULL,
-  description = 'K8s SQL 批任务示例：生成 10,000 条数据并写入 BlackHole，同时演示基础 CPU 规格与 limit-factor 配置。',
-  job_tags = 'learning,k8s,sql,batch,resource-demo',
+  description = 'Kubernetes Session SQL 批任务示例：生成 10,000 条数据并写入 BlackHole；共享运行时负责 JM/TM 资源。',
+  job_tags = 'learning,k8s,session,sql,batch,demo',
   alert_channel_id = (
     SELECT id
     FROM rf_notification_channel
@@ -504,18 +525,17 @@ $config$,
   deleted = 0
 WHERE tenant_id = :default_tenant_id
   AND job_name = 'k8s-sql-batch-demo'
+  -- 仅迁移闲置的旧模式，不重置已配置好的 Session 示例及运行记录。
+  AND status IN ('CREATED', 'FINISHED', 'FAILED', 'CANCELED')
+  AND NOT EXISTS (
+    SELECT 1 FROM rf_job_execution execution
+    WHERE execution.job_id = rf_job.id
+      AND execution.status NOT IN ('FINISHED', 'FAILED', 'CANCELED', 'CANCELLED', 'SUSPENDED')
+  )
   AND (
-    deleted <> 0
-    OR content NOT LIKE '%K8s 批任务示例%'
-    OR flink_config LIKE '%learning-k8s-sql-datagen-batch%'
-    OR flink_config LIKE '%"pipeline.name"%'
-    OR flink_config NOT LIKE '%kubernetes.jobmanager.cpu.limit-factor%'
-    OR job_manager_memory IS DISTINCT FROM '1024Mi'
-    OR job_manager_cpu IS DISTINCT FROM 0.1
-    OR task_manager_memory IS DISTINCT FROM '1024Mi'
-    OR task_manager_cpu IS DISTINCT FROM 1
-    OR alert_rule IS DISTINCT FROM 'FAILED,CANCELED'
-    OR description = '学习示例 - K8s Application SQL：使用有限 DataGen 生成 10,000 条数据，处理完成后批任务正常结束。'
+    execution_mode IS DISTINCT FROM 'k8s-session'
+    OR submit_type IS DISTINCT FROM 'REST'
+    OR cluster_id IS DISTINCT FROM :session_cluster_id
   );
 
 INSERT INTO rf_job (
@@ -549,17 +569,9 @@ SELECT
   'learning/k8s',
   'SQL',
   'BATCH',
-  'K8S_APPLICATION',
-  'k8s-application',
-  (
-    SELECT id
-    FROM rf_flink_cluster
-    WHERE cluster_name = 'k8s'
-      AND tenant_id = :default_tenant_id
-      AND deleted = 0
-    ORDER BY id
-    LIMIT 1
-  ),
+  'REST',
+  'k8s-session',
+  :session_cluster_id,
   'CREATED',
   'UNPUBLISHED',
   $job$
@@ -589,19 +601,14 @@ FROM k8s_learning_batch_source;
 $job$,
   'com.rayflow.flink.sqlrunner.RayFlowSqlRunner',
   '',
-  $config$
-{
-  "kubernetes.jobmanager.cpu.limit-factor": "10",
-  "kubernetes.taskmanager.cpu.limit-factor": "2"
-}
-$config$,
+  '{}',
   1,
-  '1024Mi',
-  0.1,
-  '1024Mi',
-  1,
-  'K8s SQL 批任务示例：生成 10,000 条数据并写入 BlackHole，同时演示基础 CPU 规格与 limit-factor 配置。',
-  'learning,k8s,sql,batch,resource-demo',
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  'Kubernetes Session SQL 批任务示例：生成 10,000 条数据并写入 BlackHole；共享运行时负责 JM/TM 资源。',
+  'learning,k8s,session,sql,batch,demo',
   (
     SELECT id
     FROM rf_notification_channel
@@ -628,3 +635,5 @@ WHERE NOT EXISTS (
   WHERE tenant_id = :default_tenant_id
     AND job_name = 'k8s-sql-batch-demo'
 );
+
+COMMIT;

@@ -148,7 +148,7 @@ help:
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
 	@echo "  make init                重新校验并修复系统必要 Artifact"
 	@echo "  make init-system-artifacts 重新同步系统 Artifact（首次启动会自动处理）"
-	@echo "  make setup-default      为默认工作空间初始化 K8s 运行时、镜像仓库和 Learning 示例"
+	@echo "  make setup-default      初始化默认工作空间 K8s Application / Session、镜像仓库和 Learning 示例（不启动集群）"
 	@echo "  make setup-dev          一键初始化本地测试工作空间及测试环境资源"
 	@echo "  make setup-default SETUP_TARGET={dev,prod} 指定默认工作空间数据写入目标"
 	@echo "  make migration-new       创建当前版本的 V<版本>__changes.sql"
@@ -530,7 +530,7 @@ setup-default: $(call setup_env_check,$(SETUP_DEFAULT_TARGET))
 	KUBECONFIG_SQL=$$(RAYFLOW_ENV_FILE="$(call setup_env_file,$(SETUP_DEFAULT_TARGET))" \
 		DEV_TEST_KUBECONFIG_PATH="$(DEV_TEST_KUBECONFIG_PATH)" \
 		RAYFLOW_TARGET_TENANT_SLUG="default" \
-		RAYFLOW_TARGET_RUNTIME_NAMES="k8s" \
+		RAYFLOW_TARGET_RUNTIME_NAMES="k8s,k8s-session" \
 		node scripts/render_kubeconfig_sql.mjs); \
 	printf '%s\n' "$$KUBECONFIG_SQL" | $(call setup_compose,$(SETUP_DEFAULT_TARGET)) exec -T postgres \
 		sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'

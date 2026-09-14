@@ -4,6 +4,12 @@
 
 ## 使用流程
 
+`make setup-default` 会在默认工作空间初始化 `k8s`（Application）和 `k8s-session`（Session）。
+批任务 `k8s-sql-batch-demo` 默认使用 Session / REST，流任务仍保留 Application。
+Session 默认 JM/TM 各 0.5 核、1024Mi，1 Slot；仅创建记录，不启动集群。
+重复初始化保留已有 Session 配置和运行状态，只迁移闲置的旧模式批任务；运行中的旧 demo 需先正常结束，再执行初始化。
+初始化集成测试：本地开发 Postgres 启动后执行 `node scripts/test_setup_default.mjs`，测试仅使用临时数据库。
+
 1. 资源中心 → Flink 运行时 → 添加 → 部署模式选择 Kubernetes Session。
 2. 配置已存在的 Namespace、具备 Flink 原生 Kubernetes 权限的 ServiceAccount、Flink 2.x 镜像、JM/TM 规格和 Slots、存储目录及 Kubernetes 凭据。
 3. 保存只创建运行时记录，不创建集群。点击“启动 Session”，由已安装的 Flink Kubernetes Operator 创建不含 `spec.job` 的 FlinkDeployment。
@@ -24,4 +30,4 @@
 - 重复启动不覆盖已有集群；停止不调用 Application 的作业资源清理；平台提交与运行时停止通过运行时行锁串行化。
 - REST 不可达或状态不明时拒绝停止，包括启动失败但无法排除已有作业的情况。必须先修复连接并检查，不能通过重复点击绕过保护。
 - 使用 Flink UI 或其他外部客户端直接提交的作业会被 REST 停止检查识别，但外部客户端不参与平台行锁，应避免在停止检查期间从外部提交。
-- 本地验证覆盖模式兼容、表单往返、Session manifest 和停止保护；真实集群创建、提交和释放需在获授权的隔离测试运行时验收，未对已有线上集群执行部署或取消操作。
+- 本地验证覆盖模式兼容、表单往返、Session manifest 和停止保护。2026-09-14 已在获授权的新建 Session 上完成 SQL 批任务实测：`k8s-sql-batch-demo` 的 Source 输出与 Sink 接收均为 10,000 行，Flink / RayFlow 均为 `FINISHED`，Flink 执行耗时约 28 秒；作业完成后共享 Session 保持运行。此次实测未覆盖 JAR 作业、故障恢复和集群释放，也未取消其他作业。
