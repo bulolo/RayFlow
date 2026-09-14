@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.3.1
+ * OpenAPI spec version: 1.3.4
  */
 import {
   useMutation,
@@ -68,6 +68,14 @@ import type {
   ListFlinkRuntimes500,
   ListFlinkRuntimesParams,
   PageResponseFlinkRuntimeResponse,
+  StartFlinkSessionRuntime400,
+  StartFlinkSessionRuntime404,
+  StartFlinkSessionRuntime405,
+  StartFlinkSessionRuntime500,
+  StopFlinkSessionRuntime400,
+  StopFlinkSessionRuntime404,
+  StopFlinkSessionRuntime405,
+  StopFlinkSessionRuntime500,
   UpdateFlinkRuntime200,
   UpdateFlinkRuntime400,
   UpdateFlinkRuntime404,
@@ -516,76 +524,6 @@ export const useCreateFlinkRuntime = <TError = CreateFlinkRuntime400 | CreateFli
       > => {
       return useMutation(getCreateFlinkRuntimeMutationOptions(options), queryClient);
     }
-    export const getStartFlinkSessionRuntimeUrl = (id: number,) => {
-
-
-
-
-  return `/api/flink/runtimes/${id}:start`
-}
-
-/**
- * @summary 启动 K8s Session 运行时
- */
-export const startFlinkSessionRuntime = async (id: number, options?: RequestInit): Promise<FlinkRuntimeCheckResponse> => {
-
-  return customFetch<FlinkRuntimeCheckResponse>(getStartFlinkSessionRuntimeUrl(id),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getStartFlinkSessionRuntimeMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkSessionRuntime>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof startFlinkSessionRuntime>>, TError,{id: number}, TContext> => {
-
-const mutationKey = ['startFlinkSessionRuntime'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startFlinkSessionRuntime>>, {id: number}> = (props) => {
-          const {id} = props ?? {};
-
-          return  startFlinkSessionRuntime(id,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type StartFlinkSessionRuntimeMutationResult = NonNullable<Awaited<ReturnType<typeof startFlinkSessionRuntime>>>
-
-    export type StartFlinkSessionRuntimeMutationError = unknown
-
-    /**
- * @summary 启动 K8s Session 运行时
- */
-export const useStartFlinkSessionRuntime = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkSessionRuntime>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof startFlinkSessionRuntime>>,
-        TError,
-        {id: number},
-        TContext
-      > => {
-      return useMutation(getStartFlinkSessionRuntimeMutationOptions(options), queryClient);
-    }
     export const getStopFlinkSessionRuntimeUrl = (id: number,) => {
 
 
@@ -612,7 +550,7 @@ export const stopFlinkSessionRuntime = async (id: number, options?: RequestInit)
 
 
 
-export const getStopFlinkSessionRuntimeMutationOptions = <TError = unknown,
+export const getStopFlinkSessionRuntimeMutationOptions = <TError = StopFlinkSessionRuntime400 | StopFlinkSessionRuntime404 | StopFlinkSessionRuntime405 | StopFlinkSessionRuntime500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopFlinkSessionRuntime>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof stopFlinkSessionRuntime>>, TError,{id: number}, TContext> => {
 
@@ -641,12 +579,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type StopFlinkSessionRuntimeMutationResult = NonNullable<Awaited<ReturnType<typeof stopFlinkSessionRuntime>>>
 
-    export type StopFlinkSessionRuntimeMutationError = unknown
+    export type StopFlinkSessionRuntimeMutationError = StopFlinkSessionRuntime400 | StopFlinkSessionRuntime404 | StopFlinkSessionRuntime405 | StopFlinkSessionRuntime500
 
     /**
  * @summary 停止空闲 K8s Session 运行时
  */
-export const useStopFlinkSessionRuntime = <TError = unknown,
+export const useStopFlinkSessionRuntime = <TError = StopFlinkSessionRuntime400 | StopFlinkSessionRuntime404 | StopFlinkSessionRuntime405 | StopFlinkSessionRuntime500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopFlinkSessionRuntime>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof stopFlinkSessionRuntime>>,
@@ -655,6 +593,76 @@ export const useStopFlinkSessionRuntime = <TError = unknown,
         TContext
       > => {
       return useMutation(getStopFlinkSessionRuntimeMutationOptions(options), queryClient);
+    }
+    export const getStartFlinkSessionRuntimeUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/runtimes/${id}:start`
+}
+
+/**
+ * @summary 启动 K8s Session 运行时
+ */
+export const startFlinkSessionRuntime = async (id: number, options?: RequestInit): Promise<FlinkRuntimeCheckResponse> => {
+
+  return customFetch<FlinkRuntimeCheckResponse>(getStartFlinkSessionRuntimeUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartFlinkSessionRuntimeMutationOptions = <TError = StartFlinkSessionRuntime400 | StartFlinkSessionRuntime404 | StartFlinkSessionRuntime405 | StartFlinkSessionRuntime500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkSessionRuntime>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startFlinkSessionRuntime>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['startFlinkSessionRuntime'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startFlinkSessionRuntime>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  startFlinkSessionRuntime(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartFlinkSessionRuntimeMutationResult = NonNullable<Awaited<ReturnType<typeof startFlinkSessionRuntime>>>
+
+    export type StartFlinkSessionRuntimeMutationError = StartFlinkSessionRuntime400 | StartFlinkSessionRuntime404 | StartFlinkSessionRuntime405 | StartFlinkSessionRuntime500
+
+    /**
+ * @summary 启动 K8s Session 运行时
+ */
+export const useStartFlinkSessionRuntime = <TError = StartFlinkSessionRuntime400 | StartFlinkSessionRuntime404 | StartFlinkSessionRuntime405 | StartFlinkSessionRuntime500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkSessionRuntime>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startFlinkSessionRuntime>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getStartFlinkSessionRuntimeMutationOptions(options), queryClient);
     }
     export const getCheckFlinkRuntimeUrl = (id: number,) => {
 

@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.3.1
+ * OpenAPI spec version: 1.3.4
  */
 export interface VariableRequest {
   /**
@@ -627,7 +627,7 @@ export interface JobRequest {
   runtimeMode?: string;
   /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH */
   submitType?: string;
-  /** @pattern standalone|k8s-application|remote-shell */
+  /** @pattern standalone|k8s-session|k8s-application|remote-shell */
   executionMode?: string;
   clusterId?: number;
   serverConnectionId?: number;
@@ -1362,7 +1362,7 @@ export interface JobDefinition {
   runtimeMode?: string;
   /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH */
   submitType?: string;
-  /** @pattern standalone|k8s-application|remote-shell */
+  /** @pattern standalone|k8s-session|k8s-application|remote-shell */
   executionMode?: string;
   content?: string;
   /**
@@ -4079,6 +4079,22 @@ export type CreateFlinkRuntime404 = { [key: string]: unknown };
 export type CreateFlinkRuntime405 = { [key: string]: unknown };
 
 export type CreateFlinkRuntime500 = { [key: string]: unknown };
+
+export type StopFlinkSessionRuntime400 = { [key: string]: unknown };
+
+export type StopFlinkSessionRuntime404 = { [key: string]: unknown };
+
+export type StopFlinkSessionRuntime405 = { [key: string]: unknown };
+
+export type StopFlinkSessionRuntime500 = { [key: string]: unknown };
+
+export type StartFlinkSessionRuntime400 = { [key: string]: unknown };
+
+export type StartFlinkSessionRuntime404 = { [key: string]: unknown };
+
+export type StartFlinkSessionRuntime405 = { [key: string]: unknown };
+
+export type StartFlinkSessionRuntime500 = { [key: string]: unknown };
 
 export type CheckFlinkRuntime400 = { [key: string]: unknown };
 
