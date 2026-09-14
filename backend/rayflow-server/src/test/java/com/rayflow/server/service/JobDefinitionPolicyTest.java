@@ -6,11 +6,37 @@ import com.rayflow.server.model.entity.Job;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class JobDefinitionPolicyTest {
+    @Test
+    void sessionCannotOverrideSharedResourcesButAllowsJobStateDirectories() {
+        Job session = job("SQL", "k8s-session", "REST");
+        session.setTaskManagerMemory("4Gi");
+        JobDefinitionPolicy.normalize(session);
+        org.junit.jupiter.api.Assertions.assertNull(session.getTaskManagerMemory());
+        session.setFlinkConfig("{\"taskmanager.memory.process.size\":\"4g\"}");
+        assertThrows(BusinessException.class, () -> JobDefinitionPolicy.validateResourceConfigOwnership(session, new ObjectMapper()));
+        session.setFlinkConfig("{\"execution.checkpointing.dir\":\"s3://state/job\"}");
+        assertDoesNotThrow(() -> JobDefinitionPolicy.validateResourceConfigOwnership(session, new ObjectMapper()));
+        assertTrue(JobDefinitionPolicy.controlledFlinkConfigKeys("k8s-session").contains("taskmanager.memory.process.size"));
+    }
+    @Test
+    void sessionUsesRestAndCannotCrossRuntimeModes() {
+        Job session = job("SQL", "k8s-session", "REST");
+        assertDoesNotThrow(() -> JobDefinitionPolicy.normalize(session));
+        assertThrows(BusinessException.class, () -> JobDefinitionPolicy.normalize(job("SQL", "k8s-session", "SQL_GATEWAY")));
+        com.rayflow.server.model.entity.FlinkCluster cluster = new com.rayflow.server.model.entity.FlinkCluster();
+        cluster.setClusterType("kubernetes");
+        cluster.setDeploymentMode("session");
+        assertDoesNotThrow(() -> JobDefinitionPolicy.validateRuntimeCompatibility(session, cluster));
+        assertThrows(BusinessException.class, () -> JobDefinitionPolicy.validateRuntimeCompatibility(job("SQL", "standalone", "REST"), cluster));
+        cluster.setDeploymentMode("application");
+        assertThrows(BusinessException.class, () -> JobDefinitionPolicy.validateRuntimeCompatibility(session, cluster));
+    }
 
     @Test
     void blocksActiveExecutionsButAllowsSuspendedJobsToRestart() {

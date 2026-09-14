@@ -181,6 +181,8 @@ export function connectionStatusLabel(status?: string) {
   if (status === 'INACTIVE' || status === 'STOPPED') return '停用';
   if (status === 'UNREACHABLE') return '不可用';
   if (status === 'UNTESTED') return '未测试';
+  if (status === 'STARTING') return '启动中';
+  if (status === 'STOPPING') return '停止中';
   return status || '未知';
 }
 
@@ -214,24 +216,24 @@ function normalizeStandaloneDependencyMode(jarBaseline?: string) {
 export function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: FlinkRuntimeResponse): FlinkRuntimeRequest {
   const clusterType = form.clusterType === 'kubernetes' ? 'kubernetes' : 'standalone';
   const deploymentMode = clusterType === 'kubernetes'
-    ? 'application'
+    ? (form.deploymentMode === 'session' ? 'session' : 'application')
     : 'session';
   const defaultParallelism = Number(form.defaultParallelism);
   const isK8sApp = clusterType === 'kubernetes' && deploymentMode === 'application';
   const base: FlinkRuntimeRequest = {
-    address: isK8sApp ? undefined : form.address?.trim() || undefined,
-    checkpointDir: isK8sApp ? form.checkpointDir?.trim() || undefined : undefined,
+    address: clusterType === 'kubernetes' ? undefined : form.address?.trim() || undefined,
+    checkpointDir: clusterType === 'kubernetes' ? form.checkpointDir?.trim() || undefined : undefined,
     clusterName: form.clusterName.trim(),
     clusterType,
     defaultParallelism: Number.isFinite(defaultParallelism) && defaultParallelism > 0 ? defaultParallelism : undefined,
     deploymentMode,
     description: form.description?.trim() || undefined,
-    flinkVersion: isK8sApp
+    flinkVersion: clusterType === 'kubernetes'
       ? (extractVersionFromImageTag(form.image) || '2.2.1')
       : existing?.flinkVersion,
-    gatewayAddress: isK8sApp ? undefined : form.gatewayAddress?.trim() || undefined,
+    gatewayAddress: clusterType === 'kubernetes' ? undefined : form.gatewayAddress?.trim() || undefined,
     jarBaseline: isK8sApp ? 'UNKNOWN' : normalizeStandaloneDependencyMode(form.jarBaseline),
-    savepointDir: isK8sApp ? form.savepointDir?.trim() || undefined : undefined,
+    savepointDir: clusterType === 'kubernetes' ? form.savepointDir?.trim() || undefined : undefined,
     status: normalizeFlinkRuntimeStatus(existing?.status || form.status),
   };
   if (clusterType === 'kubernetes') {
@@ -267,7 +269,7 @@ export function formFromFlinkRuntime(runtime?: FlinkRuntimeResponse | null): Fli
     defaultTaskManagerCpu: runtime.defaultTaskManagerCpu,
     defaultTaskManagerMemory: runtime.defaultTaskManagerMemory ?? '',
     defaultTaskSlots: runtime.defaultTaskSlots,
-    deploymentMode: runtime.clusterType === 'kubernetes' ? 'application' : runtime.deploymentMode ?? 'session',
+    deploymentMode: runtime.deploymentMode ?? (runtime.clusterType === 'kubernetes' ? 'application' : 'session'),
     description: runtime.description ?? '',
     gatewayAddress: runtime.gatewayAddress ?? '',
     image: runtime.image ?? '',

@@ -31,7 +31,7 @@ public class Job {
     /** 提交方式: REST / SQL_GATEWAY / K8S_APPLICATION / SSH */
     private String submitType;
 
-    /** 执行模式: standalone / k8s-application / remote-shell */
+    /** 执行模式: standalone / k8s-session / k8s-application / remote-shell */
     private String executionMode;
 
     /** Flink 运行时 ID */

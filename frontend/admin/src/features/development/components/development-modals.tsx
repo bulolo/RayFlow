@@ -326,7 +326,8 @@ export function DevelopmentModals({
             }}
             options={[
               { label: 'Standalone Session', value: 'standalone' },
-              { label: 'K8s Application', value: 'k8s-application' },
+              { label: 'Kubernetes Session', value: 'k8s-session' },
+              { label: 'Kubernetes Application', value: 'k8s-application' },
             ]}
           /> : null}
           </div>

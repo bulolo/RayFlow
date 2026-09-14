@@ -312,6 +312,9 @@ public class JobAlertService {
         }
         String clusterType = normalize(cluster.getClusterType()).toLowerCase(Locale.ROOT);
         String deploymentMode = normalize(cluster.getDeploymentMode()).toLowerCase(Locale.ROOT);
+        if ("kubernetes".equals(clusterType) && "session".equals(deploymentMode)) {
+            return "Kubernetes Session";
+        }
         if ("kubernetes".equals(clusterType) && "application".equals(deploymentMode)) {
             return "K8s Application";
         }
@@ -328,6 +331,7 @@ public class JobAlertService {
     }
 
     private static String executionModeName(String executionMode) {
+        if ("k8s-session".equalsIgnoreCase(executionMode)) return "K8s Session";
         if ("k8s-application".equalsIgnoreCase(executionMode)) {
             return "K8s Application";
         }

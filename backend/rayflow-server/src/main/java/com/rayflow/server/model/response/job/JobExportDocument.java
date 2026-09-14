@@ -85,7 +85,7 @@ public class JobExportDocument extends StrictImportNode {
         private String runtimeMode;
         @Pattern(regexp = "REST|SQL_GATEWAY|K8S_APPLICATION|SSH", message = "提交方式不合法")
         private String submitType;
-        @Pattern(regexp = "standalone|k8s-application|remote-shell", message = "执行模式不合法")
+        @Pattern(regexp = "standalone|k8s-session|k8s-application|remote-shell", message = "执行模式不合法")
         private String executionMode;
         private String content;
         @Size(max = 1024, message = "Shell 工作目录不能超过 1024 字符")

@@ -74,7 +74,8 @@ function parseResources(value?: string): Record<string, unknown> {
 }
 
 function executionModeLabel(value?: string) {
-  if (value === 'k8s-application') return 'K8s Application';
+  if (value === 'k8s-application') return 'Kubernetes Application';
+  if (value === 'k8s-session') return 'Kubernetes Session';
   if (value === 'standalone') return 'Standalone';
   return value || '未记录';
 }

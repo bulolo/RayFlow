@@ -31,6 +31,42 @@ class K8sFlinkDeploymentManifestBuilder {
     private final ObjectMapper objectMapper;
     private final RayflowArtifactProperties artifactProperties;
 
+    String buildSession(FlinkCluster cluster, String name) {
+        Map<String, Object> configuration = new LinkedHashMap<>();
+        configuration.put("taskmanager.numberOfTaskSlots", String.valueOf(cluster.getDefaultTaskSlots()));
+        configuration.put("kubernetes.rest-service.exposed.type", serviceExposureType(cluster.getServiceExposureType()));
+        configuration.put("web.submit.enable", "true");
+        configuration.put("web.cancel.enable", "true");
+        putIfText(configuration, "execution.checkpointing.dir", cluster.getCheckpointDir());
+        putIfText(configuration, "execution.checkpointing.savepoint-dir", cluster.getSavepointDir());
+        appendArtifactS3Configuration(configuration);
+        Map<String, Object> spec = new LinkedHashMap<>();
+        spec.put("image", cluster.getImage());
+        spec.put("flinkVersion", K8sOperatorJobPolicy.operatorFlinkVersion(cluster));
+        spec.put("mode", "native");
+        spec.put("serviceAccount", StringUtils.hasText(cluster.getServiceAccount()) ? cluster.getServiceAccount() : "default");
+        spec.put("imagePullPolicy", cluster.getImagePullPolicy());
+        spec.put("flinkConfiguration", configuration);
+        spec.put("jobManager", componentResourceSpec(cluster.getDefaultJobManagerMemory(), cluster.getDefaultJobManagerCpu()));
+        spec.put("taskManager", componentResourceSpec(cluster.getDefaultTaskManagerMemory(), cluster.getDefaultTaskManagerCpu()));
+        if (StringUtils.hasText(cluster.getPodTemplate())) {
+            spec.put("podTemplate", parseYamlLikeMap(cluster.getPodTemplate(), "Pod Template YAML 解析失败"));
+        }
+        // Session cluster: deliberately omit spec.job and all job ownership labels.
+        Map<String, Object> manifest = Map.of(
+                "apiVersion", FLINK_DEPLOYMENT_API_VERSION, "kind", FLINK_DEPLOYMENT_KIND,
+                "metadata", Map.of("name", name, "namespace", cluster.getNamespaceName(),
+                        "labels", Map.of("app.kubernetes.io/managed-by", "rayflow",
+                                "rayflow.io/runtime-id", String.valueOf(cluster.getId()),
+                                "rayflow.io/tenant-id", String.valueOf(cluster.getTenantId()))),
+                "spec", spec);
+        try {
+            return objectMapper.writeValueAsString(manifest);
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Session 集群配置生成失败", e);
+        }
+    }
+
     String build(
             Job job,
             FlinkCluster cluster,

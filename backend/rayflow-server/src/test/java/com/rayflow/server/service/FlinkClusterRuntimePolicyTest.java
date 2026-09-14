@@ -9,6 +9,26 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class FlinkClusterRuntimePolicyTest {
+    @Test
+    void rejectsUnsupportedSessionVersionBeforeCreatingResources() {
+        FlinkCluster cluster = new FlinkCluster();
+        cluster.setClusterType("kubernetes");
+        cluster.setDeploymentMode("session");
+        cluster.setImage("flink:1.20.1");
+        FlinkClusterRuntimePolicy.normalizeRuntimeFields(cluster);
+        assertThrows(BusinessException.class, () -> FlinkClusterRuntimePolicy.validateRuntimeFields(cluster));
+    }
+    @Test
+    void kubernetesSessionIsPreservedAndNeedsNoGateway() {
+        FlinkCluster cluster = new FlinkCluster();
+        cluster.setClusterType("kubernetes");
+        cluster.setDeploymentMode("session");
+        cluster.setImage("flink:2.2.1");
+        FlinkClusterRuntimePolicy.normalizeRuntimeFields(cluster);
+        org.junit.jupiter.api.Assertions.assertEquals("session", cluster.getDeploymentMode());
+        assertNull(cluster.getGatewayAddress());
+        assertDoesNotThrow(() -> FlinkClusterRuntimePolicy.validateRuntimeFields(cluster));
+    }
 
     @Test
     void standaloneRequiresSqlGatewayAddress() {

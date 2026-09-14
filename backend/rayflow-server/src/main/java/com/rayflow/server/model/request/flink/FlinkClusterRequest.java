@@ -26,7 +26,8 @@ public class FlinkClusterRequest {
     private String clusterType;
 
     @Pattern(regexp = "session|application", message = "部署模式不合法")
-    private String deploymentMode = "session";
+    // Omitted mode keeps the legacy defaults: Standalone Session / Kubernetes Application.
+    private String deploymentMode;
 
     @Size(max = 256, message = "JobManager 地址不能超过 256 字符")
     @Pattern(regexp = "https?://[^\\s]+", message = "JobManager 地址必须是 http(s) URL")

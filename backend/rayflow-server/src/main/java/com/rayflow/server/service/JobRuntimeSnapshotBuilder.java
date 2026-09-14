@@ -77,7 +77,7 @@ public class JobRuntimeSnapshotBuilder {
     }
 
     private List<String> resolveDependencyJars(Job job, FlinkCluster cluster) {
-        if ("standalone".equalsIgnoreCase(job.getExecutionMode())) {
+        if ("standalone".equalsIgnoreCase(job.getExecutionMode()) || "k8s-session".equalsIgnoreCase(job.getExecutionMode())) {
             return dependencyValidator.validateStandaloneJobResources(job, cluster).stream()
                     .map(FlinkJarResource::getStorageUri)
                     .toList();

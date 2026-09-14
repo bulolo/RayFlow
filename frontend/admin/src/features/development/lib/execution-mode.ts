@@ -13,6 +13,7 @@ export type SubmitType = 'REST' | 'SQL_GATEWAY' | 'K8S_APPLICATION';
 
 export function allowedSubmitTypes(jobType: JobType, executionMode: string): SubmitType[] {
   if (executionMode === 'k8s-application') return ['K8S_APPLICATION'];
+  if (executionMode === 'k8s-session') return ['REST'];
   return jobType === 'SQL' ? ['REST', 'SQL_GATEWAY'] : ['REST'];
 }
 
@@ -25,6 +26,7 @@ export function buildSubmitTypeOptions(jobType: JobType, executionMode: string) 
 
 export function defaultSubmitType(jobType: JobType, executionMode: string): SubmitType {
   if (executionMode === 'k8s-application') return 'K8S_APPLICATION';
+  if (executionMode === 'k8s-session') return 'REST';
   return jobType === 'SQL' ? 'SQL_GATEWAY' : 'REST';
 }
 
@@ -42,7 +44,10 @@ export function isRuntimeAvailableForExecutionMode(
   executionMode: string,
 ) {
   const isK8sApplication = cluster.clusterType === 'kubernetes' && cluster.deploymentMode === 'application';
-  return executionMode === 'k8s-application' ? isK8sApplication : !isK8sApplication;
+  const isK8sSession = cluster.clusterType === 'kubernetes' && cluster.deploymentMode === 'session';
+  if (executionMode === 'k8s-application') return isK8sApplication;
+  if (executionMode === 'k8s-session') return isK8sSession;
+  return !isK8sApplication && !isK8sSession;
 }
 
 export function isK8sApplicationJob(job: RuntimeJobLike | null | undefined) {

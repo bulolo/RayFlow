@@ -90,6 +90,20 @@ public class ClusterController {
         return R.ok(clusterService.getClusterOverview(id));
     }
 
+    @Operation(summary = "启动 K8s Session 运行时", operationId = "startFlinkSessionRuntime")
+    @PostMapping("/{id}:start")
+    @RequireTenantAdmin
+    public R<FlinkClusterCheckResponse> startSession(@PathVariable Long id) {
+        return R.ok(clusterService.startSession(id));
+    }
+
+    @Operation(summary = "停止空闲 K8s Session 运行时", operationId = "stopFlinkSessionRuntime")
+    @PostMapping("/{id}:stop")
+    @RequireTenantAdmin
+    public R<FlinkClusterCheckResponse> stopSession(@PathVariable Long id) {
+        return R.ok(clusterService.stopSession(id));
+    }
+
     @Operation(summary = "获取 Session 运行时日志列表", operationId = "listFlinkRuntimeLogs")
     @GetMapping("/{id}/logs")
     @RequireTenantAdmin

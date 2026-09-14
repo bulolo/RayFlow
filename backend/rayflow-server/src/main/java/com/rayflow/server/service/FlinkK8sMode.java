@@ -8,6 +8,12 @@ public final class FlinkK8sMode {
     private FlinkK8sMode() {
     }
 
+    public static boolean isSession(FlinkCluster cluster) {
+        return cluster != null
+                && "kubernetes".equalsIgnoreCase(cluster.getClusterType())
+                && "session".equalsIgnoreCase(cluster.getDeploymentMode());
+    }
+
     public static boolean isApplication(FlinkCluster cluster) {
         return cluster != null
                 && "kubernetes".equalsIgnoreCase(cluster.getClusterType())

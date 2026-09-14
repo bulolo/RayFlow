@@ -32,7 +32,7 @@ public class JobRequest {
     @Pattern(regexp = "REST|SQL_GATEWAY|K8S_APPLICATION|SSH", message = "提交方式不合法")
     private String submitType = "REST";
 
-    @Pattern(regexp = "standalone|k8s-application|remote-shell", message = "执行模式不合法")
+    @Pattern(regexp = "standalone|k8s-session|k8s-application|remote-shell", message = "执行模式不合法")
     private String executionMode = "standalone";
 
     private Long clusterId;

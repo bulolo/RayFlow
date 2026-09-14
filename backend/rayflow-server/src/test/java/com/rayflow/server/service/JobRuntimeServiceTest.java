@@ -296,6 +296,48 @@ class JobRuntimeServiceTest {
     }
 
     @Test
+    void cancelSessionJobOnlyCallsJobRestEndpointAndNeverStopsRuntime() throws Exception {
+        var http = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        var requests = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        http.createContext("/", exchange -> {
+            requests.add(exchange.getRequestURI().toString());
+            exchange.sendResponseHeaders(202, -1);
+            exchange.close();
+        });
+        http.start();
+        try {
+            User user = new User();
+            user.setId(7L);
+            Job job = new Job();
+            job.setId(8L);
+            job.setTenantId(2L);
+            job.setJobType("SQL");
+            job.setExecutionMode("k8s-session");
+            job.setStatus(JobStatus.RUNNING.value());
+            job.setClusterId(3L);
+            job.setFlinkJobId("session-job");
+            FlinkCluster runtime = new FlinkCluster();
+            runtime.setId(3L);
+            runtime.setClusterType("kubernetes");
+            runtime.setDeploymentMode("session");
+            runtime.setAddress("http://127.0.0.1:" + http.getAddress().getPort());
+            when(tenantAccessService.requireCurrentUser()).thenReturn(user);
+            when(tenantAccessService.requireCurrentTenantId()).thenReturn(2L);
+            when(jobMapper.selectOne(any())).thenReturn(job);
+            when(flinkClusterService.getRequiredForTenant(3L, 2L)).thenReturn(runtime);
+
+            service.cancelJob(8L);
+
+            assertEquals(JobStatus.CANCELED.value(), job.getStatus());
+            org.junit.jupiter.api.Assertions.assertFalse(requests.isEmpty());
+            org.junit.jupiter.api.Assertions.assertTrue(requests.stream().allMatch(path -> path.startsWith("/jobs/session-job")));
+            verify(k8sOperatorApplicationSubmitter, never()).cancel(any(), any());
+            verify(flinkClusterService, never()).stopSession(any());
+            verify(flinkClusterService, never()).deleteCluster(any());
+        } finally { http.stop(0); }
+    }
+
+    @Test
     void forceCancelSkipsTerminalJob() {
         User user = new User();
         user.setId(7L);

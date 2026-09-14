@@ -11167,6 +11167,24 @@
         }
       }
     },
+    "/api/flink/runtimes/{id}:start": {
+      "post": {
+        "tags": ["Flink Runtime Management"],
+        "summary": "启动 K8s Session 运行时",
+        "operationId": "startFlinkSessionRuntime",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {"200": {"description": "OK", "content": {"*/*": {"schema": {"$ref": "#/components/schemas/FlinkRuntimeCheckResponse"}}}}}
+      }
+    },
+    "/api/flink/runtimes/{id}:stop": {
+      "post": {
+        "tags": ["Flink Runtime Management"],
+        "summary": "停止空闲 K8s Session 运行时",
+        "operationId": "stopFlinkSessionRuntime",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {"200": {"description": "OK", "content": {"*/*": {"schema": {"$ref": "#/components/schemas/FlinkRuntimeCheckResponse"}}}}}
+      }
+    },
     "/api/flink/runtimes/{id}:check": {
       "post": {
         "tags": [
@@ -19958,7 +19976,7 @@
             "type": "string"
           },
           "executionMode": {
-            "pattern": "standalone|k8s-application|remote-shell",
+            "pattern": "standalone|k8s-session|k8s-application|remote-shell",
             "type": "string"
           },
           "clusterId": {
@@ -21335,7 +21353,7 @@
             "type": "string"
           },
           "executionMode": {
-            "pattern": "standalone|k8s-application|remote-shell",
+            "pattern": "standalone|k8s-session|k8s-application|remote-shell",
             "type": "string"
           },
           "content": {

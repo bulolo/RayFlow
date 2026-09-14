@@ -242,6 +242,7 @@ public class JobRuntimeService {
             return startShellJob(job, runtimeJob, tenantId, version, operatorId);
         }
         FlinkCluster cluster = flinkClusterService.getRequiredForTenant(runtimeJob.getClusterId(), tenantId);
+        if (FlinkK8sMode.isSession(cluster)) cluster = flinkClusterService.lockSessionForSubmission(cluster);
         flinkClusterService.ensureSupportedFlink2Cluster(cluster);
         // Savepoint selection is an execution-time decision and must not mutate the
         // persisted job definition.
@@ -249,6 +250,10 @@ public class JobRuntimeService {
         applyCheckpointRetention(runtimeJob, tenantId);
         JobDefinitionPolicy.normalize(runtimeJob);
         JobDefinitionPolicy.validateRuntimeCompatibility(runtimeJob, cluster);
+        if (FlinkK8sMode.isSession(cluster)) {
+            // Revalidate version snapshots as well as newly saved definitions.
+            JobDefinitionPolicy.validateResourceConfigOwnership(runtimeJob, objectMapper);
+        }
         boolean k8sApplication = FlinkK8sMode.isApplication(runtimeJob);
         if (k8sApplication) {
             runtimeSnapshotBuilder.prepareK8sApplicationRuntimeJob(runtimeJob, cluster, version);

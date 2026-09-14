@@ -159,8 +159,8 @@ function FlinkSettingsPanel({
       : isSelectedK8sApplicationRuntime
       ? `K8s Application：运行时「${runtimeDisplayName}」会把选中的依赖按资源中心的“JAR 用途”写入当前作业镜像。S3 Plugin 由 Flink 基础镜像提供并在构建时启用，不属于附加 JAR。`
       : isRuntimeManagedStandaloneRuntime
-      ? `运行时级：Standalone 运行时「${runtimeDisplayName}」自行处理作业依赖，RayFlow 不会随作业提交附加 JAR。`
-      : `作业级：Standalone 运行时「${runtimeDisplayName}」未声明全局依赖处理，所选依赖会随作业提交。S3 Plugin 不能作为附加 JAR，使用 S3 时请让管理员按运行时说明从 Flink 的 opt 目录启用。`;
+      ? `运行时级：Session 运行时「${runtimeDisplayName}」自行处理作业依赖，RayFlow 不会随作业提交附加 JAR。`
+      : `作业级：Session 运行时「${runtimeDisplayName}」未声明全局依赖处理，所选依赖会随作业提交。S3 Plugin 不能作为附加 JAR，使用 S3 时请让管理员按运行时说明从 Flink 的 opt 目录启用。`;
 
   function toggleDependency(resourceId: number) {
     const nextIds = new Set(selectedDependencyIds);
@@ -223,7 +223,7 @@ function FlinkSettingsPanel({
   const submitTypeOptions = buildSubmitTypeOptions(draft.jobType ?? 'SQL', draft.executionMode ?? 'standalone');
   const flinkConfigState = useMemo(() => parseFlinkConfigEntries(draft.flinkConfig), [draft.flinkConfig]);
   const reservedK8sResourceEntries = useMemo(
-    () => draft.executionMode === 'k8s-application' ? findK8sResourceFlinkConfig(draft.flinkConfig) : [],
+    () => ['k8s-application', 'k8s-session'].includes(draft.executionMode ?? '') ? findK8sResourceFlinkConfig(draft.flinkConfig) : [],
     [draft.executionMode, draft.flinkConfig],
   );
   const reservedK8sStorageEntries = useMemo(
@@ -373,7 +373,8 @@ function FlinkSettingsPanel({
           }}
           options={[
             { label: 'Standalone Session', value: 'standalone' },
-            { label: 'K8s Application', value: 'k8s-application' },
+            { label: 'Kubernetes Session', value: 'k8s-session' },
+            { label: 'Kubernetes Application', value: 'k8s-application' },
           ]}
         />
         <SelectField
@@ -395,6 +396,11 @@ function FlinkSettingsPanel({
           required
           error={!draft.clusterId ? '请选择 Flink 运行时' : undefined}
         />
+        {draft.executionMode === 'k8s-session' ? (
+          <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] leading-5 text-sky-900">
+            Kubernetes Session 通过 REST 提交，无需 SQL Gateway。JM/TM 资源和 Slots 由共享运行时管理；停止本作业不会停止共享集群。
+          </div>
+        ) : null}
         {draft.executionMode === 'standalone' ? (
           <div className={`rounded-lg border px-3 py-2 text-[11px] font-medium leading-5 ${selectedCluster ? standaloneDependencyMode.toneClassName : 'border-slate-200 bg-slate-50 text-slate-600'}`}>
             <div className="flex items-center justify-between gap-2">
@@ -556,10 +562,10 @@ function FlinkSettingsPanel({
                 <div className="mt-1 leading-5">
                   {reservedK8sResourceEntries.map((entry) => `${entry.label}（${entry.key}）`).join('、')}
                 </div>
-                <div className="mt-1 text-amber-800">作业名称、运行模式、并行度及运行资源由上方配置统一管理。</div>
-                <Button type="button" size="sm" variant="secondary" className="mt-2 h-7 px-2 text-xs" onClick={migrateReservedK8sResources}>
+                <div className="mt-1 text-amber-800">{draft.executionMode === 'k8s-session' ? '作业名称、运行模式和并行度由上方配置管理；JM/TM 资源和 Slots 属于共享运行时，请移除这些高级配置。' : '作业名称、运行模式、并行度及运行资源由上方配置统一管理。'}</div>
+                {draft.executionMode === 'k8s-application' ? <Button type="button" size="sm" variant="secondary" className="mt-2 h-7 px-2 text-xs" onClick={migrateReservedK8sResources}>
                   迁移并清理
-                </Button>
+                </Button> : null}
               </div>
             ) : null}
             {reservedK8sStorageEntries.length ? (

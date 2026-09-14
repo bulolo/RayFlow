@@ -47,9 +47,19 @@ final class JobDefinitionPolicy {
     }
 
     static Set<String> controlledFlinkConfigKeys(String executionMode) {
-        return "k8s-application".equalsIgnoreCase(executionMode)
-                ? Set.copyOf(K8S_STRUCTURED_RESOURCE_KEYS.keySet())
-                : Set.copyOf(STANDALONE_CONTROLLED_RESOURCE_KEYS.keySet());
+        return Set.copyOf(controlledResourceKeys(executionMode).keySet());
+    }
+
+    private static Map<String, String> controlledResourceKeys(String executionMode) {
+        if ("k8s-application".equalsIgnoreCase(executionMode)) return K8S_STRUCTURED_RESOURCE_KEYS;
+        if ("k8s-session".equalsIgnoreCase(executionMode)) {
+            Map<String, String> keys = new LinkedHashMap<>(K8S_STRUCTURED_RESOURCE_KEYS);
+            // Session jobs can choose their own state directories, but cannot resize the shared cluster.
+            keys.remove("execution.checkpointing.dir");
+            keys.remove("execution.checkpointing.savepoint-dir");
+            return keys;
+        }
+        return STANDALONE_CONTROLLED_RESOURCE_KEYS;
     }
 
     static void normalize(Job job) {
@@ -89,8 +99,18 @@ final class JobDefinitionPolicy {
         if (!"SQL".equals(jobType) && !"JAR".equals(jobType)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持的作业类型: " + jobType);
         }
-        if (!"standalone".equals(executionMode) && !"k8s-application".equals(executionMode)) {
+        if (!"standalone".equals(executionMode) && !"k8s-application".equals(executionMode) && !"k8s-session".equals(executionMode)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持的部署模式: " + executionMode);
+        }
+        if ("k8s-session".equals(executionMode) && !"REST".equals(submitType)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Session 使用 REST API 提交 SQL / JAR 作业");
+        }
+        if ("k8s-session".equals(executionMode)) {
+            job.setJobManagerMemory(null);
+            job.setJobManagerCpu(null);
+            job.setTaskManagerMemory(null);
+            job.setTaskManagerCpu(null);
+            job.setTaskSlots(null);
         }
         if ("k8s-application".equals(executionMode)) {
             if (!"K8S_APPLICATION".equals(submitType)) {
@@ -132,6 +152,9 @@ final class JobDefinitionPolicy {
     }
 
     static void validateRuntimeCompatibility(Job job, FlinkCluster cluster) {
+        if ("k8s-session".equalsIgnoreCase(job.getExecutionMode()) != FlinkK8sMode.isSession(cluster)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Session 作业必须选择 Kubernetes Session 运行时，其他模式不能使用此运行时");
+        }
         boolean jobUsesK8sApplication = "k8s-application".equalsIgnoreCase(job.getExecutionMode());
         boolean runtimeIsK8sApplication = FlinkK8sMode.isApplication(cluster);
         if (jobUsesK8sApplication != runtimeIsK8sApplication) {
@@ -151,9 +174,7 @@ final class JobDefinitionPolicy {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 配置必须是 JSON 对象");
             }
             boolean k8sApplication = "k8s-application".equalsIgnoreCase(job.getExecutionMode());
-            Map<String, String> controlledKeys = k8sApplication
-                    ? K8S_STRUCTURED_RESOURCE_KEYS
-                    : STANDALONE_CONTROLLED_RESOURCE_KEYS;
+            Map<String, String> controlledKeys = controlledResourceKeys(job.getExecutionMode());
             Set<String> normalizedConfigKeys = new LinkedHashSet<>();
             config.fieldNames().forEachRemaining(key -> normalizedConfigKeys.add(key.toLowerCase(Locale.ROOT)));
             List<String> duplicates = controlledKeys.entrySet().stream()
@@ -161,7 +182,9 @@ final class JobDefinitionPolicy {
                     .map(entry -> entry.getValue() + "（" + entry.getKey() + "）")
                     .toList();
             if (!duplicates.isEmpty()) {
-                String message = k8sApplication
+                String message = "k8s-session".equalsIgnoreCase(job.getExecutionMode())
+                        ? "检测到 Kubernetes Session 受控配置：作业名称、运行模式和并行度请使用上方配置；JM/TM 资源与 Slots 请在共享运行时配置中修改: "
+                        : k8sApplication
                         ? "检测到 K8s 受控配置，请迁移作业名称、运行模式或运行资源，目录配置请改用运行时目录: "
                         : "检测到 Standalone 受控配置：作业名称、运行模式和并行度请使用作业上方配置，TM Slots 请在运行时集群配置中修改: ";
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message + String.join("、", duplicates));

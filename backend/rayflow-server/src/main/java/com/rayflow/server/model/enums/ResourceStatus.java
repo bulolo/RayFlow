@@ -4,6 +4,8 @@ public enum ResourceStatus {
     ACTIVE,
     INACTIVE,
     RUNNING,
+    STARTING,
+    STOPPING,
     STOPPED,
     UNREACHABLE,
     NOT_CONFIGURED,

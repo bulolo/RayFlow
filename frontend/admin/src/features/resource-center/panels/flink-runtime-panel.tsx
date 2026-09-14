@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { yaml } from '@codemirror/lang-yaml';
 import { EditorView } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
-import { Activity, ExternalLink, FileText, Pencil, RefreshCw, Search, Trash2, Waypoints } from 'lucide-react';
+import { Activity, ExternalLink, FileText, Pencil, Play, Square, RefreshCw, Search, Trash2, Waypoints } from 'lucide-react';
 import {
   type FlinkRuntimeRequest,
   type FlinkRuntimeResponse,
@@ -15,6 +15,8 @@ import {
   useCreateFlinkRuntime,
   useDeleteFlinkRuntime,
   useUpdateFlinkRuntime,
+  useStartFlinkSessionRuntime,
+  useStopFlinkSessionRuntime,
 } from '@/shared/api';
 import { Badge, Button, ConfirmModal, Field, Modal, SelectField, Tooltip } from '@/components/ui';
 import { TablePagination } from '@/components/data-display/table-shell';
@@ -47,6 +49,7 @@ function serviceExposureTypeLabel(value?: string) {
 }
 
 function runtimeAddressLabel(runtime: FlinkRuntimeResponse) {
+  if (runtime.clusterType === 'kubernetes' && runtime.deploymentMode === 'session' && runtime.address) return runtime.address;
   if (runtime.clusterType === 'kubernetes') {
     return serviceExposureTypeLabel(runtime.serviceExposureType);
   }
@@ -55,9 +58,9 @@ function runtimeAddressLabel(runtime: FlinkRuntimeResponse) {
 
 function runtimeDeploymentLabel(runtime: FlinkRuntimeResponse) {
   if (runtime.clusterType === 'kubernetes') {
-    return 'Application (Operator)';
+    return runtime.deploymentMode === 'session' ? 'Kubernetes Session' : 'Kubernetes Application';
   }
-  return runtime.deploymentMode ?? '-';
+  return 'Standalone Session';
 }
 
 function supportsRuntimeLogs(runtime: FlinkRuntimeResponse) {
@@ -107,9 +110,11 @@ export function FlinkRuntimePanel() {
   const createFlinkRuntime = useCreateFlinkRuntime();
   const updateFlinkRuntime = useUpdateFlinkRuntime();
   const deleteFlinkRuntime = useDeleteFlinkRuntime();
+  const startSession = useStartFlinkSessionRuntime();
+  const stopSession = useStopFlinkSessionRuntime();
   const runtimes = useMemo(() => runtimeSettings.runtimes.data?.list ?? [], [runtimeSettings.runtimes.data]);
   const [checkingRuntimeId, setCheckingRuntimeId] = useState<number | null>(null);
-  const mutating = createFlinkRuntime.isPending || updateFlinkRuntime.isPending || deleteFlinkRuntime.isPending;
+  const mutating = createFlinkRuntime.isPending || updateFlinkRuntime.isPending || deleteFlinkRuntime.isPending || startSession.isPending || stopSession.isPending;
   const initialLoading = hasToken && !runtimeSettings.runtimes.data && (runtimeSettings.runtimes.isLoading || runtimeSettings.runtimes.isFetching);
 
   async function handleCheckRuntime(cluster: FlinkRuntimeResponse) {
@@ -118,7 +123,7 @@ export function FlinkRuntimePanel() {
     try {
       const result = await checkFlinkRuntime.mutateAsync({ id: cluster.id });
       await runtimeSettings.runtimes.refetch();
-      const isK8sApp = cluster.clusterType === 'kubernetes';
+      const isK8sApp = cluster.clusterType === 'kubernetes' && cluster.deploymentMode === 'application';
       if (result.clusterReachable) {
         if (isK8sApp) {
           toast.success(`K8s 配置「${cluster.clusterName}」检测通过，Namespace ${cluster.namespaceName ?? '-'} 可达`);
@@ -136,9 +141,9 @@ export function FlinkRuntimePanel() {
         toast.error(result.failureReason || `K8s 配置「${cluster.clusterName}」不可用`);
         return;
       }
-      toast.error(result.flinkVersion
+      toast.error(result.failureReason || (result.flinkVersion
         ? `连接「${cluster.clusterName}」不可用，当前版本 ${result.flinkVersion}；RayFlow 仅支持 Flink 2.x`
-        : `连接「${cluster.clusterName}」不可用，请检查 REST 地址`);
+        : `连接「${cluster.clusterName}」不可用，请检查 REST 地址`));
     } catch (error) {
       await runtimeSettings.runtimes.refetch();
       toast.error(getErrorMessage(error, '检测 Flink 运行时失败'));
@@ -191,6 +196,45 @@ export function FlinkRuntimePanel() {
     }
   }
 
+  async function handleSession(runtime: FlinkRuntimeResponse, action: 'start' | 'stop') {
+    if (!runtime.id) return false;
+    try {
+      const result = await (action === 'start' ? startSession : stopSession).mutateAsync({ id: runtime.id });
+      await runtimeSettings.runtimes.refetch();
+      if (result.clusterStatus === 'UNREACHABLE') toast.error(result.failureReason || 'Session 状态不可用，请检查连接');
+      else toast.success(action === 'start' ? 'Session 启动请求已处理' : 'Session 停止请求已处理');
+      return true;
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Session 操作失败'));
+      return false;
+    }
+  }
+
+  // Recover from transient probe failures too; do not poll stopped or healthy runtimes.
+  const { mutateAsync: checkSessionStatus } = checkFlinkRuntime;
+  const { refetch: refetchRuntimes } = runtimeSettings.runtimes;
+  useEffect(() => {
+    const pending = runtimes.filter((runtime) => runtime.clusterType === 'kubernetes' && runtime.deploymentMode === 'session' && ['STARTING', 'STOPPING', 'UNREACHABLE'].includes(runtime.status ?? ''));
+    if (!canManage || pending.length === 0) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        for (const runtime of pending) {
+          if (cancelled) return;
+          if (runtime.id) {
+            try { await checkSessionStatus({ id: runtime.id }); }
+            catch { /* One unavailable runtime must not starve the others. */ }
+          }
+        }
+        if (!cancelled) await refetchRuntimes();
+      } catch { /* Keep the last state and retry; manual check exposes diagnostics. */ }
+      if (!cancelled) timer = setTimeout(() => void poll(), 10000);
+    }
+    timer = setTimeout(() => void poll(), 5000);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [canManage, runtimes, checkSessionStatus, refetchRuntimes]);
+
   return (
     <FlinkRuntimeContent
       checkingRuntimeId={checkingRuntimeId}
@@ -201,6 +245,7 @@ export function FlinkRuntimePanel() {
       onCreate={handleCreateRuntime}
       onDelete={handleDeleteRuntime}
       onUpdate={handleUpdateRuntime}
+      onSession={handleSession}
       runtimes={runtimes}
     />
   );
@@ -215,6 +260,7 @@ function FlinkRuntimeContent({
   onCreate,
   onDelete,
   onUpdate,
+  onSession,
   runtimes,
 }: {
   canManage: boolean;
@@ -225,6 +271,7 @@ function FlinkRuntimeContent({
   onCreate: (data: FlinkRuntimeRequest) => Promise<boolean>;
   onDelete: (runtime: FlinkRuntimeResponse) => Promise<boolean>;
   onUpdate: (runtime: FlinkRuntimeResponse, data: FlinkRuntimeRequest) => Promise<boolean>;
+  onSession: (runtime: FlinkRuntimeResponse, action: 'start' | 'stop') => Promise<boolean>;
   runtimes: FlinkRuntimeResponse[];
 }) {
   const [keyword, setKeyword] = useState('');
@@ -234,6 +281,7 @@ function FlinkRuntimeContent({
   const [createOpen, setCreateOpen] = useState(false);
   const [editingRuntime, setEditingRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [pendingDeleteRuntime, setPendingDeleteRuntime] = useState<FlinkRuntimeResponse | null>(null);
+  const [pendingStopRuntime, setPendingStopRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [logRuntime, setLogRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [form, setForm] = useState<FlinkRuntimeRequest>(emptyFlinkRuntimeForm);
   const filteredRuntimes = useMemo(() => {
@@ -321,10 +369,9 @@ function FlinkRuntimeContent({
         </div>
         <div className="overflow-hidden">
           <div className="w-full">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_12rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_16rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
               <span>名称</span>
-              <span>类型</span>
-              <span>模式</span>
+              <span>部署模式</span>
               <span>入口</span>
               <span>SQL Gateway</span>
               <span>版本</span>
@@ -344,7 +391,7 @@ function FlinkRuntimeContent({
                       }
                     }}
                     className={cn(
-                      'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_12rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-left text-sm transition-colors',
+                      'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_16rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-left text-sm transition-colors',
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                     )}
                   >
@@ -352,13 +399,18 @@ function FlinkRuntimeContent({
                       {runtime.clusterName}
                       {runtime.clusterScope === 'PLATFORM' ? <Badge tone="info" className="ml-2 shrink-0 text-[10px]">系统</Badge> : null}
                     </span>
-                    <span className="min-w-0 break-words text-slate-600">{runtime.clusterType ?? '-'}</span>
                     <span className="min-w-0 break-words text-slate-600">{runtimeDeploymentLabel(runtime)}</span>
                     <span className="min-w-0 break-all text-slate-600">{runtimeAddressLabel(runtime)}</span>
                     <span className="min-w-0 break-all text-slate-600">{runtime.clusterType === 'kubernetes' ? '-' : runtime.gatewayAddress ?? '-'}</span>
                     <span className="min-w-0 break-words text-slate-600">{runtime.flinkVersion ?? '-'}</span>
                     <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(runtime.status)} /></span>
                     <span className="flex justify-end gap-2">
+                      {runtime.clusterType === 'kubernetes' && runtime.deploymentMode === 'session' ? (
+                        <>
+                          <ResourceActionButton label="启动 Session" disabled={!canManage || mutating || runtime.status !== 'STOPPED'} onClick={(event) => { event.stopPropagation(); void onSession(runtime, 'start'); }}><Play className="h-3.5 w-3.5" /></ResourceActionButton>
+                          <ResourceActionButton label="停止 Session" disabled={!canManage || mutating || runtime.status === 'STOPPED' || runtime.status === 'STOPPING'} onClick={(event) => { event.stopPropagation(); setPendingStopRuntime(runtime); }}><Square className="h-3.5 w-3.5" /></ResourceActionButton>
+                        </>
+                      ) : null}
                       {supportsRuntimeLogs(runtime) ? (
                         <ResourceActionButton
                           disabled={!canManage}
@@ -468,6 +520,15 @@ function FlinkRuntimeContent({
         open={Boolean(editingRuntime)}
         submitLabel="保存"
         title={`编辑 ${editingRuntime?.clusterName ?? ''}`}
+      />
+      <ConfirmModal
+        confirmLabel="停止 Session"
+        description={`停止「${pendingStopRuntime?.clusterName ?? ''}」将释放共享集群资源。必须先停止其中所有作业；不会自动取消作业。`}
+        onClose={() => setPendingStopRuntime(null)}
+        onConfirm={() => { if (pendingStopRuntime && !mutating) void onSession(pendingStopRuntime, 'stop').then((ok) => { if (ok) setPendingStopRuntime(null); }); }}
+        open={Boolean(pendingStopRuntime)}
+        title="停止 Kubernetes Session"
+        tone="danger"
       />
       <ConfirmModal
         confirmLabel="删除"
@@ -710,7 +771,6 @@ function FlinkRuntimeFormModal({
   title: string;
 }) {
   const isKubernetes = form.clusterType === 'kubernetes';
-  const isKubernetesApplication = isKubernetes;
   const canSubmit = Boolean(
     form.clusterName.trim() &&
     (isKubernetes ? form.namespaceName?.trim() && form.image?.trim() : form.address?.trim() && form.gatewayAddress?.trim()),
@@ -730,37 +790,39 @@ function FlinkRuntimeFormModal({
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="名称" value={form.clusterName} onChange={(event) => onFormChange({ ...form, clusterName: event.target.value })} placeholder="flink-dev" required error={open && !form.clusterName.trim() ? '请输入运行时名称' : undefined} />
         <SelectField
-          label="类型"
-          value={form.clusterType ?? 'standalone'}
-          onValueChange={(value) => onFormChange({
+          label="部署模式"
+          value={isKubernetes ? `kubernetes-${form.deploymentMode ?? 'application'}` : 'standalone'}
+          onValueChange={(selection) => {
+            const value = selection === 'standalone' ? 'standalone' : 'kubernetes';
+            const deploymentMode = selection === 'kubernetes-application' ? 'application' : 'session';
+            onFormChange({
             ...form,
             address: value === 'kubernetes' ? '' : form.address,
             clusterType: value,
-            deploymentMode: value === 'kubernetes' ? 'application' : 'session',
+            deploymentMode,
             gatewayAddress: value === 'kubernetes' ? '' : form.gatewayAddress,
             jarBaseline: value === 'kubernetes' ? 'UNKNOWN' : (form.jarBaseline === 'UNKNOWN' ? 'RUNTIME_MANAGED' : form.jarBaseline),
             checkpointDir: value === 'kubernetes' ? form.checkpointDir : undefined,
             savepointDir: value === 'kubernetes' ? form.savepointDir : undefined,
-            serviceExposureType: value === 'kubernetes' ? (form.serviceExposureType || 'CLUSTER_IP') : undefined,
-          })}
+            serviceExposureType: value === 'kubernetes' ? (deploymentMode === 'session' ? 'NODE_PORT' : 'CLUSTER_IP') : undefined,
+          }); }}
           options={[
-            { label: 'Standalone', value: 'standalone' },
-            { label: 'Kubernetes', value: 'kubernetes' },
+            { label: 'Standalone Session', value: 'standalone' },
+            { label: 'Kubernetes Application', value: 'kubernetes-application' },
+            { label: 'Kubernetes Session', value: 'kubernetes-session' },
           ]}
           required
         />
-        {isKubernetes ? (
-          <SelectField
-            label="部署模式"
-            value="application"
-            onValueChange={() => onFormChange({ ...form, deploymentMode: 'application' })}
-            options={[
-              { label: 'Application (Operator)', value: 'application' },
-            ]}
-            required
-          />
+        {isKubernetes && form.deploymentMode === 'session' ? (
+          <div className="md:col-span-2 space-y-3 text-xs text-muted-foreground">
+            <p>保存后点击“启动 Session”，就绪后可在作业中选择此共享运行时，通过 REST 提交 SQL / JAR，无需 SQL Gateway。REST 地址自动发现；后端在集群外时需确保 NodePort / LoadBalancer 可达。镜像需提供所需文件系统插件，私有镜像请在 Pod Template 或 ServiceAccount 配置 imagePullSecrets。</p>
+            <SelectField label="依赖处理方式" value={form.jarBaseline ?? 'UNKNOWN'} onValueChange={(value) => onFormChange({ ...form, jarBaseline: value })} options={[
+              { label: '作业级：随作业提交依赖', value: 'UNKNOWN' },
+              { label: '运行时级：镜像已提供全部作业依赖', value: 'RUNTIME_MANAGED' },
+            ]} />
+          </div>
         ) : null}
-        {!isKubernetesApplication ? (
+        {!isKubernetes ? (
           <>
             <Field label="REST 地址" value={form.address ?? ''} onChange={(event) => onFormChange({ ...form, address: event.target.value })} placeholder="http://flink-jobmanager:8081" required error={open && !form.address?.trim() ? '请输入 REST 地址' : undefined} />
             <Field label="SQL Gateway" value={form.gatewayAddress ?? ''} onChange={(event) => onFormChange({ ...form, gatewayAddress: event.target.value })} placeholder="http://flink-sql-gateway:8083" required error={open && !form.gatewayAddress?.trim() ? '请输入 SQL Gateway 地址' : undefined} />
@@ -847,7 +909,7 @@ function FlinkRuntimeFormModal({
               <div className="mb-3">
                 <div className="text-xs font-bold text-slate-800">默认资源规格</div>
                 <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-                  K8s Application 作业默认继承这里的规格；作业配置内可按需覆盖。
+                  {form.deploymentMode === 'session' ? 'Kubernetes Session 的共享集群规格；作业只设置并行度，不覆盖 JM / TM 资源。' : 'Kubernetes Application 作业默认继承这里的规格；作业配置内可按需覆盖。'}
                 </p>
               </div>
               <div className="grid gap-3 md:grid-cols-5">
@@ -938,15 +1000,15 @@ function FlinkRuntimeFormModal({
             </div>
           </>
         ) : null}
-        {isKubernetesApplication ? (
+        {isKubernetes ? (
           <>
             <div className="md:col-span-2">
               <Field label="作业 Checkpoint 根路径" value={form.checkpointDir ?? ''} onChange={(event) => onFormChange({ ...form, checkpointDir: event.target.value })} placeholder="s3://rayflow-artifacts/checkpoints" />
-              <p className="mt-1 text-[11px] leading-5 text-muted-foreground">K8s Application 作业会在该根路径下追加作业目录；作业级 flinkConfig 显式配置时优先使用作业配置。</p>
+              <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{form.deploymentMode === 'session' ? 'Kubernetes Session 的共享 Checkpoint 默认根目录，请使用持久存储；不自动启用 HA。' : 'Kubernetes Application 作业会在该根路径下追加作业目录；作业级 flinkConfig 显式配置时优先使用作业配置。'}</p>
             </div>
             <div className="md:col-span-2">
               <Field label="作业 Savepoint 根路径" value={form.savepointDir ?? ''} onChange={(event) => onFormChange({ ...form, savepointDir: event.target.value })} placeholder="s3://rayflow-artifacts/savepoints" />
-              <p className="mt-1 text-[11px] leading-5 text-muted-foreground">K8s Application 作业会在该根路径下追加作业目录；触发 Savepoint 时手动填写的目标目录仍会覆盖默认值。</p>
+              <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{form.deploymentMode === 'session' ? 'Kubernetes Session 的共享 Savepoint 默认目录；触发时可指定目标目录。' : 'Kubernetes Application 作业会在该根路径下追加作业目录；触发 Savepoint 时手动填写的目标目录仍会覆盖默认值。'}</p>
             </div>
           </>
         ) : null}

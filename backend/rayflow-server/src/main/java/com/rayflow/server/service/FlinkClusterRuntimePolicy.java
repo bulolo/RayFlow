@@ -38,18 +38,27 @@ final class FlinkClusterRuntimePolicy {
             if (!StringUtils.hasText(cluster.getImage())) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 运行时必须配置 Flink 基础镜像");
             }
-            cluster.setDeploymentMode("application");
+            if (!StringUtils.hasText(cluster.getDeploymentMode())) cluster.setDeploymentMode("application");
+            if (!"application".equalsIgnoreCase(cluster.getDeploymentMode())
+                    && !"session".equalsIgnoreCase(cluster.getDeploymentMode())) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Kubernetes 部署模式必须为 Application 或 Session");
+            }
             if (cluster.getServiceExposureType() == null || cluster.getServiceExposureType().isBlank()) {
                 cluster.setServiceExposureType("CLUSTER_IP");
             }
-            cluster.setAddress(null);
+            if (!FlinkK8sMode.isSession(cluster)) cluster.setAddress(null);
+            if (FlinkK8sMode.isSession(cluster) && !StringUtils.hasText(cluster.getNamespaceName())) {
+                cluster.setNamespaceName("default");
+            }
             cluster.setGatewayAddress(null);
             cluster.setGatewayStatus(ResourceStatus.NOT_CONFIGURED.value());
             if (cluster.getFlinkVersion() == null || cluster.getFlinkVersion().isBlank()) {
                 cluster.setFlinkVersion(extractVersionFromImage(cluster.getImage()));
             }
             applyKubernetesDefaults(cluster);
-            cluster.setJarBaseline("UNKNOWN");
+            if (!FlinkK8sMode.isSession(cluster) || !"RUNTIME_MANAGED".equalsIgnoreCase(cluster.getJarBaseline())) {
+                cluster.setJarBaseline("UNKNOWN");
+            }
         } else {
             cluster.setClusterType("standalone");
             cluster.setDeploymentMode("session");
@@ -89,6 +98,9 @@ final class FlinkClusterRuntimePolicy {
 
     static void validateRuntimeFields(FlinkCluster cluster) {
         if ("kubernetes".equalsIgnoreCase(cluster.getClusterType())) {
+            if (FlinkK8sMode.isSession(cluster) && !isSupportedFlinkVersion(cluster.getFlinkVersion())) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Kubernetes Session 仅支持 Flink 2.x，请检查镜像和版本");
+            }
             String exposureType = cluster.getServiceExposureType();
             if (!"CLUSTER_IP".equalsIgnoreCase(exposureType)
                     && !"NODE_PORT".equalsIgnoreCase(exposureType)

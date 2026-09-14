@@ -8,6 +8,11 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.mapper.FlinkClusterMapper;
 import com.rayflow.server.mapper.JobMapper;
+import com.rayflow.server.mapper.JobExecutionMapper;
+import com.rayflow.server.model.entity.JobExecution;
+import com.rayflow.server.service.submit.K8sSessionRuntimeService;
+import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.response.flink.FlinkClusterResponse;
@@ -46,6 +51,8 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     private final JobMapper jobMapper;
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
     private final RayflowFlinkProperties flinkProperties;
+    private final K8sSessionRuntimeService sessionRuntimeService;
+    private final JobExecutionMapper jobExecutionMapper;
 
     public List<FlinkCluster> listCurrentTenantClusters() {
         return buildAccessibleClusterQuery()
@@ -128,13 +135,28 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         encryptKubeConfig(cluster);
         cluster.setTenantId(tenantAccessService.requireCurrentTenantId());
         cluster.setClusterScope(SCOPE_TENANT);
+        if (FlinkK8sMode.isSession(cluster)) {
+            cluster.setStatus(ResourceStatus.STOPPED.value());
+            cluster.setAddress(null);
+        }
         cluster.setGatewayStatus(FlinkClusterRuntimePolicy.resolveGatewayStatus(cluster.getGatewayAddress()));
         save(cluster);
     }
 
+    @Transactional
     public void updateCluster(Long id, FlinkCluster cluster) {
         FlinkCluster existing = getRequired(id);
         ensureTenantManaged(existing);
+        if (FlinkK8sMode.isSession(existing) || FlinkK8sMode.isSession(cluster)) {
+            if (!FlinkK8sMode.isSession(existing) || !FlinkK8sMode.isSession(cluster)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不能将已有运行时切换为或切出 K8s Session，请新建运行时");
+            }
+            existing = lockSession(existing);
+            assertNoSessionExecutions(existing);
+            if (sessionRuntimeService.exists(existing)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请先停止 Session 并等待资源清理完成，再修改运行时配置");
+            }
+        }
         cluster.setId(existing.getId());
         cluster.setTenantId(existing.getTenantId());
         cluster.setClusterScope(existing.getClusterScope());
@@ -145,7 +167,10 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         } else {
             encryptKubeConfig(cluster);
         }
-        if (FlinkClusterRuntimePolicy.isKubernetesApplication(cluster)) {
+        if (FlinkK8sMode.isSession(cluster)) {
+            cluster.setAddress(null);
+            cluster.setStatus(ResourceStatus.STOPPED.value());
+        } else if (FlinkClusterRuntimePolicy.isKubernetesApplication(cluster)) {
             // K8s Application: no REST address to probe; track image changes instead
             cluster.setStatus(existing.getStatus());
             if (FlinkClusterRuntimePolicy.sameValue(existing.getImage(), cluster.getImage())) {
@@ -167,12 +192,34 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         } else {
             cluster.setGatewayStatus(existing.getGatewayStatus());
         }
-        updateById(cluster);
+        if (FlinkK8sMode.isSession(cluster)) {
+            // MyBatis skips null entity fields by default. Explicitly clear optional
+            // Session settings so removing a template/credential/directory really works.
+            lambdaUpdate().eq(FlinkCluster::getId, cluster.getId())
+                    .set(FlinkCluster::getAddress, null).set(FlinkCluster::getGatewayAddress, null)
+                    .set(cluster.getPodTemplate() == null, FlinkCluster::getPodTemplate, null)
+                    .set(cluster.getKubeConfigRef() == null, FlinkCluster::getKubeConfigRef, null)
+                    .set(cluster.getCheckpointDir() == null, FlinkCluster::getCheckpointDir, null)
+                    .set(cluster.getSavepointDir() == null, FlinkCluster::getSavepointDir, null)
+                    .set(cluster.getServiceAccount() == null, FlinkCluster::getServiceAccount, null)
+                    .set(cluster.getDescription() == null, FlinkCluster::getDescription, null)
+                    .update(cluster);
+        } else {
+            updateById(cluster);
+        }
     }
 
+    @Transactional
     public void deleteCluster(Long id) {
         FlinkCluster cluster = getRequired(id);
         ensureTenantManaged(cluster);
+        if (FlinkK8sMode.isSession(cluster)) {
+            cluster = lockSession(cluster);
+            assertNoSessionExecutions(cluster);
+            if (sessionRuntimeService.exists(cluster)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请先停止 Session 并等待 K8s 资源清理完成，再删除运行时");
+            }
+        }
         long jobCount = jobMapper.selectCount(com.baomidou.mybatisplus.core.toolkit.Wrappers
                 .lambdaQuery(Job.class)
                 .eq(Job::getClusterId, cluster.getId())
@@ -186,8 +233,10 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     /**
      * 检查集群连通性
      */
+    @Transactional
     public FlinkClusterCheckResponse checkCluster(Long id) {
         FlinkCluster cluster = getRequired(id);
+        if (FlinkK8sMode.isSession(cluster)) return checkSession(lockSession(cluster));
         if (FlinkClusterRuntimePolicy.isKubernetesApplication(cluster)) {
             log.info("K8s Application cluster check: id={}, namespace={}", id, cluster.getNamespaceName());
             boolean k8sHealthy;
@@ -241,6 +290,9 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     }
 
     public void ensureSupportedFlink2Cluster(FlinkCluster cluster) {
+        if (FlinkK8sMode.isSession(cluster) && !ResourceStatus.RUNNING.value().equals(cluster.getStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Session 尚未就绪，请先启动并检查运行时");
+        }
         if (FlinkClusterRuntimePolicy.isKubernetesApplication(cluster)) {
             String flinkVersion = cluster.getFlinkVersion();
             if (flinkVersion == null || flinkVersion.isBlank()) {
@@ -294,6 +346,67 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         if (SCOPE_PLATFORM.equalsIgnoreCase(cluster.getClusterScope())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "平台内置运行时不允许在工作空间侧修改");
         }
+    }
+
+    private FlinkCluster lockSession(FlinkCluster cluster) {
+        FlinkCluster locked = baseMapper.selectOne(Wrappers.<FlinkCluster>lambdaQuery().eq(FlinkCluster::getId, cluster.getId()).last("FOR UPDATE"));
+        if (locked == null) throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "运行时已被删除，请刷新后重试");
+        return locked;
+    }
+
+    /** Called within the job submission transaction; serializes against runtime stop. */
+    public FlinkCluster lockSessionForSubmission(FlinkCluster cluster) {
+        if (!FlinkK8sMode.isSession(cluster)) return cluster;
+        FlinkCluster locked = lockSession(cluster);
+        FlinkClusterCheckResponse check = checkSession(locked);
+        if (!ResourceStatus.RUNNING.value().equals(locked.getStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), check.getFailureReason());
+        }
+        return locked;
+    }
+
+    private void assertNoSessionExecutions(FlinkCluster cluster) {
+        long jobs = jobMapper.selectCount(Wrappers.<Job>lambdaQuery().eq(Job::getClusterId, cluster.getId())
+                .in(Job::getStatus, "RUNNING", "SUBMITTING"));
+        long executions = jobExecutionMapper.selectCount(Wrappers.<JobExecution>lambdaQuery()
+                .eq(JobExecution::getRuntimeClusterId, cluster.getId())
+                .notIn(JobExecution::getStatus, "FINISHED", "FAILED", "CANCELED", "CANCELLED", "SUSPENDED"));
+        if (jobs > 0 || executions > 0) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Session 仍有运行或提交中的作业，请先停止作业");
+    }
+
+    @Transactional
+    public FlinkClusterCheckResponse startSession(Long id) {
+        FlinkCluster cluster = getRequired(id);
+        ensureTenantManaged(cluster);
+        if (!FlinkK8sMode.isSession(cluster)) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "仅 K8s Session 支持启动共享运行时");
+        cluster = lockSession(cluster);
+        sessionRuntimeService.start(cluster);
+        return checkSession(cluster);
+    }
+
+    @Transactional
+    public FlinkClusterCheckResponse stopSession(Long id) {
+        FlinkCluster cluster = getRequired(id);
+        ensureTenantManaged(cluster);
+        if (!FlinkK8sMode.isSession(cluster)) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "仅 K8s Session 支持停止共享运行时");
+        cluster = lockSession(cluster);
+        assertNoSessionExecutions(cluster);
+        sessionRuntimeService.stop(cluster);
+        return checkSession(cluster);
+    }
+
+    private FlinkClusterCheckResponse checkSession(FlinkCluster cluster) {
+        K8sSessionRuntimeService.SessionStatus status;
+        try { status = sessionRuntimeService.status(cluster); }
+        catch (Exception e) { status = new K8sSessionRuntimeService.SessionStatus("UNREACHABLE", null, e.getMessage()); }
+        cluster.setStatus(status.status());
+        cluster.setAddress(status.address());
+        cluster.setGatewayStatus(ResourceStatus.NOT_CONFIGURED.value());
+        lambdaUpdate().eq(FlinkCluster::getId, cluster.getId())
+                .set(FlinkCluster::getStatus, status.status()).set(FlinkCluster::getAddress, status.address())
+                .set(FlinkCluster::getGatewayStatus, ResourceStatus.NOT_CONFIGURED.value()).update();
+        return new FlinkClusterCheckResponse("RUNNING".equals(status.status()), status.status(),
+                ResourceStatus.NOT_CONFIGURED.value(), cluster.getFlinkVersion(), status.failureReason());
     }
 
     private void encryptKubeConfig(FlinkCluster cluster) {
