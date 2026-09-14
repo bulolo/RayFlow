@@ -26,12 +26,13 @@ const avoidSelectedMatch = ViewPlugin.fromClass(class {
         const from = selection.empty ? null : view.coordsAtPos(selection.from);
         const to = selection.empty ? null : view.coordsAtPos(selection.to);
         const bounds = wrapper.getBoundingClientRect();
+        const viewport = view.scrollDOM.getBoundingClientRect();
         const offset = from && to ? searchPanelOffset(bounds, {
           top: Math.min(from.top, to.top),
           bottom: Math.max(from.bottom, to.bottom),
-          left: from.top === to.top ? Math.min(from.left, to.left) : view.scrollDOM.getBoundingClientRect().left,
-          right: from.top === to.top ? Math.max(from.right, to.right) : view.scrollDOM.getBoundingClientRect().right,
-        }, view.scrollDOM.getBoundingClientRect().bottom) : 0;
+          left: from.top === to.top ? Math.min(from.left, to.left) : viewport.left,
+          right: from.top === to.top ? Math.max(from.right, to.right) : viewport.right,
+        }, viewport.bottom) : 0;
         return { panel, wrapper, offset, height: bounds.height };
       },
       write: (result) => {

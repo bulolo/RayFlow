@@ -1,9 +1,8 @@
 'use client';
 
-import { Tooltip } from '@/components/ui';
 import { useEffect, useRef, useState } from 'react';
 import { RefreshCw, Terminal } from 'lucide-react';
-import { Button, Modal, Badge } from '@/components/ui';
+import { Button, Modal, Badge, Tooltip } from '@/components/ui';
 import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 import { executionStatusTone, schedulerStatusLabel } from '@/features/scheduler/status';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
@@ -214,21 +213,22 @@ export function SchedulerExecutionLogsModal({
               </div>
             </div>
 
-            <div
-              role="separator"
-              aria-label="调整节点明细和执行日志高度"
-              aria-valuemin={20}
-              aria-valuemax={70}
-              aria-valuenow={Math.round(nodePanelRatio)}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                setResizing(true);
-              }}
-              className="group relative z-10 h-1.5 cursor-row-resize border-y border-border-subtle bg-slate-100 hover:bg-primary/20"
-              title="拖动调整节点明细和执行日志高度"
-            >
-              <span className="absolute inset-x-1/2 top-1/2 h-0.5 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-300 group-hover:bg-primary/50" />
-            </div>
+            <Tooltip asChild content="拖动调整节点明细和执行日志高度">
+              <div
+                role="separator"
+                aria-label="调整节点明细和执行日志高度"
+                aria-valuemin={20}
+                aria-valuemax={70}
+                aria-valuenow={Math.round(nodePanelRatio)}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  setResizing(true);
+                }}
+                className="group relative z-10 h-1.5 cursor-row-resize border-y border-border-subtle bg-slate-100 hover:bg-primary/20"
+              >
+                <span className="absolute inset-x-1/2 top-1/2 h-0.5 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-300 group-hover:bg-primary/50" />
+              </div>
+            </Tooltip>
             <div className="flex min-h-0 flex-col bg-slate-950">
               <div className="flex h-10 shrink-0 items-center gap-2 border-b border-slate-800 px-4 text-xs font-bold text-zinc-400">
                 <Terminal className="h-3.5 w-3.5 text-amber-500" />

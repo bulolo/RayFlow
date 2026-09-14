@@ -9,7 +9,7 @@ import {
   useGetFlinkCheckpoints,
   useListFlinkSavepoints,
 } from '@/shared/api';
-import { Button } from '@/components/ui';
+import { Button, Tooltip } from '@/components/ui';
 import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 import { getJobStatusMeta, Badge, InfoRow } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';
@@ -70,9 +70,11 @@ function SnapshotRecordCard({
           <span className="font-mono text-xs font-bold text-slate-800">#{id}</span>
           <Badge tone={statusTone}>{status}</Badge>
           {persisted ? (
-            <span className="inline-flex items-center text-emerald-600" title="Checkpoint 元数据已落库" aria-label="Checkpoint 元数据已落库">
-              <Database className="h-3.5 w-3.5" />
-            </span>
+            <Tooltip asChild content="Checkpoint 元数据已落库">
+              <span className="inline-flex items-center text-emerald-600" aria-label="Checkpoint 元数据已落库">
+                <Database className="h-3.5 w-3.5" />
+              </span>
+            </Tooltip>
           ) : null}
         </div>
         <time className="shrink-0 text-[10px] font-medium text-slate-500">{timestamp}</time>

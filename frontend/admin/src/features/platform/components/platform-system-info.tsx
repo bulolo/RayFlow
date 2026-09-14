@@ -1,10 +1,9 @@
 'use client';
 
-import { Tooltip } from '@/components/ui';
 import { useRef, type ReactNode } from 'react';
 import { Activity, CheckCircle2, Copy, Database, Layers3, RefreshCw, Server, Trash2, Upload, Waypoints, XCircle, Zap } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button, SectionHeader } from '@/components/ui';
+import { Button, SectionHeader, Tooltip } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import {
   type SystemInfoConnectionStatus,
@@ -225,14 +224,16 @@ export function PlatformSystemInfo() {
                     <span className="inline-flex max-w-full items-center gap-1.5">
                       <span className="truncate font-mono">{data.system?.installationId || '-'}</span>
                       {data.system?.installationId ? (
-                        <button
-                          type="button"
-                          title="复制部署实例 ID"
-                          className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                          onClick={() => void copyInstallationId(data.system?.installationId)}
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </button>
+                        <Tooltip asChild content="复制部署实例 ID">
+                          <button
+                            type="button"
+                            aria-label="复制部署实例 ID"
+                            className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                            onClick={() => void copyInstallationId(data.system?.installationId)}
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                        </Tooltip>
                       ) : null}
                     </span>
                   }
