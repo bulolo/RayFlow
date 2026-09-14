@@ -1,7 +1,7 @@
 'use client';
 
 import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useEffectEvent, useState } from 'react';
-import { ChevronLeft, Columns3, Database, Eye, File, FileText, Folder, FolderTree, History, RefreshCw, Table2, Trash2 } from 'lucide-react';
+import { ChevronLeft, Columns3, Database, Eye, File, FileText, Folder, FolderTree, History, Info, RefreshCw, Table2, Trash2 } from 'lucide-react';
 import {
   ApiError,
   type PaimonCatalogResponse,
@@ -439,6 +439,12 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
           </div>
 
           <div className="min-h-0 overflow-auto p-5">
+            {activeDetail === 'preview' ? (
+              <div role="note" className="mb-3 flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900">
+                <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>此处通过 Flink SQL Gateway 查询，首次查询或大表预览可能较慢。日常查询、筛选和聚合分析建议前往「资源中心 → StarRocks 仓」（需先配置对应的 Paimon Catalog）。</p>
+              </div>
+            ) : null}
             {!resolvedDatabase || !resolvedTable ? (
               <div className="flex h-full min-h-[360px] items-center justify-center text-sm font-medium text-muted-foreground">请选择左侧库表。</div>
             ) : selectedFilePath ? (
@@ -517,7 +523,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
             ) : activeDetail === 'preview' ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                  <div className="text-xs font-semibold text-slate-500">数据预览会向 Flink SQL Gateway 发送 SELECT 查询，默认限制 100 行。</div>
+                  <div className="text-xs font-semibold text-slate-500">此处仅用于少量数据预览，默认限制 100 行。</div>
                   <Button size="sm" variant="primary" disabled={preview.isFetching} onClick={() => void preview.refetch()}>
                     {preview.isFetching ? '查询中...' : '查询预览'}
                   </Button>
