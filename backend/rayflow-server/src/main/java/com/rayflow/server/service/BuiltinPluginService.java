@@ -21,6 +21,7 @@ import java.util.Map;
 public class BuiltinPluginService {
     public static final String JOB_DIFFERENCE_COMPARISON = "job-difference-comparison";
     public static final String STREAMPARK_MIGRATION = "streampark-migration";
+    public static final String RAYFLOW_MIGRATION = "rayflow-migration";
 
     private static final Map<String, Definition> DEFINITIONS = definitions();
 
@@ -86,7 +87,11 @@ public class BuiltinPluginService {
 
     public void requireInstalled(String pluginKey) {
         requireLicensed(pluginKey);
-        if (!isInstalled(pluginKey)) {
+        boolean installed = isInstalled(pluginKey);
+        if (!installed && JOB_DIFFERENCE_COMPARISON.equals(pluginKey)) {
+            installed = isInstalled(RAYFLOW_MIGRATION);
+        }
+        if (!installed) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请先将“" + requiredDefinition(pluginKey).name() + "”添加到当前工作空间");
         }
     }
@@ -95,6 +100,7 @@ public class BuiltinPluginService {
         String feature = switch (pluginKey) {
             case JOB_DIFFERENCE_COMPARISON -> "plugin_job_difference_comparison";
             case STREAMPARK_MIGRATION -> null;
+            case RAYFLOW_MIGRATION -> null;
             default -> null;
         };
         if (feature != null) editionService.requireFeature(feature);
@@ -147,6 +153,14 @@ public class BuiltinPluginService {
                 "1.0.0",
                 "在此配置 StreamPark 数据库来源；配置完成后，可预览并迁移来源作业。",
                 null));
+        values.put(RAYFLOW_MIGRATION, new Definition(
+                RAYFLOW_MIGRATION,
+                "RayFlow 作业同步",
+                "通过另一套 RayFlow 的开放 API 对比并同步作业定义。",
+                "WORKSPACE_TOOL",
+                "1.0.0",
+                "配置来源 RayFlow 开放 API 后，可在作业差异对比中同步来源作业。",
+                "/development?view=ops&plugin=job-difference-comparison"));
         return Collections.unmodifiableMap(values);
     }
 

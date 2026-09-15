@@ -151,7 +151,7 @@ export function JobOpsView({
     (serverConnections.data?.list ?? []).map((server) => [server.id, server.connectionName]),
   ), [serverConnections.data?.list]);
   const comparisonInstalled = plugins.data?.some((plugin) => (
-    plugin.pluginKey === 'job-difference-comparison' && plugin.installed
+    (plugin.pluginKey === 'job-difference-comparison' || plugin.pluginKey === 'rayflow-migration') && plugin.installed
   )) ?? false;
   const [editingTagJobId, setEditingTagJobId] = useState<number | null>(null);
   const [actionMenuJobId, setActionMenuJobId] = useState<number | null>(null);
