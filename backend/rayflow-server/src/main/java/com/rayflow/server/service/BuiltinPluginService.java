@@ -155,11 +155,11 @@ public class BuiltinPluginService {
                 null));
         values.put(RAYFLOW_MIGRATION, new Definition(
                 RAYFLOW_MIGRATION,
-                "RayFlow 作业同步",
-                "通过另一套 RayFlow 的开放 API 对比并同步作业定义。",
+                "RayFlow 作业迁移",
+                "通过另一套 RayFlow 的开放 API 对比并迁移作业定义。",
                 "WORKSPACE_TOOL",
                 "1.0.0",
-                "配置来源 RayFlow 开放 API 后，可在作业差异对比中同步来源作业。",
+                "配置来源 RayFlow 开放 API 后，可选择作业和目标运行时进行迁移。",
                 "/development?view=ops&plugin=rayflow-migration"));
         return Collections.unmodifiableMap(values);
     }

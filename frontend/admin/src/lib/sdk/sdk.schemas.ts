@@ -984,6 +984,7 @@ export interface FlinkJobComparisonSourceResponse {
 
 export interface JobSourceNamesRequest {
   jobNames: string[];
+  clusterId?: number;
 }
 
 export interface FlinkJarResourceRequest {

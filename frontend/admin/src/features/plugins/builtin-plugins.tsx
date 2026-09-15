@@ -33,7 +33,7 @@ const PLUGIN_META = {
   },
   'rayflow-migration': {
     icon: DatabaseZap,
-    actionLabel: '执行同步',
+    actionLabel: '执行迁移',
   },
   'streampark-migration': {
     icon: DatabaseZap,

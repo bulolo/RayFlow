@@ -10,4 +10,5 @@ import java.util.List;
 public class JobSourceNamesRequest {
     @NotEmpty @Size(max = 100)
     private List<@NotBlank @Size(max = 256) String> jobNames;
+    private Long clusterId;
 }

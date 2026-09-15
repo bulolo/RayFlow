@@ -14,6 +14,7 @@ import com.rayflow.server.model.response.job.JobComparisonSourceResponse;
 import com.rayflow.server.model.response.job.JobExportDocument;
 import com.rayflow.server.model.response.job.JobImportResponse;
 import com.rayflow.server.model.request.job.JobSourceNamesRequest;
+import com.rayflow.server.service.FlinkClusterService;
 import com.rayflow.server.security.SecretCipher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,8 @@ public class JobComparisonSourceService {
     private final SecretCipher secretCipher;
     private final ObjectMapper objectMapper;
     private final JobComparisonService comparisonService;
+    @jakarta.annotation.Resource
+    private FlinkClusterService flinkClusterService;
     private final BuiltinPluginService pluginService;
     @jakarta.annotation.Resource
     private JobTransferService jobTransferService;
@@ -95,6 +98,10 @@ public class JobComparisonSourceService {
         JobExportDocument source = fetch(requiredEntity());
         var wanted = request.getJobNames().stream().map(String::trim).collect(java.util.stream.Collectors.toSet());
         source.setJobs(source.getJobs().stream().filter(job -> wanted.contains(job.getJobName())).toList());
+        if (request.getClusterId() != null) {
+            var cluster = flinkClusterService.getRequiredForTenant(request.getClusterId(), tenantAccessService.requireCurrentTenantId());
+            source.getJobs().forEach(job -> { if (job.getRuntime() != null) job.getRuntime().setName(cluster.getClusterName()); });
+        }
         if (source.getJobs().isEmpty()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "来源中没有找到所选作业");
         }
