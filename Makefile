@@ -536,7 +536,7 @@ setup-default: $(call setup_env_check,$(SETUP_DEFAULT_TARGET))
 	printf '%s\n' "$$KUBECONFIG_SQL" | $(call setup_compose,$(SETUP_DEFAULT_TARGET)) exec -T postgres \
 		sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 	@echo "✅ [RayFlow] 默认工作空间 K8s 运行时、镜像仓库和 Learning 示例已初始化 (目标: $(SETUP_DEFAULT_TARGET))"
-	@echo "ℹ️  新建 Session 默认绑定 worker8：JM 1C/2GiB，TM 8C/7GiB/4 Slots，最多 3 个 TM（共 12 Slots）。已有运行时保持原配置，不会自动启动。"
+	@echo "ℹ️  新建 Session 默认绑定 worker8：JM 2C/4GiB，TM 8C/12GiB/4 Slots，最多 3 个 TM（共 12 Slots）。已停止的默认 Session 会同步规格，运行中的旧 Session 保持原配置。"
 
 setup-dev: check-dev-env
 	@echo "🧪 [RayFlow] 正在初始化开发测试工作空间、StreamPark 迁移插件和运行时..."

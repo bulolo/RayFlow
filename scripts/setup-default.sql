@@ -235,6 +235,19 @@ WHERE cluster_name = 'k8s-session' AND tenant_id = :default_tenant_id
 ORDER BY id LIMIT 1
 \gset
 
+-- 仅更新已停止的默认 Session 资源规格；运行中的旧 Session 保持原配置。
+UPDATE rf_flink_cluster
+SET default_job_manager_cpu = 2,
+    default_job_manager_memory = '4Gi',
+    default_task_manager_cpu = 8,
+    default_task_manager_memory = '12Gi',
+    default_task_slots = 4,
+    max_task_managers = 3,
+    description = 'worker8 专用批任务 Session；JM 2C/4GiB，每个 TM 8C/12GiB/4 Slots；TM 总资源上限 24C/36GiB（不含 JM、Gateway）；总任务槽 12（3 个 TM × 每个 4 Slots）；手动启动',
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = :session_cluster_id
+  AND status = 'STOPPED';
+
 -- Learning / Kubernetes SQL 示例
 -- 流任务保留 Application；批任务使用 Session（先启动运行时，再发布/运行作业）。
 -- ------------------------------------------------------------------------------
