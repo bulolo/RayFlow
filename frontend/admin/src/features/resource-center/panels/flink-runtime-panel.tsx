@@ -1071,10 +1071,10 @@ function FlinkRuntimeFormModal({
                 </p>
               </div>
               <div className="grid gap-3 md:grid-cols-5">
-                <MemoryInput label="JM 内存" kind="quantity" value={form.defaultJobManagerMemory} onChange={(value) => onFormChange({ ...form, defaultJobManagerMemory: value })} />
                 <Field label="JM CPU（核）" type="number" step="0.001" value={form.defaultJobManagerCpu ? String(form.defaultJobManagerCpu) : ''} onChange={(event) => onFormChange({ ...form, defaultJobManagerCpu: Number(event.target.value) || undefined })} placeholder="1" />
-                <MemoryInput label="TM 内存" kind="quantity" value={form.defaultTaskManagerMemory} onChange={(value) => onFormChange({ ...form, defaultTaskManagerMemory: value })} />
+                <MemoryInput label="JM 内存" kind="quantity" value={form.defaultJobManagerMemory} onChange={(value) => onFormChange({ ...form, defaultJobManagerMemory: value })} />
                 <Field label="TM CPU（核）" type="number" step="0.001" value={form.defaultTaskManagerCpu ? String(form.defaultTaskManagerCpu) : ''} onChange={(event) => onFormChange({ ...form, defaultTaskManagerCpu: Number(event.target.value) || undefined })} placeholder="1" />
+                <MemoryInput label="TM 内存" kind="quantity" value={form.defaultTaskManagerMemory} onChange={(value) => onFormChange({ ...form, defaultTaskManagerMemory: value })} />
                 <Field label="TM Slots" type="number" value={form.defaultTaskSlots ? String(form.defaultTaskSlots) : ''} onChange={(event) => onFormChange({ ...form, defaultTaskSlots: Number(event.target.value) || undefined })} placeholder="1" />
               </div>
               {form.deploymentMode === 'session' ? <div className="mt-3 space-y-2">
