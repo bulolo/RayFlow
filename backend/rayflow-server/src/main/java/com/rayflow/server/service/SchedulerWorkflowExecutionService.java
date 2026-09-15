@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.Comparator;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.stream.Collectors;
@@ -399,11 +400,37 @@ public class SchedulerWorkflowExecutionService {
     }
 
     public List<SchedulerNodeExecution> listNodeExecutions(Long executionId) {
-        getExecutionRequired(executionId);
-        return nodeExecutionMapper.selectList(new LambdaQueryWrapper<SchedulerNodeExecution>()
+        SchedulerExecution execution = getExecutionRequired(executionId);
+        List<SchedulerNodeExecution> rows = nodeExecutionMapper.selectList(new LambdaQueryWrapper<SchedulerNodeExecution>()
                 .eq(SchedulerNodeExecution::getExecutionId, executionId)
                 .eq(SchedulerNodeExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .orderByAsc(SchedulerNodeExecution::getId));
+        Map<String, Integer> workflowOrder = workflowNodeOrder(execution);
+        return rows.stream()
+                .sorted(Comparator
+                        .comparingInt((SchedulerNodeExecution row) -> workflowOrder.getOrDefault(row.getNodeKey(), Integer.MAX_VALUE))
+                        .thenComparing(SchedulerNodeExecution::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
+    /** Uses the immutable version snapshot so later workflow edits cannot reorder old logs. */
+    private Map<String, Integer> workflowNodeOrder(SchedulerExecution execution) {
+        Map<String, Integer> order = new HashMap<>();
+        if (execution == null || execution.getVersionId() == null) return order;
+        SchedulerWorkflowVersion version = versionMapper.selectById(execution.getVersionId());
+        if (version == null || !StringUtils.hasText(version.getSnapshotJson())) return order;
+        try {
+            JsonNode nodes = objectMapper.readTree(version.getSnapshotJson()).path("nodes");
+            if (nodes.isArray()) {
+                for (int index = 0; index < nodes.size(); index++) {
+                    String nodeKey = nodes.get(index).path("nodeKey").asText(null);
+                    if (StringUtils.hasText(nodeKey)) order.putIfAbsent(nodeKey, index);
+                }
+            }
+        } catch (JsonProcessingException e) {
+            log.warn("Failed to parse workflow version node order: executionId={}, versionId={}", execution.getId(), execution.getVersionId(), e);
+        }
+        return order;
     }
 
     public List<SchedulerExecutionLog> listExecutionLogs(Long executionId) {
