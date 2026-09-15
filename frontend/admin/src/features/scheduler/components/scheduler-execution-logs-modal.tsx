@@ -57,12 +57,8 @@ export function SchedulerExecutionLogsModal({
   const [nodePanelRatio, setNodePanelRatio] = useState(34);
   const [resizing, setResizing] = useState(false);
   const definitionNodeByKey = new Map((workflowNodes ?? []).map((node) => [node.id, node]));
-  const nodeOrder = new Map((workflowNodes ?? []).map((node, index) => [node.id, index]));
-  const orderedNodes = [...nodes].sort((left, right) => {
-    return (nodeOrder.get(left.nodeKey ?? '') ?? Number.MAX_SAFE_INTEGER)
-      - (nodeOrder.get(right.nodeKey ?? '') ?? Number.MAX_SAFE_INTEGER)
-      || (left.id ?? 0) - (right.id ?? 0);
-  });
+  // The API returns nodes in immutable workflow-topology order; preserve it here.
+  const orderedNodes = nodes;
 
   useEffect(() => {
     if (!resizing) return;

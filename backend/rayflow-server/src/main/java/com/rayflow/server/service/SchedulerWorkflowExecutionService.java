@@ -47,6 +47,9 @@ import org.springframework.util.StringUtils;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -422,10 +425,41 @@ public class SchedulerWorkflowExecutionService {
         try {
             JsonNode nodes = objectMapper.readTree(version.getSnapshotJson()).path("nodes");
             if (nodes.isArray()) {
+                List<String> nodeKeys = new ArrayList<>();
                 for (int index = 0; index < nodes.size(); index++) {
                     String nodeKey = nodes.get(index).path("nodeKey").asText(null);
-                    if (StringUtils.hasText(nodeKey)) order.putIfAbsent(nodeKey, index);
+                    if (StringUtils.hasText(nodeKey)) {
+                        nodeKeys.add(nodeKey);
+                        order.putIfAbsent(nodeKey, index);
+                    }
                 }
+                Map<String, List<String>> outgoing = new LinkedHashMap<>();
+                Map<String, Integer> indegree = new HashMap<>();
+                nodeKeys.forEach(key -> { outgoing.put(key, new ArrayList<>()); indegree.put(key, 0); });
+                JsonNode edges = objectMapper.readTree(version.getSnapshotJson()).path("edges");
+                if (edges.isArray()) {
+                    for (JsonNode edge : edges) {
+                        String from = edge.path("fromNodeKey").asText(null);
+                        String to = edge.path("toNodeKey").asText(null);
+                        if (outgoing.containsKey(from) && outgoing.containsKey(to) && outgoing.get(from).add(to)) {
+                            indegree.put(to, indegree.get(to) + 1);
+                        }
+                    }
+                }
+                ArrayDeque<String> ready = new ArrayDeque<>();
+                nodeKeys.forEach(key -> { if (indegree.get(key) == 0) ready.add(key); });
+                Map<String, Integer> topologyOrder = new LinkedHashMap<>();
+                while (!ready.isEmpty()) {
+                    String key = ready.removeFirst();
+                    topologyOrder.put(key, topologyOrder.size());
+                    for (String next : outgoing.get(key)) {
+                        indegree.put(next, indegree.get(next) - 1);
+                        if (indegree.get(next) == 0) ready.addLast(next);
+                    }
+                }
+                nodeKeys.forEach(key -> topologyOrder.putIfAbsent(key, topologyOrder.size()));
+                order.clear();
+                order.putAll(topologyOrder);
             }
         } catch (JsonProcessingException e) {
             log.warn("Failed to parse workflow version node order: executionId={}, versionId={}", execution.getId(), execution.getVersionId(), e);
