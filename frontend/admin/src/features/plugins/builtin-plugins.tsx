@@ -24,6 +24,7 @@ import { useTenantStore } from '@/stores/tenant-store';
 import { JobDifferenceComparisonConfigModal } from './job-difference-comparison-config-modal';
 import { StreamParkMigrationConfigModal } from './streampark-migration-config-modal';
 import { StreamParkMigrationModal } from './streampark-migration-modal';
+import { RayFlowMigrationModal } from './rayflow-migration-modal';
 
 const PLUGIN_META = {
   'job-difference-comparison': {
@@ -50,6 +51,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [pendingUninstall, setPendingUninstall] = useState<DisplayPlugin | null>(null);
   const [streamParkOpen, setStreamParkOpen] = useState(false);
+  const [rayFlowOpen, setRayFlowOpen] = useState(false);
   const [configPluginKey, setConfigPluginKey] = useState<ConfigurablePluginKey | null>(null);
   const pathname = usePathname();
   const router = useRouter();
@@ -188,9 +190,10 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
           {scope === 'workspace' ? <div className="mt-4 flex justify-end gap-2">
             {plugin.installed && plugin.pluginKey === 'streampark-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => changePluginConfig('streampark-migration', true)}><Settings2 className="h-4 w-4" />配置</Button> : null}
             {plugin.installed && plugin.pluginKey === 'streampark-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => setStreamParkOpen(true)}><PlugZap className="h-4 w-4" />{meta?.actionLabel}</Button> : null}
+            {plugin.installed && plugin.pluginKey === 'rayflow-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => setRayFlowOpen(true)}><PlugZap className="h-4 w-4" />{meta?.actionLabel}</Button> : null}
             {plugin.installed && plugin.pluginKey === 'job-difference-comparison' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => changePluginConfig('job-difference-comparison', true)}><Settings2 className="h-4 w-4" />配置</Button> : null}
             {plugin.installed && plugin.pluginKey === 'rayflow-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => changePluginConfig('rayflow-migration', true)}><Settings2 className="h-4 w-4" />配置</Button> : null}
-            {plugin.installed && plugin.pluginKey !== 'streampark-migration' && meta?.actionLabel && plugin.entryPath ? <Button asChild variant="secondary"><Link href={plugin.entryPath}><PlugZap className="h-4 w-4" />{meta.actionLabel}</Link></Button> : null}
+            {plugin.installed && plugin.pluginKey !== 'streampark-migration' && plugin.pluginKey !== 'rayflow-migration' && meta?.actionLabel && plugin.entryPath ? <Button asChild variant="secondary"><Link href={plugin.entryPath}><PlugZap className="h-4 w-4" />{meta.actionLabel}</Link></Button> : null}
             {!canManageWorkspacePlugins ? <span className="self-center text-xs text-muted-foreground">仅工作空间管理员可管理插件</span> : null}
             {canManageWorkspacePlugins && plugin.installed ? <Button variant="ghost" className="text-rose-600" disabled={busy} onClick={() => setPendingUninstall(plugin)}><Trash2 className="h-4 w-4" />移除</Button> : null}
             {canManageWorkspacePlugins && !plugin.installed ? <Button disabled={busy || (plugin.pluginKey === 'job-difference-comparison' && paidPluginEnabled === false)} onClick={() => void install(plugin)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}{plugin.pluginKey === 'job-difference-comparison' && paidPluginEnabled === false ? '需要企业版授权' : '添加到工作空间'}</Button> : null}
@@ -199,6 +202,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
       })}
     </div> : null}
     {scope === 'workspace' ? <StreamParkMigrationModal open={streamParkOpen} onOpenChange={setStreamParkOpen} workspaceKey={selectedTenantSlug} /> : null}
+    {scope === 'workspace' ? <RayFlowMigrationModal open={rayFlowOpen} onOpenChange={setRayFlowOpen} onConfigure={() => { setRayFlowOpen(false); changePluginConfig('rayflow-migration', true); }} /> : null}
     {scope === 'workspace' ? <StreamParkMigrationConfigModal open={configPluginKey === 'streampark-migration'} onOpenChange={(nextOpen) => changePluginConfig('streampark-migration', nextOpen)} workspaceKey={selectedTenantSlug} /> : null}
     {scope === 'workspace' ? <JobDifferenceComparisonConfigModal open={configPluginKey === 'job-difference-comparison' || configPluginKey === 'rayflow-migration'} onOpenChange={(nextOpen) => changePluginConfig(configPluginKey === 'rayflow-migration' ? 'rayflow-migration' : 'job-difference-comparison', nextOpen)} workspaceKey={selectedTenantSlug} /> : null}
     <ConfirmModal
