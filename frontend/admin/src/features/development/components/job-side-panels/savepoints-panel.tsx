@@ -5,6 +5,7 @@ import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 import {
   startJob,
+  startJobAsync,
   type JobResponse,
   useGetFlinkCheckpoints,
   useListFlinkSavepoints,
@@ -13,7 +14,7 @@ import { Button, Tooltip } from '@/components/ui';
 import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 import { getJobStatusMeta, Badge, InfoRow } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';
-import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
+import { isK8sApplicationJob, isK8sSessionJob } from '@/features/development/lib/execution-mode';
 import { getErrorMessage } from '@/lib/error-message';
 import { checkpointStatusTone, formatBytes, formatDateTime, formatEpochMillis, formatMillis, readNumber, readText } from './shared';
 
@@ -164,8 +165,15 @@ export function SavepointsPanel({
     if (!job?.id || !restorePath) return;
     setStartingRestorePath(restorePath);
     try {
-      await startJob(job.id, { savepointPath: restorePath });
-      toast.success(`作业「${job.jobName ?? job.id}」已从 ${snapshotType} 启动`);
+      if (isK8sSessionJob(job)) {
+        const execution = await startJobAsync(job.id, { savepointPath: restorePath });
+        toast.success(`作业「${job.jobName ?? job.id}」已提交`, {
+          description: `执行记录 #${execution.id} 正在后台从 ${snapshotType} 启动。`,
+        });
+      } else {
+        await startJob(job.id, { savepointPath: restorePath });
+        toast.success(`作业「${job.jobName ?? job.id}」已从 ${snapshotType} 启动`);
+      }
       await onStarted?.();
     } catch (error) {
       toast.error(getErrorMessage(error, `从 ${snapshotType} 启动作业失败`));

@@ -491,7 +491,11 @@ export function useDevelopmentJobActions({
   async function executeBatchRunJobs(runnable: ExtendedJob[]) {
     const results = await Promise.allSettled(runnable.map(async (job) => {
       if (!job.id) throw new Error('作业 ID 为空');
-      await startJob.mutateAsync({ id: job.id });
+      if (isK8sSessionJob(job)) {
+        await startJobAsync(job.id);
+      } else {
+        await startJob.mutateAsync({ id: job.id });
+      }
     }));
     const failed = runnable.filter((_, index) => results[index].status === 'rejected');
     const succeeded = runnable.length - failed.length;
