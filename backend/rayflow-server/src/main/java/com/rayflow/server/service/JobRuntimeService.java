@@ -170,6 +170,11 @@ public class JobRuntimeService {
 
     @Transactional(noRollbackFor = BusinessException.class)
     public Job recoverRuntimeJob(Long id) {
+        return recoverRuntimeJob(id, null);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public Job recoverRuntimeJob(Long id, String requestedFlinkJobId) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         Job job = getRequiredForTenantForUpdate(id, tenantId);
@@ -177,6 +182,9 @@ public class JobRuntimeService {
         Long runtimeClusterId = currentExecution == null ? job.getClusterId()
                 : jobExecutionService.resolveRuntimeClusterId(currentExecution, job.getClusterId());
         FlinkCluster cluster = flinkClusterService.getRequiredForTenant(runtimeClusterId, tenantId);
+        if (FlinkK8sMode.isSession(cluster)) {
+            return recoverSessionRuntimeJob(job, currentExecution, cluster, requestedFlinkJobId, tenantId, operatorId);
+        }
         if (!FlinkK8sMode.isApplication(cluster)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前只支持恢复 Kubernetes Application 作业的运行实例");
         }
@@ -218,6 +226,47 @@ public class JobRuntimeService {
         updateJobRuntimeState(job, false);
         log.info("Recovered K8s runtime job: jobId={}, executionId={}, deployment={}, status={}",
                 job.getId(), execution.getId(), deployment.name(), deployment.status());
+        return jobMapper.selectById(job.getId());
+    }
+
+    private Job recoverSessionRuntimeJob(Job job, JobExecution currentExecution, FlinkCluster cluster,
+                                         String requestedFlinkJobId, Long tenantId, Long operatorId) {
+        if (!StringUtils.hasText(requestedFlinkJobId)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Session 恢复必须提供 Flink Job ID");
+        }
+        String flinkJobId = requestedFlinkJobId.trim();
+        if (!flinkJobId.matches("[0-9a-fA-F-]{16,128}")) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink Job ID 格式无效");
+        }
+        JobExecution alreadyBound = jobExecutionService.findActiveByFlinkJobId(flinkJobId, tenantId);
+        if (alreadyBound != null && !job.getId().equals(alreadyBound.getJobId())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该 Flink Job 已绑定其他 RayFlow 作业，拒绝接管");
+        }
+        Map<String, Object> detail;
+        try {
+            detail = new FlinkRestClient(cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs()).getJobDetail(flinkJobId);
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "无法从 Session REST 查询 Flink Job: " + e.getMessage());
+        }
+        String remoteName = detail == null || detail.get("name") == null ? null : String.valueOf(detail.get("name"));
+        if (!job.getJobName().equals(remoteName)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink Job 名称与 RayFlow 作业不匹配，拒绝绑定");
+        }
+        String state = detail.get("state") == null ? null : JobStatus.normalizeRuntimeState(String.valueOf(detail.get("state")));
+        if (!StringUtils.hasText(state)) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink Job 状态为空，无法恢复");
+        if (currentExecution == null) {
+            JobVersion version = latestVersionOrNull(job);
+            currentExecution = jobExecutionService.createSubmitting(job.getId(), version == null ? null : version.getId(),
+                    version == null ? null : version.getVersionName(), tenantId, operatorId, cluster.getId());
+        }
+        jobExecutionService.markRunning(currentExecution, flinkJobId);
+        jobExecutionService.syncStatus(currentExecution.getId(), state, null);
+        job.setCurrentExecutionId(currentExecution.getId());
+        job.setFlinkJobId(flinkJobId);
+        job.setK8sDeploymentName(null);
+        job.setStatus(state);
+        updateJobRuntimeState(job, false);
+        log.info("Recovered K8s Session runtime job: jobId={}, executionId={}, flinkJobId={}, status={}", job.getId(), currentExecution.getId(), flinkJobId, state);
         return jobMapper.selectById(job.getId());
     }
 

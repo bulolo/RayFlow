@@ -11,6 +11,7 @@ import com.rayflow.server.model.request.job.JobGroupMoveRequest;
 import com.rayflow.server.model.request.job.JobGroupRequest;
 import com.rayflow.server.model.request.job.JobNameRequest;
 import com.rayflow.server.model.request.job.JobVersionRequest;
+import com.rayflow.server.model.request.job.RecoverRuntimeRequest;
 import com.rayflow.server.model.request.flink.SavepointRequest;
 import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
 import com.rayflow.server.model.response.job.JobExecutionResponse;
@@ -258,10 +259,12 @@ public class JobController {
         return R.ok();
     }
 
-    @Operation(summary = "恢复并重新关联运行中的 K8s Application 作业实例", operationId = "recoverJobRuntime")
+    @Operation(summary = "恢复并重新关联 K8s 作业实例", description = "Application 自动发现 FlinkDeployment；Session 需提供 Flink Job ID", operationId = "recoverJobRuntime")
     @PostMapping("/jobs/{id}:recoverRuntime")
-    public R<JobResponse> recoverRuntime(@PathVariable Long id) {
-        return R.ok(JobResponse.from(jobRuntimeService.recoverRuntimeJob(id)));
+    public R<JobResponse> recoverRuntime(@PathVariable Long id,
+                                         @Valid @RequestBody(required = false) RecoverRuntimeRequest request) {
+        return R.ok(JobResponse.from(jobRuntimeService.recoverRuntimeJob(id,
+                request == null ? null : request.getFlinkJobId())));
     }
 
     @Operation(summary = "触发 Savepoint", operationId = "triggerFlinkSavepoint")

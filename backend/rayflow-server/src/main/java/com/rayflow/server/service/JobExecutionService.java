@@ -339,6 +339,16 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
                 .last("LIMIT 1"));
     }
 
+    public JobExecution findActiveByFlinkJobId(String flinkJobId, Long tenantId) {
+        if (!StringUtils.hasText(flinkJobId) || tenantId == null) return null;
+        return this.getOne(new LambdaQueryWrapper<JobExecution>()
+                .select(JobExecution::getId, JobExecution::getJobId, JobExecution::getStatus)
+                .eq(JobExecution::getTenantId, tenantId)
+                .eq(JobExecution::getFlinkJobId, flinkJobId.trim())
+                .in(JobExecution::getStatus, FlinkExecutionStatus.SUBMITTING.value(), FlinkExecutionStatus.RUNNING.value())
+                .last("LIMIT 1"));
+    }
+
     public JobExecution getRuntimeReferenceById(Long executionId) {
         if (executionId == null) {
             return null;
