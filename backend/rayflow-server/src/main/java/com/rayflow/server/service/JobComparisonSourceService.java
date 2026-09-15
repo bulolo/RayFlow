@@ -12,6 +12,7 @@ import com.rayflow.server.model.request.job.JobComparisonSourceRequest;
 import com.rayflow.server.model.response.job.JobComparisonResponse;
 import com.rayflow.server.model.response.job.JobComparisonSourceResponse;
 import com.rayflow.server.model.response.job.JobExportDocument;
+import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
 import com.rayflow.server.model.response.job.JobImportResponse;
 import com.rayflow.server.model.request.job.JobSourceNamesRequest;
 import com.rayflow.server.service.FlinkClusterService;
@@ -108,10 +109,23 @@ public class JobComparisonSourceService {
                 }
             });
         }
+        source.getJobs().forEach(this::synchronizeSqlRuntimeMode);
         if (source.getJobs().isEmpty()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "来源中没有找到所选作业");
         }
         return jobTransferService.importJobs(source);
+    }
+
+    private void synchronizeSqlRuntimeMode(JobExportDocument.JobDefinition job) {
+        if (!"SQL".equalsIgnoreCase(job.getJobType()) || job.getContent() == null) return;
+        String mode = null;
+        for (String statement : FlinkSqlStatementInspector.analyze(job.getContent()).statements()) {
+            String value = FlinkSqlStatementInspector.setOptionValue(statement, "execution.runtime-mode");
+            if (value != null) mode = value.trim();
+        }
+        if ("BATCH".equalsIgnoreCase(mode) || "STREAMING".equalsIgnoreCase(mode)) {
+            job.setRuntimeMode(mode.toUpperCase(java.util.Locale.ROOT));
+        }
     }
 
     private JobExportDocument fetch(JobComparisonSource source) {
