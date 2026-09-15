@@ -56,6 +56,8 @@ class SqlGatewayFlinkJobSubmitterTest {
         org.mockito.Mockito.when(gateway.openSession(org.mockito.ArgumentMatchers.anyString())).thenReturn("session");
         org.mockito.Mockito.when(gateway.executeStatement(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString())).thenReturn("op");
         org.mockito.Mockito.when(gateway.getOperationStatusDetail("session", "op")).thenReturn(
+                new com.rayflow.flink.client.FlinkSqlGatewayClient.OperationStatusDetail("FINISHED", java.util.Map.of()),
+                new com.rayflow.flink.client.FlinkSqlGatewayClient.OperationStatusDetail("FINISHED", java.util.Map.of()),
                 new com.rayflow.flink.client.FlinkSqlGatewayClient.OperationStatusDetail("RUNNING", java.util.Map.of()));
         var rest = org.mockito.Mockito.mock(com.rayflow.flink.client.FlinkRestClient.class);
         org.mockito.Mockito.when(rest.findLatestJobIdByName(org.mockito.ArgumentMatchers.eq(job.getJobName()), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong()))
@@ -64,7 +66,7 @@ class SqlGatewayFlinkJobSubmitterTest {
         org.mockito.Mockito.doReturn(gateway).when(submitter).gatewayClient(cluster);
         org.mockito.Mockito.doReturn(rest).when(submitter).restClient(cluster);
 
-        assertEquals("flink-job-id", submitter.submit(job, cluster).flinkJobId());
+        assertEquals("flink-job-id", submitter.submit(job, cluster).runtimeFlinkJobId());
         org.mockito.Mockito.verify(gateway).closeSession("session");
     }
 

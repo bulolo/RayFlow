@@ -9854,7 +9854,8 @@
         "tags": [
           "Job Management"
         ],
-        "summary": "恢复并重新关联运行中的 K8s Application 作业实例",
+        "summary": "恢复并重新关联 K8s 作业实例",
+        "description": "Application 自动发现 FlinkDeployment；Session 需提供 Flink Job ID",
         "operationId": "recoverJobRuntime",
         "parameters": [
           {
@@ -9867,6 +9868,14 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecoverRuntimeRequest" }
+            }
+          }
+        },
         "responses": {
           "400": {
             "description": "Bad Request",
@@ -22204,6 +22213,12 @@
             "type": "string",
             "format": "date-time"
           }
+        }
+      },
+      "RecoverRuntimeRequest": {
+        "type": "object",
+        "properties": {
+          "flinkJobId": { "type": "string", "maxLength": 128 }
         }
       },
       "JobCopyRequest": {
