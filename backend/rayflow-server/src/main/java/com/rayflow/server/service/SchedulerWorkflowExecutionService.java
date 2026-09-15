@@ -408,7 +408,8 @@ public class SchedulerWorkflowExecutionService {
         Map<String, Integer> workflowOrder = workflowNodeOrder(execution);
         return rows.stream()
                 .sorted(Comparator
-                        .comparingInt((SchedulerNodeExecution row) -> workflowOrder.getOrDefault(row.getNodeKey(), Integer.MAX_VALUE))
+                        .comparing(SchedulerNodeExecution::getStartedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparingInt(row -> workflowOrder.getOrDefault(row.getNodeKey(), Integer.MAX_VALUE))
                         .thenComparing(SchedulerNodeExecution::getId, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
     }

@@ -59,10 +59,11 @@ export function SchedulerExecutionLogsModal({
   const definitionNodeByKey = new Map((workflowNodes ?? []).map((node) => [node.id, node]));
   const nodeOrder = new Map((workflowNodes ?? []).map((node, index) => [node.id, index]));
   const orderedNodes = [...nodes].sort((left, right) => {
-    const leftOrder = nodeOrder.get(left.nodeKey ?? '') ?? Number.MAX_SAFE_INTEGER;
-    const rightOrder = nodeOrder.get(right.nodeKey ?? '') ?? Number.MAX_SAFE_INTEGER;
-    return leftOrder - rightOrder
-      || String(left.createdAt ?? '').localeCompare(String(right.createdAt ?? ''))
+    const leftStarted = left.startedAt ? Date.parse(left.startedAt) : Number.MAX_SAFE_INTEGER;
+    const rightStarted = right.startedAt ? Date.parse(right.startedAt) : Number.MAX_SAFE_INTEGER;
+    return leftStarted - rightStarted
+      || (nodeOrder.get(left.nodeKey ?? '') ?? Number.MAX_SAFE_INTEGER)
+      - (nodeOrder.get(right.nodeKey ?? '') ?? Number.MAX_SAFE_INTEGER)
       || (left.id ?? 0) - (right.id ?? 0);
   });
 
