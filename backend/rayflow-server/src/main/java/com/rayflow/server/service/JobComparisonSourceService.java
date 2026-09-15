@@ -107,6 +107,13 @@ public class JobComparisonSourceService {
                 } else {
                     job.getRuntime().setName(cluster.getClusterName());
                 }
+                String clusterType = cluster.getClusterType() == null ? "" : cluster.getClusterType().toLowerCase(java.util.Locale.ROOT);
+                String deploymentMode = cluster.getDeploymentMode() == null ? "" : cluster.getDeploymentMode().toLowerCase(java.util.Locale.ROOT);
+                job.setExecutionMode("kubernetes".equals(clusterType) && "application".equals(deploymentMode)
+                        ? "k8s-application" : "kubernetes".equals(clusterType) ? "k8s-session" : "standalone");
+                if ("k8s-application".equals(job.getExecutionMode())) job.setSubmitType("K8S_APPLICATION");
+                else if ("JAR".equalsIgnoreCase(job.getJobType())) job.setSubmitType("REST");
+                else if (!"REST".equalsIgnoreCase(job.getSubmitType()) && !"SQL_GATEWAY".equalsIgnoreCase(job.getSubmitType())) job.setSubmitType("SQL_GATEWAY");
             });
         }
         source.getJobs().forEach(this::synchronizeSqlRuntimeMode);
