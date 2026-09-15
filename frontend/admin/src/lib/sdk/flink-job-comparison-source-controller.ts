@@ -42,6 +42,8 @@ import type {
   GetFlinkJobComparisonSource405,
   GetFlinkJobComparisonSource500,
   JobExportDocument,
+  JobImportResponse,
+  JobSourceNamesRequest,
   SaveFlinkJobComparisonSource400,
   SaveFlinkJobComparisonSource404,
   SaveFlinkJobComparisonSource405,
@@ -396,6 +398,15 @@ export const useTestFlinkJobComparisonSource = <TError = TestFlinkJobComparisonS
 /**
  * @summary 实时对比已配置来源
  */
+export const importFlinkJobSource = async (request: JobSourceNamesRequest, options?: RequestInit): Promise<JobImportResponse> => {
+  return customFetch<JobImportResponse>('/api/flink/job-comparison-source/import', {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(options?.headers ?? {}) },
+    body: JSON.stringify(request),
+  });
+};
+
 export const compareConfiguredFlinkJobSource = async ( options?: RequestInit): Promise<FlinkJobComparisonResponse> => {
 
   return customFetch<FlinkJobComparisonResponse>(getCompareConfiguredFlinkJobSourceUrl(),

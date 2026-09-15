@@ -1,6 +1,8 @@
 package com.rayflow.server.controller;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.job.JobComparisonSourceRequest;
+import com.rayflow.server.model.request.job.JobSourceNamesRequest;
+import com.rayflow.server.model.response.job.JobImportResponse;
 import com.rayflow.server.model.response.job.JobComparisonResponse;
 import com.rayflow.server.model.response.job.JobComparisonSourceResponse;
 import com.rayflow.server.model.response.job.JobExportDocument;
@@ -28,4 +30,8 @@ public class JobComparisonSourceController {
     @PostMapping("/test") public R<JobExportDocument> test() { return R.ok(service.test()); }
     @Operation(summary = "实时对比已配置来源", operationId = "compareConfiguredFlinkJobSource")
     @GetMapping("/comparison") public R<JobComparisonResponse> compare() { return R.ok(service.compare()); }
+    @Operation(summary = "同步来源 RayFlow 作业", operationId = "importFlinkJobSource")
+    @PostMapping("/import") public R<JobImportResponse> importJobs(@Valid @RequestBody JobSourceNamesRequest request) {
+        return R.ok(service.importJobs(request));
+    }
 }

@@ -982,6 +982,10 @@ export interface FlinkJobComparisonSourceResponse {
   apiKeyConfigured?: boolean;
 }
 
+export interface JobSourceNamesRequest {
+  jobNames: string[];
+}
+
 export interface FlinkJarResourceRequest {
   /**
      * @minLength 0

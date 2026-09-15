@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   compareConfiguredFlinkJobSource,
+  importFlinkJobSource,
   getFlinkJobComparisonSource,
   type ComparisonItem as GeneratedComparisonItem,
   type FlinkJobComparisonResponse,
@@ -131,6 +132,7 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
     : '/config-center?tab=plugins#job-difference-comparison';
   const [loading, setLoading] = useState(false);
   const [comparison, setComparison] = useState<Comparison | null>(null);
+  const [importingJob, setImportingJob] = useState<string | null>(null);
   const [source, setSource] = useState<FlinkJobComparisonSourceResponse | null>(null);
   const [selected, setSelected] = useState<ComparisonItem | null>(null);
   const [filter, setFilter] = useState<ComparisonStatus | 'ALL'>('ALL');
@@ -153,6 +155,20 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
       toast.error(getErrorMessage(error, '读取差异来源失败'));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function importSourceJob(item: ComparisonItem) {
+    if (!item.jobName) return;
+    setImportingJob(item.jobName);
+    try {
+      const result = await importFlinkJobSource({ jobNames: [item.jobName] });
+      toast.success(`已同步作业「${item.jobName}」`, { description: `处理 ${result.importedCount ?? 1} 个作业` });
+      await loadActive();
+    } catch (error) {
+      toast.error(getErrorMessage(error, '同步来源作业失败'));
+    } finally {
+      setImportingJob(null);
     }
   }
 
@@ -386,7 +402,7 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
                 <table className="w-full border-collapse text-left text-sm">
                   <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500"><tr><th className="px-4 py-3">作业</th><th className="px-4 py-3">类型</th><th className="px-4 py-3">目录</th><th className="px-4 py-3">结论</th><th className="px-3 py-2"><ColumnFilterHeader label="差异内容" activeValue={differenceFilter} options={DIFFERENCE_FILTER_OPTIONS} onChange={setDifferenceFilter} /></th><th className="px-4 py-3 text-right">操作</th></tr></thead>
                   <tbody>
-                    {visibleItems.map((item) => <tr key={`${item.status}:${item.key}`} className="border-t border-border-subtle"><td className="px-4 py-2.5 font-semibold text-slate-800">{item.jobName || '-'}</td><td className="px-4 py-2.5 text-slate-500">{item.localJobType ?? item.productionJobType ?? '-'}</td><td className="px-4 py-2.5 text-slate-500">{item.jobGroup || '根目录'}</td><td className="px-4 py-2.5"><span className={`inline-flex rounded-md border px-2 py-1 text-xs font-semibold ${STATUS_META[item.status].className}`}>{statusLabel(item.status, localWorkspaceName, productionWorkspaceName)}</span></td><td className="px-4 py-2.5"><div className="flex flex-wrap gap-1">{item.differences.length ? item.differences.map((difference) => <span key={difference} className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{DIFFERENCE_LABEL[difference]}</span>) : <span className="text-xs text-slate-400">—</span>}</div></td><td className="px-4 py-2.5 text-right"><Button size="sm" variant="ghost" onClick={() => { setDetailTab(initialDetailTab(item)); setSelected(item); }}><GitCompare className="h-4 w-4" />{item.status === 'IDENTICAL' ? '查看内容' : '查看差异'}</Button></td></tr>)}
+                    {visibleItems.map((item) => <tr key={`${item.status}:${item.key}`} className="border-t border-border-subtle"><td className="px-4 py-2.5 font-semibold text-slate-800">{item.jobName || '-'}</td><td className="px-4 py-2.5 text-slate-500">{item.localJobType ?? item.productionJobType ?? '-'}</td><td className="px-4 py-2.5 text-slate-500">{item.jobGroup || '根目录'}</td><td className="px-4 py-2.5"><span className={`inline-flex rounded-md border px-2 py-1 text-xs font-semibold ${STATUS_META[item.status].className}`}>{statusLabel(item.status, localWorkspaceName, productionWorkspaceName)}</span></td><td className="px-4 py-2.5"><div className="flex flex-wrap gap-1">{item.differences.length ? item.differences.map((difference) => <span key={difference} className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{DIFFERENCE_LABEL[difference]}</span>) : <span className="text-xs text-slate-400">—</span>}</div></td><td className="px-4 py-2.5 text-right"><Button size="sm" variant="ghost" onClick={() => { setDetailTab(initialDetailTab(item)); setSelected(item); }}><GitCompare className="h-4 w-4" />{item.status === 'IDENTICAL' ? '查看内容' : '查看差异'}</Button>{item.productionJobType && item.status !== 'IDENTICAL' ? <Button size="sm" variant="ghost" disabled={importingJob === item.jobName} onClick={() => void importSourceJob(item)}>{importingJob === item.jobName ? <Loader2 className="h-4 w-4 animate-spin" /> : null}同步</Button> : null}</td></tr>)}
                     {!visibleItems.length ? <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-400">当前筛选没有作业</td></tr> : null}
                   </tbody>
                 </table>

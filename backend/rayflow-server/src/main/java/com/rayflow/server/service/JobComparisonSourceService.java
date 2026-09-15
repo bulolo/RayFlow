@@ -12,6 +12,8 @@ import com.rayflow.server.model.request.job.JobComparisonSourceRequest;
 import com.rayflow.server.model.response.job.JobComparisonResponse;
 import com.rayflow.server.model.response.job.JobComparisonSourceResponse;
 import com.rayflow.server.model.response.job.JobExportDocument;
+import com.rayflow.server.model.response.job.JobImportResponse;
+import com.rayflow.server.model.request.job.JobSourceNamesRequest;
 import com.rayflow.server.security.SecretCipher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -36,6 +38,7 @@ public class JobComparisonSourceService {
     private final ObjectMapper objectMapper;
     private final JobComparisonService comparisonService;
     private final BuiltinPluginService pluginService;
+    private final JobTransferService jobTransferService;
 
     public JobComparisonSourceResponse get() {
         pluginService.requireInstalled(BuiltinPluginService.JOB_DIFFERENCE_COMPARISON);
@@ -83,6 +86,18 @@ public class JobComparisonSourceService {
     public JobExportDocument test() {
         pluginService.requireInstalled(BuiltinPluginService.JOB_DIFFERENCE_COMPARISON);
         return fetch(requiredEntity());
+    }
+
+    @Transactional
+    public JobImportResponse importJobs(JobSourceNamesRequest request) {
+        pluginService.requireInstalled(BuiltinPluginService.JOB_DIFFERENCE_COMPARISON);
+        JobExportDocument source = fetch(requiredEntity());
+        var wanted = request.getJobNames().stream().map(String::trim).collect(java.util.stream.Collectors.toSet());
+        source.setJobs(source.getJobs().stream().filter(job -> wanted.contains(job.getJobName())).toList());
+        if (source.getJobs().isEmpty()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "来源中没有找到所选作业");
+        }
+        return jobTransferService.importJobs(source);
     }
 
     private JobExportDocument fetch(JobComparisonSource source) {
