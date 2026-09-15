@@ -44,6 +44,31 @@ class SqlGatewayFlinkJobSubmitterTest {
     }
 
     @Test
+    void recoversRunningDmlJobWhenGatewayOperationWaitTimesOut() {
+        var dependency = org.mockito.Mockito.mock(com.rayflow.server.service.JobDependencyValidator.class);
+        org.mockito.Mockito.when(dependency.validateStandaloneJobResources(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
+        var properties = new com.rayflow.server.config.properties.RayflowFlinkProperties(1, null, 1000, 10000, 10000, null,
+                new com.rayflow.server.config.properties.RayflowFlinkProperties.SqlGateway(1000, 1000, 20), null, null, null);
+        var job = new Job(); job.setId(30L); job.setJobType("SQL"); job.setJobName("dwm-crm-order-day-summary");
+        job.setContent("INSERT INTO sink SELECT * FROM source");
+        var cluster = new FlinkCluster(); cluster.setGatewayAddress("http://gateway:8083"); cluster.setAddress("http://rest:8081");
+        var gateway = org.mockito.Mockito.mock(com.rayflow.flink.client.FlinkSqlGatewayClient.class);
+        org.mockito.Mockito.when(gateway.openSession(org.mockito.ArgumentMatchers.anyString())).thenReturn("session");
+        org.mockito.Mockito.when(gateway.executeStatement(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString())).thenReturn("op");
+        org.mockito.Mockito.when(gateway.getOperationStatusDetail("session", "op")).thenReturn(
+                new com.rayflow.flink.client.FlinkSqlGatewayClient.OperationStatusDetail("RUNNING", java.util.Map.of()));
+        var rest = org.mockito.Mockito.mock(com.rayflow.flink.client.FlinkRestClient.class);
+        org.mockito.Mockito.when(rest.findLatestJobIdByName(org.mockito.ArgumentMatchers.eq(job.getJobName()), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong()))
+                .thenReturn("flink-job-id");
+        var submitter = org.mockito.Mockito.spy(new SqlGatewayFlinkJobSubmitter(dependency, properties, new ObjectMapper()));
+        org.mockito.Mockito.doReturn(gateway).when(submitter).gatewayClient(cluster);
+        org.mockito.Mockito.doReturn(rest).when(submitter).restClient(cluster);
+
+        assertEquals("flink-job-id", submitter.submit(job, cluster).flinkJobId());
+        org.mockito.Mockito.verify(gateway).closeSession("session");
+    }
+
+    @Test
     void restoresSelectedSnapshotWithEscapedPathAndIgnoresBlankSelection() {
         assertEquals("SET 'execution.state-recovery.path' = 'file:///points/user''s/savepoint'",
                 SqlGatewayFlinkJobSubmitter.savepointSetStatement(" file:///points/user's/savepoint "));

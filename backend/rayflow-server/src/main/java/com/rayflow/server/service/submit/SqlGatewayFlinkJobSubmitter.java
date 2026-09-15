@@ -29,6 +29,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
 
     private static final String PAIMON_REMOVE_ORPHAN_JOB_NAME = "OrphanFilesClean";
     private static final long MAINTENANCE_TRACKING_WAIT_MS = 10000L;
+    private static final long DML_TRACKING_WAIT_MS = 10000L;
 
     private final JobDependencyValidator dependencyValidator;
     private final RayflowFlinkProperties flinkProperties;
@@ -145,10 +146,19 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
                 waitOperationFinished(client, sessionHandle, restoreOp, sqlGatewayProperties().ddlWaitTimeoutMs());
             }
             log.info("SQL Gateway Submitter: submitting DML statement, jobId={}, insertCount={}", job.getId(), insertStatements.size());
+            long dmlStartedAt = System.currentTimeMillis() - 1000L;
             String dmlOpHandle = client.executeStatement(sessionHandle, dmlSql);
             
             // 3. 轮询等待 DML 作业运行并获取生成的 Flink Job ID
-            waitOperationFinished(client, sessionHandle, dmlOpHandle, sqlGatewayProperties().dmlWaitTimeoutMs());
+            try {
+                waitOperationFinished(client, sessionHandle, dmlOpHandle, sqlGatewayProperties().dmlWaitTimeoutMs());
+            } catch (BusinessException timeout) {
+                if (!timeout.getMessage().contains("等待 Flink SQL Gateway 执行超时")) throw timeout;
+                String recoveredJobId = findSubmittedFlinkJobId(cluster, job.getJobName(), dmlStartedAt);
+                if (recoveredJobId == null) throw timeout;
+                log.info("SQL Gateway Submitter: DML operation still running; recovered Flink job, jobId={}, flinkJobId={}", job.getId(), recoveredJobId);
+                return FlinkJobSubmissionResult.running(recoveredJobId);
+            }
             String flinkJobId = client.getExecutionJobId(sessionHandle, dmlOpHandle);
             log.info("SQL Gateway Submitter: job submitted successfully, flinkJobId={}", flinkJobId);
             return FlinkJobSubmissionResult.running(flinkJobId);
@@ -170,6 +180,20 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
 
     FlinkSqlGatewayClient gatewayClient(FlinkCluster cluster) {
         return new FlinkSqlGatewayClient(cluster.getGatewayAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
+    }
+
+    FlinkRestClient restClient(FlinkCluster cluster) {
+        return new FlinkRestClient(cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
+    }
+
+    private String findSubmittedFlinkJobId(FlinkCluster cluster, String jobName, long notBeforeEpochMillis) {
+        if (cluster.getAddress() == null || cluster.getAddress().isBlank() || jobName == null || jobName.isBlank()) return null;
+        try {
+            return restClient(cluster).findLatestJobIdByName(jobName, notBeforeEpochMillis, DML_TRACKING_WAIT_MS);
+        } catch (Exception e) {
+            log.warn("SQL Gateway Submitter: failed to recover DML Flink job by name={}, reason={}", jobName, e.getMessage());
+            return null;
+        }
     }
 
     private void executeDependencyJars(
