@@ -270,6 +270,7 @@ public class SchedulerWorkflowRunner {
         RuntimeException lastError = null;
         for (int attempt = 0; attempt <= maxRetries; attempt++) {
             assertExecutionRunning(execution.getId());
+            LocalDateTime nodeStartedAt = LocalDateTime.now();
             nodeExecution.setRetryIndex(attempt);
             nodeExecution.setStatus(EXECUTION_STATUS_RUNNING);
             nodeExecution.setMessage(attempt == 0 ? "开始提交 Flink 作业" : "开始第 " + attempt + " 次重试提交 Flink 作业");
@@ -289,7 +290,7 @@ public class SchedulerWorkflowRunner {
                 nodeExecutionMapper.updateById(nodeExecution);
                 executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_SUBMITTED", nodeExecution.getMessage());
 
-                Job finishedJob = waitForTerminalJobStatus(runtimeJob, node, execution.getId(), execution.getTenantId(), nodeExecution);
+                Job finishedJob = waitForTerminalJobStatus(runtimeJob, node, execution.getId(), execution.getTenantId(), nodeExecution, nodeStartedAt);
                 if (FLINK_STATUS_FINISHED.equals(finishedJob.getStatus())) {
                     nodeExecution.setStatus(EXECUTION_STATUS_SUCCESS);
                     nodeExecution.setMessage("Flink 作业运行完成: " + finishedJob.getFlinkJobId());
@@ -307,6 +308,10 @@ public class SchedulerWorkflowRunner {
 
             String currentStatus = executionStatus(execution.getId());
             if (!EXECUTION_STATUS_RUNNING.equals(currentStatus)) {
+                if (EXECUTION_STATUS_CANCELED.equals(currentStatus)
+                        && nodeExecution.getFlinkRuntimeJobId() != null) {
+                    cancelNodeRuntimeJobQuietly(nodeExecution);
+                }
                 throw new BusinessException(
                         ResultCode.BAD_REQUEST.getCode(),
                         EXECUTION_STATUS_CANCELED.equals(currentStatus) ? "工作流运行已取消" : "工作流运行状态已结束");
@@ -417,7 +422,11 @@ public class SchedulerWorkflowRunner {
             return true;
         }
         return !message.contains("作业还没有发布版本")
-                && !message.contains("当前作业存在未发布改动");
+                && !message.contains("当前作业存在未发布改动")
+                // The remote Gateway may have accepted an INSERT while its
+                // operation status is still RUNNING. Retrying here can create
+                // a duplicate Flink job; require manual recovery instead.
+                && !message.contains("等待 Flink SQL Gateway 执行超时");
     }
 
     private Job waitForTerminalJobStatus(
@@ -425,9 +434,10 @@ public class SchedulerWorkflowRunner {
             SchedulerWorkflowNode node,
             Long executionId,
             Long tenantId,
-            SchedulerNodeExecution nodeExecution) {
+            SchedulerNodeExecution nodeExecution,
+            LocalDateTime startedAt) {
         int timeoutMinutes = defaultInt(node.getTimeoutMinutes(), 0);
-        LocalDateTime deadline = resolveNodeDeadline(LocalDateTime.now(), timeoutMinutes);
+        LocalDateTime deadline = resolveNodeDeadline(startedAt, timeoutMinutes);
         Job current = job;
         while (deadline == null || LocalDateTime.now().isBefore(deadline)) {
             assertExecutionRunning(executionId);
