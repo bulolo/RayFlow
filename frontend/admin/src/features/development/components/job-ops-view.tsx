@@ -159,7 +159,7 @@ export function JobOpsView({
   const [tagDraft, setTagDraft] = useState('');
   const [savingTagJobId, setSavingTagJobId] = useState<number | null>(null);
   const [comparisonOpen, setComparisonOpen] = useState(
-    searchParams.get('plugin') === 'job-difference-comparison',
+    searchParams.get('plugin') === 'job-difference-comparison' || searchParams.get('plugin') === 'rayflow-migration',
   );
 
   const startEditingTags = (job: JobResponse) => {
@@ -241,7 +241,7 @@ export function JobOpsView({
 
   return (
     <section className="relative flex min-h-0 flex-1 flex-col bg-zinc-50/60">
-      <ProductionComparisonModal key={selectedTenantSlug ?? 'default'} open={comparisonOpen && comparisonInstalled} onOpenChange={setComparisonOpen} />
+      <ProductionComparisonModal key={selectedTenantSlug ?? 'default'} open={comparisonOpen && comparisonInstalled} syncMode={searchParams.get('plugin') === 'rayflow-migration'} onOpenChange={setComparisonOpen} />
       <div className="flex h-12 shrink-0 items-center border-b border-slate-200 bg-white px-4">
         <div>
           <div className="text-sm font-bold text-slate-900">作业运维列表</div>

@@ -121,7 +121,7 @@ function normalizeComparison(data: FlinkJobComparisonResponse): Comparison {
   };
 }
 
-export function ProductionComparisonModal({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function ProductionComparisonModal({ open, onOpenChange, syncMode = false }: { open: boolean; onOpenChange: (open: boolean) => void; syncMode?: boolean }) {
   const user = useAuthStore((state) => state.user);
   const selectedTenantRole = useTenantStore((state) => (
     state.tenantOptions.find((tenant) => tenant.tenantSlug === state.selectedTenantSlug)?.tenantRole
@@ -240,8 +240,8 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
         }
         onOpenChange(nextOpen);
       }}
-      title="作业差异对比"
-      description="读取插件中已配置的来源开放 API，实时对比当前工作空间与来源的最新作业配置。"
+      title={syncMode ? '同步 RayFlow 作业' : '作业差异对比'}
+      description={syncMode ? '读取来源 RayFlow 作业；在列表中选择“同步”即可导入当前工作空间。' : '读取插件中已配置的来源开放 API，实时对比当前工作空间与来源的最新作业配置。'}
       size="fullscreen"
       className="h-[94vh]"
       showFooter={false}

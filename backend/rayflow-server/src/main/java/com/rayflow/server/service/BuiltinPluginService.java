@@ -160,7 +160,7 @@ public class BuiltinPluginService {
                 "WORKSPACE_TOOL",
                 "1.0.0",
                 "配置来源 RayFlow 开放 API 后，可在作业差异对比中同步来源作业。",
-                "/development?view=ops&plugin=job-difference-comparison"));
+                "/development?view=ops&plugin=rayflow-migration"));
         return Collections.unmodifiableMap(values);
     }
 
