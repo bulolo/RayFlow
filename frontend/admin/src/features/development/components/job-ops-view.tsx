@@ -18,7 +18,7 @@ import { FloatingMenu } from '@/components/ui/floating-menu';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel } from '@/shared/domain/job-labels';
 import type { ExtendedJob } from '@/types/extended';
-import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
+import { isK8sApplicationJob, isK8sSessionJob } from '@/features/development/lib/execution-mode';
 import { AlertCell, JobTags, K8sOpsSummary, RuntimeModeIcon, RuntimeResourceCell, actionButtonClass, actionTooltip, isLatestK8sImageBuilding, splitJobTags } from '@/features/development/components/job-ops-view-cells';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
 import { ACTION_TOOLTIP_CLASS_NAME, publishActionTooltip, publishAttentionTone } from '@/features/development/lib/publish-status';
@@ -665,9 +665,9 @@ export function JobOpsView({
                                 {currentOperation === 'savepoint' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
                                 保存点
                               </button></Tooltip>
-                              <Tooltip asChild content={!isK8sApplication ? '当前只支持恢复 K8s Application 作业实例' : isOperating ? '当前正在处理其他操作' : '扫描并关联仍在运行的 FlinkDeployment'}><button
+                                <Tooltip asChild content={!isK8sApplication && !isK8sSessionJob(job) ? '仅支持 K8s Application / Session 作业' : isOperating ? '当前正在处理其他操作' : isK8sApplication ? '扫描并关联仍在运行的 FlinkDeployment' : '输入 Flink Job ID 并校验后重新绑定'}><button
                                 type="button"
-                                disabled={!isK8sApplication || isOperating}
+                                disabled={(!isK8sApplication && !isK8sSessionJob(job)) || isOperating}
                                 onClick={() => {
                                   setActionMenuJobId(null);
                                   onRecoverRuntime(job);

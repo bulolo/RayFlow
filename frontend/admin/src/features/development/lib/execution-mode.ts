@@ -52,3 +52,7 @@ export function isRuntimeAvailableForExecutionMode(
 export function isK8sApplicationJob(job: RuntimeJobLike | null | undefined) {
   return job?.submitType === 'K8S_APPLICATION' || job?.executionMode === 'k8s-application';
 }
+
+export function isK8sSessionJob(job: RuntimeJobLike | null | undefined) {
+  return job?.executionMode === 'k8s-session';
+}

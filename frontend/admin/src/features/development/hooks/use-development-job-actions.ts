@@ -20,7 +20,7 @@ import { defaultSql, emptyJobForm } from '@/features/development/lib/job-forms';
 import { getSqlRuntimeModeWarning } from '@/features/development/lib/job-command-preview';
 import { getErrorMessage } from '@/lib/error-message';
 import type { ExtendedJob } from '@/types/extended';
-import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
+import { isK8sApplicationJob, isK8sSessionJob } from '@/features/development/lib/execution-mode';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
 
 type MutationWithId = {
@@ -385,9 +385,12 @@ export function useDevelopmentJobActions({
 
   async function handleRecoverRuntimeJob(job: JobResponse) {
     if (!job.id) return;
+    const sessionJob = isK8sSessionJob(job);
+    const flinkJobId = sessionJob ? window.prompt('请输入要重新绑定的 Flink Job ID')?.trim() : undefined;
+    if (sessionJob && !flinkJobId) return;
     withOperatingFlag(setOperatingJobIds, [job.id], 'recover');
     try {
-      await recoverJobRuntime(job.id);
+      await recoverJobRuntime(job.id, flinkJobId ? { body: JSON.stringify({ flinkJobId }), headers: { 'Content-Type': 'application/json' } } : undefined);
       await jobsRefetch();
       toast.success(`作业「${job.jobName ?? job.id}」已恢复运行实例`);
     } catch (error) {
