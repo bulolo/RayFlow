@@ -1152,6 +1152,17 @@ export const startJob = async (id: number,
   }
 );}
 
+export const startJobAsync = async (id: number,
+    params?: StartJobParams, options?: RequestInit): Promise<JobExecutionResponse> => {
+  const search = new URLSearchParams();
+  if (params?.savepointPath !== undefined) search.set('savepointPath', params.savepointPath ?? '');
+  const query = search.toString();
+  return customFetch<JobExecutionResponse>(`/api/jobs/${id}:startAsync${query ? `?${query}` : ''}`, {
+    ...options,
+    method: 'POST'
+  });
+};
+
 
 
 

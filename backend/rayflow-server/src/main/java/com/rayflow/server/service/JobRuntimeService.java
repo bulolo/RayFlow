@@ -63,6 +63,9 @@ public class JobRuntimeService {
     @Resource(name = "shellJobTaskExecutor")
     private Executor shellJobExecutor;
 
+    @Resource(name = "jobSubmitTaskExecutor")
+    private Executor jobSubmitExecutor;
+
     @PostConstruct
     public void recoverInterruptedShellJobs() {
         List<JobExecution> interrupted = jobExecutionService.listInterruptedShellExecutions();
@@ -96,6 +99,75 @@ public class JobRuntimeService {
         }
         JobVersion version = jobVersionService.latestVersionRequired(job.getId(), job.getTenantId());
         return startJob(job, tenantId, version, Map.of(), operatorId, savepointPath);
+    }
+
+    /**
+     * Creates the durable SUBMITTING execution synchronously, then performs the
+     * potentially slow Flink submission off the HTTP request thread.
+     */
+    @Transactional(noRollbackFor = BusinessException.class)
+    public JobExecution startJobAsync(Long id, String savepointPath) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        Long operatorId = tenantAccessService.requireCurrentUser().getId();
+        Job job = getRequiredForTenantForUpdate(id, tenantId);
+        if (!PublishStatus.PUBLISHED.value().equals(job.getPublishStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请先发布最新版本后再运行");
+        }
+        if (JobStatus.isActive(job.getStatus())) {
+            job = jobStatusSyncService.syncJobStatusForTenant(job, tenantId);
+        }
+        if (JobStatus.isStartBlocked(job.getStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "作业当前状态为 " + job.getStatus() + "，请先取消现有运行实例后再启动");
+        }
+        JobVersion version = jobVersionService.latestVersionRequired(job.getId(), tenantId);
+        JobExecution execution = jobExecutionService.createSubmitting(
+                job.getId(), version.getId(), version.getVersionName(), tenantId, operatorId, job.getClusterId());
+        job.setCurrentExecutionId(execution.getId());
+        job.setFlinkJobId(null);
+        job.setK8sDeploymentName(null);
+        job.setStatus(JobStatus.SUBMITTING.value());
+        updateJobRuntimeState(job, true);
+        Runnable task = () -> {
+            try {
+                Job current = getRequiredForTenant(id, tenantId);
+                JobVersion currentVersion = jobVersionService.getVersionRequired(id, version.getId(), tenantId);
+                startJob(current, tenantId, currentVersion, Map.of(), operatorId, savepointPath, execution);
+            } catch (Exception e) {
+                log.warn("Asynchronous job submission failed: jobId={}, executionId={}, error={}", id, execution.getId(), e.getMessage());
+            }
+        };
+        try {
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override public void afterCommit() { dispatchJobSubmission(task, id, execution); }
+                });
+            } else {
+                dispatchJobSubmission(task, id, execution);
+            }
+        } catch (RuntimeException e) {
+            markAsyncSubmissionRejected(job, execution, e);
+            throw e;
+        }
+        return execution;
+    }
+
+    private void dispatchJobSubmission(Runnable task, Long jobId, JobExecution execution) {
+        try {
+            jobSubmitExecutor.execute(task);
+        } catch (RejectedExecutionException e) {
+            markAsyncSubmissionRejected(getRequired(jobId), execution, e);
+        }
+    }
+
+    private void markAsyncSubmissionRejected(Job job, JobExecution execution, Exception error) {
+        String message = "作业提交队列繁忙，请稍后重试";
+        jobExecutionService.markFailed(execution, message);
+        job.setStatus(JobStatus.FAILED.value());
+        job.setFlinkJobId(null);
+        job.setK8sDeploymentName(null);
+        updateJobRuntimeState(job, true);
+        log.warn("Job submission dispatch rejected: jobId={}, executionId={}", execution.getJobId(), execution.getId(), error);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
@@ -277,10 +349,21 @@ public class JobRuntimeService {
             Map<String, String> variableOverrides,
             Long operatorId,
             String savepointPath) {
-        if (!"SHELL".equalsIgnoreCase(job.getJobType()) && JobStatus.isActive(job.getStatus())) {
+        return startJob(job, tenantId, version, variableOverrides, operatorId, savepointPath, null);
+    }
+
+    private Job startJob(
+            Job job,
+            Long tenantId,
+            JobVersion version,
+            Map<String, String> variableOverrides,
+            Long operatorId,
+            String savepointPath,
+            JobExecution existingExecution) {
+        if (existingExecution == null && !"SHELL".equalsIgnoreCase(job.getJobType()) && JobStatus.isActive(job.getStatus())) {
             job = jobStatusSyncService.syncJobStatusForTenant(job, tenantId);
         }
-        if (JobStatus.isStartBlocked(job.getStatus())) {
+        if (existingExecution == null && JobStatus.isStartBlocked(job.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                     "作业当前状态为 " + job.getStatus() + "，请先取消现有运行实例后再启动");
         }
@@ -312,7 +395,7 @@ public class JobRuntimeService {
         }
         String suspendedDeploymentName = "SUSPENDED".equalsIgnoreCase(job.getStatus())
                 ? job.getK8sDeploymentName() : null;
-        JobExecution execution = jobExecutionService.createSubmitting(
+        JobExecution execution = existingExecution != null ? existingExecution : jobExecutionService.createSubmitting(
                 job.getId(),
                 version == null ? null : version.getId(),
                 version == null ? null : version.getVersionName(),
@@ -335,6 +418,12 @@ public class JobRuntimeService {
             }
         });
         jobExecutionService.attachSubmitPayload(execution, runtimeSnapshotBuilder.buildSubmitPayload(runtimeJob, cluster, version));
+
+        // A user may cancel while this asynchronous submission is waiting in the
+        // queue. Do not create a remote Flink job after that cancellation.
+        if (existingExecution != null && executionCanceled(execution.getId())) {
+            return jobMapper.selectById(job.getId());
+        }
 
         try {
             if (k8sApplication && StringUtils.hasText(suspendedDeploymentName)) {

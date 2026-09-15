@@ -14,6 +14,7 @@ import {
   type JobVersionResponse,
   recoverJobRuntime,
   startJob as startPublishedJob,
+  startJobAsync,
 } from '@/shared/api';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { defaultSql, emptyJobForm } from '@/features/development/lib/job-forms';
@@ -349,9 +350,18 @@ export function useDevelopmentJobActions({
     withOperatingFlag(setOperatingJobIds, [job.id], 'run');
     setRunSubmitting(true);
     try {
-      await startPublishedJob(job.id, savepointPath?.trim() ? { savepointPath: savepointPath.trim() } : undefined);
-      await jobsRefetch();
-      toast.success(`作业「${job.jobName ?? job.id}」已开始运行正式版本`);
+      const params = savepointPath?.trim() ? { savepointPath: savepointPath.trim() } : undefined;
+      if (isK8sSessionJob(job)) {
+        const execution = await startJobAsync(job.id, params);
+        await jobsRefetch();
+        toast.success(`作业「${job.jobName ?? job.id}」已提交`, {
+          description: `执行记录 #${execution.id} 正在后台提交，关闭页面不会中断。`,
+        });
+      } else {
+        await startPublishedJob(job.id, params);
+        await jobsRefetch();
+        toast.success(`作业「${job.jobName ?? job.id}」已开始运行正式版本`);
+      }
       setRunJob(null);
     } catch (error) {
       await jobsRefetch();

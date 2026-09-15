@@ -164,6 +164,14 @@ public class JobController {
         return R.ok(JobResponse.from(jobRuntimeService.startJob(id, savepointPath)));
     }
 
+    @Operation(summary = "异步启动作业", description = "立即返回持久化 executionId；提交结果通过执行详情接口查询", operationId = "startJobAsync")
+    @PostMapping("/jobs/{id}:startAsync")
+    public R<JobExecutionResponse> startAsync(
+            @PathVariable Long id,
+            @RequestParam(name = "savepointPath", required = false) String savepointPath) {
+        return R.ok(JobExecutionResponse.from(jobRuntimeService.startJobAsync(id, savepointPath)));
+    }
+
     @Operation(summary = "调试作业草稿", operationId = "debugJob")
     @PostMapping("/jobs/{id}:debug")
     public R<JobResponse> debug(@PathVariable Long id) {
