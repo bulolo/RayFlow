@@ -52,6 +52,7 @@ class SqlGatewayFlinkJobSubmitterTest {
         var job = new Job(); job.setId(30L); job.setJobType("SQL"); job.setJobName("dwm-crm-order-day-summary");
         job.setContent("INSERT INTO sink SELECT * FROM source");
         var cluster = new FlinkCluster(); cluster.setGatewayAddress("http://gateway:8083"); cluster.setAddress("http://rest:8081");
+        cluster.setClusterType("kubernetes"); cluster.setDeploymentMode("session");
         var gateway = org.mockito.Mockito.mock(com.rayflow.flink.client.FlinkSqlGatewayClient.class);
         org.mockito.Mockito.when(gateway.openSession(org.mockito.ArgumentMatchers.anyString())).thenReturn("session");
         org.mockito.Mockito.when(gateway.executeStatement(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString())).thenReturn("op");

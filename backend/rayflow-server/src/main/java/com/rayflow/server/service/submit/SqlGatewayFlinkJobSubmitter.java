@@ -12,6 +12,7 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.service.JobDependencyValidator;
+import com.rayflow.server.service.FlinkK8sMode;
 import com.rayflow.server.support.ThreadSleeper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,7 +30,8 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
 
     private static final String PAIMON_REMOVE_ORPHAN_JOB_NAME = "OrphanFilesClean";
     private static final long MAINTENANCE_TRACKING_WAIT_MS = 10000L;
-    private static final long DML_TRACKING_WAIT_MS = 10000L;
+    private static final long DML_TRACKING_WAIT_MS = 1L;
+    private static final long OPERATION_POLL_INTERVAL_MS = 300L;
 
     private final JobDependencyValidator dependencyValidator;
     private final RayflowFlinkProperties flinkProperties;
@@ -150,16 +152,8 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
             String dmlOpHandle = client.executeStatement(sessionHandle, dmlSql);
             
             // 3. 轮询等待 DML 作业运行并获取生成的 Flink Job ID
-            try {
-                waitOperationFinished(client, sessionHandle, dmlOpHandle, sqlGatewayProperties().dmlWaitTimeoutMs());
-            } catch (BusinessException timeout) {
-                if (!timeout.getMessage().contains("等待 Flink SQL Gateway 执行超时")) throw timeout;
-                String recoveredJobId = findSubmittedFlinkJobId(cluster, job.getJobName(), dmlStartedAt);
-                if (recoveredJobId == null) throw timeout;
-                log.info("SQL Gateway Submitter: DML operation still running; recovered Flink job, jobId={}, flinkJobId={}", job.getId(), recoveredJobId);
-                return FlinkJobSubmissionResult.running(recoveredJobId);
-            }
-            String flinkJobId = client.getExecutionJobId(sessionHandle, dmlOpHandle);
+            String flinkJobId = waitForDmlFlinkJobId(client, sessionHandle, dmlOpHandle, cluster,
+                    job.getJobName(), dmlStartedAt, sqlGatewayProperties().dmlWaitTimeoutMs());
             log.info("SQL Gateway Submitter: job submitted successfully, flinkJobId={}", flinkJobId);
             return FlinkJobSubmissionResult.running(flinkJobId);
 
@@ -194,6 +188,32 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
             log.warn("SQL Gateway Submitter: failed to recover DML Flink job by name={}, reason={}", jobName, e.getMessage());
             return null;
         }
+    }
+
+    private String waitForDmlFlinkJobId(FlinkSqlGatewayClient client, String sessionHandle, String operationHandle,
+                                        FlinkCluster cluster, String jobName, long notBeforeEpochMillis, long timeoutMs) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        Object payload = null;
+        String status = "RUNNING";
+        while (System.currentTimeMillis() < deadline) {
+            FlinkSqlGatewayClient.OperationStatusDetail detail = client.getOperationStatusDetail(sessionHandle, operationHandle);
+            status = detail.status();
+            payload = detail.payload();
+            if ("FINISHED".equalsIgnoreCase(status)) return client.getExecutionJobId(sessionHandle, operationHandle);
+            if ("ERROR".equalsIgnoreCase(status) || "CANCELED".equalsIgnoreCase(status) || "TIMEOUT".equalsIgnoreCase(status)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "Flink SQL Gateway 语句执行失败，状态为: " + status + "，详情: " + operationFailureDetail(client, sessionHandle, operationHandle, payload));
+            }
+            String recoveredJobId = FlinkK8sMode.isSession(cluster)
+                    ? findSubmittedFlinkJobId(cluster, jobName, notBeforeEpochMillis) : null;
+            if (recoveredJobId != null) {
+                log.info("SQL Gateway Submitter: DML operation still running; recovered Flink job, flinkJobId={}", recoveredJobId);
+                return recoveredJobId;
+            }
+            ThreadSleeper.sleepOrThrow(OPERATION_POLL_INTERVAL_MS, "任务提交流程被中断");
+        }
+        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                "等待 Flink SQL Gateway 执行超时，当前状态为: " + status + "，详情: " + payload);
     }
 
     private void executeDependencyJars(
@@ -271,7 +291,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                         "Flink SQL Gateway 语句执行失败，状态为: " + status + "，详情: " + operationFailureDetail(client, sessionHandle, opHandle, payload));
             }
-            ThreadSleeper.sleepOrThrow(1000, "任务提交流程被中断");
+            ThreadSleeper.sleepOrThrow(OPERATION_POLL_INTERVAL_MS, "任务提交流程被中断");
         }
         throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待 Flink SQL Gateway 执行超时，当前状态为: " + status + "，详情: " + payload);
     }
