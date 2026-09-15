@@ -38,7 +38,8 @@ public class JobComparisonSourceService {
     private final ObjectMapper objectMapper;
     private final JobComparisonService comparisonService;
     private final BuiltinPluginService pluginService;
-    private final JobTransferService jobTransferService;
+    @jakarta.annotation.Resource
+    private JobTransferService jobTransferService;
 
     public JobComparisonSourceResponse get() {
         pluginService.requireInstalled(BuiltinPluginService.JOB_DIFFERENCE_COMPARISON);
