@@ -423,7 +423,8 @@ public class SchedulerWorkflowExecutionService {
         SchedulerWorkflowVersion version = versionMapper.selectById(execution.getVersionId());
         if (version == null || !StringUtils.hasText(version.getSnapshotJson())) return order;
         try {
-            JsonNode nodes = objectMapper.readTree(version.getSnapshotJson()).path("nodes");
+            JsonNode snapshot = objectMapper.readTree(version.getSnapshotJson());
+            JsonNode nodes = snapshot.path("nodes");
             if (nodes.isArray()) {
                 List<String> nodeKeys = new ArrayList<>();
                 for (int index = 0; index < nodes.size(); index++) {
@@ -436,7 +437,7 @@ public class SchedulerWorkflowExecutionService {
                 Map<String, List<String>> outgoing = new LinkedHashMap<>();
                 Map<String, Integer> indegree = new HashMap<>();
                 nodeKeys.forEach(key -> { outgoing.put(key, new ArrayList<>()); indegree.put(key, 0); });
-                JsonNode edges = objectMapper.readTree(version.getSnapshotJson()).path("edges");
+                JsonNode edges = snapshot.path("edges");
                 if (edges.isArray()) {
                     for (JsonNode edge : edges) {
                         String from = edge.path("fromNodeKey").asText(null);
