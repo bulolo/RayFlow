@@ -398,7 +398,7 @@ function FlinkSettingsPanel({
         />
         {draft.executionMode === 'k8s-session' ? (
           <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] leading-5 text-sky-900">
-            Kubernetes Session 通过 REST 提交，无需 SQL Gateway。JM/TM 资源和 Slots 由共享运行时管理；停止本作业不会停止共享集群。
+            Kubernetes Session 的 SQL 作业支持 REST / SQL Gateway，JAR 使用 REST。SQL Gateway 随运行时自动部署，使用前请确认其状态正常。JM/TM 资源和 Slots 由共享运行时管理；停止本作业不会停止共享集群或 Gateway。
           </div>
         ) : null}
         {draft.executionMode === 'standalone' ? (

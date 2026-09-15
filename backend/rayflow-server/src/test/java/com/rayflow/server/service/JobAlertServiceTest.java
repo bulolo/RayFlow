@@ -9,6 +9,8 @@ import com.rayflow.server.model.entity.JobVersion;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.response.job.JobResponse;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDateTime;
@@ -23,6 +25,34 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class JobAlertServiceTest {
+
+    @ParameterizedTest
+    @CsvSource({"REST,FAILED", "REST,FINISHED", "REST,CANCELED", "SQL_GATEWAY,FAILED", "SQL_GATEWAY,FINISHED", "SQL_GATEWAY,CANCELED"})
+    void sessionAlertsRespectRunningSnapshotRules(String submitType, String status) throws Exception {
+        Job job = job();
+        job.setCurrentExecutionId(31L);
+        // Current draft enables cancellation, but the running version does not.
+        job.setAlertChannelId(12L);
+        job.setAlertRule("FAILED,FINISHED,CANCELED");
+        JobExecution execution = new JobExecution();
+        execution.setId(31L);
+        execution.setVersionId(101L);
+        when(jobExecutionService.getSummaryById(31L)).thenReturn(execution);
+        JobVersion version = new JobVersion();
+        version.setSnapshotJson(new ObjectMapper().writeValueAsString(JobResponse.builder()
+                .jobName("session-job").clusterId(3L).executionMode("k8s-session").submitType(submitType)
+                .alertChannelId(12L).alertRule("FAILED,FINISHED").build()));
+        when(jobVersionMapper.selectOne(any())).thenReturn(version);
+        FlinkCluster cluster = runtime();
+        cluster.setClusterType("kubernetes");
+        cluster.setDeploymentMode("session");
+        when(flinkClusterService.getById(3L)).thenReturn(cluster);
+
+        service.notifyStatusChange(job, "RUNNING", status, "session-flink-job");
+
+        verify(notificationChannelService, "CANCELED".equals(status) ? never() : org.mockito.Mockito.times(1))
+                .sendAlert(eq(12L), any(), contains("部署模式: Kubernetes Session"), eq("FLINK_JOB"), eq(99L), eq("session-job"));
+    }
 
     private final NotificationChannelService notificationChannelService = mock(NotificationChannelService.class);
     private final JobExecutionService jobExecutionService = mock(JobExecutionService.class);

@@ -13,7 +13,6 @@ export type SubmitType = 'REST' | 'SQL_GATEWAY' | 'K8S_APPLICATION';
 
 export function allowedSubmitTypes(jobType: JobType, executionMode: string): SubmitType[] {
   if (executionMode === 'k8s-application') return ['K8S_APPLICATION'];
-  if (executionMode === 'k8s-session') return ['REST'];
   return jobType === 'SQL' ? ['REST', 'SQL_GATEWAY'] : ['REST'];
 }
 

@@ -97,10 +97,21 @@ final class FlinkClusterRuntimePolicy {
     }
 
     static void validateRuntimeFields(FlinkCluster cluster) {
+        if (cluster.getMaxTaskManagers() != null) {
+            if (!FlinkK8sMode.isSession(cluster) || cluster.getMaxTaskManagers() < 1 || cluster.getMaxTaskManagers() > 1024) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "最大 TaskManager 数量仅适用于 K8s Session，必须为 1～1024");
+            }
+            if (cluster.getDefaultTaskSlots() == null || cluster.getDefaultTaskSlots() < 1 || cluster.getDefaultTaskSlots() > 1024) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "每个 TM Slots 必须为 1～1024");
+            }
+        }
+        if (FlinkK8sMode.isSession(cluster) && !Boolean.FALSE.equals(cluster.getGatewayAutoStart())) GatewayResourcePolicy.resolve(cluster);
         if ("kubernetes".equalsIgnoreCase(cluster.getClusterType())) {
             if (FlinkK8sMode.isSession(cluster) && !isSupportedFlinkVersion(cluster.getFlinkVersion())) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Kubernetes Session 仅支持 Flink 2.x，请检查镜像和版本");
             }
+            KubernetesResourceSpecPolicy.validateCpu(cluster.getDefaultJobManagerCpu(), "JM CPU");
+            KubernetesResourceSpecPolicy.validateCpu(cluster.getDefaultTaskManagerCpu(), "TM CPU");
             String exposureType = cluster.getServiceExposureType();
             if (!"CLUSTER_IP".equalsIgnoreCase(exposureType)
                     && !"NODE_PORT".equalsIgnoreCase(exposureType)

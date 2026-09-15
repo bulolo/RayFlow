@@ -57,7 +57,7 @@ public class K8sSessionRuntimeService {
     }
 
     public boolean exists(FlinkCluster cluster) {
-        try (var client = client(cluster)) { return resource(client, cluster) != null; }
+        try (var client = client(cluster)) { return resource(client, cluster) != null || K8sSessionGateway.resourcesPresent(client, cluster); }
     }
 
     public void start(FlinkCluster cluster) {
@@ -66,37 +66,61 @@ public class K8sSessionRuntimeService {
             var existing = resource(client, cluster);
             if (existing != null) {
                 if (existing.getMetadata().getDeletionTimestamp() != null) throw invalid("Session 正在停止，请等待资源清理完成");
+                if (!Boolean.FALSE.equals(cluster.getGatewayAutoStart())) K8sSessionGateway.ensure(client, cluster, existing);
                 return; // Idempotent start must never replace a running shared cluster.
             }
+            if (K8sSessionGateway.resourcesPresent(client, cluster)) throw invalid("同名 SQL Gateway 资源尚未清理，请等待清理完成再启动 Session");
             String manifest = manifestBuilder.buildSession(cluster, deploymentName(cluster));
             client.load(new ByteArrayInputStream(manifest.getBytes(StandardCharsets.UTF_8)))
                     .inNamespace(cluster.getNamespaceName()).create();
+            var created = resource(client, cluster);
+            if (created == null) throw invalid("Session 资源尚未可见，请重试启动以补建 SQL Gateway");
+            if (!Boolean.FALSE.equals(cluster.getGatewayAutoStart())) K8sSessionGateway.ensure(client, cluster, created);
         }
     }
 
-    public record SessionStatus(String status, String address, String failureReason) {}
+    public record SessionStatus(String status, String address, String gatewayStatus, String gatewayAddress, String failureReason) {
+        public SessionStatus(String status, String address, String failureReason) {
+            this(status, address, "NOT_CONFIGURED", null, failureReason);
+        }
+    }
 
     public SessionStatus status(FlinkCluster cluster) {
         try (var client = client(cluster)) {
             var resource = resource(client, cluster);
-            if (resource == null) return new SessionStatus("STOPPED", null, "Session 尚未启动或已停止");
-            if (resource.getMetadata().getDeletionTimestamp() != null) return new SessionStatus("STOPPING", null, "Session 正在停止");
-            Object error = resource.get("status", "error");
-            if (error != null && !error.toString().isBlank()) return new SessionStatus("UNREACHABLE", null, error.toString());
-            if (!"READY".equals(resource.get("status", "jobManagerDeploymentStatus"))) {
-                return new SessionStatus("STARTING", null, "Session 正在启动，等待 JobManager 就绪");
+            if (resource == null) {
+                return K8sSessionGateway.resourcesPresent(client, cluster)
+                        ? new SessionStatus("STOPPING", null, "等待 SQL Gateway 资源清理；若持续不结束请检查资源归属及 Kubernetes 垃圾回收")
+                        : new SessionStatus("STOPPED", null, "Session 尚未启动或已停止");
             }
-            String address = restAddress(client, cluster);
-            var probe = new FlinkRestClient(address, Math.min(5000, flinkProperties.restConnectTimeoutMs()),
-                    Math.min(10000, flinkProperties.restReadTimeoutMs())).probeCluster();
-            if (!probe.isHealthy()) {
-                return new SessionStatus("UNREACHABLE", address, "Session 已部署，但后端无法连接 REST 地址；集群外部署请使用可达的 NodePort / LoadBalancer");
+            if (resource.getMetadata().getDeletionTimestamp() != null) return new SessionStatus("STOPPING", null, "STOPPING", null, "Session 正在停止");
+            var gateway = K8sSessionGateway.status(client, cluster, resource, flinkProperties);
+            String address = null;
+            try {
+                Object error = resource.get("status", "error");
+                if (error != null && !error.toString().isBlank()) return withGateway("UNREACHABLE", null, error.toString(), gateway);
+                if (!"READY".equals(resource.get("status", "jobManagerDeploymentStatus"))) {
+                    return withGateway("STARTING", null, "Session 正在启动，等待 JobManager 就绪", gateway);
+                }
+                address = restAddress(client, cluster);
+                var probe = new FlinkRestClient(address, Math.min(5000, flinkProperties.restConnectTimeoutMs()),
+                        Math.min(10000, flinkProperties.restReadTimeoutMs())).probeCluster();
+                if (!probe.isHealthy()) {
+                    return withGateway("UNREACHABLE", address, "Session 已部署，但后端无法连接 REST 地址；集群外部署请使用可达的 NodePort / LoadBalancer", gateway);
+                }
+                if (probe.getFlinkVersion() == null || !probe.getFlinkVersion().startsWith("2.")) {
+                    return withGateway("UNREACHABLE", address, "Session 实际运行版本不是支持的 Flink 2.x", gateway);
+                }
+                return new SessionStatus("RUNNING", address, gateway.status(), gateway.address(), gateway.message());
+            } catch (Exception e) {
+                return withGateway("UNREACHABLE", address, e.getMessage(), gateway);
             }
-            if (probe.getFlinkVersion() == null || !probe.getFlinkVersion().startsWith("2.")) {
-                return new SessionStatus("UNREACHABLE", address, "Session 实际运行版本不是支持的 Flink 2.x");
-            }
-            return new SessionStatus("RUNNING", address, null);
         }
+    }
+
+    private static SessionStatus withGateway(String status, String address, String reason, K8sSessionGateway.Status gateway) {
+        return new SessionStatus(status, address, gateway.status(), gateway.address(),
+                gateway.message() == null ? reason : reason + "；" + gateway.message());
     }
 
     public void stop(FlinkCluster cluster) {
@@ -114,6 +138,15 @@ public class K8sSessionRuntimeService {
         }
     }
 
+    public void controlGateway(FlinkCluster cluster, boolean start) {
+        try (var client = client(cluster)) {
+            var owner = resource(client, cluster);
+            if (owner == null || owner.getMetadata().getDeletionTimestamp() != null) throw invalid("Session 未启动或正在停止");
+            if (start) K8sSessionGateway.start(client, cluster, owner);
+            else K8sSessionGateway.stop(client, cluster, owner);
+        }
+    }
+
     static void assertNoActiveJobs(Map<String, Object> overview) {
         if (overview == null || !(overview.get("jobs") instanceof List<?> jobs)) throw invalid("无法确认 Session 作业状态，拒绝停止");
         Set<String> terminal = Set.of("FINISHED", "FAILED", "CANCELED", "CANCELLED", "SUSPENDED");
@@ -125,8 +158,12 @@ public class K8sSessionRuntimeService {
     private String restAddress(KubernetesClient client, FlinkCluster cluster) {
         Service service = client.services().inNamespace(cluster.getNamespaceName()).withName(deploymentName(cluster) + "-rest").get();
         if (service == null || service.getSpec() == null) throw invalid("Session REST Service 尚未就绪");
-        var port = service.getSpec().getPorts().stream().filter(p -> "rest".equals(p.getName())).findFirst()
-                .orElseThrow(() -> invalid("Session REST 端口不存在"));
+        return serviceAddress(client, cluster, service, "rest");
+    }
+
+    static String serviceAddress(KubernetesClient client, FlinkCluster cluster, Service service, String portName) {
+        var port = service.getSpec().getPorts().stream().filter(p -> portName.equals(p.getName())).findFirst()
+                .orElseThrow(() -> invalid("Session 服务端口不存在: " + portName));
         String host;
         int number = port.getPort();
         switch (service.getSpec().getType()) {

@@ -34,6 +34,10 @@ class K8sFlinkDeploymentManifestBuilder {
     String buildSession(FlinkCluster cluster, String name) {
         Map<String, Object> configuration = new LinkedHashMap<>();
         configuration.put("taskmanager.numberOfTaskSlots", String.valueOf(cluster.getDefaultTaskSlots()));
+        if (cluster.getMaxTaskManagers() != null) {
+            configuration.put("slotmanager.number-of-slots.max",
+                    String.valueOf(Math.multiplyExact(cluster.getMaxTaskManagers(), cluster.getDefaultTaskSlots())));
+        }
         configuration.put("kubernetes.rest-service.exposed.type", serviceExposureType(cluster.getServiceExposureType()));
         configuration.put("web.submit.enable", "true");
         configuration.put("web.cancel.enable", "true");

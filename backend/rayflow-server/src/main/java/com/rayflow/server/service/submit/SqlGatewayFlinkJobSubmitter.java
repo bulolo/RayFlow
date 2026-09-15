@@ -46,13 +46,17 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 作业内容不能为空");
         }
         FlinkSqlStatementInspector.SqlAnalysis sqlAnalysis = FlinkSqlStatementInspector.analyze(job.getContent());
+        if (savepointSetStatement(job.getSavepointPath()) != null && !sqlAnalysis.hasInsert()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "SQL Gateway 指定 Savepoint 恢复仅支持 INSERT 作业，不支持维护或查询语句");
+        }
         if (sqlAnalysis.selectOnly()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                     "SQL Gateway 正式作业不能只包含 SELECT：流式 SELECT 的生命周期绑定查询 Session，提交结束后会被取消。"
                             + "请使用 SQL 预览查看查询结果；长期运行的流作业请改为 INSERT INTO ... SELECT ...");
         }
 
-        FlinkSqlGatewayClient client = new FlinkSqlGatewayClient(cluster.getGatewayAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
+        FlinkSqlGatewayClient client = gatewayClient(cluster);
         String sessionHandle = client.openSession("rayflow-submit-session-" + job.getId());
         try {
             executeDependencyJars(client, sessionHandle, job, cluster);
@@ -134,6 +138,12 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
                 dmlSql = sb.toString();
             }
 
+            // Apply last so SQL SET statements cannot override the explicitly selected snapshot.
+            String restoreStatement = savepointSetStatement(job.getSavepointPath());
+            if (restoreStatement != null) {
+                String restoreOp = client.executeStatement(sessionHandle, restoreStatement);
+                waitOperationFinished(client, sessionHandle, restoreOp, sqlGatewayProperties().ddlWaitTimeoutMs());
+            }
             log.info("SQL Gateway Submitter: submitting DML statement, jobId={}, insertCount={}", job.getId(), insertStatements.size());
             String dmlOpHandle = client.executeStatement(sessionHandle, dmlSql);
             
@@ -151,6 +161,15 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         } finally {
             client.closeSession(sessionHandle);
         }
+    }
+
+    static String savepointSetStatement(String path) {
+        return path == null || path.isBlank() ? null
+                : "SET 'execution.state-recovery.path' = '" + escapeSqlLiteral(path.trim()) + "'";
+    }
+
+    FlinkSqlGatewayClient gatewayClient(FlinkCluster cluster) {
+        return new FlinkSqlGatewayClient(cluster.getGatewayAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
     }
 
     private void executeDependencyJars(

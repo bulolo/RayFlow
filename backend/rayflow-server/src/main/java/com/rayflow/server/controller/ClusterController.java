@@ -84,6 +84,13 @@ public class ClusterController {
         return R.ok(clusterService.checkCluster(id));
     }
 
+    @Operation(summary = "独立检查 SQL Gateway 连通性", operationId = "checkFlinkGateway")
+    @PostMapping("/{id}/gateway:check")
+    @RequireTenantAdmin
+    public R<String> checkGateway(@PathVariable Long id) {
+        return R.ok(clusterService.checkGateway(id));
+    }
+
     @Operation(summary = "获取运行时状态概览", operationId = "getFlinkRuntimeOverview")
     @GetMapping("/{id}/overview")
     public R<FlinkClusterOverviewResponse> getOverview(@PathVariable Long id) {
@@ -102,6 +109,35 @@ public class ClusterController {
     @RequireTenantAdmin
     public R<FlinkClusterCheckResponse> stopSession(@PathVariable Long id) {
         return R.ok(clusterService.stopSession(id));
+    }
+
+    @Operation(summary = "独立启动 K8s Session SQL Gateway", operationId = "startFlinkSessionGateway")
+    @PostMapping("/{id}/gateway:start")
+    @RequireTenantAdmin
+    public R<FlinkClusterCheckResponse> startGateway(@PathVariable Long id) {
+        return R.ok(clusterService.controlSessionGateway(id, true));
+    }
+
+    @Operation(summary = "独立关闭 K8s Session SQL Gateway（断开查询会话）", operationId = "stopFlinkSessionGateway")
+    @PostMapping("/{id}/gateway:stop")
+    @RequireTenantAdmin
+    public R<FlinkClusterCheckResponse> stopGateway(@PathVariable Long id) {
+        return R.ok(clusterService.controlSessionGateway(id, false));
+    }
+
+    @Operation(summary = "保存 SQL Gateway 资源配置（不重启）", operationId = "updateFlinkGatewayResources")
+    @PutMapping("/{id}/gateway/resources")
+    @RequireTenantAdmin
+    public R<Void> updateGatewayResources(@PathVariable Long id,
+            @Valid @RequestBody com.rayflow.server.model.request.flink.GatewayResourceRequest request) {
+        var settings = new com.rayflow.server.model.entity.FlinkCluster();
+        settings.setGatewayCpuRequest(request.getGatewayCpuRequest());
+        settings.setGatewayCpuLimit(request.getGatewayCpuLimit());
+        settings.setGatewayMemoryRequestMiB(request.getGatewayMemoryRequestMiB());
+        settings.setGatewayMemoryLimitMiB(request.getGatewayMemoryLimitMiB());
+        settings.setGatewayHeapMiB(request.getGatewayHeapMiB());
+        clusterService.updateGatewayResources(id, settings);
+        return R.ok();
     }
 
     @Operation(summary = "获取 Session 运行时日志列表", operationId = "listFlinkRuntimeLogs")

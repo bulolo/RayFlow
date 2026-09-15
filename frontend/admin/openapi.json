@@ -3944,6 +3944,88 @@
         }
       }
     },
+    "/api/flink/runtimes/{id}/gateway/resources": {
+      "put": {
+        "tags": [
+          "Flink Runtime Management"
+        ],
+        "summary": "保存 SQL Gateway 资源配置（不重启）",
+        "operationId": "updateFlinkGatewayResources",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GatewayResourceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/flink/job-templates/{id}": {
       "get": {
         "tags": [
@@ -11376,6 +11458,222 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/FlinkRuntimeCheckResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/runtimes/{id}/gateway:stop": {
+      "post": {
+        "tags": [
+          "Flink Runtime Management"
+        ],
+        "summary": "独立关闭 K8s Session SQL Gateway（断开查询会话）",
+        "operationId": "stopFlinkSessionGateway",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkRuntimeCheckResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/runtimes/{id}/gateway:start": {
+      "post": {
+        "tags": [
+          "Flink Runtime Management"
+        ],
+        "summary": "独立启动 K8s Session SQL Gateway",
+        "operationId": "startFlinkSessionGateway",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkRuntimeCheckResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/runtimes/{id}/gateway:check": {
+      "post": {
+        "tags": [
+          "Flink Runtime Management"
+        ],
+        "summary": "独立检查 SQL Gateway 连通性",
+        "operationId": "checkFlinkGateway",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -20447,6 +20745,30 @@
             "pattern": "CLUSTER_IP|NODE_PORT|LOAD_BALANCER",
             "type": "string"
           },
+          "gatewayAutoStart": {
+            "type": "boolean",
+            "description": "随 K8s Session 启动 SQL Gateway；省略时创建默认启用，更新保留原值"
+          },
+          "gatewayCpuRequest": {
+            "type": "number",
+            "format": "double"
+          },
+          "gatewayCpuLimit": {
+            "type": "number",
+            "format": "double"
+          },
+          "gatewayMemoryRequestMiB": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gatewayMemoryLimitMiB": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gatewayHeapMiB": {
+            "type": "integer",
+            "format": "int32"
+          },
           "kubeConfigRef": {
             "type": "string"
           },
@@ -20491,6 +20813,14 @@
             "type": "integer",
             "format": "int32"
           },
+          "maxTaskManagers": {
+            "maximum": 1024,
+            "minimum": 1,
+            "type": "integer",
+            "description": "K8s Session 最大 TaskManager 数量；为空不限制",
+            "format": "int32",
+            "nullable": true
+          },
           "checkpointDir": {
             "maxLength": 512,
             "minLength": 0,
@@ -20507,6 +20837,31 @@
           },
           "description": {
             "type": "string"
+          }
+        }
+      },
+      "GatewayResourceRequest": {
+        "type": "object",
+        "properties": {
+          "gatewayCpuRequest": {
+            "type": "number",
+            "format": "double"
+          },
+          "gatewayCpuLimit": {
+            "type": "number",
+            "format": "double"
+          },
+          "gatewayMemoryRequestMiB": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gatewayMemoryLimitMiB": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gatewayHeapMiB": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -24665,6 +25020,29 @@
           "serviceExposureType": {
             "type": "string"
           },
+          "gatewayAutoStart": {
+            "type": "boolean"
+          },
+          "gatewayCpuRequest": {
+            "type": "number",
+            "format": "double"
+          },
+          "gatewayCpuLimit": {
+            "type": "number",
+            "format": "double"
+          },
+          "gatewayMemoryRequestMiB": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gatewayMemoryLimitMiB": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gatewayHeapMiB": {
+            "type": "integer",
+            "format": "int32"
+          },
           "kubeConfigRef": {
             "type": "string"
           },
@@ -24692,6 +25070,11 @@
           "defaultTaskSlots": {
             "type": "integer",
             "format": "int32"
+          },
+          "maxTaskManagers": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           },
           "checkpointDir": {
             "type": "string"

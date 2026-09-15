@@ -1,12 +1,13 @@
 # RayFlow Kubernetes 运行环境全新部署
 
-本文记录在已有可用 Kubernetes 集群上部署 RayFlow K8s Application 运行环境的
+本文记录在已有可用 Kubernetes 集群上部署 RayFlow Kubernetes Application / Session 运行环境的
 完整过程，包括：
 
 1. 检查和准备节点标签。
 2. 安装 cert-manager `v1.21.1`。
 3. 安装 Flink Kubernetes Operator `1.15.0`。
 4. 验证 CRD、Webhook、RBAC 和 RayFlow Flink 2.2.1 作业。
+5. 配置 Kubernetes Session、SQL Gateway 和公共 lib PVC，见第 10.6 节。
 
 本文只描述全新安装，不包含旧版本升级。Operator Chart 相关命令统一在
 `deploy/kubernetes` 目录执行。
@@ -426,7 +427,7 @@ done
 ### 10.1 准备作业节点和存储
 
 Operator 的 `system=true` 标签只决定控制器的调度位置。默认初始化配置
-`scripts/setup-default.sql` 中的作业 Pod 模板要求以下标签同时满足：
+`scripts/setup-default.sql` 中 Application 运行时的 Pod 模板要求以下标签同时满足（Session 使用下文 worker8 专用配置）：
 
 ```bash
 kubectl get nodes -l 'env=dev,flink=true,dwd=true,dws=true,ads=true'
@@ -472,15 +473,32 @@ kubectl get pvc flink-points-pvc -n flink-dev
 底层目录。还应确保 Flink 容器用户对挂载目录有写权限；最终通过成功完成 checkpoint
 验证。若改用 S3 状态存储，应同步调整运行时目录、插件和 Pod 模板，移除不再需要的 PVC 挂载。
 
+公共 JAR 可使用独立的 `flink-extra-jars-pvc.yaml`（`nfs-storage`、RWX、申请 5Gi），
+不与 checkpoint 数据混放。该文件同样默认使用 `flink` Namespace；开发环境可执行：
+
+```bash
+sed 's/namespace: flink$/namespace: flink-dev/' ./flink-extra-jars-pvc.yaml \
+  | kubectl apply -f -
+kubectl get pvc flink-extra-jars-pvc -n flink-dev
+```
+
+创建 PVC 本身不会给运行时增加依赖；按第 10.6.2 节将其挂到 `/opt/flink/lib/rayflow` 后，
+标准 Flink 启动脚本会自动递归加载其中的 JAR，无需初始化合并或 `ADD JAR`。
+不要覆盖整个 `/opt/flink/lib`。更新公共包后需要安排 Session 和 Gateway
+重建生效。NFS 的容量申请不等同于目录硬配额，数据保留行为取决于 PV 和 provisioner 配置。
+
 ### 10.2 准备作业镜像和仓库凭证
 
 在 RayFlow 中配置并启用当前租户的镜像仓库凭证，确保构建 Worker 能推送镜像，
 所有可能运行作业的节点能拉取镜像。Operator 镜像可以拉取，并不代表作业镜像仓库也可访问。
 使用 HTTP 或自签名证书的仓库时，还需按环境配置节点容器运行时的仓库信任。
 
-当前提交逻辑在作业镜像属于已配置仓库时，会在目标作业 Namespace 自动创建或更新
+Kubernetes Application 提交逻辑在作业镜像属于已配置仓库时，会在目标作业 Namespace 自动创建或更新
 `image-registry-secret`，并注入 Pod 模板。因此默认流程不需要提前手工创建 Secret，
 但运行时凭证必须具备第 9 节的 Secret 权限。
+
+Kubernetes Session 不经过这条作业镜像构建和 Secret 注入链路；启动前需在目标 Namespace
+准备拉取凭据，通过 Pod Template 的 `imagePullSecrets` 或 ServiceAccount 引用。
 
 如使用其他仓库，应自行准备对应拉取凭证并配置 `imagePullSecrets`；匿名仓库不需要
 拉取凭证时，应移除默认模板中无效的 Secret 引用。提交后可检查 Secret 是否存在，
@@ -594,7 +612,7 @@ kubectl --kubeconfig /absolute/path/to/kubeconfig \
   get events -n flink-dev --sort-by=.lastTimestamp
 ```
 
-### 10.5 运行行为说明
+### 10.5 Kubernetes Application 运行行为说明
 
 RayFlow 会在运行时配置的 checkpoint/savepoint 根目录下自动追加可读的作业目录：
 
@@ -617,6 +635,218 @@ file:/mnt/points/savepoints/k8s-sql-stream-demo-j107/savepoint-...
 作业进入 `FINISHED` 后，RayFlow 默认保留 FlinkDeployment 及其 UI 5 分钟，用于查看最终
 状态和采集诊断信息；随后自动删除 FlinkDeployment、JobManager Deployment、Pod、Service
 和 ConfigMap。可通过 `RAYFLOW_FLINK_K8S_FINISHED_RETENTION_SECONDS` 调整保留时间。
+
+### 10.6 Kubernetes Session 与 SQL Gateway
+
+Session 是新增的共享运行时能力，不替换 Standalone，也不改变 Application 的按作业部署方式。
+本节描述当前代码支持；部署前须让实际 RayFlow 后端加载包含此功能的版本。
+2026-09-14 已完成 Session / REST 的有限批任务验证。2026-09-15 已在真实 Kubernetes 环境
+完成 `k8s-sql-batch-demo` V2 的 Session / SQL Gateway 验证（执行记录 #12，
+Flink Job ID `0cc772b9bd18312af6d7d8ad5a7414aa`）：RayFlow 和 Flink 均为 `FINISHED`，
+Source 输出及 BlackHole Sink 接收均为 10,000 条，无执行异常；Flink 执行耗时约 35.8 秒。
+实际 TaskManager 使用 0.5 CPU / 1 GiB，确认只读挂载 `/opt/flink/lib/rayflow`。
+此验收覆盖有限批任务提交、执行和状态回收，不代表已验证所有外部连接器或有状态恢复场景。
+
+#### 10.6.1 创建、启动和选择运行时
+
+1. 完成前文 Operator、Namespace、ServiceAccount、存储和网络准备。
+2. 资源中心 → Flink 运行时 → 添加 → 部署模式选择 **Kubernetes Session**。
+3. 设置名称（例如 `k8s-session`）、Namespace（例如 `flink-dev`）、作业 ServiceAccount
+   `flink`、KubeConfig、Flink 2.x 镜像、JM/TM 资源、Slots 和 Pod Template。
+4. 公共依赖由运行时统一提供时，选择 `RUNTIME_MANAGED`，作业不再上传或选择附加依赖。
+   当前该模式会跳过作业依赖列表，不是公共包和作业附加包自动混合的模式。
+5. 保存只创建数据库记录；点击“启动 Session”才实际创建 Kubernetes 资源。
+6. 等待运行时健康；需要 SQL Gateway 时，还必须确认其地址已发现且状态健康。
+7. 作业选择部署模式 `Kubernetes Session` 和对应运行时。SQL 支持 REST / SQL Gateway，
+   JAR 使用 REST；SQL 的 Session 默认提交通道仍为 REST，不自动修改已有作业。
+
+`make setup-default` 会初始化 `k8s`（Application）、`k8s-session`（Session）及示例。
+`k8s-sql-batch-demo` 默认使用 Session / SQL Gateway，运行前需确保 Gateway 就绪；`k8s-sql-stream-demo` 仍使用 Application。
+初始化不会启动 Session，也不会创建 PVC。默认 Session 固定到 `k8s-worker8`，
+通过 `kubernetes.io/hostname` 选择节点，并容忍 `env=k8s-session:NoSchedule`。
+JM 为 1 CPU / 2 GiB，每个 TM 为 8 CPU / 7 GiB、4 Slots；规划 3 个 TM，共 12 Slots。
+初始化 Gateway 请求 1 CPU / 2 GiB，上限 2 CPU / 2 GiB，堆 1024 MiB。
+三个 TM 时总请求为 26 CPU / 25 GiB；需核对节点可分配资源和其他 Pod 开销。
+新建默认运行时设置“最大 TaskManager 数量”为 3，以 `slotmanager.number-of-slots.max=12` 限制当前统一规格批任务容量。已有运行时默认不限制，修改需停止并重新启动 Session；这不是任务排队，也不保证超额批任务能可靠等待。
+Session 默认使用 `RUNTIME_MANAGED`，将 `flink-extra-jars-pvc` 只读挂载到 `/opt/flink/lib/rayflow`；
+需提前在 `flink-dev`（或实际目标命名空间）创建 PVC 并准备所需 JAR。Application 模板不增加此挂载。
+新建 Session 默认勾选随 Session 启动 Gateway，初始化本身不会启动 Gateway。
+重复执行保留已有 `k8s` / `k8s-session` 的规格、模板、Gateway 设置、状态和已保存的 kubeconfig。
+
+Gateway 额外使用一个独立 Pod，默认请求 0.25 CPU / 1024 MiB，限制 0.5 CPU / 1024 MiB，Java 堆上限 512 MiB。
+这些资源可在表单或“更多 → Gateway 资源配置”中修改。独立配置保存不重启任何 Pod；
+关闭 Gateway 并等待停止后再启动，才应用新资源，不需要停止 Session。请求不得超过上限，
+JVM 堆必须为非堆内存留至少 128 MiB（实际 SQL 负载可能需要更多）。应用配置需具备 Deployments patch/update 权限。
+它不占用 TaskManager Slot，也不是每提交一个作业就创建一个 Gateway。多个作业共享 JM，
+TaskManager 数量由 Slot 需求和资源配置决定；单个任务完成后 Session 不自动销毁。
+
+资源命名如下（名称中的 ID 来自租户和运行时，不是运行时显示名称）：
+
+```text
+FlinkDeployment:        rayflow-session-t<tenantId>-r<runtimeId>
+REST Service:          rayflow-session-t<tenantId>-r<runtimeId>-rest
+Gateway Deployment:    rayflow-session-t<tenantId>-r<runtimeId>-sql-gateway
+Gateway Service:       rayflow-session-t<tenantId>-r<runtimeId>-sql-gateway
+```
+
+Gateway 与 Session 使用同一 Flink 镜像，镜像需包含 SQL Gateway 启动脚本、JAR、连接器和
+所需文件系统插件。Gateway 连接集群内部 REST Service；RayFlow 后端通过自动发现的
+Gateway 地址访问。ClusterIP 要求后端能访问 Service DNS；NodePort 当前采用 kubeconfig
+API Server 主机和分配的端口，该主机必须实际能访问 NodePort。REST 和 Gateway 端口不同，
+LoadBalancer 地址也分别分配。Gateway 未配置认证，应限制在受信任私网，不能直接暴露公网。
+
+在第 9 节权限检查之外，使用 **RayFlow 运行时实际凭据** 检查：
+
+```bash
+runtime_kubeconfig=/absolute/path/to/rayflow-runtime-config
+job_namespace=flink-dev
+for resource in deployments.apps services; do
+  for verb in get create; do
+    kubectl --kubeconfig "$runtime_kubeconfig" auth can-i "$verb" "$resource" -n "$job_namespace"
+  done
+done
+```
+
+#### 10.6.2 公共 lib PVC 和 Pod Template
+
+先按第 10.1 节创建同一 Namespace 的 `flink-points-pvc` 和 `flink-extra-jars-pvc`，确认均为 `Bound`。
+该命名表示额外公共 JAR，不替换整个 Flink lib。已有其他名称的 PVC 不会自动重命名或迁移数据；
+复用已有卷时，将下面模板的 `claimName` 改为实际名称，不要为更名删除原 PVC。
+将公共 JAR 放到 lib PVC 根目录；PVC 的创建和 JAR 上传是两件事，RayFlow 不会自动填充这个卷。
+需要跨节点共享时使用 RWX 存储。不要把公共 JAR 与 checkpoint 数据放在同一个目录。
+
+下面模板将自定义公共 JAR 直接挂到 `/opt/flink/lib/rayflow`，保留 `/opt/flink/lib` 下
+其他镜像自带包。Flink 2.2.1 标准启动脚本会递归扫描 lib 子目录中的 `.jar`，JM、TM 和
+SQL Gateway 启动时自动加入 classpath，**无需 initContainer、emptyDir 合并或 `ADD JAR`**。
+这是启动时加载，不是热加载；自定义镜像应保留标准 Flink 启动流程和默认 lib 路径。
+实现依据：[Flink 2.2.1 constructFlinkClassPath](https://github.com/apache/flink/blob/release-2.2.1/flink-dist/src/main/flink-bin/bin/config.sh#L18-L42)。
+
+示例保留默认开发环境的五个节点标签，全部条件需同时满足；共享 Session
+若不需要按业务分层限制，可移除 `dwd/dws/ads`，但仍须确认存在符合剩余条件的节点。
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-template
+spec:
+  nodeSelector:
+    env: "dev"
+    flink: "true"
+    dwd: "true"
+    dws: "true"
+    ads: "true"
+  tolerations:
+    - key: "env"
+      operator: "Equal"
+      value: "dev"
+      effect: "NoSchedule"
+  containers:
+    - name: flink-main-container
+      volumeMounts:
+        - name: flink-points-pvc
+          mountPath: /mnt/points
+        - name: flink-extra-jars-pvc
+          mountPath: /opt/flink/lib/rayflow
+          readOnly: true
+  volumes:
+    - name: flink-points-pvc
+      persistentVolumeClaim:
+        claimName: flink-points-pvc
+    - name: flink-extra-jars-pvc
+      persistentVolumeClaim:
+        claimName: flink-extra-jars-pvc
+  imagePullSecrets:
+    - name: image-registry-secret
+```
+
+- Gateway 继承 Pod Template 的卷、调度、主容器环境变量和挂载，JM/TM/Gateway 因而使用
+  同一公共 lib PVC；其他 sidecar 不会复制到 Gateway。Gateway 自身仍使用专用启动命令。
+- 挂载会遮住镜像原有 `/opt/flink/lib/rayflow` 子目录；如果那里已有必需包，须先补齐到 PVC。
+  本方案不做自动去重，应检查公共 JAR 与镜像其他 lib 的版本冲突，不要额外放入 Flink 核心包。
+- 此模板只处理公共 lib，不处理 S3 等文件系统插件。插件应在镜像中按 `/opt/flink/plugins`
+  目录准备好，不能依赖普通 `ADD JAR` 或仅设置 Docker entrypoint 专属环境变量来安装插件。
+- 容器以只读方式挂载公共包，仍需确保 Flink 用户对 JAR 有读取权限、对目录有遍历权限。
+- 不要在线覆盖公共包：新扩容或重建的 TM 会重新扫描 JAR，可能与旧 Pod 使用不同版本。
+  使用不可变的版本化依赖目录或 PVC，并在受控维护窗口统一更新；不要仅重启 Gateway。
+
+#### 10.6.3 Checkpoint、恢复与安全启停
+
+运行时可配置以下共享根目录；Pod Template 必须把对应持久卷挂到所有所需进程的同一路径：
+
+```text
+Checkpoint: file:///mnt/points/checkpoints/k8s-session
+Savepoint:  file:///mnt/points/savepoints/k8s-session
+```
+
+Session 不采用第 10.5 节 Application 的 `<作业名>-j<ID>` 自动追加逻辑；Flink 默认会按
+Job ID 创建 checkpoint 子目录，不要关闭 `execution.checkpointing.create-subdir` 后让多个
+作业写同一目录。配置目录不等于启用周期 checkpoint，流作业还需在高级 Flink 配置或 SQL
+中设置 `execution.checkpointing.interval`。下面仅为轻量流式验收示例，非所有任务的调优值：
+
+```json
+{
+  "execution.checkpointing.interval": "120s",
+  "execution.checkpointing.num-retained": "5"
+}
+```
+
+后端统一使用 `execution.checkpointing.num-retained`；兼容旧键输入，若新旧键同时存在则新键优先。
+SQL Gateway 的 INSERT 作业会在提交前透传页面选择的 Savepoint，覆盖 SQL 中的恢复路径设置；
+仍需通过实际作业验证状态兼容性，参数透传不等于恢复成功。Session 未自动配置 Kubernetes HA；文件仍在不代表 JM 故障或整个
+Session 重建后作业会自动恢复。迁移或升级有状态任务前必须验证完整恢复链路。
+
+- 停止一个作业不停止共享 Session 或 Gateway。停止整个运行时会影响所有共享作业和查询，
+  必须先安排维护、确认状态保存和恢复方案，并停止外部客户端继续提交。
+- RayFlow 通过运行时行锁、平台执行记录和 Flink REST 检查阻止停止仍有活跃作业的 Session；
+  REST 不可达或状态不明确时拒绝停止，不会自动替用户取消作业。
+- 停止后删除 Session FlinkDeployment，由 ownerReference 回收配套 Gateway 资源。
+  Gateway 查询会话和临时 Catalog 会关闭；不会删除预先创建的 lib/checkpoint PVC。
+- PV 的 `reclaimPolicy` 与 NFS provisioner 的 `onDelete` 是两个层次。例如 PV 为 `Delete`
+  但 NFS StorageClass 为 `onDelete: retain` 时，PV 对象被回收，插件保留数据目录。
+  实际行为应核对当前 StorageClass，不能只看 PV 字段，也不能把保留策略当作备份。
+- Gateway 支持独立关闭：将其 Deployment 缩容为 0，保留 Service/NodePort，不停止 Session、JM/TM，也不调用作业取消接口；REST 提交继续可用。关闭会断开 Gateway 查询会话，可能中断预览和查询，提交中的作业会阻止关闭；外部客户端需自行协调。再次启动恢复为 1 个副本，检查或补齐资源不会自动恢复主动关闭的 Gateway。后端凭据需要 `deployments/scale` 的读取和更新权限。
+- Session 为 `RUNNING` 时，右侧“操作 → 更多（三个点）”按状态显示 Gateway 操作：`NOT_CONFIGURED` / `STOPPED` 显示“启动 SQL Gateway”，其他状态显示“检查 SQL Gateway”；`UNREACHABLE` 额外显示“补齐 Gateway 资源”。Gateway 已正常运行时提供“关闭 SQL Gateway”，不会显示启动/补齐按钮。补齐仅创建缺失资源，不替换 JobManager；
+  若要修改镜像、Pod Template 或公共 lib，仍需受控停机后统一重建。
+
+#### 10.6.4 验收与排障
+
+表单可勾选“随 Session 启动 SQL Gateway”（旧配置默认启用）。只通过 REST 提交时可取消勾选，
+启动 Session 不会创建 Gateway Pod；后续仍可在“操作 → 更多”中独立维护 Gateway。
+选项仅作用于下次启动，保存不会立即启停已有 Gateway；修改运行时配置仍遵循先停止 Session 的保护规则。
+
+以下命令只读；替换配置路径和运行时 ID。示例租户为 1、运行时 ID 为 6：
+
+```bash
+runtime_kubeconfig=/absolute/path/to/rayflow-runtime-config
+job_namespace=flink-dev
+session_name=rayflow-session-t1-r6
+
+kubectl --kubeconfig "$runtime_kubeconfig" -n "$job_namespace" get flinkdeployment "$session_name"
+kubectl --kubeconfig "$runtime_kubeconfig" -n "$job_namespace" get deployment "${session_name}-sql-gateway"
+kubectl --kubeconfig "$runtime_kubeconfig" -n "$job_namespace" get service \
+  "${session_name}-rest" "${session_name}-sql-gateway"
+kubectl --kubeconfig "$runtime_kubeconfig" -n "$job_namespace" get pods -l "app=$session_name"
+kubectl --kubeconfig "$runtime_kubeconfig" -n "$job_namespace" get pods \
+  -l 'rayflow.io/runtime-id=6,rayflow.io/tenant-id=1,rayflow.io/component=sql-gateway'
+kubectl --kubeconfig "$runtime_kubeconfig" -n "$job_namespace" logs \
+  "deployment/${session_name}-sql-gateway" -c sql-gateway --tail=100
+```
+
+验收至少覆盖：REST 批任务正常结束、SQL Gateway 有限 INSERT 任务正常结束、公共 JAR 实际
+可用、流作业连续成功完成 checkpoint，以及批准的维护窗口内的恢复和启停验证。每次使用
+明确的测试作业，不要批量取消现有作业；批任务 `FINISHED` 不代表流式 checkpoint 已验收。
+
+- `Pending`：检查全部节点标签、资源余量、污点、PVC 是否 Bound 及跨节点访问模式。
+- `ClassNotFoundException` / `NoSuchMethodError`：核对 JM/TM/Gateway 的 lib 挂载、JAR 权限、
+  依赖是否齐全及版本冲突，确认所有进程都在同一批公共包准备完成后启动。
+- Gateway 持续启动中：检查镜像是否包含 SQL Gateway、Flink ConfigMap 是否生成、容器日志。
+- REST 健康但 Gateway 不可用：分别检查其 Deployment、Service、独立端口和后端网络。
+  Gateway 故障不阻止原有 REST 通道；不要为修复 Gateway 擅自重启共享 JM。
+- 停止后持续 `STOPPING`：检查 Gateway 残留资源、ownerReference 和垃圾回收；同名外部资源
+  不会被自动接管或删除，不应通过强制删除未知资源绕过校验。
+
+更多实现说明见 [Kubernetes Session](../../docs/kubernetes-session.md)。
 
 ## 11. 常见问题
 

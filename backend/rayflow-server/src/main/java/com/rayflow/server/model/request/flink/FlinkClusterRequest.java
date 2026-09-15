@@ -58,6 +58,14 @@ public class FlinkClusterRequest {
     @Pattern(regexp = "CLUSTER_IP|NODE_PORT|LOAD_BALANCER", message = "Kubernetes 服务对外类型不合法")
     private String serviceExposureType;
 
+    @Schema(description = "随 K8s Session 启动 SQL Gateway；省略时创建默认启用，更新保留原值")
+    private Boolean gatewayAutoStart;
+    private Double gatewayCpuRequest;
+    private Double gatewayCpuLimit;
+    private Integer gatewayMemoryRequestMiB;
+    private Integer gatewayMemoryLimitMiB;
+    private Integer gatewayHeapMiB;
+
     private String kubeConfigRef;
 
     private String podTemplate;
@@ -83,6 +91,20 @@ public class FlinkClusterRequest {
     @Min(value = 1, message = "Task Slot 不能小于 1")
     @Max(value = 1024, message = "Task Slot 不能超过 1024")
     private Integer defaultTaskSlots;
+
+    @Min(value = 1, message = "最大 TaskManager 数量不能小于 1")
+    @Max(value = 1024, message = "最大 TaskManager 数量不能超过 1024")
+    @io.swagger.v3.oas.annotations.media.Schema(nullable = true, description = "K8s Session 最大 TaskManager 数量；为空不限制")
+    private Integer maxTaskManagers;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @io.swagger.v3.oas.annotations.media.Schema(hidden = true)
+    private boolean maxTaskManagersSpecified;
+
+    public void setMaxTaskManagers(Integer value) {
+        maxTaskManagers = value;
+        maxTaskManagersSpecified = true;
+    }
 
     @Size(max = 512, message = "Checkpoint 路径不能超过 512 字符")
     private String checkpointDir;

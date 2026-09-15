@@ -57,6 +57,14 @@ public class FlinkCluster {
     /** K8s 服务对外类型: CLUSTER_IP / NODE_PORT / LOAD_BALANCER */
     private String serviceExposureType;
 
+    /** Whether a newly started K8s Session also deploys SQL Gateway. Null preserves legacy defaults. */
+    private Boolean gatewayAutoStart;
+    private Double gatewayCpuRequest;
+    private Double gatewayCpuLimit;
+    private Integer gatewayMemoryRequestMiB;
+    private Integer gatewayMemoryLimitMiB;
+    private Integer gatewayHeapMiB;
+
     /** K8s 凭证引用 */
     private String kubeConfigRef;
 
@@ -80,6 +88,10 @@ public class FlinkCluster {
 
     /** 默认 TaskManager Slot 数 */
     private Integer defaultTaskSlots;
+    /** K8s Session 最大 TM 数量；null 表示不限制。 */
+    private Integer maxTaskManagers;
+    @com.baomidou.mybatisplus.annotation.TableField(exist = false)
+    private boolean maxTaskManagersSpecified;
 
     /** 默认 checkpoint 路径 */
     private String checkpointDir;

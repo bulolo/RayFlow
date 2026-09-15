@@ -8,16 +8,92 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class K8sSessionRuntimeServiceTest {
     @Test
-    void repeatedStartNeverReplacesAnOwnedSharedDeployment() {
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    void newRestOnlySessionCreatesClusterWithoutGatewayDeployment() {
+        var client = org.mockito.Mockito.mock(io.fabric8.kubernetes.client.KubernetesClient.class, org.mockito.Mockito.RETURNS_DEEP_STUBS);
+        var factory = org.mockito.Mockito.mock(KubernetesClientFactory.class);
+        var preflight = org.mockito.Mockito.mock(K8sOperatorPreflightService.class);
+        var manifest = org.mockito.Mockito.mock(K8sFlinkDeploymentManifestBuilder.class);
+        var cluster = session();
+        cluster.setGatewayAutoStart(false);
+        org.mockito.Mockito.when(factory.create(cluster, "test")).thenReturn(client);
+        var resource = new io.fabric8.kubernetes.api.model.GenericKubernetesResource();
+        resource.setMetadata(new io.fabric8.kubernetes.api.model.ObjectMetaBuilder().withUid("new-session")
+                .withLabels(Map.of("rayflow.io/runtime-id", "1", "rayflow.io/tenant-id", "2")).build());
+        var named = stubResource(client, cluster, null);
+        org.mockito.Mockito.when(named.get()).thenReturn(null, resource);
+        K8sSessionGatewayTest.stubGateway(client, cluster);
+        org.mockito.Mockito.when(manifest.buildSession(cluster, K8sSessionRuntimeService.deploymentName(cluster))).thenReturn("apiVersion: flink.apache.org/v1beta1");
+        var loaded = org.mockito.Mockito.mock(io.fabric8.kubernetes.client.dsl.NamespaceListVisitFromServerGetDeleteRecreateWaitApplicable.class);
+        var inNamespace = org.mockito.Mockito.mock(io.fabric8.kubernetes.client.dsl.ListVisitFromServerGetDeleteRecreateWaitApplicable.class);
+        org.mockito.Mockito.when(client.load(org.mockito.ArgumentMatchers.any(java.io.InputStream.class))).thenReturn(loaded);
+        org.mockito.Mockito.when(loaded.inNamespace("test")).thenReturn(inNamespace);
+        new K8sSessionRuntimeService(factory, manifest, preflight, null).start(cluster);
+        org.mockito.Mockito.verify(client).load(org.mockito.ArgumentMatchers.any(java.io.InputStream.class));
+        org.mockito.Mockito.verify(client.apps().deployments().inNamespace("test"), org.mockito.Mockito.never())
+                .resource(org.mockito.ArgumentMatchers.any(io.fabric8.kubernetes.api.model.apps.Deployment.class));
+    }
+    @Test
+    void disabledAutoStartDoesNotDeployGatewayWhenStartingExistingSession() {
         var client = org.mockito.Mockito.mock(io.fabric8.kubernetes.client.KubernetesClient.class);
+        var factory = org.mockito.Mockito.mock(KubernetesClientFactory.class);
+        var preflight = org.mockito.Mockito.mock(K8sOperatorPreflightService.class);
+        var cluster = session();
+        cluster.setGatewayAutoStart(false);
+        org.mockito.Mockito.when(factory.create(cluster, "test")).thenReturn(client);
+        var resource = new io.fabric8.kubernetes.api.model.GenericKubernetesResource();
+        resource.setMetadata(new io.fabric8.kubernetes.api.model.ObjectMetaBuilder().withUid("session-uid")
+                .withLabels(Map.of("rayflow.io/runtime-id", "1", "rayflow.io/tenant-id", "2")).build());
+        stubResource(client, cluster, resource);
+        new K8sSessionRuntimeService(factory, null, preflight, null).start(cluster);
+        org.mockito.Mockito.verify(client, org.mockito.Mockito.never()).apps();
+        org.mockito.Mockito.verify(client, org.mockito.Mockito.never()).services();
+        org.mockito.Mockito.verify(client, org.mockito.Mockito.never()).load(org.mockito.ArgumentMatchers.any(java.io.InputStream.class));
+    }
+    @Test
+    void preservesGatewayStatusWhileJobManagerStartsOrRestDiscoveryFails() {
+        var client = org.mockito.Mockito.mock(io.fabric8.kubernetes.client.KubernetesClient.class);
+        var factory = org.mockito.Mockito.mock(KubernetesClientFactory.class);
+        var cluster = session();
+        org.mockito.Mockito.when(factory.create(cluster, "test")).thenReturn(client);
+        var resource = new io.fabric8.kubernetes.api.model.GenericKubernetesResource();
+        resource.setMetadata(new io.fabric8.kubernetes.api.model.ObjectMetaBuilder()
+                .withUid("session-uid").withLabels(Map.of("rayflow.io/runtime-id", "1", "rayflow.io/tenant-id", "2")).build());
+        stubResource(client, cluster, resource);
+        K8sSessionGatewayTest.stubGateway(client, cluster);
+        org.mockito.Mockito.when(client.apps().deployments().inNamespace("test").withName(K8sSessionGateway.name(cluster)).get())
+                .thenReturn(K8sSessionGateway.deployment(cluster, resource));
+        org.mockito.Mockito.when(client.services().inNamespace("test").withName(K8sSessionGateway.name(cluster)).get())
+                .thenReturn(K8sSessionGateway.service(cluster, resource));
+            var runtime = new K8sSessionRuntimeService(factory, null, null, null);
+            var starting = runtime.status(cluster);
+            assertEquals("STARTING", starting.status());
+            assertEquals("STARTING", starting.gatewayStatus());
+            assertEquals("http://rayflow-session-t2-r1-sql-gateway.test.svc:8083", starting.gatewayAddress());
+            resource.setAdditionalProperty("status", Map.of("error", "JM failed"));
+            assertEquals("STARTING", runtime.status(cluster).gatewayStatus());
+            resource.setAdditionalProperty("status", Map.of("jobManagerDeploymentStatus", "READY"));
+            var failed = runtime.status(cluster);
+            assertEquals("UNREACHABLE", failed.status());
+            assertEquals("STARTING", failed.gatewayStatus());
+            assertEquals(starting.gatewayAddress(), failed.gatewayAddress());
+    }
+    @Test
+    void repeatedStartNeverReplacesAnOwnedSharedDeployment() {
+        var client = org.mockito.Mockito.mock(io.fabric8.kubernetes.client.KubernetesClient.class, org.mockito.Mockito.RETURNS_DEEP_STUBS);
         var factory = org.mockito.Mockito.mock(KubernetesClientFactory.class);
         var preflight = org.mockito.Mockito.mock(K8sOperatorPreflightService.class);
         var manifest = org.mockito.Mockito.mock(K8sFlinkDeploymentManifestBuilder.class);
         var cluster = session();
         org.mockito.Mockito.when(factory.create(cluster, "test")).thenReturn(client);
         var resource = new io.fabric8.kubernetes.api.model.GenericKubernetesResource();
-        resource.setMetadata(new io.fabric8.kubernetes.api.model.ObjectMetaBuilder().withLabels(Map.of("rayflow.io/runtime-id", "1", "rayflow.io/tenant-id", "2")).build());
+        resource.setMetadata(new io.fabric8.kubernetes.api.model.ObjectMetaBuilder().withName(K8sSessionRuntimeService.deploymentName(cluster)).withUid("session-uid").withLabels(Map.of("rayflow.io/runtime-id", "1", "rayflow.io/tenant-id", "2")).build());
         stubResource(client, cluster, resource);
+        K8sSessionGatewayTest.stubGateway(client, cluster);
+        org.mockito.Mockito.when(client.apps().deployments().inNamespace("test").withName(K8sSessionGateway.name(cluster)).get())
+                .thenReturn(K8sSessionGateway.deployment(cluster, resource));
+        org.mockito.Mockito.when(client.services().inNamespace("test").withName(K8sSessionGateway.name(cluster)).get())
+                .thenReturn(K8sSessionGateway.service(cluster, resource));
         var service = new K8sSessionRuntimeService(factory, manifest, preflight, null);
         service.start(cluster);
         service.start(cluster);
@@ -61,7 +137,10 @@ class K8sSessionRuntimeServiceTest {
                     .withNodePort(http.getAddress().getPort()).endPort().endSpec().build());
             var properties = new com.rayflow.server.config.properties.RayflowFlinkProperties(1, null, 1000, 1000, 1000, null, null, null, null, null);
             var service = new K8sSessionRuntimeService(factory, null, null, properties);
-            assertEquals("RUNNING", service.status(cluster).status());
+            var status = service.status(cluster);
+            assertEquals("RUNNING", status.status());
+            assertEquals("UNREACHABLE", status.gatewayStatus()); // Gateway failure must not disable REST.
+            assertNotNull(status.address());
             assertThrows(BusinessException.class, () -> service.stop(cluster));
             org.mockito.Mockito.verify(named, org.mockito.Mockito.never()).delete();
             jobs.set("{\"jobs\":[{\"state\":\"FINISHED\"}]}");
@@ -76,10 +155,28 @@ class K8sSessionRuntimeServiceTest {
         var cluster = session();
         org.mockito.Mockito.when(factory.create(cluster, "test")).thenReturn(client);
         stubResource(client, cluster, null);
+        K8sSessionGatewayTest.stubGateway(client, cluster);
         var service = new K8sSessionRuntimeService(factory, null, null, null);
         assertEquals("STOPPED", service.status(cluster).status());
         assertDoesNotThrow(() -> service.stop(cluster));
-        org.mockito.Mockito.verify(client, org.mockito.Mockito.never()).services();
+    }
+
+    @Test
+    void waitsForGatewayGarbageCollectionBeforeReportingStoppedOrAllowingRecreation() {
+        var client = org.mockito.Mockito.mock(io.fabric8.kubernetes.client.KubernetesClient.class);
+        var factory = org.mockito.Mockito.mock(KubernetesClientFactory.class);
+        var preflight = org.mockito.Mockito.mock(K8sOperatorPreflightService.class);
+        var cluster = session();
+        org.mockito.Mockito.when(factory.create(cluster, "test")).thenReturn(client);
+        stubResource(client, cluster, null);
+        K8sSessionGatewayTest.stubGateway(client, cluster);
+        org.mockito.Mockito.when(client.apps().deployments().inNamespace("test").withName(K8sSessionGateway.name(cluster)).get())
+                .thenReturn(new io.fabric8.kubernetes.api.model.apps.Deployment());
+        var service = new K8sSessionRuntimeService(factory, null, preflight, null);
+        assertEquals("STOPPING", service.status(cluster).status());
+        assertTrue(service.exists(cluster));
+        assertThrows(BusinessException.class, () -> service.start(cluster));
+        org.mockito.Mockito.verify(client, org.mockito.Mockito.never()).load(org.mockito.ArgumentMatchers.any(java.io.InputStream.class));
     }
 
     @Test

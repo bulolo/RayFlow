@@ -2,15 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { allowedSubmitTypes, defaultSubmitType, isK8sApplicationJob, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
 
 describe('runtime execution mode compatibility', () => {
-  it('isolates Kubernetes Session and forces REST for SQL and JAR', () => {
+  it('isolates Kubernetes Session and supports SQL Gateway without changing the REST default', () => {
     const runtime = { clusterType: 'kubernetes', deploymentMode: 'session' };
     expect(isRuntimeAvailableForExecutionMode(runtime, 'k8s-session')).toBe(true);
     expect(isRuntimeAvailableForExecutionMode(runtime, 'standalone')).toBe(false);
     expect(isRuntimeAvailableForExecutionMode(runtime, 'k8s-application')).toBe(false);
     expect(isRuntimeAvailableForExecutionMode({ clusterType: 'standalone', deploymentMode: 'session' }, 'k8s-session')).toBe(false);
-    expect(allowedSubmitTypes('SQL', 'k8s-session')).toEqual(['REST']);
+    expect(allowedSubmitTypes('SQL', 'k8s-session')).toEqual(['REST', 'SQL_GATEWAY']);
     expect(allowedSubmitTypes('JAR', 'k8s-session')).toEqual(['REST']);
-    expect(normalizeSubmitType('SQL', 'k8s-session', 'SQL_GATEWAY')).toBe('REST');
+    expect(normalizeSubmitType('SQL', 'k8s-session', 'SQL_GATEWAY')).toBe('SQL_GATEWAY');
+    expect(defaultSubmitType('SQL', 'k8s-session')).toBe('REST');
+    expect(normalizeSubmitType('JAR', 'k8s-session', 'SQL_GATEWAY')).toBe('REST');
   });
   it('only allows Kubernetes application clusters for k8s application mode', () => {
     expect(isRuntimeAvailableForExecutionMode({ clusterType: 'kubernetes', deploymentMode: 'application' }, 'k8s-application')).toBe(true);

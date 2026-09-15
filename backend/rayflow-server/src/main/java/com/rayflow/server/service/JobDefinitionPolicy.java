@@ -102,9 +102,6 @@ final class JobDefinitionPolicy {
         if (!"standalone".equals(executionMode) && !"k8s-application".equals(executionMode) && !"k8s-session".equals(executionMode)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持的部署模式: " + executionMode);
         }
-        if ("k8s-session".equals(executionMode) && !"REST".equals(submitType)) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Session 使用 REST API 提交 SQL / JAR 作业");
-        }
         if ("k8s-session".equals(executionMode)) {
             job.setJobManagerMemory(null);
             job.setJobManagerCpu(null);
@@ -120,13 +117,13 @@ final class JobDefinitionPolicy {
             KubernetesResourceSpecPolicy.validateMemoryQuantity(job.getJobManagerMemory(), "JM 内存");
             KubernetesResourceSpecPolicy.validateMemoryQuantity(job.getTaskManagerMemory(), "TM 内存");
         } else if ("K8S_APPLICATION".equals(submitType)) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Standalone Session 不能使用 K8s Operator 提交通道");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Session 不能使用 K8s Operator 提交通道");
         } else if ("JAR".equals(jobType) && !"REST".equals(submitType)) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Standalone JAR 作业只能使用 REST API 提交通道");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Session JAR 作业只能使用 REST API 提交通道");
         } else if ("SQL".equals(jobType)
                 && !"REST".equals(submitType)
                 && !"SQL_GATEWAY".equals(submitType)) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Standalone SQL 作业只能使用 REST API 或 SQL Gateway 提交通道");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Session SQL 作业只能使用 REST API 或 SQL Gateway 提交通道");
         }
 
         job.setJobType(jobType);

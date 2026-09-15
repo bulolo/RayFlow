@@ -25,6 +25,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CheckFlinkGateway400,
+  CheckFlinkGateway404,
+  CheckFlinkGateway405,
+  CheckFlinkGateway500,
   CheckFlinkRuntime400,
   CheckFlinkRuntime404,
   CheckFlinkRuntime405,
@@ -45,6 +49,7 @@ import type {
   FlinkRuntimeOverviewResponse,
   FlinkRuntimeRequest,
   FlinkRuntimeResponse,
+  GatewayResourceRequest,
   GetFlinkRuntime400,
   GetFlinkRuntime404,
   GetFlinkRuntime405,
@@ -68,14 +73,27 @@ import type {
   ListFlinkRuntimes500,
   ListFlinkRuntimesParams,
   PageResponseFlinkRuntimeResponse,
+  StartFlinkSessionGateway400,
+  StartFlinkSessionGateway404,
+  StartFlinkSessionGateway405,
+  StartFlinkSessionGateway500,
   StartFlinkSessionRuntime400,
   StartFlinkSessionRuntime404,
   StartFlinkSessionRuntime405,
   StartFlinkSessionRuntime500,
+  StopFlinkSessionGateway400,
+  StopFlinkSessionGateway404,
+  StopFlinkSessionGateway405,
+  StopFlinkSessionGateway500,
   StopFlinkSessionRuntime400,
   StopFlinkSessionRuntime404,
   StopFlinkSessionRuntime405,
   StopFlinkSessionRuntime500,
+  UpdateFlinkGatewayResources200,
+  UpdateFlinkGatewayResources400,
+  UpdateFlinkGatewayResources404,
+  UpdateFlinkGatewayResources405,
+  UpdateFlinkGatewayResources500,
   UpdateFlinkRuntime200,
   UpdateFlinkRuntime400,
   UpdateFlinkRuntime404,
@@ -346,6 +364,77 @@ export const useDeleteFlinkRuntime = <TError = DeleteFlinkRuntime400 | DeleteFli
         TContext
       > => {
       return useMutation(getDeleteFlinkRuntimeMutationOptions(options), queryClient);
+    }
+    export const getUpdateFlinkGatewayResourcesUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/runtimes/${id}/gateway/resources`
+}
+
+/**
+ * @summary 保存 SQL Gateway 资源配置（不重启）
+ */
+export const updateFlinkGatewayResources = async (id: number,
+    gatewayResourceRequest: GatewayResourceRequest, options?: RequestInit): Promise<UpdateFlinkGatewayResources200> => {
+
+  return customFetch<UpdateFlinkGatewayResources200>(getUpdateFlinkGatewayResourcesUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(gatewayResourceRequest)
+  }
+);}
+
+
+
+
+
+export const getUpdateFlinkGatewayResourcesMutationOptions = <TError = UpdateFlinkGatewayResources400 | UpdateFlinkGatewayResources404 | UpdateFlinkGatewayResources405 | UpdateFlinkGatewayResources500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkGatewayResources>>, TError,{id: number;data: GatewayResourceRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateFlinkGatewayResources>>, TError,{id: number;data: GatewayResourceRequest}, TContext> => {
+
+const mutationKey = ['updateFlinkGatewayResources'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFlinkGatewayResources>>, {id: number;data: GatewayResourceRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateFlinkGatewayResources(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateFlinkGatewayResourcesMutationResult = NonNullable<Awaited<ReturnType<typeof updateFlinkGatewayResources>>>
+    export type UpdateFlinkGatewayResourcesMutationBody = GatewayResourceRequest
+    export type UpdateFlinkGatewayResourcesMutationError = UpdateFlinkGatewayResources400 | UpdateFlinkGatewayResources404 | UpdateFlinkGatewayResources405 | UpdateFlinkGatewayResources500
+
+    /**
+ * @summary 保存 SQL Gateway 资源配置（不重启）
+ */
+export const useUpdateFlinkGatewayResources = <TError = UpdateFlinkGatewayResources400 | UpdateFlinkGatewayResources404 | UpdateFlinkGatewayResources405 | UpdateFlinkGatewayResources500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkGatewayResources>>, TError,{id: number;data: GatewayResourceRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateFlinkGatewayResources>>,
+        TError,
+        {id: number;data: GatewayResourceRequest},
+        TContext
+      > => {
+      return useMutation(getUpdateFlinkGatewayResourcesMutationOptions(options), queryClient);
     }
     export const getListFlinkRuntimesUrl = (params?: ListFlinkRuntimesParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -733,6 +822,216 @@ export const useCheckFlinkRuntime = <TError = CheckFlinkRuntime400 | CheckFlinkR
         TContext
       > => {
       return useMutation(getCheckFlinkRuntimeMutationOptions(options), queryClient);
+    }
+    export const getStopFlinkSessionGatewayUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/runtimes/${id}/gateway:stop`
+}
+
+/**
+ * @summary 独立关闭 K8s Session SQL Gateway（断开查询会话）
+ */
+export const stopFlinkSessionGateway = async (id: number, options?: RequestInit): Promise<FlinkRuntimeCheckResponse> => {
+
+  return customFetch<FlinkRuntimeCheckResponse>(getStopFlinkSessionGatewayUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStopFlinkSessionGatewayMutationOptions = <TError = StopFlinkSessionGateway400 | StopFlinkSessionGateway404 | StopFlinkSessionGateway405 | StopFlinkSessionGateway500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopFlinkSessionGateway>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof stopFlinkSessionGateway>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['stopFlinkSessionGateway'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof stopFlinkSessionGateway>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  stopFlinkSessionGateway(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StopFlinkSessionGatewayMutationResult = NonNullable<Awaited<ReturnType<typeof stopFlinkSessionGateway>>>
+
+    export type StopFlinkSessionGatewayMutationError = StopFlinkSessionGateway400 | StopFlinkSessionGateway404 | StopFlinkSessionGateway405 | StopFlinkSessionGateway500
+
+    /**
+ * @summary 独立关闭 K8s Session SQL Gateway（断开查询会话）
+ */
+export const useStopFlinkSessionGateway = <TError = StopFlinkSessionGateway400 | StopFlinkSessionGateway404 | StopFlinkSessionGateway405 | StopFlinkSessionGateway500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopFlinkSessionGateway>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof stopFlinkSessionGateway>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getStopFlinkSessionGatewayMutationOptions(options), queryClient);
+    }
+    export const getStartFlinkSessionGatewayUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/runtimes/${id}/gateway:start`
+}
+
+/**
+ * @summary 独立启动 K8s Session SQL Gateway
+ */
+export const startFlinkSessionGateway = async (id: number, options?: RequestInit): Promise<FlinkRuntimeCheckResponse> => {
+
+  return customFetch<FlinkRuntimeCheckResponse>(getStartFlinkSessionGatewayUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartFlinkSessionGatewayMutationOptions = <TError = StartFlinkSessionGateway400 | StartFlinkSessionGateway404 | StartFlinkSessionGateway405 | StartFlinkSessionGateway500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkSessionGateway>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startFlinkSessionGateway>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['startFlinkSessionGateway'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startFlinkSessionGateway>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  startFlinkSessionGateway(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartFlinkSessionGatewayMutationResult = NonNullable<Awaited<ReturnType<typeof startFlinkSessionGateway>>>
+
+    export type StartFlinkSessionGatewayMutationError = StartFlinkSessionGateway400 | StartFlinkSessionGateway404 | StartFlinkSessionGateway405 | StartFlinkSessionGateway500
+
+    /**
+ * @summary 独立启动 K8s Session SQL Gateway
+ */
+export const useStartFlinkSessionGateway = <TError = StartFlinkSessionGateway400 | StartFlinkSessionGateway404 | StartFlinkSessionGateway405 | StartFlinkSessionGateway500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkSessionGateway>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startFlinkSessionGateway>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getStartFlinkSessionGatewayMutationOptions(options), queryClient);
+    }
+    export const getCheckFlinkGatewayUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/runtimes/${id}/gateway:check`
+}
+
+/**
+ * @summary 独立检查 SQL Gateway 连通性
+ */
+export const checkFlinkGateway = async (id: number, options?: RequestInit): Promise<string> => {
+
+  return customFetch<string>(getCheckFlinkGatewayUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCheckFlinkGatewayMutationOptions = <TError = CheckFlinkGateway400 | CheckFlinkGateway404 | CheckFlinkGateway405 | CheckFlinkGateway500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFlinkGateway>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkFlinkGateway>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['checkFlinkGateway'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkFlinkGateway>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  checkFlinkGateway(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckFlinkGatewayMutationResult = NonNullable<Awaited<ReturnType<typeof checkFlinkGateway>>>
+
+    export type CheckFlinkGatewayMutationError = CheckFlinkGateway400 | CheckFlinkGateway404 | CheckFlinkGateway405 | CheckFlinkGateway500
+
+    /**
+ * @summary 独立检查 SQL Gateway 连通性
+ */
+export const useCheckFlinkGateway = <TError = CheckFlinkGateway400 | CheckFlinkGateway404 | CheckFlinkGateway405 | CheckFlinkGateway500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFlinkGateway>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkFlinkGateway>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getCheckFlinkGatewayMutationOptions(options), queryClient);
     }
     export const getGetFlinkRuntimeOverviewUrl = (id: number,) => {
 

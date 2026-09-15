@@ -25,6 +25,11 @@ class K8sFlinkDeploymentManifestBuilderTest {
         cluster.setCheckpointDir("s3://state/checkpoints");
         cluster.setServiceExposureType("NODE_PORT");
         var manifest = mapper.readTree(builder.buildSession(cluster, K8sSessionRuntimeService.deploymentName(cluster)));
+        org.junit.jupiter.api.Assertions.assertFalse(manifest.path("spec").path("flinkConfiguration").has("slotmanager.number-of-slots.max"));
+        cluster.setMaxTaskManagers(3);
+        cluster.setDefaultTaskSlots(4);
+        var limited = mapper.readTree(builder.buildSession(cluster, K8sSessionRuntimeService.deploymentName(cluster)));
+        org.junit.jupiter.api.Assertions.assertEquals("12", limited.path("spec").path("flinkConfiguration").path("slotmanager.number-of-slots.max").asText());
         org.junit.jupiter.api.Assertions.assertFalse(manifest.path("spec").has("job"));
         org.junit.jupiter.api.Assertions.assertEquals("10", manifest.at("/metadata/labels/rayflow.io~1runtime-id").asText());
         org.junit.jupiter.api.Assertions.assertEquals("20", manifest.at("/metadata/labels/rayflow.io~1tenant-id").asText());

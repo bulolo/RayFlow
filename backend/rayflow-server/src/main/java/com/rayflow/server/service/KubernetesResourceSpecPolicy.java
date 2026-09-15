@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 
 public final class KubernetesResourceSpecPolicy {
 
-    private static final Pattern MEMORY_QUANTITY_PATTERN = Pattern.compile("^\\d+(Ki|Mi|Gi|Ti|Pi|Ei)$");
+    private static final Pattern MEMORY_QUANTITY_PATTERN = Pattern.compile("^(\\d+(?:\\.\\d+)?)\\s*(Ki|Mi|Gi|Ti|Pi|Ei)$");
     private static final Pattern NORMALIZABLE_MEMORY_QUANTITY_PATTERN = Pattern.compile("^(\\d+(?:\\.\\d+)?)\\s*([a-zA-Z]*)$");
     private static final String MEMORY_UNIT_HINT = "必须使用 Kubernetes 二进制单位，例如 1024Mi 或 2Gi";
 
@@ -19,16 +19,35 @@ public final class KubernetesResourceSpecPolicy {
         if (!StringUtils.hasText(value)) {
             return;
         }
-        String trimmed = value.trim();
-        if (!MEMORY_QUANTITY_PATTERN.matcher(trimmed).matches()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), label + MEMORY_UNIT_HINT);
-        }
+        canonicalMemoryQuantity(value, label);
     }
 
     public static String memoryQuantityOrDefault(String value, String defaultValue, String label) {
         String resolved = StringUtils.hasText(value) ? value.trim() : defaultValue;
-        validateMemoryQuantity(resolved, label);
-        return resolved;
+        return canonicalMemoryQuantity(resolved, label);
+    }
+
+    public static String canonicalMemoryQuantity(String value, String label) {
+        var match = MEMORY_QUANTITY_PATTERN.matcher(value.trim());
+        if (match.matches()) {
+            var amount = new java.math.BigDecimal(match.group(1));
+            var units = java.util.List.of("Ki", "Mi", "Gi", "Ti", "Pi", "Ei");
+            for (int index = units.indexOf(match.group(2)); index >= 0; index--, amount = amount.multiply(java.math.BigDecimal.valueOf(1024))) {
+                var exact = amount.stripTrailingZeros();
+                if (exact.signum() > 0 && exact.scale() <= 0 && exact.compareTo(java.math.BigDecimal.valueOf(Long.MAX_VALUE)) <= 0) {
+                    return exact.toPlainString() + units.get(index);
+                }
+            }
+        }
+        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), label + MEMORY_UNIT_HINT + "，且必须大于 0、可精确表示为整数 KiB");
+    }
+
+    public static void validateCpu(Double value, String label) {
+        if (value == null) return;
+        if (!Double.isFinite(value) || value < 0.001 || value > 1024
+                || java.math.BigDecimal.valueOf(value).stripTrailingZeros().scale() > 3) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), label + "必须在 0.001～1024 核之间，最多 3 位小数");
+        }
     }
 
     public static String normalizeMemoryQuantity(Object value, String label) {

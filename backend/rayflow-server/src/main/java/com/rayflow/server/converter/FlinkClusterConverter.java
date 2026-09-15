@@ -22,6 +22,12 @@ public final class FlinkClusterConverter {
         cluster.setImage(request.getImage());
         cluster.setImagePullPolicy(request.getImagePullPolicy());
         cluster.setServiceExposureType(request.getServiceExposureType());
+        cluster.setGatewayAutoStart(request.getGatewayAutoStart());
+        cluster.setGatewayCpuRequest(request.getGatewayCpuRequest());
+        cluster.setGatewayCpuLimit(request.getGatewayCpuLimit());
+        cluster.setGatewayMemoryRequestMiB(request.getGatewayMemoryRequestMiB());
+        cluster.setGatewayMemoryLimitMiB(request.getGatewayMemoryLimitMiB());
+        cluster.setGatewayHeapMiB(request.getGatewayHeapMiB());
         cluster.setKubeConfigRef(request.getKubeConfigRef());
         cluster.setPodTemplate(request.getPodTemplate());
         cluster.setDefaultParallelism(request.getDefaultParallelism());
@@ -30,6 +36,8 @@ public final class FlinkClusterConverter {
         cluster.setDefaultTaskManagerMemory(request.getDefaultTaskManagerMemory());
         cluster.setDefaultTaskManagerCpu(request.getDefaultTaskManagerCpu());
         cluster.setDefaultTaskSlots(request.getDefaultTaskSlots());
+        cluster.setMaxTaskManagers(request.getMaxTaskManagers());
+        cluster.setMaxTaskManagersSpecified(request.isMaxTaskManagersSpecified());
         cluster.setCheckpointDir(request.getCheckpointDir());
         cluster.setSavepointDir(request.getSavepointDir());
         cluster.setJarBaseline(request.getJarBaseline());

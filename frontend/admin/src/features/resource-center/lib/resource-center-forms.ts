@@ -11,6 +11,7 @@ import type {
   PaimonCatalogResponse,
   StarRocksConnectionRequest,
 } from '@/shared/api';
+import { gatewayResourceError } from './gateway-resources';
 
 export type ConnectionTab = 'paimon' | 'fluss' | 'kafka' | 'starrocks' | 'debezium' | 'flink' | 'flink-jars' | 'servers';
 
@@ -181,6 +182,7 @@ export function connectionStatusLabel(status?: string) {
   if (status === 'INACTIVE' || status === 'STOPPED') return '停用';
   if (status === 'UNREACHABLE') return '不可用';
   if (status === 'UNTESTED') return '未测试';
+  if (status === 'NOT_CONFIGURED') return '未配置';
   if (status === 'STARTING') return '启动中';
   if (status === 'STOPPING') return '停止中';
   return status || '未知';
@@ -244,12 +246,21 @@ export function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: 
       defaultTaskManagerCpu: Number(form.defaultTaskManagerCpu) > 0 ? Number(form.defaultTaskManagerCpu) : undefined,
       defaultTaskManagerMemory: form.defaultTaskManagerMemory?.trim() || undefined,
       defaultTaskSlots: Number(form.defaultTaskSlots) > 0 ? Number(form.defaultTaskSlots) : undefined,
+      maxTaskManagers: deploymentMode === 'session' ? form.maxTaskManagers ?? null : undefined,
       image: form.image?.trim() || undefined,
       imagePullPolicy: form.imagePullPolicy || 'IfNotPresent',
       kubeConfigRef: form.kubeConfigRef?.trim() || undefined,
       namespaceName: form.namespaceName?.trim() || undefined,
       podTemplate: form.podTemplate?.trim() || undefined,
       serviceExposureType: form.serviceExposureType || 'CLUSTER_IP',
+      gatewayAutoStart: form.gatewayAutoStart ?? true,
+      ...(form.gatewayAutoStart === false && gatewayResourceError(form) ? {} : {
+        gatewayCpuRequest: form.gatewayCpuRequest,
+        gatewayCpuLimit: form.gatewayCpuLimit,
+        gatewayMemoryRequestMiB: form.gatewayMemoryRequestMiB,
+        gatewayMemoryLimitMiB: form.gatewayMemoryLimitMiB,
+        gatewayHeapMiB: form.gatewayHeapMiB,
+      }),
       serviceAccount: form.serviceAccount?.trim() || undefined,
     };
   }
@@ -280,6 +291,13 @@ export function formFromFlinkRuntime(runtime?: FlinkRuntimeResponse | null): Fli
     podTemplate: runtime.podTemplate ?? '',
     savepointDir: runtime.savepointDir ?? '',
     serviceExposureType: runtime.serviceExposureType ?? 'CLUSTER_IP',
+    gatewayAutoStart: runtime.gatewayAutoStart ?? true,
+    maxTaskManagers: runtime.maxTaskManagers,
+    gatewayCpuRequest: runtime.gatewayCpuRequest,
+    gatewayCpuLimit: runtime.gatewayCpuLimit,
+    gatewayMemoryRequestMiB: runtime.gatewayMemoryRequestMiB,
+    gatewayMemoryLimitMiB: runtime.gatewayMemoryLimitMiB,
+    gatewayHeapMiB: runtime.gatewayHeapMiB,
     serviceAccount: runtime.serviceAccount ?? '',
     status: normalizeFlinkRuntimeStatus(runtime.status),
   };

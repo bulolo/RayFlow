@@ -253,6 +253,9 @@ public class JobRuntimeService {
         if (FlinkK8sMode.isSession(cluster)) {
             // Revalidate version snapshots as well as newly saved definitions.
             JobDefinitionPolicy.validateResourceConfigOwnership(runtimeJob, objectMapper);
+            if ("SQL_GATEWAY".equals(runtimeJob.getSubmitType()) && !"RUNNING".equals(cluster.getGatewayStatus())) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Session SQL Gateway 尚未就绪，请在 Flink 运行时中启动或检查 Gateway");
+            }
         }
         boolean k8sApplication = FlinkK8sMode.isApplication(runtimeJob);
         if (k8sApplication) {
@@ -500,12 +503,17 @@ public class JobRuntimeService {
                     ? new LinkedHashMap<>(objectMapper.readValue(
                             runtimeJob.getFlinkConfig(), new TypeReference<Map<String, Object>>() {}))
                     : new LinkedHashMap<>();
-            config.putIfAbsent("state.checkpoints.num-retained",
-                    String.valueOf(systemDefaultsService.checkpointRetention(tenantId)));
+            normalizeCheckpointRetention(config, systemDefaultsService.checkpointRetention(tenantId));
             runtimeJob.setFlinkConfig(objectMapper.writeValueAsString(config));
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 配置 JSON 处理失败: " + e.getMessage());
         }
+    }
+
+    static void normalizeCheckpointRetention(Map<String, Object> config, int defaultRetention) {
+        Object legacy = config.remove("state.checkpoints.num-retained");
+        config.putIfAbsent("execution.checkpointing.num-retained",
+                legacy == null ? String.valueOf(defaultRetention) : legacy);
     }
 
     private JobExecution findReusableRuntimeExecution(Job job, String deploymentName) {

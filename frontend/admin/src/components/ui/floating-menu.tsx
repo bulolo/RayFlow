@@ -44,10 +44,14 @@ export function FloatingMenu({
       const rect = trigger.getBoundingClientRect();
       const viewportPadding = 8;
       const menuWidth = width ?? rect.width;
+      const menuHeight = Math.min(effectiveMenuRef.current?.offsetHeight ?? 0, window.innerHeight - viewportPadding * 2);
       const rawLeft = align === 'end' ? rect.right - menuWidth : rect.left;
+      const below = rect.bottom + offset;
+      const top = below + menuHeight <= window.innerHeight - viewportPadding
+        ? below : Math.max(viewportPadding, rect.top - offset - menuHeight);
       setPosition({
         left: Math.min(Math.max(rawLeft, viewportPadding), window.innerWidth - menuWidth - viewportPadding),
-        top: Math.min(rect.bottom + offset, window.innerHeight - viewportPadding),
+        top,
         width: menuWidth,
       });
     }
@@ -59,7 +63,7 @@ export function FloatingMenu({
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
     };
-  }, [align, offset, open, triggerRef, width]);
+  }, [align, effectiveMenuRef, offset, open, triggerRef, width]);
 
   useEffect(() => {
     if (!open) return;
@@ -99,6 +103,7 @@ export function FloatingMenu({
         top: position?.top ?? 0,
         visibility: position ? 'visible' : 'hidden',
         width: position?.width ?? width ?? 144,
+        maxHeight: 'calc(100dvh - 16px)',
         ...style,
       }}
       {...props}

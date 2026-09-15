@@ -78,14 +78,16 @@ if has_forbidden_ddl "$SETUP_DEFAULT"; then
   exit 1
 fi
 
-# setup-default contains matching UPDATE and INSERT definitions. Keep both copies aligned.
-require_occurrences "$SETUP_DEFAULT" 2 '    env: "dev"'
-require_occurrences "$SETUP_DEFAULT" 2 '    dws: "true"'
-require_occurrences "$SETUP_DEFAULT" 2 '    ads: "true"'
-require_occurrences "$SETUP_DEFAULT" 2 '      value: "dev"'
+# Application and Session are insert-only, with separate scheduling requirements.
+require_occurrences "$SETUP_DEFAULT" 1 '    env: "dev"'
+require_occurrences "$SETUP_DEFAULT" 1 '    dws: "true"'
+require_occurrences "$SETUP_DEFAULT" 1 '    ads: "true"'
+require_occurrences "$SETUP_DEFAULT" 1 '      value: "dev"'
+require_occurrences "$SETUP_DEFAULT" 1 '    kubernetes.io/hostname: k8s-worker8'
+require_occurrences "$SETUP_DEFAULT" 1 '      value: "k8s-session"'
 require_occurrences "$SETUP_DEFAULT" 2 '        - mountPath: /mnt/points'
-require_occurrences "$SETUP_DEFAULT" 2 'file:///mnt/points/checkpoints'
-require_occurrences "$SETUP_DEFAULT" 2 'file:///mnt/points/savepoints'
+require_occurrences "$SETUP_DEFAULT" 1 'file:///mnt/points/checkpoints'
+require_occurrences "$SETUP_DEFAULT" 1 'file:///mnt/points/savepoints'
 if grep -Eq '^[[:space:]]*"pipeline\.name"[[:space:]]*:' "$SETUP_DEFAULT"; then
   echo "[ERROR] scripts/setup-default.sql must not seed the K8s-controlled pipeline.name option."
   exit 1

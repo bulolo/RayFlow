@@ -25,10 +25,11 @@ class JobDefinitionPolicyTest {
         assertTrue(JobDefinitionPolicy.controlledFlinkConfigKeys("k8s-session").contains("taskmanager.memory.process.size"));
     }
     @Test
-    void sessionUsesRestAndCannotCrossRuntimeModes() {
+    void sessionSupportsSqlGatewayAndCannotCrossRuntimeModes() {
         Job session = job("SQL", "k8s-session", "REST");
         assertDoesNotThrow(() -> JobDefinitionPolicy.normalize(session));
-        assertThrows(BusinessException.class, () -> JobDefinitionPolicy.normalize(job("SQL", "k8s-session", "SQL_GATEWAY")));
+        assertDoesNotThrow(() -> JobDefinitionPolicy.normalize(job("SQL", "k8s-session", "SQL_GATEWAY")));
+        assertThrows(BusinessException.class, () -> JobDefinitionPolicy.normalize(job("JAR", "k8s-session", "SQL_GATEWAY")));
         com.rayflow.server.model.entity.FlinkCluster cluster = new com.rayflow.server.model.entity.FlinkCluster();
         cluster.setClusterType("kubernetes");
         cluster.setDeploymentMode("session");

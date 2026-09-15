@@ -1,6 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { formatJsonObject, validateJsonObject, normalizeFlinkRuntimeForm, formFromFlinkRuntime } from '@/features/resource-center/lib/resource-center-forms';
 
+it('round trips Session capacity, explicitly clears it, and omits it for Application', () => {
+  const form = formFromFlinkRuntime({ clusterName: 'session', clusterType: 'kubernetes', deploymentMode: 'session', maxTaskManagers: 3 });
+  expect(normalizeFlinkRuntimeForm(form).maxTaskManagers).toBe(3);
+  expect(normalizeFlinkRuntimeForm({ ...form, maxTaskManagers: null }).maxTaskManagers).toBeNull();
+  expect(normalizeFlinkRuntimeForm({ ...form, deploymentMode: 'application' }).maxTaskManagers).toBeUndefined();
+});
+
+it('omits disabled Gateway drafts without mutating them', () => {
+  const form = formFromFlinkRuntime({ clusterName: 'session', clusterType: 'kubernetes', deploymentMode: 'session', gatewayAutoStart: false, gatewayCpuRequest: NaN, gatewayHeapMiB: 99999 });
+  const saved = normalizeFlinkRuntimeForm(form);
+  expect(saved).not.toHaveProperty('gatewayCpuRequest');
+  expect(saved).not.toHaveProperty('gatewayHeapMiB');
+  expect(form.gatewayHeapMiB).toBe(99999);
+  expect(normalizeFlinkRuntimeForm({ ...form, gatewayAutoStart: true }).gatewayHeapMiB).toBe(99999);
+});
+
+it('preserves disabled Gateway auto-start and defaults legacy runtimes to enabled', () => {
+  const runtime = { clusterName: 'session', clusterType: 'kubernetes', deploymentMode: 'session' };
+  expect(normalizeFlinkRuntimeForm(formFromFlinkRuntime({ ...runtime, gatewayAutoStart: false })).gatewayAutoStart).toBe(false);
+  expect(normalizeFlinkRuntimeForm(formFromFlinkRuntime(runtime)).gatewayAutoStart).toBe(true);
+});
+
+it('does not rewrite legacy JM/TM quantities or CPU when editing unrelated fields', () => {
+  for (const deploymentMode of ['session', 'application']) {
+    const form = formFromFlinkRuntime({ clusterName: 'legacy', clusterType: 'kubernetes', deploymentMode,
+      defaultJobManagerMemory: '2Gi', defaultTaskManagerMemory: '1024Mi', defaultJobManagerCpu: 0.5, defaultTaskManagerCpu: 0.5 });
+    const saved = normalizeFlinkRuntimeForm({ ...form, description: 'description only' });
+    expect(saved.defaultJobManagerMemory).toBe('2Gi');
+    expect(saved.defaultTaskManagerMemory).toBe('1024Mi');
+    expect(saved.defaultJobManagerCpu).toBe(0.5);
+    expect(saved.defaultTaskManagerCpu).toBe(0.5);
+  }
+});
+
 describe('runtime modes', () => {
   it('preserves Session when opening and saving a Kubernetes runtime', () => {
     const form = formFromFlinkRuntime({ clusterName: 'shared', clusterType: 'kubernetes', deploymentMode: 'session', image: 'flink:2.2.1', checkpointDir: 's3://state/checkpoints' });

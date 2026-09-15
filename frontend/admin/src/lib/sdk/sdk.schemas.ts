@@ -857,6 +857,13 @@ export interface FlinkRuntimeRequest {
   imagePullPolicy?: string;
   /** @pattern CLUSTER_IP|NODE_PORT|LOAD_BALANCER */
   serviceExposureType?: string;
+  /** 随 K8s Session 启动 SQL Gateway；省略时创建默认启用，更新保留原值 */
+  gatewayAutoStart?: boolean;
+  gatewayCpuRequest?: number;
+  gatewayCpuLimit?: number;
+  gatewayMemoryRequestMiB?: number;
+  gatewayMemoryLimitMiB?: number;
+  gatewayHeapMiB?: number;
   kubeConfigRef?: string;
   podTemplate?: string;
   /**
@@ -890,6 +897,13 @@ export interface FlinkRuntimeRequest {
      */
   defaultTaskSlots?: number;
   /**
+     * K8s Session 最大 TaskManager 数量；为空不限制
+     * @minimum 1
+     * @maximum 1024
+     * @nullable
+     */
+  maxTaskManagers?: number | null;
+  /**
      * @minLength 0
      * @maxLength 512
      */
@@ -902,6 +916,14 @@ export interface FlinkRuntimeRequest {
   /** @pattern UNKNOWN|RUNTIME_MANAGED */
   jarBaseline?: string;
   description?: string;
+}
+
+export interface GatewayResourceRequest {
+  gatewayCpuRequest?: number;
+  gatewayCpuLimit?: number;
+  gatewayMemoryRequestMiB?: number;
+  gatewayMemoryLimitMiB?: number;
+  gatewayHeapMiB?: number;
 }
 
 export interface FlinkJobTemplateRequest {
@@ -2495,6 +2517,12 @@ export interface FlinkRuntimeResponse {
   image?: string;
   imagePullPolicy?: string;
   serviceExposureType?: string;
+  gatewayAutoStart?: boolean;
+  gatewayCpuRequest?: number;
+  gatewayCpuLimit?: number;
+  gatewayMemoryRequestMiB?: number;
+  gatewayMemoryLimitMiB?: number;
+  gatewayHeapMiB?: number;
   kubeConfigRef?: string;
   podTemplate?: string;
   defaultParallelism?: number;
@@ -2503,6 +2531,8 @@ export interface FlinkRuntimeResponse {
   defaultTaskManagerMemory?: string;
   defaultTaskManagerCpu?: number;
   defaultTaskSlots?: number;
+  /** @nullable */
+  maxTaskManagers?: number | null;
   checkpointDir?: string;
   savepointDir?: string;
   jarBaseline?: string;
@@ -3139,6 +3169,16 @@ export type DeleteFlinkRuntime404 = { [key: string]: unknown };
 export type DeleteFlinkRuntime405 = { [key: string]: unknown };
 
 export type DeleteFlinkRuntime500 = { [key: string]: unknown };
+
+export type UpdateFlinkGatewayResources200 = { [key: string]: unknown };
+
+export type UpdateFlinkGatewayResources400 = { [key: string]: unknown };
+
+export type UpdateFlinkGatewayResources404 = { [key: string]: unknown };
+
+export type UpdateFlinkGatewayResources405 = { [key: string]: unknown };
+
+export type UpdateFlinkGatewayResources500 = { [key: string]: unknown };
 
 export type GetFlinkJobTemplate400 = { [key: string]: unknown };
 
@@ -4103,6 +4143,30 @@ export type CheckFlinkRuntime404 = { [key: string]: unknown };
 export type CheckFlinkRuntime405 = { [key: string]: unknown };
 
 export type CheckFlinkRuntime500 = { [key: string]: unknown };
+
+export type StopFlinkSessionGateway400 = { [key: string]: unknown };
+
+export type StopFlinkSessionGateway404 = { [key: string]: unknown };
+
+export type StopFlinkSessionGateway405 = { [key: string]: unknown };
+
+export type StopFlinkSessionGateway500 = { [key: string]: unknown };
+
+export type StartFlinkSessionGateway400 = { [key: string]: unknown };
+
+export type StartFlinkSessionGateway404 = { [key: string]: unknown };
+
+export type StartFlinkSessionGateway405 = { [key: string]: unknown };
+
+export type StartFlinkSessionGateway500 = { [key: string]: unknown };
+
+export type CheckFlinkGateway400 = { [key: string]: unknown };
+
+export type CheckFlinkGateway404 = { [key: string]: unknown };
+
+export type CheckFlinkGateway405 = { [key: string]: unknown };
+
+export type CheckFlinkGateway500 = { [key: string]: unknown };
 
 export type ListFlinkJobTemplatesParams = {
 isPager?: number;

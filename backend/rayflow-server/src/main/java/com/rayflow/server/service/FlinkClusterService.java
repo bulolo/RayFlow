@@ -130,11 +130,13 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     }
 
     public void createCluster(FlinkCluster cluster) {
+        GatewayResourcePolicy.discardDisabledDraft(cluster);
         FlinkClusterRuntimePolicy.normalizeRuntimeFields(cluster);
         FlinkClusterRuntimePolicy.validateRuntimeFields(cluster);
         encryptKubeConfig(cluster);
         cluster.setTenantId(tenantAccessService.requireCurrentTenantId());
         cluster.setClusterScope(SCOPE_TENANT);
+        if (cluster.getGatewayAutoStart() == null) cluster.setGatewayAutoStart(true);
         if (FlinkK8sMode.isSession(cluster)) {
             cluster.setStatus(ResourceStatus.STOPPED.value());
             cluster.setAddress(null);
@@ -158,6 +160,14 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             }
         }
         cluster.setId(existing.getId());
+        if (!cluster.isMaxTaskManagersSpecified() && cluster.getMaxTaskManagers() == null) cluster.setMaxTaskManagers(existing.getMaxTaskManagers());
+        GatewayResourcePolicy.discardDisabledDraft(cluster);
+        if (cluster.getGatewayAutoStart() == null) cluster.setGatewayAutoStart(!Boolean.FALSE.equals(existing.getGatewayAutoStart()));
+        if (cluster.getGatewayCpuRequest() == null) cluster.setGatewayCpuRequest(existing.getGatewayCpuRequest());
+        if (cluster.getGatewayCpuLimit() == null) cluster.setGatewayCpuLimit(existing.getGatewayCpuLimit());
+        if (cluster.getGatewayMemoryRequestMiB() == null) cluster.setGatewayMemoryRequestMiB(existing.getGatewayMemoryRequestMiB());
+        if (cluster.getGatewayMemoryLimitMiB() == null) cluster.setGatewayMemoryLimitMiB(existing.getGatewayMemoryLimitMiB());
+        if (cluster.getGatewayHeapMiB() == null) cluster.setGatewayHeapMiB(existing.getGatewayHeapMiB());
         cluster.setTenantId(existing.getTenantId());
         cluster.setClusterScope(existing.getClusterScope());
         FlinkClusterRuntimePolicy.normalizeRuntimeFields(cluster);
@@ -197,6 +207,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             // Session settings so removing a template/credential/directory really works.
             lambdaUpdate().eq(FlinkCluster::getId, cluster.getId())
                     .set(FlinkCluster::getAddress, null).set(FlinkCluster::getGatewayAddress, null)
+                    .set(cluster.getMaxTaskManagers() == null, FlinkCluster::getMaxTaskManagers, null)
                     .set(cluster.getPodTemplate() == null, FlinkCluster::getPodTemplate, null)
                     .set(cluster.getKubeConfigRef() == null, FlinkCluster::getKubeConfigRef, null)
                     .set(cluster.getCheckpointDir() == null, FlinkCluster::getCheckpointDir, null)
@@ -329,7 +340,16 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         }
     }
 
-    private String probeGatewayStatus(FlinkCluster cluster) {
+    public String checkGateway(Long id) {
+        FlinkCluster cluster = getRequired(id);
+        String status = probeGatewayStatus(cluster);
+        // Gateway-only check must not overwrite REST status, version or resource configuration.
+        lambdaUpdate().eq(FlinkCluster::getId, id)
+                .set(FlinkCluster::getGatewayStatus, status).update();
+        return status;
+    }
+
+    String probeGatewayStatus(FlinkCluster cluster) {
         if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
             return ResourceStatus.NOT_CONFIGURED.value();
         }
@@ -401,12 +421,47 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         catch (Exception e) { status = new K8sSessionRuntimeService.SessionStatus("UNREACHABLE", null, e.getMessage()); }
         cluster.setStatus(status.status());
         cluster.setAddress(status.address());
-        cluster.setGatewayStatus(ResourceStatus.NOT_CONFIGURED.value());
+        cluster.setGatewayStatus(status.gatewayStatus());
+        cluster.setGatewayAddress(status.gatewayAddress());
         lambdaUpdate().eq(FlinkCluster::getId, cluster.getId())
                 .set(FlinkCluster::getStatus, status.status()).set(FlinkCluster::getAddress, status.address())
-                .set(FlinkCluster::getGatewayStatus, ResourceStatus.NOT_CONFIGURED.value()).update();
+                .set(FlinkCluster::getGatewayStatus, status.gatewayStatus())
+                .set(FlinkCluster::getGatewayAddress, status.gatewayAddress()).update();
         return new FlinkClusterCheckResponse("RUNNING".equals(status.status()), status.status(),
-                ResourceStatus.NOT_CONFIGURED.value(), cluster.getFlinkVersion(), status.failureReason());
+                status.gatewayStatus(), cluster.getFlinkVersion(), status.failureReason());
+    }
+
+    @Transactional
+    public FlinkClusterCheckResponse controlSessionGateway(Long id, boolean start) {
+        FlinkCluster cluster = getRequired(id);
+        ensureTenantManaged(cluster);
+        if (!FlinkK8sMode.isSession(cluster)) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "仅 K8s Session 支持独立控制 SQL Gateway");
+        cluster = lockSession(cluster);
+        // Same runtime lock as submission: never race with an in-flight submit.
+        if (!start) {
+            long submitting = jobMapper.selectCount(Wrappers.<Job>lambdaQuery().eq(Job::getClusterId, cluster.getId())
+                    .eq(Job::getStatus, "SUBMITTING"));
+            long executions = jobExecutionMapper.selectCount(Wrappers.<JobExecution>lambdaQuery()
+                    .eq(JobExecution::getRuntimeClusterId, cluster.getId()).eq(JobExecution::getStatus, "SUBMITTING"));
+            if (submitting > 0 || executions > 0) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Session 有正在提交的作业，请等待提交完成后关闭 Gateway");
+        }
+        sessionRuntimeService.controlGateway(cluster, start);
+        return checkSession(cluster);
+    }
+
+    @Transactional
+    public void updateGatewayResources(Long id, FlinkCluster settings) {
+        FlinkCluster cluster = getRequired(id);
+        ensureTenantManaged(cluster);
+        if (!FlinkK8sMode.isSession(cluster)) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "仅 K8s Session 支持配置 SQL Gateway 资源");
+        cluster = lockSession(cluster);
+        var spec = GatewayResourcePolicy.resolve(settings);
+        lambdaUpdate().eq(FlinkCluster::getId, cluster.getId())
+                .set(FlinkCluster::getGatewayCpuRequest, spec.cpuRequest())
+                .set(FlinkCluster::getGatewayCpuLimit, spec.cpuLimit())
+                .set(FlinkCluster::getGatewayMemoryRequestMiB, spec.memoryRequestMiB())
+                .set(FlinkCluster::getGatewayMemoryLimitMiB, spec.memoryLimitMiB())
+                .set(FlinkCluster::getGatewayHeapMiB, spec.heapMiB()).update();
     }
 
     private void encryptKubeConfig(FlinkCluster cluster) {

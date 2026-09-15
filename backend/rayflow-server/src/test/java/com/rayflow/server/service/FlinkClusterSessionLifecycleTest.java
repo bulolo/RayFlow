@@ -51,12 +51,112 @@ class FlinkClusterSessionLifecycleTest {
     }
 
     @Test
+    void independentGatewayCheckSupportsAllModesWithoutProbingOrStartingCluster() {
+        for (String mode : new String[]{"standalone", "session", "application"}) {
+            var cluster = cluster();
+            cluster.setClusterType("standalone".equals(mode) ? "standalone" : "kubernetes");
+            cluster.setDeploymentMode(mode);
+            cluster.setClusterScope("PLATFORM");
+            cluster.setStatus("UNREACHABLE");
+            cluster.setFlinkVersion("2.2.1");
+            doReturn("RUNNING").when(service).probeGatewayStatus(cluster);
+            assertEquals("RUNNING", service.checkGateway(1L));
+            assertEquals("UNREACHABLE", cluster.getStatus());
+            assertEquals("2.2.1", cluster.getFlinkVersion());
+        }
+        verifyNoInteractions(runtime, jobs, executions);
+    }
+
+    @Test
+    void independentGatewayCheckReportsMissingAndUnreachableGateway() {
+        var cluster = cluster();
+        assertEquals("NOT_CONFIGURED", service.checkGateway(1L));
+        doReturn("UNREACHABLE").when(service).probeGatewayStatus(cluster);
+        assertEquals("UNREACHABLE", service.checkGateway(1L));
+        verifyNoInteractions(runtime, jobs, executions);
+    }
+
+    @Test
+    void disablingAutoStartPreservesSavedGatewayResourcesAndFractionalMemory() {
+        var existing = cluster();
+        existing.setGatewayCpuRequest(0.125);
+        existing.setGatewayHeapMiB(256);
+        existing.setMaxTaskManagers(3);
+        var edited = new FlinkCluster();
+        edited.setClusterType("kubernetes");
+        edited.setDeploymentMode("session");
+        edited.setImage("flink:2.2.1");
+        edited.setDefaultJobManagerMemory("1.5Gi");
+        edited.setGatewayAutoStart(false);
+        edited.setGatewayCpuRequest(Double.NaN);
+        edited.setGatewayHeapMiB(99999);
+        service.updateCluster(1L, edited);
+        assertEquals(3, edited.getMaxTaskManagers());
+        edited.setMaxTaskManagersSpecified(true);
+        edited.setMaxTaskManagers(null);
+        service.updateCluster(1L, edited);
+        assertNull(edited.getMaxTaskManagers());
+        assertFalse(edited.getGatewayAutoStart());
+        assertEquals(0.125, edited.getGatewayCpuRequest());
+        assertEquals(256, edited.getGatewayHeapMiB());
+        assertEquals("1.5Gi", edited.getDefaultJobManagerMemory());
+        verify(runtime, never()).start(any());
+        verify(runtime, never()).stop(any());
+        verify(runtime, never()).controlGateway(any(), anyBoolean());
+    }
+
+    @Test
+    void savingGatewayResourcesNeverTouchesRunningSessionOrGateway() {
+        cluster();
+        var fields = TableInfoHelper.getTableInfo(FlinkCluster.class).getFieldList();
+        assertEquals("gateway_memory_request_mi_b", fields.stream().filter(f -> "gatewayMemoryRequestMiB".equals(f.getProperty())).findFirst().orElseThrow().getColumn());
+        var settings = new FlinkCluster();
+        settings.setGatewayHeapMiB(256);
+        service.updateGatewayResources(1L, settings);
+        verifyNoInteractions(runtime);
+        assertThrows(BusinessException.class, () -> {
+            settings.setGatewayHeapMiB(2048);
+            service.updateGatewayResources(1L, settings);
+        });
+    }
+
+    @Test
+    void stoppedGatewayDoesNotBlockSessionForRestSubmission() {
+        var cluster = cluster();
+        when(runtime.status(cluster)).thenReturn(new K8sSessionRuntimeService.SessionStatus("RUNNING", "http://rest", "STOPPED", null, null));
+        var locked = service.lockSessionForSubmission(cluster);
+        assertEquals("RUNNING", locked.getStatus());
+        assertEquals("STOPPED", locked.getGatewayStatus());
+        verify(runtime, never()).controlGateway(any(), anyBoolean());
+    }
+
+    @Test
+    void gatewayStopDoesNotStopSessionOrCancelRunningJobs() {
+        var cluster = cluster();
+        when(runtime.status(cluster)).thenReturn(new K8sSessionRuntimeService.SessionStatus("RUNNING", "http://rest", "STOPPED", null, null));
+        assertEquals("STOPPED", service.controlSessionGateway(1L, false).getGatewayStatus());
+        verify(runtime).controlGateway(cluster, false);
+        verify(runtime, never()).stop(any());
+        verify(runtime, never()).start(any());
+    }
+
+    @Test
+    void submittingExecutionBlocksGatewayStop() {
+        cluster();
+        when(executions.selectCount(any())).thenReturn(1L);
+        assertThrows(BusinessException.class, () -> service.controlSessionGateway(1L, false));
+        verifyNoInteractions(runtime);
+    }
+
+    @Test
     void submissionRefreshesStatusAndAddressEvenWithoutOpenRuntimePage() {
         FlinkCluster cluster = cluster();
-        when(runtime.status(cluster)).thenReturn(new K8sSessionRuntimeService.SessionStatus("RUNNING", "http://new-rest:8081", null));
+        when(runtime.status(cluster)).thenReturn(new K8sSessionRuntimeService.SessionStatus("RUNNING", "http://new-rest:8081", "RUNNING", "http://new-gateway:8083", null));
         FlinkCluster ready = service.lockSessionForSubmission(cluster);
         assertEquals("RUNNING", ready.getStatus());
         assertEquals("http://new-rest:8081", ready.getAddress());
+        assertEquals("http://new-gateway:8083", ready.getGatewayAddress());
+        assertEquals("RUNNING", ready.getGatewayStatus());
         verify(runtime).status(cluster);
     }
 
@@ -65,10 +165,12 @@ class FlinkClusterSessionLifecycleTest {
         FlinkCluster cluster = cluster();
         cluster.setStatus("RUNNING");
         cluster.setAddress("http://old-rest:8081");
+        cluster.setGatewayAddress("http://old-gateway:8083");
         when(runtime.status(cluster)).thenReturn(new K8sSessionRuntimeService.SessionStatus("UNREACHABLE", null, "REST unreachable"));
         assertThrows(BusinessException.class, () -> service.lockSessionForSubmission(cluster));
         assertEquals("UNREACHABLE", cluster.getStatus());
         assertNull(cluster.getAddress());
+        assertNull(cluster.getGatewayAddress());
     }
 
     @Test

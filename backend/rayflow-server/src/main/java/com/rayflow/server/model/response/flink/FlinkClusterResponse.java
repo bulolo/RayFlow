@@ -29,6 +29,12 @@ public class FlinkClusterResponse {
     private String image;
     private String imagePullPolicy;
     private String serviceExposureType;
+    private Boolean gatewayAutoStart;
+    private Double gatewayCpuRequest;
+    private Double gatewayCpuLimit;
+    private Integer gatewayMemoryRequestMiB;
+    private Integer gatewayMemoryLimitMiB;
+    private Integer gatewayHeapMiB;
     private String kubeConfigRef;
     private String podTemplate;
     private Integer defaultParallelism;
@@ -37,6 +43,8 @@ public class FlinkClusterResponse {
     private String defaultTaskManagerMemory;
     private Double defaultTaskManagerCpu;
     private Integer defaultTaskSlots;
+    @io.swagger.v3.oas.annotations.media.Schema(nullable = true)
+    private Integer maxTaskManagers;
     private String checkpointDir;
     private String savepointDir;
     private String jarBaseline;
@@ -61,6 +69,12 @@ public class FlinkClusterResponse {
                 .image(cluster.getImage())
                 .imagePullPolicy(cluster.getImagePullPolicy())
                 .serviceExposureType(cluster.getServiceExposureType())
+                .gatewayAutoStart(!Boolean.FALSE.equals(cluster.getGatewayAutoStart()))
+                .gatewayCpuRequest(cluster.getGatewayCpuRequest())
+                .gatewayCpuLimit(cluster.getGatewayCpuLimit())
+                .gatewayMemoryRequestMiB(cluster.getGatewayMemoryRequestMiB())
+                .gatewayMemoryLimitMiB(cluster.getGatewayMemoryLimitMiB())
+                .gatewayHeapMiB(cluster.getGatewayHeapMiB())
                 .kubeConfigRef(cluster.getKubeConfigRef() == null || cluster.getKubeConfigRef().isBlank() ? null : SECRET_MASK)
                 .podTemplate(cluster.getPodTemplate())
                 .defaultParallelism(cluster.getDefaultParallelism())
@@ -69,6 +83,7 @@ public class FlinkClusterResponse {
                 .defaultTaskManagerMemory(cluster.getDefaultTaskManagerMemory())
                 .defaultTaskManagerCpu(cluster.getDefaultTaskManagerCpu())
                 .defaultTaskSlots(cluster.getDefaultTaskSlots())
+                .maxTaskManagers(cluster.getMaxTaskManagers())
                 .checkpointDir(cluster.getCheckpointDir())
                 .savepointDir(cluster.getSavepointDir())
                 .jarBaseline(cluster.getJarBaseline())

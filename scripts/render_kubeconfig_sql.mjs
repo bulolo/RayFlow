@@ -49,6 +49,7 @@ WHERE runtime.tenant_id = tenant.id
   AND tenant.deleted = 0
   AND runtime.cluster_name IN (${targetRuntimeNames.map(sqlLiteral).join(', ')})
   AND runtime.deleted = 0
+  ${process.env.RAYFLOW_PRESERVE_RUNTIME_KUBECONFIG === 'true' ? 'AND runtime.kube_config_ref IS NULL' : ''}
   -- Do not redirect an existing shared Session to another Kubernetes cluster.
   AND (runtime.deployment_mode <> 'session'
     OR (runtime.status = 'STOPPED' AND runtime.kube_config_ref IS NULL));
