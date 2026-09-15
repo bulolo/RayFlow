@@ -81,6 +81,21 @@ public class JobRuntimeService {
         }
     }
 
+    private void failAsyncSubmission(Long jobId, Long tenantId, JobExecution execution, Exception error) {
+        JobExecution currentExecution = jobExecutionService.getById(execution.getId());
+        if (currentExecution == null || FlinkExecutionStatus.isTerminal(currentExecution.getStatus())) {
+            return;
+        }
+        jobExecutionService.markFailed(currentExecution, FlinkErrorParser.formatFull(error));
+        Job job = getRequiredForTenant(jobId, tenantId);
+        if (Objects.equals(job.getCurrentExecutionId(), execution.getId())) {
+            job.setStatus(JobStatus.FAILED.value());
+            job.setFlinkJobId(null);
+            job.setK8sDeploymentName(null);
+            updateJobRuntimeState(job, true);
+        }
+    }
+
     @Transactional(noRollbackFor = BusinessException.class)
     public Job startJob(Long id) {
         return startJob(id, null);
@@ -134,6 +149,7 @@ public class JobRuntimeService {
                 JobVersion currentVersion = jobVersionService.getVersionRequired(id, version.getId(), tenantId);
                 startJob(current, tenantId, currentVersion, Map.of(), operatorId, savepointPath, execution);
             } catch (Exception e) {
+                failAsyncSubmission(id, tenantId, execution, e);
                 log.warn("Asynchronous job submission failed: jobId={}, executionId={}, error={}", id, execution.getId(), e.getMessage());
             }
         };
