@@ -216,9 +216,9 @@ spec:
   imagePullSecrets:
     - name: image-registry-secret
 $session_pod_template$, 1,
-  '2Gi', 1, '7Gi', 8, 4,
+  '4Gi', 2, '12Gi', 8, 4,
   source.checkpoint_dir, source.savepoint_dir, 'RUNTIME_MANAGED', 'NOT_CONFIGURED', 'TENANT',
-  'worker8 专用批任务 Session；JM 1C/2GiB，每个 TM 8C/7GiB/4 Slots；TM 总资源上限 24C/21GiB（不含 JM、Gateway）；总任务槽 12（3 个 TM × 每个 4 Slots）；手动启动', :default_tenant_id,
+  'worker8 专用批任务 Session；JM 2C/4GiB，每个 TM 8C/12GiB/4 Slots；TM 总资源上限 24C/36GiB（不含 JM、Gateway）；总任务槽 12（3 个 TM × 每个 4 Slots）；手动启动', :default_tenant_id,
   TRUE, 1, 2, 2048, 2048, 1024, 3
 FROM rf_flink_cluster source
 WHERE source.cluster_name = 'k8s' AND source.tenant_id = :default_tenant_id AND source.deleted = 0

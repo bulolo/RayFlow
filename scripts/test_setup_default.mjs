@@ -50,7 +50,7 @@ try {
     IF NOT EXISTS (SELECT 1 FROM rf_flink_cluster WHERE cluster_name='k8s-session'
       AND deployment_mode='session' AND status='STOPPED' AND address IS NULL
       AND default_job_manager_cpu=1 AND default_task_manager_cpu=8
-      AND default_job_manager_memory='2Gi' AND default_task_manager_memory='7Gi' AND default_task_slots=4
+      AND default_job_manager_cpu=2 AND default_job_manager_memory='4Gi' AND default_task_manager_memory='12Gi' AND default_task_slots=4
       AND jar_baseline='RUNTIME_MANAGED' AND gateway_auto_start=TRUE
       AND gateway_cpu_request=1 AND gateway_cpu_limit=2
       AND max_task_managers=3
