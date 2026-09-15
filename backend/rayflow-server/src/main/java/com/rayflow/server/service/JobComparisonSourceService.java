@@ -100,7 +100,13 @@ public class JobComparisonSourceService {
         source.setJobs(source.getJobs().stream().filter(job -> wanted.contains(job.getJobName())).toList());
         if (request.getClusterId() != null) {
             var cluster = flinkClusterService.getRequiredForTenant(request.getClusterId(), tenantAccessService.requireCurrentTenantId());
-            source.getJobs().forEach(job -> { if (job.getRuntime() != null) job.getRuntime().setName(cluster.getClusterName()); });
+            source.getJobs().forEach(job -> {
+                if (job.getRuntime() == null) {
+                    job.setRuntime(JobExportDocument.RuntimeReference.builder().name(cluster.getClusterName()).build());
+                } else {
+                    job.getRuntime().setName(cluster.getClusterName());
+                }
+            });
         }
         if (source.getJobs().isEmpty()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "来源中没有找到所选作业");
