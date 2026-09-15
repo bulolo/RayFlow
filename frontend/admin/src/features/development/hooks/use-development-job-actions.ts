@@ -400,7 +400,7 @@ export function useDevelopmentJobActions({
     if (sessionJob && !flinkJobId) return;
     withOperatingFlag(setOperatingJobIds, [job.id], 'recover');
     try {
-      await recoverJobRuntime(job.id, flinkJobId ? { body: JSON.stringify({ flinkJobId }), headers: { 'Content-Type': 'application/json' } } : undefined);
+      await recoverJobRuntime(job.id, flinkJobId ? { flinkJobId } : undefined);
       await jobsRefetch();
       toast.success(`作业「${job.jobName ?? job.id}」已恢复运行实例`);
     } catch (error) {
