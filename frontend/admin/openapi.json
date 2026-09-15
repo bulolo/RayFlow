@@ -9849,6 +9849,87 @@
         }
       }
     },
+    "/api/jobs/{id}:startAsync": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "异步启动作业",
+        "description": "立即返回持久化 executionId；提交结果通过执行详情接口查询",
+        "operationId": "startJobAsync",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "savepointPath",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobExecutionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs/{id}:recoverRuntime": {
       "post": {
         "tags": [
@@ -9869,10 +9950,11 @@
           }
         ],
         "requestBody": {
-          "required": false,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/RecoverRuntimeRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/RecoverRuntimeRequest"
+              }
             }
           }
         },
@@ -11958,6 +12040,77 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/JobExportDocument"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/job-comparison-source/import": {
+      "post": {
+        "tags": [
+          "flink-job-comparison-source-controller"
+        ],
+        "summary": "同步来源 RayFlow 作业",
+        "operationId": "importFlinkJobSource",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobSourceNamesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobImportResponse"
                 }
               }
             }
@@ -22155,6 +22308,103 @@
           }
         }
       },
+      "JobExecutionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "versionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "versionName": {
+            "type": "string"
+          },
+          "flinkJobId": {
+            "type": "string"
+          },
+          "k8sDeploymentName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "submitPayload": {
+            "type": "string"
+          },
+          "errorLog": {
+            "type": "string"
+          },
+          "runtimeClusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "operatorStatusSnapshot": {
+            "type": "string"
+          },
+          "cleanupStatus": {
+            "type": "string"
+          },
+          "cleanupAfter": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cleanupAttempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cleanupCompletedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cleanupError": {
+            "type": "string"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creatorName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RecoverRuntimeRequest": {
+        "type": "object",
+        "properties": {
+          "flinkJobId": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
       "JobVersionRequest": {
         "type": "object",
         "properties": {
@@ -22213,12 +22463,6 @@
             "type": "string",
             "format": "date-time"
           }
-        }
-      },
-      "RecoverRuntimeRequest": {
-        "type": "object",
-        "properties": {
-          "flinkJobId": { "type": "string", "maxLength": 128 }
         }
       },
       "JobCopyRequest": {
@@ -22439,6 +22683,28 @@
           },
           "failureReason": {
             "type": "string"
+          }
+        }
+      },
+      "JobSourceNamesRequest": {
+        "required": [
+          "jobNames"
+        ],
+        "type": "object",
+        "properties": {
+          "jobNames": {
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array",
+            "items": {
+              "maxLength": 256,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -24641,93 +24907,6 @@
           },
           "startTime": {
             "type": "string"
-          }
-        }
-      },
-      "JobExecutionResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "jobId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "versionId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "versionName": {
-            "type": "string"
-          },
-          "flinkJobId": {
-            "type": "string"
-          },
-          "k8sDeploymentName": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "submitPayload": {
-            "type": "string"
-          },
-          "errorLog": {
-            "type": "string"
-          },
-          "runtimeClusterId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "operatorStatusSnapshot": {
-            "type": "string"
-          },
-          "cleanupStatus": {
-            "type": "string"
-          },
-          "cleanupAfter": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "cleanupAttempts": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "cleanupCompletedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "cleanupError": {
-            "type": "string"
-          },
-          "startTime": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "endTime": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "duration": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "createdBy": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "creatorName": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
           }
         }
       },

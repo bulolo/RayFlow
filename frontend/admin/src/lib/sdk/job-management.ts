@@ -147,6 +147,7 @@ import type {
   RecoverJobRuntime404,
   RecoverJobRuntime405,
   RecoverJobRuntime500,
+  RecoverRuntimeRequest,
   RenameJob200,
   RenameJob400,
   RenameJob404,
@@ -161,6 +162,11 @@ import type {
   StartJob404,
   StartJob405,
   StartJob500,
+  StartJobAsync400,
+  StartJobAsync404,
+  StartJobAsync405,
+  StartJobAsync500,
+  StartJobAsyncParams,
   StartJobParams,
   StartJobVersion400,
   StartJobVersion404,
@@ -1152,17 +1158,6 @@ export const startJob = async (id: number,
   }
 );}
 
-export const startJobAsync = async (id: number,
-    params?: StartJobParams, options?: RequestInit): Promise<JobExecutionResponse> => {
-  const search = new URLSearchParams();
-  if (params?.savepointPath !== undefined) search.set('savepointPath', params.savepointPath ?? '');
-  const query = search.toString();
-  return customFetch<JobExecutionResponse>(`/api/jobs/${id}:startAsync${query ? `?${query}` : ''}`, {
-    ...options,
-    method: 'POST'
-  });
-};
-
 
 
 
@@ -1211,20 +1206,30 @@ export const useStartJob = <TError = StartJob400 | StartJob404 | StartJob405 | S
       > => {
       return useMutation(getStartJobMutationOptions(options), queryClient);
     }
-    export const getRecoverJobRuntimeUrl = (id: number,) => {
+    export const getStartJobAsyncUrl = (id: number,
+    params?: StartJobAsyncParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/jobs/${id}:recoverRuntime`
+  return stringifiedParams.length > 0 ? `/api/jobs/${id}:startAsync?${stringifiedParams}` : `/api/jobs/${id}:startAsync`
 }
 
 /**
- * @summary 恢复并重新关联运行中的 K8s Application 作业实例
+ * 立即返回持久化 executionId；提交结果通过执行详情接口查询
+ * @summary 异步启动作业
  */
-export const recoverJobRuntime = async (id: number, options?: RequestInit): Promise<JobResponse> => {
+export const startJobAsync = async (id: number,
+    params?: StartJobAsyncParams, options?: RequestInit): Promise<JobExecutionResponse> => {
 
-  return customFetch<JobResponse>(getRecoverJobRuntimeUrl(id),
+  return customFetch<JobExecutionResponse>(getStartJobAsyncUrl(id,params),
   {
     ...options,
     method: 'POST'
@@ -1237,9 +1242,81 @@ export const recoverJobRuntime = async (id: number, options?: RequestInit): Prom
 
 
 
+export const getStartJobAsyncMutationOptions = <TError = StartJobAsync400 | StartJobAsync404 | StartJobAsync405 | StartJobAsync500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startJobAsync>>, TError,{id: number;params?: StartJobAsyncParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startJobAsync>>, TError,{id: number;params?: StartJobAsyncParams}, TContext> => {
+
+const mutationKey = ['startJobAsync'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startJobAsync>>, {id: number;params?: StartJobAsyncParams}> = (props) => {
+          const {id,params} = props ?? {};
+
+          return  startJobAsync(id,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartJobAsyncMutationResult = NonNullable<Awaited<ReturnType<typeof startJobAsync>>>
+
+    export type StartJobAsyncMutationError = StartJobAsync400 | StartJobAsync404 | StartJobAsync405 | StartJobAsync500
+
+    /**
+ * @summary 异步启动作业
+ */
+export const useStartJobAsync = <TError = StartJobAsync400 | StartJobAsync404 | StartJobAsync405 | StartJobAsync500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startJobAsync>>, TError,{id: number;params?: StartJobAsyncParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startJobAsync>>,
+        TError,
+        {id: number;params?: StartJobAsyncParams},
+        TContext
+      > => {
+      return useMutation(getStartJobAsyncMutationOptions(options), queryClient);
+    }
+    export const getRecoverJobRuntimeUrl = (id: number,) => {
+
+
+
+
+  return `/api/jobs/${id}:recoverRuntime`
+}
+
+/**
+ * Application 自动发现 FlinkDeployment；Session 需提供 Flink Job ID
+ * @summary 恢复并重新关联 K8s 作业实例
+ */
+export const recoverJobRuntime = async (id: number,
+    recoverRuntimeRequest?: RecoverRuntimeRequest, options?: RequestInit): Promise<JobResponse> => {
+
+  return customFetch<JobResponse>(getRecoverJobRuntimeUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(recoverRuntimeRequest)
+  }
+);}
+
+
+
+
+
 export const getRecoverJobRuntimeMutationOptions = <TError = RecoverJobRuntime400 | RecoverJobRuntime404 | RecoverJobRuntime405 | RecoverJobRuntime500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverJobRuntime>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof recoverJobRuntime>>, TError,{id: number}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverJobRuntime>>, TError,{id: number;data?: RecoverRuntimeRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recoverJobRuntime>>, TError,{id: number;data?: RecoverRuntimeRequest}, TContext> => {
 
 const mutationKey = ['recoverJobRuntime'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1251,10 +1328,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recoverJobRuntime>>, {id: number}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recoverJobRuntime>>, {id: number;data?: RecoverRuntimeRequest}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  recoverJobRuntime(id,requestOptions)
+          return  recoverJobRuntime(id,data,requestOptions)
         }
 
 
@@ -1265,18 +1342,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RecoverJobRuntimeMutationResult = NonNullable<Awaited<ReturnType<typeof recoverJobRuntime>>>
-
+    export type RecoverJobRuntimeMutationBody = RecoverRuntimeRequest | undefined
     export type RecoverJobRuntimeMutationError = RecoverJobRuntime400 | RecoverJobRuntime404 | RecoverJobRuntime405 | RecoverJobRuntime500
 
     /**
- * @summary 恢复并重新关联运行中的 K8s Application 作业实例
+ * @summary 恢复并重新关联 K8s 作业实例
  */
 export const useRecoverJobRuntime = <TError = RecoverJobRuntime400 | RecoverJobRuntime404 | RecoverJobRuntime405 | RecoverJobRuntime500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverJobRuntime>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverJobRuntime>>, TError,{id: number;data?: RecoverRuntimeRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof recoverJobRuntime>>,
         TError,
-        {id: number},
+        {id: number;data?: RecoverRuntimeRequest},
         TContext
       > => {
       return useMutation(getRecoverJobRuntimeMutationOptions(options), queryClient);

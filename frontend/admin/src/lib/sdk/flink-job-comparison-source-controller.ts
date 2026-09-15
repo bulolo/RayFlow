@@ -41,6 +41,10 @@ import type {
   GetFlinkJobComparisonSource404,
   GetFlinkJobComparisonSource405,
   GetFlinkJobComparisonSource500,
+  ImportFlinkJobSource400,
+  ImportFlinkJobSource404,
+  ImportFlinkJobSource405,
+  ImportFlinkJobSource500,
   JobExportDocument,
   JobImportResponse,
   JobSourceNamesRequest,
@@ -387,6 +391,76 @@ export const useTestFlinkJobComparisonSource = <TError = TestFlinkJobComparisonS
       > => {
       return useMutation(getTestFlinkJobComparisonSourceMutationOptions(options), queryClient);
     }
+    export const getImportFlinkJobSourceUrl = () => {
+
+
+
+
+  return `/api/flink/job-comparison-source/import`
+}
+
+/**
+ * @summary 同步来源 RayFlow 作业
+ */
+export const importFlinkJobSource = async (jobSourceNamesRequest: JobSourceNamesRequest, options?: RequestInit): Promise<JobImportResponse> => {
+
+  return customFetch<JobImportResponse>(getImportFlinkJobSourceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(jobSourceNamesRequest)
+  }
+);}
+
+
+
+
+
+export const getImportFlinkJobSourceMutationOptions = <TError = ImportFlinkJobSource400 | ImportFlinkJobSource404 | ImportFlinkJobSource405 | ImportFlinkJobSource500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importFlinkJobSource>>, TError,{data: JobSourceNamesRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importFlinkJobSource>>, TError,{data: JobSourceNamesRequest}, TContext> => {
+
+const mutationKey = ['importFlinkJobSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importFlinkJobSource>>, {data: JobSourceNamesRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importFlinkJobSource(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportFlinkJobSourceMutationResult = NonNullable<Awaited<ReturnType<typeof importFlinkJobSource>>>
+    export type ImportFlinkJobSourceMutationBody = JobSourceNamesRequest
+    export type ImportFlinkJobSourceMutationError = ImportFlinkJobSource400 | ImportFlinkJobSource404 | ImportFlinkJobSource405 | ImportFlinkJobSource500
+
+    /**
+ * @summary 同步来源 RayFlow 作业
+ */
+export const useImportFlinkJobSource = <TError = ImportFlinkJobSource400 | ImportFlinkJobSource404 | ImportFlinkJobSource405 | ImportFlinkJobSource500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importFlinkJobSource>>, TError,{data: JobSourceNamesRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importFlinkJobSource>>,
+        TError,
+        {data: JobSourceNamesRequest},
+        TContext
+      > => {
+      return useMutation(getImportFlinkJobSourceMutationOptions(options), queryClient);
+    }
     export const getCompareConfiguredFlinkJobSourceUrl = () => {
 
 
@@ -398,15 +472,6 @@ export const useTestFlinkJobComparisonSource = <TError = TestFlinkJobComparisonS
 /**
  * @summary 实时对比已配置来源
  */
-export const importFlinkJobSource = async (request: JobSourceNamesRequest, options?: RequestInit): Promise<JobImportResponse> => {
-  return customFetch<JobImportResponse>('/api/flink/job-comparison-source/import', {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(options?.headers ?? {}) },
-    body: JSON.stringify(request),
-  });
-};
-
 export const compareConfiguredFlinkJobSource = async ( options?: RequestInit): Promise<FlinkJobComparisonResponse> => {
 
   return customFetch<FlinkJobComparisonResponse>(getCompareConfiguredFlinkJobSourceUrl(),

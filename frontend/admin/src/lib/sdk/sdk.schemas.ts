@@ -982,11 +982,6 @@ export interface FlinkJobComparisonSourceResponse {
   apiKeyConfigured?: boolean;
 }
 
-export interface JobSourceNamesRequest {
-  jobNames: string[];
-  clusterId?: number;
-}
-
 export interface FlinkJarResourceRequest {
   /**
      * @minLength 0
@@ -1521,6 +1516,40 @@ export interface FlinkSavepointResponse {
   cancelJob?: boolean;
 }
 
+export interface JobExecutionResponse {
+  id?: number;
+  jobId?: number;
+  versionId?: number;
+  versionName?: string;
+  flinkJobId?: string;
+  k8sDeploymentName?: string;
+  status?: string;
+  submitPayload?: string;
+  errorLog?: string;
+  runtimeClusterId?: number;
+  operatorStatusSnapshot?: string;
+  cleanupStatus?: string;
+  cleanupAfter?: string;
+  cleanupAttempts?: number;
+  cleanupCompletedAt?: string;
+  cleanupError?: string;
+  startTime?: string;
+  endTime?: string;
+  duration?: number;
+  createdBy?: number;
+  creatorName?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface RecoverRuntimeRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  flinkJobId?: string;
+}
+
 export interface JobVersionRequest {
   remark?: string;
 }
@@ -1634,6 +1663,17 @@ export interface FlinkRuntimeCheckResponse {
   gatewayStatus?: string;
   flinkVersion?: string;
   failureReason?: string;
+}
+
+export interface JobSourceNamesRequest {
+  /**
+     * @minItems 0
+     * @maxItems 100
+     * @items.minLength 0
+     * @items.maxLength 256
+     */
+  jobNames: string[];
+  clusterId?: number;
 }
 
 export interface FlinkJarResourceResponse {
@@ -2386,32 +2426,6 @@ export interface FlinkK8sDiagnosticsResponse {
   events?: K8sEvent[];
   jobManagerLog?: string;
   manifest?: string;
-}
-
-export interface JobExecutionResponse {
-  id?: number;
-  jobId?: number;
-  versionId?: number;
-  versionName?: string;
-  flinkJobId?: string;
-  k8sDeploymentName?: string;
-  status?: string;
-  submitPayload?: string;
-  errorLog?: string;
-  runtimeClusterId?: number;
-  operatorStatusSnapshot?: string;
-  cleanupStatus?: string;
-  cleanupAfter?: string;
-  cleanupAttempts?: number;
-  cleanupCompletedAt?: string;
-  cleanupError?: string;
-  startTime?: string;
-  endTime?: string;
-  duration?: number;
-  createdBy?: number;
-  creatorName?: string;
-  createdAt?: string;
-  updatedAt?: string;
 }
 
 export type FlinkCheckpointResponseCounts = {[key: string]: { [key: string]: unknown }};
@@ -3948,6 +3962,18 @@ export type StartJob405 = { [key: string]: unknown };
 
 export type StartJob500 = { [key: string]: unknown };
 
+export type StartJobAsyncParams = {
+savepointPath?: string;
+};
+
+export type StartJobAsync400 = { [key: string]: unknown };
+
+export type StartJobAsync404 = { [key: string]: unknown };
+
+export type StartJobAsync405 = { [key: string]: unknown };
+
+export type StartJobAsync500 = { [key: string]: unknown };
+
 export type RecoverJobRuntime400 = { [key: string]: unknown };
 
 export type RecoverJobRuntime404 = { [key: string]: unknown };
@@ -4210,6 +4236,14 @@ export type TestFlinkJobComparisonSource404 = { [key: string]: unknown };
 export type TestFlinkJobComparisonSource405 = { [key: string]: unknown };
 
 export type TestFlinkJobComparisonSource500 = { [key: string]: unknown };
+
+export type ImportFlinkJobSource400 = { [key: string]: unknown };
+
+export type ImportFlinkJobSource404 = { [key: string]: unknown };
+
+export type ImportFlinkJobSource405 = { [key: string]: unknown };
+
+export type ImportFlinkJobSource500 = { [key: string]: unknown };
 
 export type ListFlinkJarResourcesParams = {
 isPager?: number;
