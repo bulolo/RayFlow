@@ -117,6 +117,12 @@ public class JobComparisonSourceService {
             });
         }
         source.getJobs().forEach(this::synchronizeSqlRuntimeMode);
+        // Resources belong to the source workspace. Keep a JAR's original URI for later editing,
+        // but do not let missing source-side JAR/dependency references block migration.
+        source.getJobs().forEach(job -> {
+            job.setMainJar(null);
+            job.setDependencies(java.util.List.of());
+        });
         if (source.getJobs().isEmpty()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "来源中没有找到所选作业");
         }
