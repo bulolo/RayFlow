@@ -1018,6 +1018,8 @@ export interface FlinkJarResourceRequest {
   checksum?: string;
   /** @pattern ACTIVE|INACTIVE */
   status?: string;
+  /** @maxLength 256 */
+  purpose?: string;
   /** @pattern USER_LIB|FLINK_LIB|PLUGIN */
   loadTarget?: string;
   /**
@@ -1693,6 +1695,7 @@ export interface FlinkJarResourceResponse {
   storageUri?: string;
   checksum?: string;
   status?: string;
+  purpose?: string;
   loadTarget?: string;
   pluginDirectory?: string;
   resourceScope?: string;
@@ -4329,6 +4332,10 @@ export type ImportFlinkJobSource500 = { [key: string]: unknown };
 export type ListFlinkJarResourcesParams = {
 isPager?: number;
 keyword?: string;
+resourceScope?: string;
+compatibleFlinkVersion?: string;
+purpose?: string;
+status?: string;
 page?: number;
 size?: number;
 };
@@ -4356,6 +4363,7 @@ resourceName?: string;
 resourceVersion?: string;
 compatibleFlinkVersion?: string;
 status?: string;
+purpose?: string;
 loadTarget?: string;
 pluginDirectory?: string;
 };

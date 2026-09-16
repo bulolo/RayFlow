@@ -39,6 +39,10 @@ public class FlinkJarResourceController {
     public R<PageResponse<FlinkJarResourceResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "resourceScope", required = false) String resourceScope,
+            @RequestParam(name = "compatibleFlinkVersion", required = false) String compatibleFlinkVersion,
+            @RequestParam(name = "purpose", required = false) String purpose,
+            @RequestParam(name = "status", required = false) String status,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
@@ -46,7 +50,7 @@ public class FlinkJarResourceController {
             return R.ok(PageResponse.fromList(flinkJarResourceService.listCurrentTenantResources(), FlinkJarResourceResponse::from));
         }
         IPage<FlinkJarResource> resources = flinkJarResourceService.pageCurrentTenantResources(
-                pagination.toPage(), keyword
+                pagination.toPage(), keyword, resourceScope, compatibleFlinkVersion, purpose, status
         );
         return R.ok(PageResponse.fromPage(resources, FlinkJarResourceResponse::from));
     }
@@ -72,6 +76,7 @@ public class FlinkJarResourceController {
             @RequestParam(name = "resourceVersion", required = false) String resourceVersion,
             @RequestParam(name = "compatibleFlinkVersion", required = false, defaultValue = "2.x") String compatibleFlinkVersion,
             @RequestParam(name = "status", required = false, defaultValue = "ACTIVE") String status,
+            @RequestParam(name = "purpose", required = false) String purpose,
             @RequestParam(name = "loadTarget", required = false, defaultValue = "USER_LIB") String loadTarget,
             @RequestParam(name = "pluginDirectory", required = false) String pluginDirectory) {
         FlinkJarResource resource = new FlinkJarResource();
@@ -79,6 +84,7 @@ public class FlinkJarResourceController {
         resource.setResourceVersion(resourceVersion);
         resource.setCompatibleFlinkVersion(compatibleFlinkVersion);
         resource.setStatus(status);
+        resource.setPurpose(purpose);
         resource.setLoadTarget(loadTarget);
         resource.setPluginDirectory(pluginDirectory);
         return R.ok(FlinkJarResourceResponse.from(flinkJarResourceService.uploadResource(file, resource)));

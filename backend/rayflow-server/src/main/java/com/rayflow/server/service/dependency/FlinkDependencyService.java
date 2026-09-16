@@ -159,7 +159,7 @@ public class FlinkDependencyService {
         int index = 0;
         try {
             StringBuilder manifest = new StringBuilder("rayflow-flink-runtime-v1\t" + profile.flinkVersion() + "\t" + profile.components().size() + "\n");
-            List<String[]> staged = new ArrayList<>();
+            List<String[]> publishedResources = new ArrayList<>();
             for (var a : profile.components()) {
                 final int i = index;
                 progress.set(i, new Progress(a.id(), a.name(), "RUNNING", 0, "校验并准备发布副本"));
@@ -176,13 +176,21 @@ public class FlinkDependencyService {
                     verify(row, heartbeat); uri = row.storageUri(); checksum = row.checksum();
                 } else {
                     ExistingResource resource = existingResource(profile, a);
-                    if (resource == null) throw bad("依赖尚未准备，请先准备全部组件");
-                    verifyExisting(resource, heartbeat); uri = resource.storageUri(); checksum = resource.checksum();
+                    if (resource != null) {
+                        verifyExisting(resource, heartbeat); uri = resource.storageUri(); checksum = resource.checksum();
+                    } else {
+                        progress.set(i, new Progress(a.id(), a.name(), "RUNNING", 0, "准备并校验官方 JAR"));
+                        saveProgress(taskId, progress);
+                        execute(profile, a, "PREPARE", heartbeat);
+                        row = latest(profile.id(), a);
+                        if (row == null) throw bad("依赖准备失败");
+                        verify(row, heartbeat); uri = row.storageUri(); checksum = row.checksum();
+                    }
                 }
                 saveProgress(taskId, progress);
                 String key = storage.stageRuntime(profile.id(), a.filename(), checksum, uri);
                 manifest.append(checksum.substring(7)).append('\t').append(a.filename()).append('\t').append(key).append('\n');
-                staged.add(new String[]{a.id(), storage.resourceUri(key), checksum});
+                publishedResources.add(new String[]{a.id(), storage.resourceUri(key), checksum});
                 progress.set(i, new Progress(a.id(), a.name(), "SUCCEEDED", 0, "发布副本已校验"));
                 saveProgress(taskId, progress);
                 index++;
@@ -190,15 +198,15 @@ public class FlinkDependencyService {
             // Publish the pointer only when the complete immutable bundle has passed verification.
             saveProgress(taskId, progress);
             storage.publishRuntime(profile.id(), manifest.toString());
-            for (int i = 0; i < staged.size(); i++) {
+            for (int i = 0; i < publishedResources.size(); i++) {
                 var a = profile.components().get(i);
                 // Common artifacts may be reused by multiple Flink lines. Keep each
                 // platform registration tied to the profile that published it.
                 String name = a.id() + "-" + profile.id();
                 String line = profile.flinkVersion().substring(0, profile.flinkVersion().lastIndexOf('.'));
                 List<Long> ids = db.queryForList("SELECT id FROM rf_flink_jar_resource WHERE resource_scope='PLATFORM' AND resource_name=? AND resource_version=? AND deleted=0", Long.class, name, a.version());
-                if (ids.isEmpty()) db.update("INSERT INTO rf_flink_jar_resource(resource_name,resource_version,compatible_flink_version,storage_uri,checksum,status,load_target,resource_scope,deleted) VALUES (?,?,?,?,?,'ACTIVE',?,'PLATFORM',0)", name, a.version(), line, staged.get(i)[1], staged.get(i)[2], a.loadTarget());
-                else db.update("UPDATE rf_flink_jar_resource SET storage_uri=?,checksum=?,status='ACTIVE',compatible_flink_version=?,load_target=? WHERE id=?", staged.get(i)[1], staged.get(i)[2], line, a.loadTarget(), ids.get(0));
+                if (ids.isEmpty()) db.update("INSERT INTO rf_flink_jar_resource(resource_name,resource_version,compatible_flink_version,storage_uri,checksum,status,purpose,load_target,resource_scope,deleted) VALUES (?,?,?,?,?,'ACTIVE',? ,?,'PLATFORM',0)", name, a.version(), line, publishedResources.get(i)[1], publishedResources.get(i)[2], a.purpose(), a.loadTarget());
+                else db.update("UPDATE rf_flink_jar_resource SET storage_uri=?,checksum=?,status='ACTIVE',compatible_flink_version=?,purpose=?,load_target=? WHERE id=?", publishedResources.get(i)[1], publishedResources.get(i)[2], line, a.purpose(), a.loadTarget(), ids.get(0));
             }
             db.update("UPDATE rf_flink_dependency_task SET status='SUCCEEDED',progress_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='RUNNING'", write(progress), taskId);
         } catch (Exception e) {

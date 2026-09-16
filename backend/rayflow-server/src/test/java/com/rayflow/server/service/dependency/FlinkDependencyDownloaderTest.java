@@ -18,7 +18,7 @@ class FlinkDependencyDownloaderTest {
     private String checksum;
     private boolean redirect;
     private final AtomicInteger downloads = new AtomicInteger();
-    private final FlinkDependencyCatalog.Artifact artifact = new FlinkDependencyCatalog.Artifact("fixture", "Fixture", "test", "1.0", "FLINK_LIB");
+    private final FlinkDependencyCatalog.Artifact artifact = new FlinkDependencyCatalog.Artifact("fixture", "Fixture", "test", "1.0", "FLINK_LIB", "测试运行时依赖");
 
     @BeforeEach void setup() throws Exception {
         jar = jar();

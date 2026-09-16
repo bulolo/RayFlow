@@ -72,6 +72,15 @@ pathlib.Path(output).write_bytes(source.read_bytes())
         self.assertEqual(1, requests.count(self.key))
         self.assertEqual(2, requests.count('flink-runtime/flink-2.2.1/manifest.tsv'))
 
+    def test_replaces_bundle_when_an_unlisted_jar_is_present(self):
+        self.assertEqual(0, self.run_installer().returncode)
+        (self.flink / 'lib/rayflow/stale.jar').write_bytes(b'stale')
+        result = self.run_installer()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('Installed 1 verified dependencies', result.stdout)
+        self.assertFalse((self.flink / 'lib/rayflow/stale.jar').exists())
+        self.assertEqual(2, self.curl_log.read_text().splitlines().count(self.key))
+
     def test_rejects_corruption_without_replacing_installed_bundle(self):
         (self.s3 / self.key).write_bytes(b'corrupt')
         result = self.run_installer()

@@ -23,7 +23,7 @@ public class FlinkDependencyController {
     }
 
     @PostMapping("/tasks")
-    @Operation(summary = "创建依赖准备、检查、重下、登记、清理或运行时发布任务", operationId = "startFlinkDependencyTask")
+    @Operation(summary = "创建依赖准备、检查、重下、清理或运行时发布任务", operationId = "startFlinkDependencyTask")
     public R<FlinkDependencyService.Task> start(@RequestBody FlinkDependencyService.Request request) {
         return R.ok(service.start(request));
     }

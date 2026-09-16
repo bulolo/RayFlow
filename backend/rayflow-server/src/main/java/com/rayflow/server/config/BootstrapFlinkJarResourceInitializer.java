@@ -42,6 +42,7 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
             BuiltinResourceNames.FLINK_WORD_COUNT_JAR_VERSION,
             BuiltinResourceNames.FLINK_WORD_COUNT_JAR_OBJECT_KEY,
             FlinkJarLoadTarget.USER_LIB,
+            "示例作业主包",
             "6e05f6c61960f9738fc292667ca6fe87e94d507d85154869b72376bf0c731eb7",
             "bootstrap/artifacts/" + BuiltinResourceNames.FLINK_WORD_COUNT_JAR_FILENAME);
     // External dependencies are prepared in S3 by the dependency manager. Startup only
@@ -76,6 +77,7 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
                 && storageUri.equals(resource.getStorageUri())
                 && BuiltinResourceNames.FLINK_LINE.equals(resource.getCompatibleFlinkVersion())
                 && spec.loadTarget().name().equals(resource.getLoadTarget())
+                && spec.purpose().equals(resource.getPurpose())
                 && !StringUtils.hasText(resource.getPluginDirectory())
                 && StringUtils.hasText(resource.getChecksum())
                 && existingObject) {
@@ -105,6 +107,7 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
             resource.setChecksum(calculateObjectChecksum(client, spec.objectKey()));
         }
         resource.setStatus(ResourceStatus.ACTIVE.value());
+        resource.setPurpose(spec.purpose());
         resource.setLoadTarget(spec.loadTarget().name());
         resource.setPluginDirectory(null);
 
@@ -232,6 +235,7 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
             String resourceVersion,
             String objectKey,
             FlinkJarLoadTarget loadTarget,
+            String purpose,
             String checksum,
             String classpath) {
     }

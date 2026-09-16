@@ -62,7 +62,9 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         return buildTenantResourceQuery().list();
     }
 
-    public IPage<FlinkJarResource> pageCurrentTenantResources(Page<FlinkJarResource> page, String keyword) {
+    public IPage<FlinkJarResource> pageCurrentTenantResources(Page<FlinkJarResource> page, String keyword,
+                                                               String resourceScope, String compatibleFlinkVersion,
+                                                               String purpose, String status) {
         var query = buildTenantResourceQuery();
         if (StringUtils.hasText(keyword)) {
             String normalized = keyword.trim();
@@ -71,8 +73,13 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
                     .or().like(FlinkJarResource::getResourceVersion, normalized)
                     .or().like(FlinkJarResource::getCompatibleFlinkVersion, normalized)
                     .or().like(FlinkJarResource::getStorageUri, normalized)
+                    .or().like(FlinkJarResource::getPurpose, normalized)
                     .or().like(FlinkJarResource::getLoadTarget, normalized));
         }
+        if (StringUtils.hasText(resourceScope)) query.eq(FlinkJarResource::getResourceScope, resourceScope.trim());
+        if (StringUtils.hasText(compatibleFlinkVersion)) query.eq(FlinkJarResource::getCompatibleFlinkVersion, compatibleFlinkVersion.trim());
+        if (StringUtils.hasText(purpose)) query.like(FlinkJarResource::getPurpose, purpose.trim());
+        if (StringUtils.hasText(status)) query.eq(FlinkJarResource::getStatus, status.trim());
         return query.page(page);
     }
 
@@ -388,6 +395,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         if (!ResourceStatus.isActiveInactive(resource.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源状态不合法");
         }
+        normalizePurpose(resource);
         normalizeLoadTarget(resource);
     }
 
@@ -482,7 +490,19 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         if (!ResourceStatus.isActiveInactive(resource.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源状态不合法");
         }
+        normalizePurpose(resource);
         normalizeLoadTarget(resource);
+    }
+
+    private static void normalizePurpose(FlinkJarResource resource) {
+        if (!StringUtils.hasText(resource.getPurpose())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 用途不能为空");
+        }
+        String purpose = resource.getPurpose().trim();
+        if (purpose.length() > 256) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 用途不能超过 256 字符");
+        }
+        resource.setPurpose(purpose);
     }
 
     private static void normalizeLoadTarget(FlinkJarResource resource) {
@@ -502,7 +522,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
             }
             resource.setPluginDirectory(directory);
         } catch (IllegalArgumentException exception) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 用途不合法");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "部署类型不合法");
         }
     }
 

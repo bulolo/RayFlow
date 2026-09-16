@@ -4,8 +4,8 @@
 
 ## 使用流程
 
-1. 选择 Flink 版本与组件，执行“准备依赖”或“检查依赖”。文件从 Maven Central 下载到平台 S3，并校验官方摘要与 JAR 完整性。
-2. 平台管理员执行“发布运行时依赖”。发布必须使用该版本的完整清单；成功后会创建平台 JAR 资源并发布运行时清单。
+1. 选择 Flink 版本，执行“准备并发布”。系统复用已校验文件；缺失时从 Maven Central 下载、校验官方摘要与 JAR 完整性，再发布该版本的完整运行时清单。
+2. “检查依赖”用于维护核验；单个组件可按需准备或重新下载。
 3. 内置 Flink 在**下一次启动**时从 S3 下载、校验并安装清单中的文件。发布不会重启正在运行的 Flink。
 
 “已下载”表示平台制品存储中存在有效文件；“已发布”表示运行时清单已更新。两者都不表示当前已运行实例已经加载新文件。
@@ -27,7 +27,7 @@
 
 - `GET /api/platform/flink/dependencies?profileId=flink-2.2.1`
 - `POST /api/platform/flink/dependencies/tasks`
-- 操作：`PREPARE`、`CHECK`、`REDOWNLOAD`、`CLEANUP`、`PUBLISH_RUNTIME`。发布始终使用完整清单。
+- 操作：`PUBLISH_RUNTIME`（页面显示为“准备并发布”）、`PREPARE`、`CHECK`、`REDOWNLOAD`、`CLEANUP`。发布始终使用完整清单，并会补齐缺失组件。
 
 已移除本地下载、目录检查、矩阵下载和系统 JAR 初始化命令。Make 只负责构建与部署，不再下载依赖。
 

@@ -28,6 +28,10 @@ public class FlinkJarResourceRequest {
     @Pattern(regexp = "ACTIVE|INACTIVE", message = "资源状态不合法")
     private String status = "ACTIVE";
 
+    @NotBlank(message = "用途不能为空")
+    @Size(max = 256, message = "用途说明不能超过 256 字符")
+    private String purpose;
+
     @Pattern(regexp = "USER_LIB|FLINK_LIB|PLUGIN", message = "JAR 用途不合法")
     private String loadTarget = "USER_LIB";
 
