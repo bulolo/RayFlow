@@ -1,0 +1,28 @@
+import { apiClient } from './client';
+
+// Read-only endpoint contract. Kept outside generated SDK files.
+export interface FlinkComponentVersion {
+  name: string;
+  version: string | null;
+  purpose: string;
+  status?: string;
+  sourceUrl?: string | null;
+}
+export interface FlinkVersionSupport {
+  flinkVersion: string;
+  flinkLine: string;
+  source: string;
+  checkedOn?: string;
+  components: FlinkComponentVersion[];
+  plannedVersions?: Array<{
+    flinkVersion: string;
+    flinkLine: string;
+    source: string;
+    checkedOn: string;
+    components: FlinkComponentVersion[];
+  }>;
+}
+
+export function getFlinkVersionSupport(signal?: AbortSignal) {
+  return apiClient<FlinkVersionSupport>('/api/flink/version-support', { signal });
+}

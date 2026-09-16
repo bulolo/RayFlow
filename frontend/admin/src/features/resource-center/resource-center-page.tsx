@@ -1,9 +1,10 @@
 'use client';
 
-import { ArrowLeft, DatabaseZap, FolderTree } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeft, DatabaseZap, FolderTree, Info } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Button } from '@/components/ui';
+import { Button, Modal } from '@/components/ui';
 import type { ConnectionTab } from '@/features/resource-center/lib/resource-center-forms';
 import { ResourceConnectionTabs, resourceTabs } from '@/features/resource-center/components/resource-connection-tabs';
 
@@ -13,6 +14,10 @@ function ResourcePanelLoading() {
 
 const FlinkJarResourcesPanel = dynamic(
   () => import('@/features/resource-center/panels/flink-jar-resources-panel').then((module) => module.FlinkJarResourcesPanel),
+  { loading: ResourcePanelLoading },
+);
+const VersionSupportPanel = dynamic(
+  () => import('@/features/resource-center/panels/version-support-panel').then((module) => module.VersionSupportPanel),
   { loading: ResourcePanelLoading },
 );
 const FlinkRuntimePanel = dynamic(
@@ -61,6 +66,7 @@ export function ResourceCenterPage() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [versionSupportOpen, setVersionSupportOpen] = useState(() => searchParams.get(TAB_PARAM) === 'version-support');
   const fileViewActive = searchParams.get(TAB_PARAM) === FILES_TAB;
   const activeConnectionTab = toConnectionTab(searchParams.get(TAB_PARAM));
 
@@ -70,6 +76,13 @@ export function ResourceCenterPage() {
 
     const nextQuery = nextParams.toString();
     router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
+  }
+
+  function changeVersionSupportOpen(open: boolean) {
+    setVersionSupportOpen(open);
+    if (!open && searchParams.get(TAB_PARAM) === 'version-support') {
+      setActiveConnectionTab(DEFAULT_TAB);
+    }
   }
 
   function openWorkspaceFiles() {
@@ -94,10 +107,15 @@ export function ResourceCenterPage() {
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">统一维护连接资源、运行时和作业依赖，并在连接之上管理 Catalog、Topic、库表、Schema 和数据预览。</p>
         </div>
-        <Button size="sm" variant={fileViewActive ? 'primary' : 'secondary'} onClick={fileViewActive ? backToResources : openWorkspaceFiles}>
-          {fileViewActive ? <ArrowLeft className="h-4 w-4" /> : <FolderTree className="h-4 w-4" />}
-          {fileViewActive ? '返回资源管理' : '工作空间文件'}
-        </Button>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button size="sm" variant="ghost" onClick={() => setVersionSupportOpen(true)} aria-haspopup="dialog">
+            <Info className="h-4 w-4" />版本支持说明
+          </Button>
+          <Button size="sm" variant={fileViewActive ? 'primary' : 'secondary'} onClick={fileViewActive ? backToResources : openWorkspaceFiles}>
+            {fileViewActive ? <ArrowLeft className="h-4 w-4" /> : <FolderTree className="h-4 w-4" />}
+            {fileViewActive ? '返回资源管理' : '工作空间文件'}
+          </Button>
+        </div>
       </div>
 
       {fileViewActive ? (
@@ -132,6 +150,16 @@ export function ResourceCenterPage() {
           ) : null}
         </ResourceConnectionTabs>
       )}
+      <Modal
+        open={versionSupportOpen}
+        onOpenChange={changeVersionSupportOpen}
+        title="版本支持说明"
+        placement="right"
+        size="wide"
+        showFooter={false}
+      >
+        <VersionSupportPanel embedded onNavigate={() => setVersionSupportOpen(false)} />
+      </Modal>
     </main>
   );
 }

@@ -33,6 +33,7 @@ export interface ModalProps {
   showSubmit?: boolean;
   showFooter?: boolean;
   size?: ModalSize;
+  placement?: 'center' | 'right';
   submitDisabled?: boolean;
   submitLabel?: string;
   submitLoading?: boolean;
@@ -58,6 +59,7 @@ export function Modal({
   submitLoading = false,
   submitClassName,
   size = 'md',
+  placement = 'center',
   showFooter = true,
   showSubmit = true,
   title,
@@ -92,7 +94,10 @@ export function Modal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/35 p-2 backdrop-blur-[4px] sm:p-4"
+      className={cn(
+        'fixed inset-0 z-[100] flex bg-slate-950/35 backdrop-blur-[4px]',
+        placement === 'right' ? 'items-stretch justify-end' : 'items-center justify-center p-2 sm:p-4',
+      )}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !closeBlocked) {
           onOpenChange(false);
@@ -110,6 +115,7 @@ export function Modal({
           className={cn(
             'flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-white shadow-[var(--shadow-modal)]',
             modalSizeClass[size],
+            placement === 'right' && 'h-dvh max-h-dvh rounded-none border-y-0 border-r-0 motion-safe:animate-in motion-safe:slide-in-from-right motion-safe:duration-200',
             className,
           )}
           onMouseDown={(event) => event.stopPropagation()}
