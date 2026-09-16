@@ -33,8 +33,9 @@ class FlinkClusterSessionLifecycleTest {
     private final JobMapper jobs = mock(JobMapper.class);
     private final JobExecutionMapper executions = mock(JobExecutionMapper.class);
     private final K8sSessionRuntimeService runtime = mock(K8sSessionRuntimeService.class);
+    private final SecretCipher cipher = mock(SecretCipher.class);
     private final FlinkClusterService service = spy(new FlinkClusterService(mock(TenantAccessService.class),
-            mock(SecretCipher.class), jobs, mock(K8sOperatorApplicationSubmitter.class), null, runtime, executions));
+            cipher, jobs, mock(K8sOperatorApplicationSubmitter.class), null, runtime, executions));
 
     private FlinkCluster cluster() {
         FlinkCluster cluster = new FlinkCluster();
@@ -48,6 +49,22 @@ class FlinkClusterSessionLifecycleTest {
         doReturn(cluster).when(service).getRequired(1L);
         when(mapper.selectOne(any())).thenReturn(cluster);
         return cluster;
+    }
+
+    @Test
+    void credentialExportOnlyDecryptsSavedTenantKubernetesConfiguration() {
+        var existing = cluster();
+        assertEquals("", service.exportKubeConfig(1L));
+        verifyNoInteractions(cipher);
+        existing.setKubeConfigRef("encrypted-config");
+        when(cipher.decrypt("encrypted-config")).thenReturn("apiVersion: v1");
+        assertEquals("apiVersion: v1", service.exportKubeConfig(1L));
+        existing.setClusterScope("PLATFORM");
+        assertThrows(BusinessException.class, () -> service.exportKubeConfig(1L));
+        existing.setClusterScope("TENANT");
+        existing.setClusterType("standalone");
+        assertThrows(BusinessException.class, () -> service.exportKubeConfig(1L));
+        verify(cipher, times(1)).decrypt(anyString());
     }
 
     @Test

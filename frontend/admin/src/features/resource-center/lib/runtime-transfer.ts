@@ -4,7 +4,7 @@ const stringKeys = ['clusterName', 'clusterType', 'deploymentMode', 'description
 const numberKeys = ['defaultParallelism', 'defaultJobManagerCpu', 'defaultTaskManagerCpu', 'defaultTaskSlots', 'maxTaskManagers', 'gatewayCpuRequest', 'gatewayCpuLimit', 'gatewayMemoryRequestMiB', 'gatewayMemoryLimitMiB', 'gatewayHeapMiB'] as const;
 export const runtimeFileLimit = 1024 * 1024;
 
-/** Never transfer IDs, credentials, tenant/scope, discovered Kubernetes addresses or status. */
+/** Never transfer IDs, tenant/scope, discovered Kubernetes addresses or status. */
 function configuration(value: Record<string, unknown>): FlinkRuntimeRequest {
   const result: Record<string, unknown> = {};
   for (const key of stringKeys) {
@@ -40,18 +40,36 @@ function addressWithoutCredentials(value?: string): string | undefined {
   } catch { return undefined; }
 }
 
-export function exportRuntime(runtime: FlinkRuntimeResponse, includePodTemplate = false): string {
+function kubeConfigForTransfer(value: unknown): string | undefined {
+  if (value == null) return undefined;
+  if (typeof value !== 'string') throw new Error('Kube Config 必须为文本');
+  const normalized = value.trim();
+  if (!normalized) return undefined;
+  if (normalized === '********' || normalized.startsWith('enc:')) {
+    throw new Error('不能传输脱敏或加密的 Kube Config，请重新导出');
+  }
+  return value;
+}
+
+function checkFileSize(text: string) {
+  if (new TextEncoder().encode(text).length > runtimeFileLimit) throw new Error('配置文件不能超过 1 MiB');
+}
+
+export function exportRuntime(runtime: FlinkRuntimeResponse, includePodTemplate = false, kubeConfig?: string): string {
   const config = configuration({ ...runtime, deploymentMode: runtime.deploymentMode ?? (runtime.clusterType === 'kubernetes' ? 'application' : 'session') });
   config.address = addressWithoutCredentials(config.address);
   config.gatewayAddress = addressWithoutCredentials(config.gatewayAddress);
   if (!includePodTemplate) delete config.podTemplate;
-  return JSON.stringify({ format: 'rayflow-flink-runtime', version: 1,
-    notice: '不包含 kubeconfig、租户、运行状态和 Kubernetes 自动发现地址。导入后请核对凭据、存储路径、节点及 Secret 引用。',
+  if (config.clusterType === 'kubernetes') config.kubeConfigRef = kubeConfigForTransfer(kubeConfig);
+  const contents = JSON.stringify({ format: 'rayflow-flink-runtime', version: 1,
+    notice: config.kubeConfigRef ? '包含保存的 Kube Config，可能含访问凭据，请妥善保管；文件路径引用不包含路径指向的文件内容。' : '不包含 kubeconfig、租户、运行状态和 Kubernetes 自动发现地址。导入后请核对凭据、存储路径、节点及 Secret 引用。',
     config }, null, 2);
+  checkFileSize(contents);
+  return contents;
 }
 
 export function importRuntime(text: string, existingNames: string[]): FlinkRuntimeRequest {
-  if (new TextEncoder().encode(text).length > runtimeFileLimit) throw new Error('配置文件不能超过 1 MiB');
+  checkFileSize(text);
   let document: unknown;
   try { document = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new Error('不是有效的 JSON 配置文件'); }
   if (!document || typeof document !== 'object' || Array.isArray(document)) throw new Error('配置文件格式错误');
@@ -59,6 +77,10 @@ export function importRuntime(text: string, existingNames: string[]): FlinkRunti
   if (d.format !== 'rayflow-flink-runtime' || d.version !== 1) throw new Error('不支持的运行时配置格式或版本');
   if (!d.config || typeof d.config !== 'object' || Array.isArray(d.config)) throw new Error('缺少运行时配置');
   const config = configuration(d.config as Record<string, unknown>);
+  const kubeConfig = (d.config as Record<string, unknown>).kubeConfigRef;
+  if (config.clusterType === 'kubernetes' && kubeConfig != null) {
+    config.kubeConfigRef = kubeConfigForTransfer(kubeConfig);
+  }
   const names = new Set(existingNames.map(name => name.trim()));
   const original = config.clusterName.trim().slice(0, 128);
   let name = original;

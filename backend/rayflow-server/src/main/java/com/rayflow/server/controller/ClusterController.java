@@ -61,6 +61,15 @@ public class ClusterController {
         return R.ok(FlinkClusterResponse.from(clusterService.getRequired(id)));
     }
 
+    @Operation(summary = "导出运行时保存的 Kube Config", operationId = "exportFlinkRuntimeKubeConfig")
+    @PostMapping("/{id}:export-kube-config")
+    @RequireTenantAdmin
+    public R<java.util.Map<String, String>> exportKubeConfig(@PathVariable Long id,
+            jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        return R.ok(java.util.Map.of("kubeConfigRef", clusterService.exportKubeConfig(id)));
+    }
+
     @Operation(summary = "添加运行时", operationId = "createFlinkRuntime")
     @PostMapping
     @RequireTenantAdmin

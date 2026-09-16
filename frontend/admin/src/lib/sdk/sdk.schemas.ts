@@ -867,6 +867,11 @@ export interface FlinkRuntimeRequest {
   kubeConfigRef?: string;
   podTemplate?: string;
   /**
+     * @minLength 0
+     * @maxLength 65536
+     */
+  flinkConfig?: string;
+  /**
      * @minimum 1
      * @maximum 1024
      */
@@ -916,11 +921,6 @@ export interface FlinkRuntimeRequest {
   /** @pattern UNKNOWN|RUNTIME_MANAGED */
   jarBaseline?: string;
   description?: string;
-  /**
-     * @minLength 0
-     * @maxLength 65536
-     */
-  flinkConfig?: string;
 }
 
 export interface GatewayResourceRequest {
@@ -2549,6 +2549,7 @@ export interface FlinkRuntimeResponse {
   gatewayHeapMiB?: number;
   kubeConfigRef?: string;
   podTemplate?: string;
+  flinkConfig?: string;
   defaultParallelism?: number;
   defaultJobManagerMemory?: string;
   defaultJobManagerCpu?: number;
@@ -2563,7 +2564,6 @@ export interface FlinkRuntimeResponse {
   clusterScope?: string;
   createdAt?: string;
   updatedAt?: string;
-  flinkConfig?: string;
 }
 
 export interface PageResponseFlinkRuntimeResponse {
@@ -4172,6 +4172,16 @@ export type StartFlinkSessionRuntime404 = { [key: string]: unknown };
 export type StartFlinkSessionRuntime405 = { [key: string]: unknown };
 
 export type StartFlinkSessionRuntime500 = { [key: string]: unknown };
+
+export type ExportFlinkRuntimeKubeConfig200 = {[key: string]: string};
+
+export type ExportFlinkRuntimeKubeConfig400 = { [key: string]: unknown };
+
+export type ExportFlinkRuntimeKubeConfig404 = { [key: string]: unknown };
+
+export type ExportFlinkRuntimeKubeConfig405 = { [key: string]: unknown };
+
+export type ExportFlinkRuntimeKubeConfig500 = { [key: string]: unknown };
 
 export type CheckFlinkRuntime400 = { [key: string]: unknown };
 

@@ -49,10 +49,10 @@ it('retains Standalone endpoints but removes embedded credentials and URL parame
   expect(text).not.toContain('token=');
 });
 
-it('ignores forged runtime ownership, credentials and status fields on import', () => {
+it('ignores forged runtime ownership and status fields on import', () => {
   const config = { ...session, tenantId: 99, extra: 'unknown' };
   const form = importRuntime(JSON.stringify({ format: 'rayflow-flink-runtime', version: 1, config }), []);
-  for (const key of ['id', 'tenantId', 'clusterScope', 'status', 'gatewayStatus', 'kubeConfigRef', 'address', 'gatewayAddress', 'extra']) {
+  for (const key of ['id', 'tenantId', 'clusterScope', 'status', 'gatewayStatus', 'address', 'gatewayAddress', 'extra']) {
     expect(form).not.toHaveProperty(key);
   }
 });
@@ -70,4 +70,23 @@ it('keeps Application mode without Session limit and accepts a BOM', () => {
   const form = importRuntime('\uFEFF' + text, []);
   expect(form.deploymentMode).toBe('application');
   expect(form.maxTaskManagers).toBeUndefined();
+});
+
+it('exports credentials only when explicitly supplied and restores them on import', () => {
+  const config = 'apiVersion: v1\nclusters: []\n';
+  expect(exportRuntime(session)).not.toContain('secret-kubeconfig');
+  expect(importRuntime(exportRuntime(session, false, config), []).kubeConfigRef).toBe(config);
+  expect(() => exportRuntime(session, false, '********')).toThrow();
+  expect(() => importRuntime(JSON.stringify({format: 'rayflow-flink-runtime', version: 1, config: {...session, kubeConfigRef: 'enc:v1:secret'}}), [])).toThrow();
+});
+
+it('rejects invalid credentials and files that would not be importable', () => {
+  for (const credential of ['  enc:v1:ciphertext', ' ******** ', 123]) {
+    expect(() => importRuntime(JSON.stringify({format: 'rayflow-flink-runtime', version: 1,
+      config: {...session, kubeConfigRef: credential}}), [])).toThrow();
+  }
+  expect(() => exportRuntime(session, false, '中'.repeat(runtimeFileLimit / 2))).toThrow('1 MiB');
+  expect(importRuntime(exportRuntime(session, false, '/root/.kube/config'), []).kubeConfigRef).toBe('/root/.kube/config');
+  const standalone = { ...session, clusterType: 'standalone', deploymentMode: 'session' };
+  expect(importRuntime(exportRuntime(standalone, false, 'secret'), []).kubeConfigRef).toBeUndefined();
 });

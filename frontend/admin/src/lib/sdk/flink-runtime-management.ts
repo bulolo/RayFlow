@@ -43,6 +43,11 @@ import type {
   DeleteFlinkRuntime404,
   DeleteFlinkRuntime405,
   DeleteFlinkRuntime500,
+  ExportFlinkRuntimeKubeConfig200,
+  ExportFlinkRuntimeKubeConfig400,
+  ExportFlinkRuntimeKubeConfig404,
+  ExportFlinkRuntimeKubeConfig405,
+  ExportFlinkRuntimeKubeConfig500,
   FlinkRuntimeCheckResponse,
   FlinkRuntimeLogContentResponse,
   FlinkRuntimeLogsResponse,
@@ -752,6 +757,76 @@ export const useStartFlinkSessionRuntime = <TError = StartFlinkSessionRuntime400
         TContext
       > => {
       return useMutation(getStartFlinkSessionRuntimeMutationOptions(options), queryClient);
+    }
+    export const getExportFlinkRuntimeKubeConfigUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/runtimes/${id}:export-kube-config`
+}
+
+/**
+ * @summary 导出运行时保存的 Kube Config
+ */
+export const exportFlinkRuntimeKubeConfig = async (id: number, options?: RequestInit): Promise<ExportFlinkRuntimeKubeConfig200> => {
+
+  return customFetch<ExportFlinkRuntimeKubeConfig200>(getExportFlinkRuntimeKubeConfigUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportFlinkRuntimeKubeConfigMutationOptions = <TError = ExportFlinkRuntimeKubeConfig400 | ExportFlinkRuntimeKubeConfig404 | ExportFlinkRuntimeKubeConfig405 | ExportFlinkRuntimeKubeConfig500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportFlinkRuntimeKubeConfig>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof exportFlinkRuntimeKubeConfig>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['exportFlinkRuntimeKubeConfig'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exportFlinkRuntimeKubeConfig>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  exportFlinkRuntimeKubeConfig(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExportFlinkRuntimeKubeConfigMutationResult = NonNullable<Awaited<ReturnType<typeof exportFlinkRuntimeKubeConfig>>>
+
+    export type ExportFlinkRuntimeKubeConfigMutationError = ExportFlinkRuntimeKubeConfig400 | ExportFlinkRuntimeKubeConfig404 | ExportFlinkRuntimeKubeConfig405 | ExportFlinkRuntimeKubeConfig500
+
+    /**
+ * @summary 导出运行时保存的 Kube Config
+ */
+export const useExportFlinkRuntimeKubeConfig = <TError = ExportFlinkRuntimeKubeConfig400 | ExportFlinkRuntimeKubeConfig404 | ExportFlinkRuntimeKubeConfig405 | ExportFlinkRuntimeKubeConfig500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportFlinkRuntimeKubeConfig>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof exportFlinkRuntimeKubeConfig>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getExportFlinkRuntimeKubeConfigMutationOptions(options), queryClient);
     }
     export const getCheckFlinkRuntimeUrl = (id: number,) => {
 

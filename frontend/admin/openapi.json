@@ -11484,6 +11484,81 @@
         }
       }
     },
+    "/api/flink/runtimes/{id}:export-kube-config": {
+      "post": {
+        "tags": [
+          "Flink Runtime Management"
+        ],
+        "summary": "导出运行时保存的 Kube Config",
+        "operationId": "exportFlinkRuntimeKubeConfig",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/flink/runtimes/{id}:check": {
       "post": {
         "tags": [
@@ -20937,6 +21012,11 @@
           "podTemplate": {
             "type": "string"
           },
+          "flinkConfig": {
+            "maxLength": 65536,
+            "minLength": 0,
+            "type": "string"
+          },
           "defaultParallelism": {
             "maximum": 1024,
             "minimum": 1,
@@ -20999,11 +21079,6 @@
           },
           "description": {
             "type": "string"
-          },
-          "flinkConfig": {
-            "type": "string",
-            "maxLength": 65536,
-            "minLength": 0
           }
         }
       },
@@ -25248,6 +25323,9 @@
           "podTemplate": {
             "type": "string"
           },
+          "flinkConfig": {
+            "type": "string"
+          },
           "defaultParallelism": {
             "type": "integer",
             "format": "int32"
@@ -25294,9 +25372,6 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
-          },
-          "flinkConfig": {
-            "type": "string"
           }
         }
       },

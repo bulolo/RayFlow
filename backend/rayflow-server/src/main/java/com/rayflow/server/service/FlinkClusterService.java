@@ -465,6 +465,16 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                 .set(FlinkCluster::getGatewayHeapMiB, spec.heapMiB()).update();
     }
 
+    public String exportKubeConfig(Long id) {
+        FlinkCluster cluster = getRequired(id);
+        ensureTenantManaged(cluster);
+        if (!"kubernetes".equalsIgnoreCase(cluster.getClusterType())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "仅 Kubernetes 运行时支持导出 Kube Config");
+        }
+        return StringUtils.hasText(cluster.getKubeConfigRef())
+                ? secretCipher.decrypt(cluster.getKubeConfigRef()) : "";
+    }
+
     private void encryptKubeConfig(FlinkCluster cluster) {
         if (cluster != null && StringUtils.hasText(cluster.getKubeConfigRef())) {
             cluster.setKubeConfigRef(secretCipher.encrypt(cluster.getKubeConfigRef().trim()));

@@ -11,6 +11,7 @@ import {
   type FlinkRuntimeLogProcessResponse,
   getFlinkRuntimeLogContent,
   listFlinkRuntimeLogs,
+  exportFlinkRuntimeKubeConfig,
   useCheckFlinkRuntime,
   useCheckFlinkGateway,
   useCreateFlinkRuntime,
@@ -47,6 +48,7 @@ import { RuntimeFlinkConfigEditor } from '../components/runtime-flink-config-edi
 import { useRuntimeSettings } from '../hooks/use-runtime-settings';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
+import { getStoredTenantSlug } from '@/shared/tenant/storage';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -342,6 +344,14 @@ function FlinkRuntimeContent({
   const [importNotice, setImportNotice] = useState(false);
   const [exportingRuntime, setExportingRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [includePodTemplate, setIncludePodTemplate] = useState(false);
+  const [includeKubeConfig, setIncludeKubeConfig] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const exportInFlight = useRef(false);
+  const exportMounted = useRef(true);
+  useEffect(() => {
+    exportMounted.current = true;
+    return () => { exportMounted.current = false; };
+  }, []);
   const [editingRuntime, setEditingRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [pendingDeleteRuntime, setPendingDeleteRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [pendingStopRuntime, setPendingStopRuntime] = useState<FlinkRuntimeResponse | null>(null);
@@ -545,7 +555,7 @@ function FlinkRuntimeContent({
                           onClose={() => setActionMenuId(null)} className="overflow-y-auto py-1 text-left" role="menu">
                           {[
                             ...(supportsRuntimeLogs(runtime) ? [{ label: '查看运行日志', disabled: false, run: () => setLogRuntime(runtime) }] : []),
-                            { label: '导出配置', disabled: false, run: () => { setIncludePodTemplate(false); setExportingRuntime(runtime); } },
+                            { label: '导出配置', disabled: false, run: () => { setIncludePodTemplate(false); setIncludeKubeConfig(false); setExportingRuntime(runtime); } },
                             ...(runtime.clusterType === 'kubernetes' && runtime.deploymentMode === 'session' ? [
                               { label: 'Gateway 资源配置', disabled: false, run: () => { setGatewayConfig(runtime); setGatewayConfigRuntime(runtime); } },
                               { label: '启动 Session', disabled: runtime.status !== 'STOPPED', run: () => { void onSession(runtime, 'start'); } },
@@ -665,12 +675,21 @@ function FlinkRuntimeContent({
       <FlinkRuntimeLogsModal runtime={logRuntime} onOpenChange={(open) => {
         if (!open) setLogRuntime(null);
       }} />
-      <Modal open={Boolean(exportingRuntime)} title="导出 Flink 运行时配置" submitLabel="下载 JSON"
+      <Modal open={Boolean(exportingRuntime)} title="导出 Flink 运行时配置" submitLabel="下载 JSON" disabled={exporting}
         onOpenChange={(open) => { if (!open) setExportingRuntime(null); }}
-        onSubmit={() => {
-          if (!exportingRuntime || !canManage) return;
+        onSubmit={async () => {
+          if (!exportingRuntime || !canManage || exportInFlight.current) return;
+          exportInFlight.current = true;
+          const tenantAtStart = getStoredTenantSlug();
+          setExporting(true);
           try {
-            const contents = exportRuntime(exportingRuntime, includePodTemplate);
+            const credentials = includeKubeConfig && exportingRuntime.id && exportingRuntime.clusterType === 'kubernetes'
+              ? await exportFlinkRuntimeKubeConfig(exportingRuntime.id) : undefined;
+            if (!exportMounted.current || getStoredTenantSlug() !== tenantAtStart) return;
+            if (includeKubeConfig && !credentials?.kubeConfigRef?.trim()) {
+              toast.info('此运行时未保存 Kube Config，导出文件不包含服务器默认凭据');
+            }
+            const contents = exportRuntime(exportingRuntime, includePodTemplate, credentials?.kubeConfigRef);
             const url = URL.createObjectURL(new Blob([contents], { type: 'application/json;charset=utf-8' }));
             const link = document.createElement('a');
             link.href = url;
@@ -679,10 +698,19 @@ function FlinkRuntimeContent({
             setTimeout(() => URL.revokeObjectURL(url), 1000);
             setExportingRuntime(null);
           } catch (error) { toast.error(getErrorMessage(error, '导出配置失败')); }
+          finally {
+            exportInFlight.current = false;
+            if (exportMounted.current) setExporting(false);
+          }
         }}>
         <div className="space-y-3 text-sm text-muted-foreground">
-          <p>导出「{exportingRuntime?.clusterName}」的配置，不含 kubeconfig、运行状态、租户及 Kubernetes 自动发现地址。</p>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={includePodTemplate} onChange={(event) => setIncludePodTemplate(event.target.checked)} />包含 Pod Template</label>
+          <p>导出「{exportingRuntime?.clusterName}」的配置，不含运行状态、租户及 Kubernetes 自动发现地址。</p>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={includePodTemplate} disabled={exporting} onChange={(event) => setIncludePodTemplate(event.target.checked)} />包含 Pod Template</label>
+          {exportingRuntime?.clusterType === 'kubernetes' && exportingRuntime.clusterScope !== 'PLATFORM' && (
+            <label className="flex items-center gap-2"><input type="checkbox" checked={includeKubeConfig} disabled={exporting}
+              onChange={(event) => setIncludeKubeConfig(event.target.checked)} />包含 Kube Config（可能含访问凭据）</label>
+          )}
+          {includeKubeConfig && <p className="text-amber-700">将导出已保存的 Kube Config 明文，请妥善保管。若保存的是文件路径，仅导出路径；未保存时不读取服务器默认凭据。</p>}
           <p>Pod Template、描述、镜像及存储路径可能包含自定义敏感信息；请检查文件后再分享。目标环境需要另行准备 PVC、Secret 和连接凭据。</p>
         </div>
       </Modal>
