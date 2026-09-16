@@ -382,7 +382,7 @@ make setup-dev
 
 资源中心的“版本支持说明”展示各版本线配套与依据。平台设置中的“依赖管理”负责准备、检查和发布 S3 依赖，不再维护宿主机目录或执行下载命令。
 
-完整流程、权限与旧部署迁移见 [依赖管理说明](docs/flink-dependency-management.md)。
+完整流程、权限与旧部署迁移见[文档站的 Flink 依赖说明](frontend/docs/docs/guide/flink-standalone-jars.md)。
 
 ## 前后端 SDK 规范
 
@@ -448,7 +448,7 @@ make migration-new
 make migration-verify
 ```
 
-详细说明见 [docs/database-migrations.md](./docs/database-migrations.md)。
+详细说明见[数据库迁移规范](./backend/rayflow-server/src/main/resources/db/migration/README.md)。
 
 ---
 
@@ -480,11 +480,10 @@ RayFlow/
 ## 文档快速导航
 
 - [Pulse 许可证接入](./frontend/docs/docs/deployment/pulse-license.md) - 企业版密钥与安装绑定配置。
-- [架构说明](./docs/architecture.md) - 后端、前端、资源中心和部署拓扑说明。
-- [REST API 说明](./docs/api.md) - API 设计、响应结构和认证约定。
-- [数据库迁移规范](./docs/database-migrations.md) - Flyway migration 命名、边界和校验规则。
+- [系统架构](./frontend/docs/docs/guide/architecture.md) - 后端、前端、资源中心和部署拓扑说明。
+- [REST API](./frontend/docs/docs/api/rest.md) - API 设计、响应结构和认证约定。
+- [数据库迁移规范](./backend/rayflow-server/src/main/resources/db/migration/README.md) - Flyway migration 命名、边界和校验规则。
 - [Flink 双版本运行计划](./docs/flink-dual-version-plan.md) - 版本化 Kubernetes Session / Application 运行策略。
-- [SQL Preview Plan](./docs/sql-preview-plan.md) - SQL 预览执行链路和回调设计。
 - [Docs 文档站源码](./frontend/docs/docs) - VitePress 文档内容目录。
 
 ---

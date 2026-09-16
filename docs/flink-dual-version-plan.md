@@ -29,4 +29,4 @@
 - Flink 2.2.1：当前完整运行时基线。
 - Flink 2.3.0：Paimon、Kafka、CDC 的完整组合尚未满足启用条件，不能创建为可用运行时。
 
-具体依赖依据见[版本支持调研](flink-version-support-research.md)，内置 Standalone 的依赖发布流程见[依赖管理说明](flink-dependency-management.md)。
+具体依赖依据见[版本支持调研](flink-version-support-research.md)，内置 Standalone 的依赖发布流程见[文档站说明](../frontend/docs/docs/guide/flink-standalone-jars.md)。

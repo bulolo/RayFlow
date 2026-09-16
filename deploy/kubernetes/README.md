@@ -846,7 +846,7 @@ kubectl --kubeconfig "$runtime_kubeconfig" -n "$job_namespace" logs \
 - 停止后持续 `STOPPING`：检查 Gateway 残留资源、ownerReference 和垃圾回收；同名外部资源
   不会被自动接管或删除，不应通过强制删除未知资源绕过校验。
 
-更多实现说明见 [Kubernetes Session](../../docs/kubernetes-session.md)。
+更多实现说明见[文档站的 Kubernetes Session](../../frontend/docs/docs/guide/kubernetes-session.md)。
 
 ## 11. 常见问题
 

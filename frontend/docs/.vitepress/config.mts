@@ -38,6 +38,7 @@ export default defineConfig({
           items: [
             { text: '总览', link: '/guide/admin-console' },
             { text: '开发运维', link: '/guide/flink-submission' },
+            { text: 'Kubernetes Session', link: '/guide/kubernetes-session' },
             { text: '任务调度', link: '/guide/scheduler' },
             { text: '资源中心', link: '/guide/resource-center' },
             { text: '配置中心与平台管理', link: '/guide/configuration' },

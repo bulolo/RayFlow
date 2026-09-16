@@ -1,6 +1,6 @@
 # 版本支持页调研依据
 
-> 本文记录版本支持依据和当前配套结论。实际内置依赖流程以[依赖管理说明](flink-dependency-management.md)为准。
+> 本文记录版本支持依据和当前配套结论。实际内置依赖流程以[文档站说明](../frontend/docs/docs/guide/flink-standalone-jars.md)为准。
 
 
 核对日期：2026-09-16。范围：Flink 2.2.x、2.3.x 的 13 项外部组件，以及页面中的下载命令和 Runner 接入说明。
