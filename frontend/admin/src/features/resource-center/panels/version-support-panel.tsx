@@ -2,44 +2,12 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, Copy, Info, Layers, RefreshCw, Terminal } from 'lucide-react';
+import { BookOpen, Info, Layers, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
-import { toast } from 'sonner';
 import { Badge, Button } from '@/components/ui';
 import { getFlinkVersionSupport } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { ResourcePanelSkeleton } from '../components/resource-panel-skeleton';
-
-const commands = [
-  { command: 'make setup-flink-paimon', title: '下载并准备依赖', detail: '下载、检查并准备依赖；可能清理旧包、更新 backend/.env。' },
-  { command: 'make verify-flink-libs', title: '补齐缺失依赖', detail: '检查并补齐 JAR；不改配置、不清理旧包。' },
-  { command: 'make verify-flink-paimon-matrix', title: '排查下载问题', detail: '临时目录重下并检查 JAR；不验证运行兼容性。' },
-  { command: 'make prepare-flink-runtime', title: '整理本地依赖', detail: '补齐并清理旧包；不改配置、不同步外部集群。' },
-];
-
-async function copyCommand(command: string) {
-  try {
-    await navigator.clipboard.writeText(command);
-    toast.success('命令已复制');
-  } catch {
-    toast.error('复制失败，请手动选择命令复制');
-  }
-}
-
-function CommandRow({ item }: { item: (typeof commands)[number] }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
-      <div className="min-w-0">
-        <h4 className="text-sm font-medium text-slate-800">{item.title}</h4>
-        <p className="mt-1 text-xs leading-5 text-slate-500">{item.detail}</p>
-      </div>
-      <div className="flex min-w-0 max-w-full items-center gap-2 rounded-md bg-slate-50 px-3 py-1">
-        <code className="min-w-0 break-all text-xs text-slate-700">{item.command}</code>
-        <Button variant="ghost" size="sm" className="shrink-0" aria-label={`复制 ${item.command}`} onClick={() => void copyCommand(item.command)}><Copy className="h-3.5 w-3.5" />复制</Button>
-      </div>
-    </div>
-  );
-}
 
 export function VersionSupportPanel({ embedded = false, onNavigate }: { embedded?: boolean; onNavigate?: () => void } = {}) {
   const [showPlanned, setShowPlanned] = useState(false);
@@ -115,19 +83,10 @@ export function VersionSupportPanel({ embedded = false, onNavigate }: { embedded
         </div>
       </section>
       <p className="text-sm text-muted-foreground">平台接入要求：RayFlow SQL Runner 按目标 Flink 版本构建与测试，不计入外部组件支持状态。</p>
-      {plannedActive ? <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">Flink 2.3.x 配套尚不完整，平台暂不支持完整运行组合。</div> : <section>
-        <h3 className="flex items-center gap-2 font-semibold text-foreground"><Terminal className="h-4 w-4" />下载与检查</h3>
-        <p className="mt-1 text-xs text-muted-foreground">项目根目录执行 · 默认 Flink {data.flinkVersion} · 不支持双版本隔离</p>
-        <div className="mt-3 rounded-lg border border-border px-4">
-          <CommandRow item={commands[0]} />
-          <details className="border-t border-border-subtle">
-            <summary className="cursor-pointer py-3 text-sm font-medium text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">更多检查命令（3）</summary>
-            <div className="divide-y divide-border-subtle pb-1">
-              {commands.slice(1).map((item) => <CommandRow key={item.command} item={item} />)}
-            </div>
-          </details>
-        </div>
-      </section>}
+      {plannedActive ? <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">Flink 2.3.x 配套尚不完整，平台暂不支持完整运行组合。</div> : <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4">
+        <p className="text-sm text-muted-foreground">在 JAR 资源页准备、检查和管理依赖。</p>
+        <Link onClick={onNavigate} href="?tab=flink-jars&dependencies=1" className="text-sm font-medium text-primary hover:underline">前往依赖管理 →</Link>
+      </div>}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4 text-sm">
         <span className="flex items-center gap-2 text-slate-500"><BookOpen className="h-4 w-4" />官方资料</span>
         <a href="https://flink.apache.org/downloads/" target="_blank" rel="noreferrer" className="text-primary hover:underline">Flink 发行版本 ↗</a>
