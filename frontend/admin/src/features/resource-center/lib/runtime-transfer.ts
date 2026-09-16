@@ -1,6 +1,6 @@
 import type { FlinkRuntimeRequest, FlinkRuntimeResponse } from '@/shared/api';
 
-const stringKeys = ['clusterName', 'clusterType', 'deploymentMode', 'description', 'address', 'gatewayAddress', 'flinkVersion', 'namespaceName', 'serviceAccount', 'image', 'imagePullPolicy', 'serviceExposureType', 'podTemplate', 'defaultJobManagerMemory', 'defaultTaskManagerMemory', 'checkpointDir', 'savepointDir', 'jarBaseline'] as const;
+const stringKeys = ['clusterName', 'clusterType', 'deploymentMode', 'description', 'address', 'gatewayAddress', 'flinkVersion', 'namespaceName', 'serviceAccount', 'image', 'imagePullPolicy', 'serviceExposureType', 'podTemplate', 'flinkConfig', 'defaultJobManagerMemory', 'defaultTaskManagerMemory', 'checkpointDir', 'savepointDir', 'jarBaseline'] as const;
 const numberKeys = ['defaultParallelism', 'defaultJobManagerCpu', 'defaultTaskManagerCpu', 'defaultTaskSlots', 'maxTaskManagers', 'gatewayCpuRequest', 'gatewayCpuLimit', 'gatewayMemoryRequestMiB', 'gatewayMemoryLimitMiB', 'gatewayHeapMiB'] as const;
 export const runtimeFileLimit = 1024 * 1024;
 

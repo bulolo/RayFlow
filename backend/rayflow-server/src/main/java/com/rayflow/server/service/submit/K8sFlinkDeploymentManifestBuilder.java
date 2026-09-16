@@ -8,6 +8,7 @@ import com.rayflow.server.config.properties.RayflowArtifactProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.service.KubernetesResourceSpecPolicy;
+import com.rayflow.server.service.RuntimeFlinkConfiguration;
 import io.fabric8.kubernetes.client.utils.Serialization;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -32,7 +33,8 @@ class K8sFlinkDeploymentManifestBuilder {
     private final RayflowArtifactProperties artifactProperties;
 
     String buildSession(FlinkCluster cluster, String name) {
-        Map<String, Object> configuration = new LinkedHashMap<>();
+        Map<String, Object> configuration = RuntimeFlinkConfiguration.parseRuntime(cluster.getFlinkConfig());
+        RuntimeFlinkConfiguration.validateJobManagerMemory(configuration, cluster.getDefaultJobManagerMemory());
         configuration.put("taskmanager.numberOfTaskSlots", String.valueOf(cluster.getDefaultTaskSlots()));
         if (cluster.getMaxTaskManagers() != null) {
             configuration.put("slotmanager.number-of-slots.max",
@@ -77,7 +79,10 @@ class K8sFlinkDeploymentManifestBuilder {
             String namespace,
             String deploymentName,
             String imagePullSecretName) {
-        Map<String, Object> flinkConfiguration = parseFlinkConfig(job.getFlinkConfig());
+        Map<String, Object> flinkConfiguration = RuntimeFlinkConfiguration.parseRuntime(cluster.getFlinkConfig());
+        flinkConfiguration.putAll(parseFlinkConfig(job.getFlinkConfig()));
+        RuntimeFlinkConfiguration.validateJobManagerMemory(flinkConfiguration,
+                firstText(job.getJobManagerMemory(), cluster.getDefaultJobManagerMemory(), "1024Mi"));
         if (StringUtils.hasText(job.getJobName())) {
             flinkConfiguration.put("pipeline.name", job.getJobName().trim());
         }

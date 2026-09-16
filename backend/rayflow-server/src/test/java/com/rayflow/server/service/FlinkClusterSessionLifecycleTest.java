@@ -106,6 +106,23 @@ class FlinkClusterSessionLifecycleTest {
     }
 
     @Test
+    void omittedAdvancedConfigurationIsPreservedAndBlankExplicitlyClearsIt() {
+        var existing = cluster();
+        existing.setFlinkConfig("{\"restart-strategy.type\":\"fixed-delay\"}");
+        var edited = new FlinkCluster();
+        edited.setClusterType("kubernetes");
+        edited.setDeploymentMode("session");
+        edited.setImage("flink:2.2.1");
+        service.updateCluster(1L, edited);
+        assertEquals(existing.getFlinkConfig(), edited.getFlinkConfig());
+        edited.setFlinkConfig("");
+        service.updateCluster(1L, edited);
+        assertEquals("{}", edited.getFlinkConfig());
+        verify(runtime, never()).start(any());
+        verify(runtime, never()).stop(any());
+    }
+
+    @Test
     void savingGatewayResourcesNeverTouchesRunningSessionOrGateway() {
         cluster();
         var fields = TableInfoHelper.getTableInfo(FlinkCluster.class).getFieldList();

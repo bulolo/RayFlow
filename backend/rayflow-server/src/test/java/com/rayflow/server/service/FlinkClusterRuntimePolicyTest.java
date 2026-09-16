@@ -10,6 +10,21 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class FlinkClusterRuntimePolicyTest {
     @Test
+    void validatesMemoryBudgetForBothKubernetesModesAndAllowsClearing() {
+        for (String mode : new String[]{"session", "application"}) {
+            var cluster = new FlinkCluster();
+            cluster.setClusterType("kubernetes"); cluster.setDeploymentMode(mode); cluster.setImage("flink:2.2.1");
+            cluster.setFlinkConfig("{\"jobmanager.memory.heap.size\":\"4g\"}");
+            FlinkClusterRuntimePolicy.normalizeRuntimeFields(cluster);
+            assertThrows(BusinessException.class, () -> FlinkClusterRuntimePolicy.validateRuntimeFields(cluster));
+            cluster.setFlinkConfig("");
+            FlinkClusterRuntimePolicy.normalizeRuntimeFields(cluster);
+            org.junit.jupiter.api.Assertions.assertEquals("{}", cluster.getFlinkConfig());
+            assertDoesNotThrow(() -> FlinkClusterRuntimePolicy.validateRuntimeFields(cluster));
+        }
+    }
+
+    @Test
     void rejectsUnsupportedSessionVersionBeforeCreatingResources() {
         FlinkCluster cluster = new FlinkCluster();
         cluster.setClusterType("kubernetes");

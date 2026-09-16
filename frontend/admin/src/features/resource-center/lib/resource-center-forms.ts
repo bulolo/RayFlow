@@ -252,6 +252,7 @@ export function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: 
       kubeConfigRef: form.kubeConfigRef?.trim() || undefined,
       namespaceName: form.namespaceName?.trim() || undefined,
       podTemplate: form.podTemplate?.trim() || undefined,
+      flinkConfig: form.flinkConfig?.trim() || "{}",
       serviceExposureType: form.serviceExposureType || 'CLUSTER_IP',
       gatewayAutoStart: form.gatewayAutoStart ?? true,
       ...(form.gatewayAutoStart === false && gatewayResourceError(form) ? {} : {
@@ -289,6 +290,7 @@ export function formFromFlinkRuntime(runtime?: FlinkRuntimeResponse | null): Fli
     kubeConfigRef: runtime.kubeConfigRef ?? '',
     namespaceName: runtime.namespaceName ?? '',
     podTemplate: runtime.podTemplate ?? '',
+    flinkConfig: runtime.flinkConfig ?? '{}',
     savepointDir: runtime.savepointDir ?? '',
     serviceExposureType: runtime.serviceExposureType ?? 'CLUSTER_IP',
     gatewayAutoStart: runtime.gatewayAutoStart ?? true,

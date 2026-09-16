@@ -20999,6 +20999,11 @@
           },
           "description": {
             "type": "string"
+          },
+          "flinkConfig": {
+            "type": "string",
+            "maxLength": 65536,
+            "minLength": 0
           }
         }
       },
@@ -25289,6 +25294,9 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "flinkConfig": {
+            "type": "string"
           }
         }
       },

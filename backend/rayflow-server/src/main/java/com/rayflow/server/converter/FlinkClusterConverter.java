@@ -30,6 +30,7 @@ public final class FlinkClusterConverter {
         cluster.setGatewayHeapMiB(request.getGatewayHeapMiB());
         cluster.setKubeConfigRef(request.getKubeConfigRef());
         cluster.setPodTemplate(request.getPodTemplate());
+        cluster.setFlinkConfig(request.getFlinkConfig());
         cluster.setDefaultParallelism(request.getDefaultParallelism());
         cluster.setDefaultJobManagerMemory(request.getDefaultJobManagerMemory());
         cluster.setDefaultJobManagerCpu(request.getDefaultJobManagerCpu());

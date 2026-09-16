@@ -108,3 +108,21 @@ K8s Application 的发布与运行是两步流程：
 - 对象存储、Paimon、依赖 JAR 等运行时错误应通过 Flink 日志定位。
 
 RayFlow 不在提交前强制探测所有 S3/Paimon endpoint，避免把作业运行环境诊断做得过重；运行失败时应能从日志看到真实原因。
+
+## Kubernetes 运行时高级 Flink 配置
+
+在运行时的“高级 Flink 配置”逐行添加配置项，或切换 JSON 填写对象，值支持字符串、数字和布尔值。Session 在共享集群启动时应用；需先停止 Session，再编辑并重新启动。Application 在新部署时继承运行时默认值，作业同名配置优先，已有作业需重新部署。
+
+JM/TM 总内存、CPU、Slots、存储目录等使用专用字段，不能在运行时高级配置中重复设置。保存时校验 JM 内存分项，Application 提交时按作业最终 JM 内存再次校验。以下配置需将 JM 总内存设置为 `6Gi`：
+
+```json
+{
+  "jobmanager.memory.heap.size": "4096m",
+  "jobmanager.memory.off-heap.size": "512m",
+  "jobmanager.memory.jvm-metaspace.size": "512m",
+  "jobmanager.memory.jvm-overhead.min": "1024m",
+  "jobmanager.memory.jvm-overhead.max": "1024m"
+}
+```
+
+清空输入框或填写 `{}` 可清除默认配置。运行时导入导出包含高级配置，请勿在其中存储明文凭据。Standalone 集群不使用此入口。

@@ -42,6 +42,8 @@ import {
   formFromFlinkRuntime,
   normalizeFlinkRuntimeForm,
 } from '@/features/resource-center/lib/resource-center-forms';
+import { runtimeFlinkConfigError } from '../lib/runtime-flink-config';
+import { RuntimeFlinkConfigEditor } from '../components/runtime-flink-config-editor';
 import { useRuntimeSettings } from '../hooks/use-runtime-settings';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
@@ -915,6 +917,8 @@ function FlinkRuntimeFormModal({
   notice?: string;
 }) {
   const isKubernetes = form.clusterType === 'kubernetes';
+  const [invalidAdvancedDraft, setInvalidAdvancedDraft] = useState(false);
+  const advancedConfigError = isKubernetes ? runtimeFlinkConfigError(form.flinkConfig) : undefined;
   const invalidCpu = isKubernetes && (!validCpu(form.defaultJobManagerCpu) || !validCpu(form.defaultTaskManagerCpu));
   const invalidMaxTms = isKubernetes && form.deploymentMode === 'session' && form.maxTaskManagers != null
     && (!Number.isInteger(form.maxTaskManagers) || form.maxTaskManagers < 1 || form.maxTaskManagers > 1024
@@ -928,7 +932,7 @@ function FlinkRuntimeFormModal({
     <Modal
       size="xl"
       disabled={disabled}
-      submitDisabled={disabled || !canSubmit || invalidCpu || invalidMaxTms || (isKubernetes && (!validMemoryMiB(memoryInMiB(form.defaultJobManagerMemory)) || !validMemoryMiB(memoryInMiB(form.defaultTaskManagerMemory))))}
+      submitDisabled={disabled || (isKubernetes && invalidAdvancedDraft) || Boolean(advancedConfigError) || !canSubmit || invalidCpu || invalidMaxTms || (isKubernetes && (!validMemoryMiB(memoryInMiB(form.defaultJobManagerMemory)) || !validMemoryMiB(memoryInMiB(form.defaultTaskManagerMemory))))}
       onOpenChange={onOpenChange}
       open={open}
       submitLabel={submitLabel}
@@ -1089,7 +1093,25 @@ function FlinkRuntimeFormModal({
               </div> : null}
             </div>
             <div className="md:col-span-2">
-              {form.deploymentMode === 'session' ? <h3 className="mb-3 text-sm font-semibold text-slate-800">Kubernetes 连接与共享 Pod 模板</h3> : null}
+              <RuntimeFlinkConfigEditor value={form.flinkConfig ?? '{}'}
+                onChange={(flinkConfig) => onFormChange({ ...form, flinkConfig })}
+                onValidationChange={setInvalidAdvancedDraft}
+                description={<>
+                  {form.deploymentMode === 'session' ? '共享 Session 启动时生效；修改前需停止 Session，保存后重新启动。' : '作为新部署 Application 作业的默认配置，作业同名配置优先；已有作业需重新部署。'}
+                  JM/TM 总内存、CPU、Slots 和存储目录请使用对应字段。内存分项须与最终 JM 总内存匹配。请勿填写明文密码或密钥。
+                </>} />
+            </div>
+            <div className="md:col-span-2">
+              <h3 className="mb-3 text-sm font-semibold text-slate-800">状态存储</h3>
+              <Field label="作业 Checkpoint 根路径" value={form.checkpointDir ?? ''} onChange={(event) => onFormChange({ ...form, checkpointDir: event.target.value })} placeholder="s3://rayflow-artifacts/checkpoints" />
+              <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{form.deploymentMode === 'session' ? 'Kubernetes Session 的共享 Checkpoint 默认根目录，请使用持久存储；不自动启用 HA。' : 'Kubernetes Application 作业会在该根路径下追加作业目录；作业级 flinkConfig 显式配置时优先使用作业配置。'}</p>
+            </div>
+            <div className="md:col-span-2">
+              <Field label="作业 Savepoint 根路径" value={form.savepointDir ?? ''} onChange={(event) => onFormChange({ ...form, savepointDir: event.target.value })} placeholder="s3://rayflow-artifacts/savepoints" />
+              <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{form.deploymentMode === 'session' ? 'Kubernetes Session 的共享 Savepoint 默认目录；触发时可指定目标目录。' : 'Kubernetes Application 作业会在该根路径下追加作业目录；触发 Savepoint 时手动填写的目标目录仍会覆盖默认值。'}</p>
+            </div>
+            <div className="md:col-span-2">
+              <h3 className="mb-3 text-sm font-semibold text-slate-800">Kubernetes 连接与 Pod 模板</h3>
               <div className="mb-2 flex rounded-lg border border-border bg-slate-50 p-0.5">
                 {[
                   { label: 'Kube Config', value: 'kubeConfig' },
@@ -1166,19 +1188,6 @@ function FlinkRuntimeFormModal({
                   </div>
                 </div>
               )}
-            </div>
-          </>
-        ) : null}
-        {isKubernetes ? (
-          <>
-            <div className="md:col-span-2">
-              {form.deploymentMode === 'session' ? <h3 className="mb-3 border-t border-border-subtle pt-4 text-sm font-semibold text-slate-800">Session 状态存储</h3> : null}
-              <Field label="作业 Checkpoint 根路径" value={form.checkpointDir ?? ''} onChange={(event) => onFormChange({ ...form, checkpointDir: event.target.value })} placeholder="s3://rayflow-artifacts/checkpoints" />
-              <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{form.deploymentMode === 'session' ? 'Kubernetes Session 的共享 Checkpoint 默认根目录，请使用持久存储；不自动启用 HA。' : 'Kubernetes Application 作业会在该根路径下追加作业目录；作业级 flinkConfig 显式配置时优先使用作业配置。'}</p>
-            </div>
-            <div className="md:col-span-2">
-              <Field label="作业 Savepoint 根路径" value={form.savepointDir ?? ''} onChange={(event) => onFormChange({ ...form, savepointDir: event.target.value })} placeholder="s3://rayflow-artifacts/savepoints" />
-              <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{form.deploymentMode === 'session' ? 'Kubernetes Session 的共享 Savepoint 默认目录；触发时可指定目标目录。' : 'Kubernetes Application 作业会在该根路径下追加作业目录；触发 Savepoint 时手动填写的目标目录仍会覆盖默认值。'}</p>
             </div>
           </>
         ) : null}

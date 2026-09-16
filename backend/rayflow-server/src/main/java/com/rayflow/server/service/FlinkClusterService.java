@@ -160,6 +160,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             }
         }
         cluster.setId(existing.getId());
+        if (cluster.getFlinkConfig() == null) cluster.setFlinkConfig(existing.getFlinkConfig());
         if (!cluster.isMaxTaskManagersSpecified() && cluster.getMaxTaskManagers() == null) cluster.setMaxTaskManagers(existing.getMaxTaskManagers());
         GatewayResourcePolicy.discardDisabledDraft(cluster);
         if (cluster.getGatewayAutoStart() == null) cluster.setGatewayAutoStart(!Boolean.FALSE.equals(existing.getGatewayAutoStart()));

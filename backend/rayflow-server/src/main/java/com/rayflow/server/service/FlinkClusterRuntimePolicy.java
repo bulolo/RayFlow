@@ -56,6 +56,7 @@ final class FlinkClusterRuntimePolicy {
                 cluster.setFlinkVersion(extractVersionFromImage(cluster.getImage()));
             }
             applyKubernetesDefaults(cluster);
+            cluster.setFlinkConfig(RuntimeFlinkConfiguration.normalize(cluster.getFlinkConfig()));
             if (!FlinkK8sMode.isSession(cluster) || !"RUNTIME_MANAGED".equalsIgnoreCase(cluster.getJarBaseline())) {
                 cluster.setJarBaseline("UNKNOWN");
             }
@@ -67,6 +68,7 @@ final class FlinkClusterRuntimePolicy {
             cluster.setServiceExposureType(null);
             cluster.setKubeConfigRef(null);
             cluster.setPodTemplate(null);
+            cluster.setFlinkConfig("{}");
             cluster.setDefaultJobManagerMemory(null);
             cluster.setDefaultJobManagerCpu(null);
             cluster.setDefaultTaskManagerMemory(null);
@@ -120,6 +122,8 @@ final class FlinkClusterRuntimePolicy {
             }
             KubernetesResourceSpecPolicy.validateMemoryQuantity(cluster.getDefaultJobManagerMemory(), "默认 JM 内存");
             KubernetesResourceSpecPolicy.validateMemoryQuantity(cluster.getDefaultTaskManagerMemory(), "默认 TM 内存");
+            RuntimeFlinkConfiguration.validateJobManagerMemory(
+                    RuntimeFlinkConfiguration.parseRuntime(cluster.getFlinkConfig()), cluster.getDefaultJobManagerMemory());
             return;
         }
         if (cluster.getAddress() == null || cluster.getAddress().isBlank()) {

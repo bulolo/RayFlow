@@ -37,6 +37,9 @@ public class FlinkClusterResponse {
     private Integer gatewayHeapMiB;
     private String kubeConfigRef;
     private String podTemplate;
+
+    /** Kubernetes 运行时默认 Flink 配置（JSON 对象）。 */
+    private String flinkConfig;
     private Integer defaultParallelism;
     private String defaultJobManagerMemory;
     private Double defaultJobManagerCpu;
@@ -77,6 +80,7 @@ public class FlinkClusterResponse {
                 .gatewayHeapMiB(cluster.getGatewayHeapMiB())
                 .kubeConfigRef(cluster.getKubeConfigRef() == null || cluster.getKubeConfigRef().isBlank() ? null : SECRET_MASK)
                 .podTemplate(cluster.getPodTemplate())
+                .flinkConfig(cluster.getFlinkConfig())
                 .defaultParallelism(cluster.getDefaultParallelism())
                 .defaultJobManagerMemory(cluster.getDefaultJobManagerMemory())
                 .defaultJobManagerCpu(cluster.getDefaultJobManagerCpu())

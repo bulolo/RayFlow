@@ -71,6 +71,9 @@ public class FlinkCluster {
     /** Kubernetes Pod Template YAML */
     private String podTemplate;
 
+    /** Kubernetes 运行时默认 Flink 配置（JSON 对象）。 */
+    private String flinkConfig;
+
     /** 默认并行度 */
     private Integer defaultParallelism;
 

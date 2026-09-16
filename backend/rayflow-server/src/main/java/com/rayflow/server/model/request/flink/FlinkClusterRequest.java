@@ -70,6 +70,10 @@ public class FlinkClusterRequest {
 
     private String podTemplate;
 
+    /** Kubernetes 运行时默认 Flink 配置（JSON 对象）。 */
+    @Size(max = 65536, message = "高级 Flink 配置不能超过 65536 字符")
+    private String flinkConfig;
+
     @Min(value = 1, message = "默认并行度不能小于 1")
     @Max(value = 1024, message = "默认并行度不能超过 1024")
     private Integer defaultParallelism;

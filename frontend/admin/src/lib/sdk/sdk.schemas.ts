@@ -916,6 +916,11 @@ export interface FlinkRuntimeRequest {
   /** @pattern UNKNOWN|RUNTIME_MANAGED */
   jarBaseline?: string;
   description?: string;
+  /**
+     * @minLength 0
+     * @maxLength 65536
+     */
+  flinkConfig?: string;
 }
 
 export interface GatewayResourceRequest {
@@ -2558,6 +2563,7 @@ export interface FlinkRuntimeResponse {
   clusterScope?: string;
   createdAt?: string;
   updatedAt?: string;
+  flinkConfig?: string;
 }
 
 export interface PageResponseFlinkRuntimeResponse {
