@@ -112,6 +112,9 @@ pathlib.Path(output).write_bytes(source.read_bytes())
             self.assertNotIn('/opt/rayflow/flink-lib', content)
             backend = content.split('  backend:', 1)[1].split('\n  worker:', 1)[0]
             self.assertNotIn('      flink:', backend)
+        production_backend = (ROOT / 'deploy/docker-compose.yml').read_text().split('  backend:', 1)[1].split('\n  worker:', 1)[0]
+        self.assertIn('/var/run/docker.sock:/var/run/docker.sock', production_backend)
+        self.assertIn('COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker', (ROOT / 'backend/Dockerfile.prod').read_text())
         make = (ROOT / 'Makefile').read_text()
         self.assertNotIn('prepare-flink-runtime', make)
         self.assertNotIn('setup-flink-paimon', make)

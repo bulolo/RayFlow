@@ -54,6 +54,8 @@ Compose 不挂载本地依赖目录，后端也不依赖 Flink 启动。内置 F
 
 发布不会重启已运行实例；需要立即应用时，在“平台设置 → 内置运行时”执行“重启内置 Flink”。业务 UDF 在资源中心上传并由作业选择。
 
+生产 Compose 为该操作将 Docker socket 挂载给 Backend，并且 Backend 镜像包含 Docker CLI；重启目标固定为 `rayflow_flink`，不操作其他容器。
+
 ## RustFS / S3
 
 开发环境默认创建：

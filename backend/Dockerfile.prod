@@ -1,3 +1,5 @@
+FROM docker:27-cli AS docker-cli
+
 FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /workspace
 COPY backend ./backend
@@ -10,6 +12,7 @@ FROM bellsoft/liberica-openjre-alpine:17
 ARG TARGETARCH
 WORKDIR /app
 RUN mkdir -p /run/pulse /opt/pulse/bin
+COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY backend/pulse-agent/ /tmp/pulse-agent/
 RUN cd /tmp/pulse-agent \
     && grep " pulse-agent-linux-${TARGETARCH}$" pulse-agent.sha256 | sha256sum -c - \
