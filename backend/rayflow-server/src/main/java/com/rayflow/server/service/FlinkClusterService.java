@@ -221,6 +221,31 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         }
     }
 
+    public IPage<Job> listRuntimeReferences(Long id, int page, int size, String keyword) {
+        FlinkCluster cluster = getRequired(id);
+        var query = Wrappers.lambdaQuery(Job.class)
+                .select(Job::getId, Job::getJobName, Job::getJobType, Job::getStatus)
+                .eq(Job::getClusterId, cluster.getId())
+                .eq(Job::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .orderByAsc(Job::getId);
+        if (StringUtils.hasText(keyword)) {
+            String term = keyword.trim();
+            if (term.length() > 128) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "搜索内容不能超过 128 字符");
+            query.and(w -> {
+                w.like(Job::getJobName, term);
+                if (term.matches("[0-9]{1,19}")) {
+                    try {
+                        long jobId = Long.parseLong(term);
+                        w.or().eq(Job::getId, jobId);
+                    } catch (NumberFormatException ignored) {
+                        // A numeric job name can exceed the ID range; retain the name search.
+                    }
+                }
+            });
+        }
+        return jobMapper.selectPage(new Page<>(Math.max(1, page), Math.max(1, Math.min(100, size))), query);
+    }
+
     @Transactional
     public void deleteCluster(Long id) {
         FlinkCluster cluster = getRequired(id);
@@ -237,7 +262,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                 .eq(Job::getClusterId, cluster.getId())
                 .eq(Job::getTenantId, tenantAccessService.requireCurrentTenantId()));
         if (jobCount > 0) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "运行时已被作业引用，不能删除");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "运行时被 " + jobCount + " 个作业引用，不能删除；请在运行时“更多 → 查看引用作业”中定位，修改作业绑定后重试");
         }
         removeById(id);
     }

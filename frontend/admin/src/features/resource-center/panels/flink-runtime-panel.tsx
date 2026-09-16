@@ -44,6 +44,7 @@ import {
   normalizeFlinkRuntimeForm,
 } from '@/features/resource-center/lib/resource-center-forms';
 import { runtimeFlinkConfigError } from '../lib/runtime-flink-config';
+import { RuntimeReferencesModal } from '../components/runtime-references-modal';
 import { RuntimeFlinkConfigEditor } from '../components/runtime-flink-config-editor';
 import { useRuntimeSettings } from '../hooks/use-runtime-settings';
 import { useAuthStore } from '@/stores/auth-store';
@@ -353,6 +354,7 @@ function FlinkRuntimeContent({
     return () => { exportMounted.current = false; };
   }, []);
   const [editingRuntime, setEditingRuntime] = useState<FlinkRuntimeResponse | null>(null);
+  const [referenceRuntime, setReferenceRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [pendingDeleteRuntime, setPendingDeleteRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [pendingStopRuntime, setPendingStopRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [pendingStopGateway, setPendingStopGateway] = useState<FlinkRuntimeResponse | null>(null);
@@ -409,12 +411,13 @@ function FlinkRuntimeContent({
   }
 
   async function handleDelete() {
-    if (!pendingDeleteRuntime) return;
-    if (!await onDelete(pendingDeleteRuntime)) return;
+    if (!pendingDeleteRuntime) return false;
+    if (!await onDelete(pendingDeleteRuntime)) return false;
     if (selectedId === pendingDeleteRuntime.id) {
       setSelectedId(null);
     }
     setPendingDeleteRuntime(null);
+    return true;
   }
 
   return (
@@ -555,6 +558,7 @@ function FlinkRuntimeContent({
                           onClose={() => setActionMenuId(null)} className="overflow-y-auto py-1 text-left" role="menu">
                           {[
                             ...(supportsRuntimeLogs(runtime) ? [{ label: '查看运行日志', disabled: false, run: () => setLogRuntime(runtime) }] : []),
+                            { label: '查看引用作业', disabled: false, run: () => setReferenceRuntime(runtime) },
                             { label: '导出配置', disabled: false, run: () => { setIncludePodTemplate(false); setIncludeKubeConfig(false); setExportingRuntime(runtime); } },
                             ...(runtime.clusterType === 'kubernetes' && runtime.deploymentMode === 'session' ? [
                               { label: 'Gateway 资源配置', disabled: false, run: () => { setGatewayConfig(runtime); setGatewayConfigRuntime(runtime); } },
@@ -570,7 +574,7 @@ function FlinkRuntimeContent({
                           ].map((action) => (
                             <button key={action.label} type="button" role="menuitem"
                               disabled={!canManage || mutating || action.disabled || !runtime.id
-                                || (runtime.clusterScope === 'PLATFORM' && !['查看运行日志', '检查 SQL Gateway', '导出配置'].includes(action.label))}
+                                || (runtime.clusterScope === 'PLATFORM' && !['查看运行日志', '检查 SQL Gateway', '导出配置', '查看引用作业'].includes(action.label))}
                               className={cn('flex min-h-8 w-full items-center px-3 py-2 text-left text-xs font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45', action.label === '删除运行时' ? 'text-rose-600' : 'text-slate-600')}
                               onClick={(event) => { event.stopPropagation(); setActionMenuId(null); action.run(); }}>
                               {action.label}
@@ -663,15 +667,11 @@ function FlinkRuntimeContent({
         title="停止 Kubernetes Session"
         tone="danger"
       />
-      <ConfirmModal
-        confirmLabel="删除"
-        description={`删除后将移除 Flink 运行时「${pendingDeleteRuntime?.clusterName ?? ''}」。`}
-        onClose={() => setPendingDeleteRuntime(null)}
-        onConfirm={() => void handleDelete()}
-        open={Boolean(pendingDeleteRuntime)}
-        title="删除 Flink 运行时"
-        tone="danger"
-      />
+      {(pendingDeleteRuntime || referenceRuntime) && (
+        <RuntimeReferencesModal key={`${(pendingDeleteRuntime || referenceRuntime)?.id}-${Boolean(pendingDeleteRuntime)}`}
+          runtime={(pendingDeleteRuntime || referenceRuntime)!} deleting={Boolean(pendingDeleteRuntime)} busy={mutating}
+          onClose={() => { setPendingDeleteRuntime(null); setReferenceRuntime(null); }} onDelete={handleDelete} />
+      )}
       <FlinkRuntimeLogsModal runtime={logRuntime} onOpenChange={(open) => {
         if (!open) setLogRuntime(null);
       }} />

@@ -61,6 +61,17 @@ public class ClusterController {
         return R.ok(FlinkClusterResponse.from(clusterService.getRequired(id)));
     }
 
+    @Operation(summary = "查看引用运行时的作业", operationId = "listFlinkRuntimeReferences")
+    @GetMapping("/{id}/references")
+    public R<PageResponse<com.rayflow.server.model.response.flink.FlinkRuntimeReferenceResponse>> references(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String keyword) {
+        return R.ok(PageResponse.fromPage(clusterService.listRuntimeReferences(id, page, size, keyword),
+                com.rayflow.server.model.response.flink.FlinkRuntimeReferenceResponse::from));
+    }
+
     @Operation(summary = "导出运行时保存的 Kube Config", operationId = "exportFlinkRuntimeKubeConfig")
     @PostMapping("/{id}:export-kube-config")
     @RequireTenantAdmin

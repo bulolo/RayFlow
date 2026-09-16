@@ -2571,6 +2571,18 @@ export interface PageResponseFlinkRuntimeResponse {
   pagination?: Pagination;
 }
 
+export interface FlinkRuntimeReferenceResponse {
+  id?: number;
+  jobName?: string;
+  jobType?: string;
+  status?: string;
+}
+
+export interface PageResponseFlinkRuntimeReferenceResponse {
+  list?: FlinkRuntimeReferenceResponse[];
+  pagination?: Pagination;
+}
+
 export interface FlinkRuntimeOverviewResponse {
   taskmanagers?: number;
   slotsTotal?: number;
@@ -5090,6 +5102,20 @@ export type StopFlinkSqlPreview404 = { [key: string]: unknown };
 export type StopFlinkSqlPreview405 = { [key: string]: unknown };
 
 export type StopFlinkSqlPreview500 = { [key: string]: unknown };
+
+export type ListFlinkRuntimeReferencesParams = {
+page?: number;
+size?: number;
+keyword?: string;
+};
+
+export type ListFlinkRuntimeReferences400 = { [key: string]: unknown };
+
+export type ListFlinkRuntimeReferences404 = { [key: string]: unknown };
+
+export type ListFlinkRuntimeReferences405 = { [key: string]: unknown };
+
+export type ListFlinkRuntimeReferences500 = { [key: string]: unknown };
 
 export type GetFlinkRuntimeOverview400 = { [key: string]: unknown };
 

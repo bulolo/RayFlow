@@ -33,8 +33,9 @@ class FlinkClusterSessionLifecycleTest {
     private final JobMapper jobs = mock(JobMapper.class);
     private final JobExecutionMapper executions = mock(JobExecutionMapper.class);
     private final K8sSessionRuntimeService runtime = mock(K8sSessionRuntimeService.class);
+    private final TenantAccessService tenantAccess = mock(TenantAccessService.class);
     private final SecretCipher cipher = mock(SecretCipher.class);
-    private final FlinkClusterService service = spy(new FlinkClusterService(mock(TenantAccessService.class),
+    private final FlinkClusterService service = spy(new FlinkClusterService(tenantAccess,
             cipher, jobs, mock(K8sOperatorApplicationSubmitter.class), null, runtime, executions));
 
     private FlinkCluster cluster() {
@@ -49,6 +50,29 @@ class FlinkClusterSessionLifecycleTest {
         doReturn(cluster).when(service).getRequired(1L);
         when(mapper.selectOne(any())).thenReturn(cluster);
         return cluster;
+    }
+
+    @Test
+    void referenceSearchIsTenantScopedAndPagedWithMinimalFields() {
+        cluster();
+        when(tenantAccess.requireCurrentTenantId()).thenReturn(7L);
+        when(jobs.selectPage(any(), any())).thenAnswer(invocation -> {
+            com.baomidou.mybatisplus.extension.plugins.pagination.Page<Job> page = invocation.getArgument(0);
+            com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Job> query = invocation.getArgument(1);
+            assertEquals(1, page.getCurrent());
+            assertEquals(100, page.getSize());
+            String sql = query.getSqlSegment();
+            assertTrue(sql.contains("cluster_id"));
+            assertTrue(sql.contains("tenant_id"));
+            assertTrue(sql.contains("job_name LIKE"));
+            assertTrue(sql.contains(" OR "));
+            assertTrue(query.getParamNameValuePairs().containsValue(7L));
+            assertTrue(query.getParamNameValuePairs().containsValue(Long.MAX_VALUE));
+            assertFalse(query.getSqlSelect().contains("sql_content"));
+            return page;
+        });
+        service.listRuntimeReferences(1L, -1, 500, String.valueOf(Long.MAX_VALUE));
+        verify(jobs).selectPage(any(), any());
     }
 
     @Test

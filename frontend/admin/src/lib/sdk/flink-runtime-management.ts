@@ -72,11 +72,17 @@ import type {
   ListFlinkRuntimeLogs404,
   ListFlinkRuntimeLogs405,
   ListFlinkRuntimeLogs500,
+  ListFlinkRuntimeReferences400,
+  ListFlinkRuntimeReferences404,
+  ListFlinkRuntimeReferences405,
+  ListFlinkRuntimeReferences500,
+  ListFlinkRuntimeReferencesParams,
   ListFlinkRuntimes400,
   ListFlinkRuntimes404,
   ListFlinkRuntimes405,
   ListFlinkRuntimes500,
   ListFlinkRuntimesParams,
+  PageResponseFlinkRuntimeReferenceResponse,
   PageResponseFlinkRuntimeResponse,
   StartFlinkSessionGateway400,
   StartFlinkSessionGateway404,
@@ -1108,7 +1114,122 @@ export const useCheckFlinkGateway = <TError = CheckFlinkGateway400 | CheckFlinkG
       > => {
       return useMutation(getCheckFlinkGatewayMutationOptions(options), queryClient);
     }
-    export const getGetFlinkRuntimeOverviewUrl = (id: number,) => {
+    export const getListFlinkRuntimeReferencesUrl = (id: number,
+    params?: ListFlinkRuntimeReferencesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/flink/runtimes/${id}/references?${stringifiedParams}` : `/api/flink/runtimes/${id}/references`
+}
+
+/**
+ * @summary 查看引用运行时的作业
+ */
+export const listFlinkRuntimeReferences = async (id: number,
+    params?: ListFlinkRuntimeReferencesParams, options?: RequestInit): Promise<PageResponseFlinkRuntimeReferenceResponse> => {
+
+  return customFetch<PageResponseFlinkRuntimeReferenceResponse>(getListFlinkRuntimeReferencesUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFlinkRuntimeReferencesQueryKey = (id: number,
+    params?: ListFlinkRuntimeReferencesParams,) => {
+    return [
+    `/api/flink/runtimes/${id}/references`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListFlinkRuntimeReferencesQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkRuntimeReferences>>, TError = ListFlinkRuntimeReferences400 | ListFlinkRuntimeReferences404 | ListFlinkRuntimeReferences405 | ListFlinkRuntimeReferences500>(id: number,
+    params?: ListFlinkRuntimeReferencesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimeReferences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFlinkRuntimeReferencesQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlinkRuntimeReferences>>> = ({ signal }) => listFlinkRuntimeReferences(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimeReferences>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListFlinkRuntimeReferencesQueryResult = NonNullable<Awaited<ReturnType<typeof listFlinkRuntimeReferences>>>
+export type ListFlinkRuntimeReferencesQueryError = ListFlinkRuntimeReferences400 | ListFlinkRuntimeReferences404 | ListFlinkRuntimeReferences405 | ListFlinkRuntimeReferences500
+
+
+export function useListFlinkRuntimeReferences<TData = Awaited<ReturnType<typeof listFlinkRuntimeReferences>>, TError = ListFlinkRuntimeReferences400 | ListFlinkRuntimeReferences404 | ListFlinkRuntimeReferences405 | ListFlinkRuntimeReferences500>(
+ id: number,
+    params: undefined |  ListFlinkRuntimeReferencesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimeReferences>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFlinkRuntimeReferences>>,
+          TError,
+          Awaited<ReturnType<typeof listFlinkRuntimeReferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListFlinkRuntimeReferences<TData = Awaited<ReturnType<typeof listFlinkRuntimeReferences>>, TError = ListFlinkRuntimeReferences400 | ListFlinkRuntimeReferences404 | ListFlinkRuntimeReferences405 | ListFlinkRuntimeReferences500>(
+ id: number,
+    params?: ListFlinkRuntimeReferencesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimeReferences>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFlinkRuntimeReferences>>,
+          TError,
+          Awaited<ReturnType<typeof listFlinkRuntimeReferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListFlinkRuntimeReferences<TData = Awaited<ReturnType<typeof listFlinkRuntimeReferences>>, TError = ListFlinkRuntimeReferences400 | ListFlinkRuntimeReferences404 | ListFlinkRuntimeReferences405 | ListFlinkRuntimeReferences500>(
+ id: number,
+    params?: ListFlinkRuntimeReferencesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimeReferences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 查看引用运行时的作业
+ */
+
+export function useListFlinkRuntimeReferences<TData = Awaited<ReturnType<typeof listFlinkRuntimeReferences>>, TError = ListFlinkRuntimeReferences400 | ListFlinkRuntimeReferences404 | ListFlinkRuntimeReferences405 | ListFlinkRuntimeReferences500>(
+ id: number,
+    params?: ListFlinkRuntimeReferencesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimeReferences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListFlinkRuntimeReferencesQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetFlinkRuntimeOverviewUrl = (id: number,) => {
 
 
 
