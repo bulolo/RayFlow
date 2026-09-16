@@ -27,21 +27,22 @@ public class FlinkDependencyService {
     public record ComponentState(FlinkDependencyCatalog.Artifact component, Stored stored, ExistingResource existing) { }
     public record Overview(List<FlinkDependencyCatalog.Profile> profiles, List<ComponentState> components,
                            Task latestTask, List<Stored> cleanupCandidates, boolean canManage, boolean canPublishRuntime, String runtimeStatus) { }
-    private static final Set<String> ACTIONS = Set.of("PREPARE", "CHECK", "REDOWNLOAD", "CLEANUP", "PUBLISH_RUNTIME");
+    private static final Set<String> ACTIONS = Set.of("PREPARE", "CHECK", "REDOWNLOAD", "CLEANUP", "PUBLISH_RUNTIME", "RESTART_RUNTIME");
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final TenantAccessService access;
     private final FlinkDependencyCatalog catalog;
     private final FlinkDependencyDownloader downloader;
     private final FlinkDependencyStorage storage;
+    private final BuiltinFlinkRuntimeControl runtimeControl;
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
             new SynchronousQueue<>(), r -> { Thread t = new Thread(r, "flink-dependencies"); t.setDaemon(true); return t; });
 
     public FlinkDependencyService(JdbcTemplate db, ObjectMapper json, TenantAccessService access,
                                   FlinkDependencyCatalog catalog, FlinkDependencyDownloader downloader,
-                                  FlinkDependencyStorage storage) {
+                                  FlinkDependencyStorage storage, BuiltinFlinkRuntimeControl runtimeControl) {
         this.db = db; this.json = json; this.access = access; this.catalog = catalog;
-        this.downloader = downloader; this.storage = storage;
+        this.downloader = downloader; this.storage = storage; this.runtimeControl = runtimeControl;
     }
 
     public Overview overview(String profileId) {
@@ -73,6 +74,10 @@ public class FlinkDependencyService {
             if (!allowed.keySet().containsAll(ids)) throw bad("清理清单已变化，请刷新后重新确认");
             progress = ids.stream().map(id -> new Progress(id.toString(), allowed.get(id).componentId(), "QUEUED", 0, "")).toList();
             normalized = new Request(profile.id(), request.action(), List.of(), List.copyOf(ids));
+        } else if (request.action().equals("RESTART_RUNTIME")) {
+            if (!"PUBLISHED".equals(storage.runtimeStatus(profile.id()))) throw bad("请先准备并发布内置运行时依赖");
+            progress = List.of(new Progress("runtime", "内置 Flink", "QUEUED", 0, ""));
+            normalized = new Request(profile.id(), request.action(), List.of(), List.of());
         } else {
             List<String> ids = request.action().equals("PUBLISH_RUNTIME") ? null : request.componentIds();
             if (ids == null || ids.isEmpty()) ids = profile.components().stream().map(FlinkDependencyCatalog.Artifact::id).toList();
@@ -115,6 +120,12 @@ public class FlinkDependencyService {
             List<Progress> progress = new ArrayList<>(readProgress(progressJson));
             if (request.action().equals("PUBLISH_RUNTIME")) {
                 publishRuntime(id, profile, progress);
+                return;
+            }
+            if (request.action().equals("RESTART_RUNTIME")) {
+                String result = runtimeControl.restart();
+                progress.set(0, new Progress("runtime", "内置 Flink", "SUCCEEDED", 0, result));
+                db.update("UPDATE rf_flink_dependency_task SET status='SUCCEEDED',progress_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='RUNNING'", write(progress), id);
                 return;
             }
             boolean failed = false;

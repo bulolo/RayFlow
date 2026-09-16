@@ -8,7 +8,7 @@ import { Badge, Button, ConfirmModal, SelectField } from '@/components/ui';
 import { getFlinkDependencies, startFlinkDependencyTask, type DependencyAction, type DependencyTaskRequest } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 
-const actionLabel: Record<DependencyAction, string> = { PREPARE: '准备依赖', CHECK: '检查依赖', REDOWNLOAD: '重新下载', CLEANUP: '清理旧包', PUBLISH_RUNTIME: '准备并发布运行时依赖' };
+const actionLabel: Record<DependencyAction, string> = { PREPARE: '准备依赖', CHECK: '检查依赖', REDOWNLOAD: '重新下载', CLEANUP: '清理旧包', PUBLISH_RUNTIME: '准备并发布运行时依赖', RESTART_RUNTIME: '重启内置 Flink' };
 const statusLabel: Record<string, string> = { QUEUED: '等待中', RUNNING: '处理中', SUCCEEDED: '完成', FAILED: '失败', INTERRUPTED: '任务中断', READY: '已就绪', CORRUPT: '文件损坏', MISSING: '文件缺失', PRESENT: '已下载', UNAVAILABLE: '存储不可访问' };
 const active = (status?: string) => status === 'QUEUED' || status === 'RUNNING';
 const sizeLabel = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;

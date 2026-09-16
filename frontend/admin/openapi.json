@@ -14,7 +14,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:3000",
+      "url": "http://127.0.0.1:3000",
       "description": "Generated server url"
     }
   ],
@@ -7908,7 +7908,7 @@
         "tags": [
           "Flink Dependency Management"
         ],
-        "summary": "创建依赖准备、检查、重下、清理或运行时发布任务",
+        "summary": "创建依赖准备、检查、重下、清理、发布或内置运行时重启任务",
         "operationId": "startFlinkDependencyTask",
         "requestBody": {
           "content": {

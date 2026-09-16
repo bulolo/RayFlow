@@ -18,10 +18,14 @@ services:
     volumes:
       # System JAR source used by backend bootstrap and the built-in Flink runtime view.
       - ${RAYFLOW_KUBECONFIG_DIR:-${HOME}/.kube}:/root/.kube:ro
+      # 平台“内置运行时 → 重启”仅使用此 socket 重启固定的 Flink 容器。
+      - /var/run/docker.sock:/var/run/docker.sock
       - backend_heapdumps:/var/lib/rayflow/heapdumps
       # Reuse internal host mappings required by the mounted kubeconfig.
       - /etc/hosts:/etc/hosts:ro
     environment:
+      - RAYFLOW_BUILTIN_FLINK_RESTART_MODE=docker
+      - RAYFLOW_BUILTIN_FLINK_CONTAINER_NAME=rayflow_flink
       - RAYFLOW_WORKER_URL=http://worker:8090
       - JAVA_TOOL_OPTIONS=${RAYFLOW_BACKEND_JAVA_TOOL_OPTIONS:--Xms512m -Xmx1280m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/lib/rayflow/heapdumps -XX:+ExitOnOutOfMemoryError}
     restart: unless-stopped

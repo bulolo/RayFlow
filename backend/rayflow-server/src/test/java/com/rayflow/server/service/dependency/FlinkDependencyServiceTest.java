@@ -17,11 +17,13 @@ class FlinkDependencyServiceTest {
     private FlinkDependencyService service;
     private FlinkDependencyCatalog catalog;
     private FlinkDependencyStorage storage;
+    private BuiltinFlinkRuntimeControl runtimeControl;
     @BeforeEach void setup() {
         db = mock(JdbcTemplate.class); access = mock(TenantAccessService.class); catalog = new FlinkDependencyCatalog();
         when(db.queryForObject(anyString(), eq(Long.class))).thenReturn(0L);
         storage = mock(FlinkDependencyStorage.class);
-        service = new FlinkDependencyService(db, new ObjectMapper(), access, catalog, mock(FlinkDependencyDownloader.class), storage);
+        runtimeControl = mock(BuiltinFlinkRuntimeControl.class);
+        service = new FlinkDependencyService(db, new ObjectMapper(), access, catalog, mock(FlinkDependencyDownloader.class), storage, runtimeControl);
     }
     @AfterEach void stop() { service.stop(); }
     private FlinkDependencyService.Request request(String profile, String action, List<String> components) {
@@ -83,6 +85,17 @@ class FlinkDependencyServiceTest {
         var task = service.start(request(catalog.profiles().get(0).id(), "PUBLISH_RUNTIME", List.of("mysql-connector-java")));
         assertEquals(catalog.profiles().get(0).components().size(), task.items().size());
         verify(access).requirePlatformAdmin();
+    }
+    @Test void requestsBuiltinRuntimeSelfRestartOnlyAfterRuntimePublication() {
+        String profile = catalog.profiles().get(0).id();
+        when(storage.runtimeStatus(profile)).thenReturn("PUBLISHED");
+        var task = service.start(request(profile, "RESTART_RUNTIME", null));
+        assertEquals("RESTART_RUNTIME", task.action());
+        assertEquals(1, task.items().size());
+        assertEquals("内置 Flink", task.items().get(0).name());
+
+        when(storage.runtimeStatus(profile)).thenReturn("UNPUBLISHED");
+        assertThrows(BusinessException.class, () -> service.start(request(profile, "RESTART_RUNTIME", null)));
     }
     @Test void reportsThePlatformWideRuntimePublishLock() {
         when(db.update(startsWith("INSERT INTO rf_flink_dependency_task"), any(), any(), any(), any(), any()))

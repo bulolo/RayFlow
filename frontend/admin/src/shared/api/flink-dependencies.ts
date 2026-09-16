@@ -26,7 +26,7 @@ export interface PreparedDependency {
   status: string;
   createdAt: string;
 }
-export type DependencyAction = 'PREPARE' | 'CHECK' | 'REDOWNLOAD' | 'CLEANUP' | 'PUBLISH_RUNTIME';
+export type DependencyAction = 'PREPARE' | 'CHECK' | 'REDOWNLOAD' | 'CLEANUP' | 'PUBLISH_RUNTIME' | 'RESTART_RUNTIME';
 export interface DependencyTaskRequest {
   profileId: string;
   action: DependencyAction;
