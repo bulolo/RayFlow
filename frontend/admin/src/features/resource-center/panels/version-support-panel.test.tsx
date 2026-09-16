@@ -50,7 +50,7 @@ it('uses server versions and separates configured versions from planned support 
   expect(document.querySelector('table')?.textContent).not.toContain('未记录');
   expect(document.querySelector('table')?.textContent).not.toContain('已验证');
   expect(document.querySelector('a[href="?tab=flink"]')).not.toBeNull();
-  expect(document.body.textContent).toContain('可能清理旧包');
+  expect(document.querySelector('a[href="?tab=flink-jars&dependencies=1"]')).not.toBeNull();
 });
 
 it('shows an error without fabricated version data and retries on request', async () => {
@@ -63,22 +63,6 @@ it('shows an error without fabricated version data and retries on request', asyn
   const button = Array.from(document.querySelectorAll('button')).find((item) => item.textContent === '重新加载');
   await act(async () => button?.click());
   await until(() => expect(document.body.textContent).toContain('9.8.7'));
-});
-
-it('copies an existing command without executing it', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => response()));
-  const writeText = vi.fn().mockResolvedValue(undefined);
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-  await render();
-  await until(() => expect(document.body.textContent).toContain('下载与检查'));
-  const moreCommands = document.querySelector('details');
-  expect(moreCommands?.open).toBe(false);
-  await act(async () => moreCommands?.querySelector('summary')?.click());
-  expect(moreCommands?.open).toBe(true);
-  const copy = document.querySelector<HTMLButtonElement>('button[aria-label="复制 make verify-flink-libs"]');
-  await act(async () => copy?.click());
-  expect(writeText).toHaveBeenCalledWith('make verify-flink-libs');
-  expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 it('switches version lines without leaking baseline dependencies or download commands into the planned list', async () => {
@@ -96,9 +80,9 @@ it('switches version lines without leaking baseline dependencies or download com
   expect(table?.textContent).not.toContain('9.8.7');
   expect(table?.querySelector('a')?.getAttribute('href')).toBe('https://flink.apache.org/downloads/');
   expect(document.body.textContent).toContain('资料核对：2026-09-16');
-  expect(document.querySelector('button[aria-label="复制 make verify-flink-libs"]')).toBeNull();
+  expect(document.querySelector('a[href="?tab=flink-jars&dependencies=1"]')).toBeNull();
   const currentButton = document.querySelector<HTMLButtonElement>('button[aria-label="查看 Flink 2.2.x 配套清单"]');
   await act(async () => currentButton?.click());
   expect(document.querySelector('table')?.textContent).toContain('9.8.7');
-  expect(document.querySelector('button[aria-label="复制 make verify-flink-libs"]')).not.toBeNull();
+  expect(document.querySelector('a[href="?tab=flink-jars&dependencies=1"]')).not.toBeNull();
 });

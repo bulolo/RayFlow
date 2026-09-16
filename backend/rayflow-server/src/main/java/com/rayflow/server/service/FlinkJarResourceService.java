@@ -107,6 +107,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
 
     public void createResource(FlinkJarResource resource) {
         normalize(resource);
+        rejectManagedDependencyUri(resource.getStorageUri());
         assertMutableName(resource);
         validateUnique(resource, null);
         resource.setResourceScope(SCOPE_TENANT);
@@ -120,6 +121,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         resource.setTenantId(existing.getTenantId());
         resource.setResourceScope(existing.getResourceScope());
         normalize(resource);
+        if (!resource.getStorageUri().equals(existing.getStorageUri())) rejectManagedDependencyUri(resource.getStorageUri());
         assertMutable(existing);
         assertMutableName(resource);
         validateUnique(resource, id);
@@ -414,6 +416,12 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
                 .count();
         if (duplicateCount > 0) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink JAR 资源名称和版本已存在");
+        }
+    }
+
+    private static void rejectManagedDependencyUri(String uri) {
+        if (URI.create(uri).getPath().startsWith("/flink-dependencies/")) {
+            throw new BusinessException(400, "托管依赖请通过依赖管理登记，不能直接填写其存储地址");
         }
     }
 

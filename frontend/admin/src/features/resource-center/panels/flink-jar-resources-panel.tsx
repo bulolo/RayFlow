@@ -5,7 +5,6 @@ import { HelpCircle, Package, Pencil, Search, Trash2, Upload } from 'lucide-reac
 import {
   type FlinkJarResourceRequest,
   type FlinkJarResourceResponse,
-  useCreateFlinkJarResource,
   useDeleteFlinkJarResource,
   useListFlinkJarResources,
   useUpdateFlinkJarResource,
@@ -27,6 +26,7 @@ import { FLINK_JAR_USAGE_OPTIONS, flinkJarUsageLabel } from '@/shared/domain/fli
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { FlinkDependencyManager } from '../components/flink-dependency-manager';
 
 export function FlinkJarResourcesPanel() {
   const [page, setPage] = useState(1);
@@ -35,7 +35,6 @@ export function FlinkJarResourcesPanel() {
   const resources = useListFlinkJarResources(
     { isPager: 1, keyword: keyword.trim() || undefined, page, size: pageSize },
   );
-  const createResource = useCreateFlinkJarResource();
   const updateResource = useUpdateFlinkJarResource();
   const deleteResource = useDeleteFlinkJarResource();
   const uploadResource = useUploadFlinkJarResource();
@@ -44,23 +43,17 @@ export function FlinkJarResourcesPanel() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
   const [editingResource, setEditingResource] = useState<FlinkJarResourceResponse | null>(null);
   const [pendingDeleteResource, setPendingDeleteResource] = useState<FlinkJarResourceResponse | null>(null);
   const [form, setForm] = useState<FlinkJarResourceRequest>(emptyFlinkJarForm);
   const total = resources.data?.pagination?.total ?? rows.length;
   const pageCount = Math.max(1, resources.data?.pagination?.pages ?? Math.ceil(total / pageSize));
   const selectedResource = rows.find((row) => row.id === selectedId) ?? rows[0];
-  const saving = uploading || uploadResource.isPending || createResource.isPending || updateResource.isPending || deleteResource.isPending;
+  const saving = uploading || uploadResource.isPending || updateResource.isPending || deleteResource.isPending;
   const initialLoading = !resources.data && (resources.isLoading || resources.isFetching);
 
   function resetForm() {
     setForm(emptyFlinkJarForm);
-  }
-
-  function openCreate() {
-    resetForm();
-    setCreateOpen(true);
   }
 
   function openUpload() {
@@ -94,18 +87,6 @@ export function FlinkJarResourcesPanel() {
       pluginDirectory: resource.pluginDirectory ?? '',
     });
     setEditingResource(resource);
-  }
-
-  async function handleCreate() {
-    try {
-      await createResource.mutateAsync({ data: normalizeFlinkJarForm(form) });
-      toast.success(`Flink JAR「${form.resourceName}」已添加`);
-      setCreateOpen(false);
-      resetForm();
-      await resources.refetch();
-    } catch (error) {
-      toast.error(getErrorMessage(error, '添加 Flink JAR 资源失败'));
-    }
   }
 
   async function handleUpload() {
@@ -182,12 +163,12 @@ export function FlinkJarResourcesPanel() {
               管理作业主包、依赖包和运行时插件，供 Flink 作业提交和镜像构建使用。
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <FlinkDependencyManager />
             <Button size="sm" variant="primary" onClick={openUpload}>
               <Upload className="h-3.5 w-3.5" />
               上传 JAR
             </Button>
-            <Button size="sm" onClick={openCreate}>登记已有 S3</Button>
           </div>
         </div>
         <div className="border-b border-border-subtle p-4">
@@ -316,7 +297,6 @@ export function FlinkJarResourcesPanel() {
         onSubmit={handleUpload}
         open={uploadOpen}
       />
-      <FlinkJarFormModal disabled={saving} form={form} onFormChange={setForm} onOpenChange={setCreateOpen} onSubmit={handleCreate} open={createOpen} submitLabel="添加" title="登记已有 S3 JAR" />
       <FlinkJarFormModal
         disabled={saving}
         form={form}
