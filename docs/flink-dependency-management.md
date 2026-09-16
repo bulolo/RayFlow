@@ -8,6 +8,8 @@
 2. “检查依赖”用于维护核验；单个组件可按需准备或重新下载。
 3. 内置 Flink 在**下一次启动**时从 S3 下载、校验并安装清单中的文件。发布不会重启正在运行的 Flink。
 
+需要立即应用已发布清单时，在 **平台设置 → 内置运行时** 对“内置运行时”执行“重启”。Compose 通过 Docker socket 直接重启固定的 Flink 容器；Helm 通过 Kubernetes API 删除内置 Flink Pod，由 Deployment 重建。该操作会中断运行中的作业，不会在发布后自动执行，也不需要宿主机 Agent。
+
 “已下载”表示平台制品存储中存在有效文件；“已发布”表示运行时清单已更新。两者都不表示当前已运行实例已经加载新文件。
 
 目前完整支持 Flink 2.2.1 的 11 项依赖。Flink 2.3.0 的配套缺口尚未解决，因此不能准备或发布完整运行组合，详见[版本支持调研](flink-version-support-research.md)。
@@ -27,7 +29,7 @@
 
 - `GET /api/platform/flink/dependencies?profileId=flink-2.2.1`
 - `POST /api/platform/flink/dependencies/tasks`
-- 操作：`PUBLISH_RUNTIME`（页面显示为“准备并发布”）、`PREPARE`、`CHECK`、`REDOWNLOAD`、`CLEANUP`。发布始终使用完整清单，并会补齐缺失组件。
+- 操作：`PUBLISH_RUNTIME`（页面显示为“准备并发布”）、`PREPARE`、`CHECK`、`REDOWNLOAD`、`CLEANUP`、`RESTART_RUNTIME`（仅“内置运行时”页）。发布始终使用完整清单，并会补齐缺失组件。
 
 已移除本地下载、目录检查、矩阵下载和系统 JAR 初始化命令。Make 只负责构建与部署，不再下载依赖。
 

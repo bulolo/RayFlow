@@ -39,9 +39,13 @@ services:
       # System JAR source used by backend bootstrap and the built-in Flink runtime view.
       - m2:/root/.m2
       - ${RAYFLOW_KUBECONFIG_DIR:-${HOME}/.kube}:/root/.kube:ro
+      # 平台“内置运行时 → 重启”仅使用此 socket 重启固定的 Flink 容器。
+      - /var/run/docker.sock:/var/run/docker.sock
       # Reuse internal host mappings required by the mounted kubeconfig.
       - /etc/hosts:/etc/hosts:ro
     environment:
+      RAYFLOW_BUILTIN_FLINK_RESTART_MODE: docker
+      RAYFLOW_BUILTIN_FLINK_CONTAINER_NAME: rayflow_flink_dev
       RAYFLOW_WORKER_URL: http://worker:8090
       RAYFLOW_LEARNING_SHELL_ENABLED: "true"
       RAYFLOW_LEARNING_SHELL_HOST: worker
@@ -72,7 +76,7 @@ services:
         condition: service_healthy
 
   # ── Image Build Worker (Docker-in-Docker) ──────────────────────────────
-  # 其他服务不挂载宿主 docker.sock；只有 worker 特权运行 dockerd
+  # 仅 backend 为内置 Flink 重启挂载 Docker socket；worker 自行运行 dockerd。
   worker:
     build:
       context: ./worker
