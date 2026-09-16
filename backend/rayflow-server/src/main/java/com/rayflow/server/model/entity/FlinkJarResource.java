@@ -29,6 +29,9 @@ public class FlinkJarResource {
 
     private String status;
 
+    /** 业务用途，例如示例作业主包、Paimon Action 主 JAR、Kafka Connector。 */
+    private String purpose;
+
     /** JAR 用途: USER_LIB / FLINK_LIB / PLUGIN */
     private String loadTarget;
 

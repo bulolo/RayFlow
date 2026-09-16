@@ -60,7 +60,13 @@ verify_installed_bundle() {
     [[ "$actual" == "$checksum" ]] || return 1
     count=$((count + 1))
   done < <(tail -n +2 "$WORK/manifest.tsv")
-  [[ "$count" -eq "$expected" ]]
+  [[ "$count" -eq "$expected" ]] || return 1
+  local installed_count=0 installed
+  for installed in "$RAYFLOW_RUNTIME_LIB_DIR"/*.jar; do
+    [[ -e "$installed" ]] || continue
+    installed_count=$((installed_count + 1))
+  done
+  [[ "$installed_count" -eq "$expected" ]]
 }
 
 if verify_installed_bundle; then

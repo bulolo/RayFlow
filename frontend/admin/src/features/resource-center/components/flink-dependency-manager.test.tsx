@@ -29,7 +29,7 @@ const button = (label: string) => Array.from(document.querySelectorAll('button')
 
 it('previews selected artifacts and starts only after confirmation', async () => {
   await render();
-  await act(async () => button('准备依赖').click());
+  await act(async () => button('准备').click());
   expect(startFlinkDependencyTask).not.toHaveBeenCalled();
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain('MySQL JDBC Driver 8.0.27');
   await act(async () => button('开始执行').click());
@@ -39,9 +39,9 @@ it('previews selected artifacts and starts only after confirmation', async () =>
 it('disables mutation controls for readers', async () => {
   vi.mocked(getFlinkDependencies).mockResolvedValue({ ...fixture(), canManage: false });
   await render();
-  expect(button('准备依赖').disabled).toBe(true);
+  expect(button('准备').disabled).toBe(true);
   expect(button('检查依赖').disabled).toBe(true);
-  expect(button('下载').disabled).toBe(true);
+  expect(button('准备').disabled).toBe(true);
   expect(startFlinkDependencyTask).not.toHaveBeenCalled();
 });
 it('shows durable task errors and retries only failed artifacts', async () => {
@@ -56,7 +56,7 @@ it('shows incomplete versions without actionable downloads', async () => {
   vi.mocked(getFlinkDependencies).mockResolvedValue({ ...fixture(), profiles: [{ id: 'flink-2.3.0', flinkVersion: '2.3.0', label: 'Flink 2.3.0', available: false, reason: '官方配套尚不完整', components: [] }], components: [] });
   await act(async () => root.render(createElement(QueryClientProvider, { client }, createElement(DependencyManagerContent))));
   await vi.waitFor(() => expect(document.body.textContent).toContain('官方配套尚不完整'));
-  expect(button('准备依赖')).toBeUndefined();
+  expect(button('准备')).toBeUndefined();
   expect(startFlinkDependencyTask).not.toHaveBeenCalled();
 });
 
@@ -78,7 +78,7 @@ it('requires platform privilege and the complete prepared profile for runtime pu
   data.components[0].existing = { id: 7, scope: 'PLATFORM', storageUri: 's3://artifacts/a.jar', checksum: 'sha256:test', status: 'PRESENT', byteSize: 1 };
   vi.mocked(getFlinkDependencies).mockResolvedValue(data);
   await render();
-  await act(async () => button('发布运行时依赖').click());
+  await act(async () => button('准备并发布').click());
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain('不会重启运行中的实例');
   expect(startFlinkDependencyTask).not.toHaveBeenCalled();
   await act(async () => button('开始执行').click());
@@ -86,5 +86,5 @@ it('requires platform privilege and the complete prepared profile for runtime pu
 });
 it('does not expose runtime publication without platform privilege', async () => {
   await render();
-  expect(button('发布运行时依赖')).toBeUndefined();
+  expect(button('准备并发布')).toBeUndefined();
 });

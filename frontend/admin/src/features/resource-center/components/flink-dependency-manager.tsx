@@ -8,7 +8,7 @@ import { Badge, Button, ConfirmModal, SelectField } from '@/components/ui';
 import { getFlinkDependencies, startFlinkDependencyTask, type DependencyAction, type DependencyTaskRequest } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 
-const actionLabel: Record<DependencyAction, string> = { PREPARE: '准备依赖', CHECK: '检查依赖', REDOWNLOAD: '重新下载', CLEANUP: '清理旧包', PUBLISH_RUNTIME: '发布运行时依赖' };
+const actionLabel: Record<DependencyAction, string> = { PREPARE: '准备依赖', CHECK: '检查依赖', REDOWNLOAD: '重新下载', CLEANUP: '清理旧包', PUBLISH_RUNTIME: '准备并发布运行时依赖' };
 const statusLabel: Record<string, string> = { QUEUED: '等待中', RUNNING: '处理中', SUCCEEDED: '完成', FAILED: '失败', INTERRUPTED: '任务中断', READY: '已就绪', CORRUPT: '文件损坏', MISSING: '文件缺失', PRESENT: '已下载', UNAVAILABLE: '存储不可访问' };
 const active = (status?: string) => status === 'QUEUED' || status === 'RUNNING';
 const sizeLabel = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -68,11 +68,10 @@ export function DependencyManagerContent() {
       {!data.canManage ? <p className="text-sm text-amber-700">仅平台管理员可执行依赖管理操作。</p> : null}
       <div className="rounded-lg border border-border bg-slate-50 p-3 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-3"><span>内置运行时依赖：{data.runtimeStatus === 'PUBLISHED' ? '已发布' : data.runtimeStatus === 'UNAVAILABLE' ? '存储不可访问' : '未发布'}</span>
-          {data.canPublishRuntime ? <Button size="sm" disabled={disabled || !data.components.every((r) => r.stored?.status === 'READY' || r.existing?.status === 'PRESENT')} onClick={() => propose('PUBLISH_RUNTIME')}>发布运行时依赖</Button> : null}</div>
-        <p className="mt-2 text-xs text-muted-foreground">准备全部组件后，由平台管理员发布。等待首次启动的内置 Flink 会自动安装；已运行实例在下次启动时使用新清单，不会自动重启。</p>
+          {data.canPublishRuntime ? <Button size="sm" disabled={disabled} onClick={() => propose('PUBLISH_RUNTIME')}>准备并发布</Button> : null}</div>
+        <p className="mt-2 text-xs text-muted-foreground">自动复用已校验文件；缺失时下载并校验，再发布完整清单。等待首次启动的内置 Flink 会自动安装；已运行实例在下次启动时使用新清单，不会自动重启。</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="primary" disabled={disabled || !selected.length} onClick={() => propose('PREPARE')}>准备依赖</Button>
         <Button size="sm" disabled={disabled || !selected.length} onClick={() => propose('CHECK')}>检查依赖</Button>
         <Button size="sm" disabled={disabled || !data.cleanupCandidates.length} onClick={() => propose('CLEANUP')}>清理旧包（{data.cleanupCandidates.length}）</Button>
       </div>
@@ -88,7 +87,7 @@ export function DependencyManagerContent() {
             <td className="p-3 font-mono text-xs">{row.component.version}</td>
             <td className="p-3"><Badge tone={row.stored?.status === 'READY' || (!row.stored && row.existing?.status === 'PRESENT') ? 'success' : row.stored?.status === 'CORRUPT' ? 'danger' : 'neutral'}>{statusLabel[row.stored?.status ?? row.existing?.status ?? ''] ?? '未下载'}</Badge>{row.stored || row.existing?.status === 'PRESENT' ? <span className="ml-2 text-xs text-muted-foreground">{sizeLabel(row.stored?.byteSize ?? row.existing?.byteSize ?? 0)}</span> : null}</td>
             <td className="p-3 text-muted-foreground">{data.runtimeStatus === 'PUBLISHED' && row.existing?.scope === 'PLATFORM' ? '已发布' : '未发布'}</td>
-            <td className="p-3"><Button size="sm" variant="ghost" disabled={disabled} onClick={() => propose(row.stored || row.existing ? 'REDOWNLOAD' : 'PREPARE', [row.component.id])}>{row.stored || row.existing ? '重新下载' : '下载'}</Button></td>
+            <td className="p-3"><Button size="sm" variant="ghost" disabled={disabled} onClick={() => propose(row.stored || row.existing ? 'REDOWNLOAD' : 'PREPARE', [row.component.id])}>{row.stored || row.existing ? '重新下载' : '准备'}</Button></td>
           </tr>)}</tbody>
         </table>
       </div>
@@ -101,6 +100,6 @@ export function DependencyManagerContent() {
       <ul className="mt-3 space-y-2 text-xs">{task.items.map((item) => <li key={item.id} className="flex flex-wrap justify-between gap-2"><span>{item.name}</span><span className={item.status === 'FAILED' ? 'text-rose-600' : 'text-muted-foreground'}>{statusLabel[item.status] ?? item.status}{item.status === 'RUNNING' && item.bytes > 0 ? ` · ${sizeLabel(item.bytes)}` : ''}{item.message ? ` · ${item.message}` : ''}</span></li>)}</ul>
       {!busy && task.status === 'FAILED' && task.profileId === profile?.id && task.action !== 'CLEANUP' ? <Button className="mt-3" size="sm" disabled={!data.canManage} onClick={() => propose(task.action, task.items.filter((i) => i.status === 'FAILED').map((i) => i.id))}>重试失败项</Button> : null}
     </section> : null}
-    <ConfirmModal open={Boolean(pending)} onClose={() => setPending(null)} title={pending ? actionLabel[pending.request.action] : ''} confirmLabel="开始执行" loading={mutation.isPending} tone={pending?.request.action === 'CLEANUP' ? 'danger' : 'default'} onConfirm={() => { if (pending) mutation.mutate(pending.request); }} description={<div className="space-y-3"><p>{pending?.request.action === 'CLEANUP' ? '将删除以下未引用旧包，执行前会再次检查引用。' : pending?.request.action === 'PUBLISH_RUNTIME' ? '发布完整版本清单并更新平台 JAR 资源，供所有工作空间使用。等待启动的内置 Flink 会从 S3 自动安装；不会重启运行中的实例。' : pending?.request.action === 'CHECK' ? '检查以下组件的文件完整性。' : '将准备以下组件，已有有效文件自动跳过；重新下载会重新获取所选包。'}</p><ul className="max-h-64 space-y-1 overflow-y-auto text-xs">{pending?.names.map((name) => <li key={name}>{name}</li>)}</ul></div>} />
+    <ConfirmModal open={Boolean(pending)} onClose={() => setPending(null)} title={pending ? actionLabel[pending.request.action] : ''} confirmLabel="开始执行" loading={mutation.isPending} tone={pending?.request.action === 'CLEANUP' ? 'danger' : 'default'} onConfirm={() => { if (pending) mutation.mutate(pending.request); }} description={<div className="space-y-3"><p>{pending?.request.action === 'CLEANUP' ? '将删除以下未引用旧包，执行前会再次检查引用。' : pending?.request.action === 'PUBLISH_RUNTIME' ? '自动复用已校验文件，缺失时下载并校验；随后发布完整版本清单并更新平台 JAR 资源。不会重启运行中的实例。' : pending?.request.action === 'CHECK' ? '检查以下组件的文件完整性。' : '将准备以下组件，已有有效文件自动跳过；重新下载会重新获取所选包。'}</p><ul className="max-h-64 space-y-1 overflow-y-auto text-xs">{pending?.names.map((name) => <li key={name}>{name}</li>)}</ul></div>} />
   </div>;
 }

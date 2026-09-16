@@ -17,6 +17,7 @@ public class FlinkJarResourceResponse {
     private String storageUri;
     private String checksum;
     private String status;
+    private String purpose;
     private String loadTarget;
     private String pluginDirectory;
     private String resourceScope;
@@ -33,6 +34,7 @@ public class FlinkJarResourceResponse {
                 .storageUri(resource.getStorageUri())
                 .checksum(resource.getChecksum())
                 .status(resource.getStatus())
+                .purpose(resource.getPurpose())
                 .loadTarget(resource.getLoadTarget())
                 .pluginDirectory(resource.getPluginDirectory())
                 .resourceScope(resource.getResourceScope())

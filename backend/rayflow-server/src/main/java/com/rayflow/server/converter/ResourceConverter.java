@@ -34,6 +34,7 @@ public final class ResourceConverter {
         resource.setStorageUri(request.getStorageUri());
         resource.setChecksum(request.getChecksum());
         resource.setStatus(request.getStatus());
+        resource.setPurpose(request.getPurpose());
         resource.setLoadTarget(request.getLoadTarget());
         resource.setPluginDirectory(request.getPluginDirectory());
         return resource;

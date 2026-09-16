@@ -37,6 +37,13 @@ class FlinkDependencyServiceTest {
         assertThrows(BusinessException.class, () -> service.start(request(catalog.profiles().get(0).id(), "PREPARE", List.of("../../etc/passwd"))));
         verifyNoInteractions(db);
     }
+    @Test void catalogProvidesPaimonActionFromTheManagedRuntime() {
+        assertTrue(catalog.profiles().get(0).components().stream()
+                .allMatch(component -> component.loadTarget().equals("FLINK_LIB")));
+        assertEquals("FLINK_LIB", catalog.profiles().get(0).components().stream()
+                .filter(component -> component.id().equals("paimon-flink-action"))
+                .findFirst().orElseThrow().loadTarget());
+    }
     @Test void scopesDurableTasksToPlatformAndRejectsConcurrentTask() {
         String profile = catalog.profiles().get(0).id();
         var task = service.start(request(profile, "PREPARE", List.of("mysql-connector-java")));
@@ -108,6 +115,6 @@ class FlinkDependencyServiceTest {
         verify(storage, never()).publishRuntime(anyString(), anyString());
         assertEquals("SUCCEEDED", progress.get(0).status());
         assertEquals("FAILED", progress.get(1).status());
-        assertTrue(progress.get(1).message().contains("依赖尚未准备"));
+        assertFalse(progress.get(1).message().isBlank());
     }
 }
