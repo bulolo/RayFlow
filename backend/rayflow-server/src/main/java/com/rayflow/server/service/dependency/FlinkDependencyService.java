@@ -52,9 +52,9 @@ public class FlinkDependencyService {
             ExistingResource existing = existingResource(profile, a);
             return new ComponentState(a, row, existing);
         }).toList();
-        List<Task> tasks = db.query("SELECT * FROM rf_flink_dependency_task WHERE tenant_id IS NULL ORDER BY created_at DESC LIMIT 1",
+        List<Task> tasks = db.query("SELECT * FROM rf_flink_dependency_task WHERE tenant_id IS NULL AND profile_id=? ORDER BY created_at DESC LIMIT 1",
                 (rs, n) -> new Task(rs.getString("id"), rs.getString("profile_id"), rs.getString("action"),
-                        rs.getString("status"), readProgress(rs.getString("progress_json"))));
+                        rs.getString("status"), readProgress(rs.getString("progress_json"))), profile.id());
         return new Overview(catalog.profiles(), components, tasks.isEmpty() ? null : tasks.get(0), cleanup(), true, true, storage.runtimeStatus(profile.id()));
     }
 
