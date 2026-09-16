@@ -31,7 +31,7 @@ features:
   - title: 多工作空间管理
     details: 超级管理员治理平台与工作空间，工作空间管理员维护成员、资源、插件、配置和权限边界。
   - title: 工程规范
-    details: Flyway 管理数据库迁移，OpenAPI 生成前端 SDK，Makefile 收口启动、检查、格式化、依赖准备和测试数据初始化。
+    details: Flyway 管理数据库迁移，OpenAPI 生成前端 SDK，Makefile 收口启动、检查、格式化、运行环境和测试数据初始化。
 ---
 
 <script setup>

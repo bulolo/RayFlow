@@ -30,7 +30,7 @@ git pull --ff-only
 make prod-upgrade
 ```
 
-`prod-upgrade` 会准备 Flink/Paimon 运行依赖，拉取 backend、admin、worker 镜像，更新容器、清理孤立服务并等待健康检查。后端启动时由 Flyway 自动校验并执行尚未应用的迁移。
+`prod-upgrade` 会拉取 backend、admin、worker 镜像，更新容器、清理孤立服务并等待健康检查。Flink 运行时依赖由“平台设置 → 依赖管理”准备并发布；后端启动时由 Flyway 自动校验并执行尚未应用的迁移。
 
 升级完成后至少验证：
 

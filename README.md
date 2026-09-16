@@ -6,7 +6,7 @@
 
 实时流入湖，毫秒可查，全链路可治。
 
-RayFlow 是以 **Apache Flink + Apache Paimon + Apache Fluss + Flink Kubernetes Operator** 为核心的湖流（Streaming Lakehouse）控制层，让数据在流入湖的瞬间即可被查询、被编排、被治理。平台提供 Flink SQL/JAR 开发运维、湖仓深度浏览、资源中心、工作流编排和执行审计的一体化能力，支持 Standalone Session 与 K8s Operator Application 两类运行闭环，内置 Docker-in-Docker Worker 完成 K8s 镜像构建全流程。
+RayFlow 是以 **Apache Flink + Apache Paimon + Apache Fluss + Flink Kubernetes Operator** 为核心的湖流（Streaming Lakehouse）控制层，让数据在流入湖的瞬间即可被查询、被编排、被治理。平台提供 Flink SQL/JAR 开发运维、湖仓深度浏览、资源中心、工作流编排和执行审计的一体化能力，支持 Standalone、Kubernetes Session 与 Kubernetes Application 运行闭环，内置 Docker-in-Docker Worker 完成 K8s 镜像构建全流程。
 
 [![Flink](https://img.shields.io/badge/Flink-2.2.1-E6522E?logo=apache-flink)](https://flink.apache.org/)
 [![Paimon](https://img.shields.io/badge/Paimon-1.4.2-0B7285)](https://paimon.apache.org/)
@@ -62,7 +62,7 @@ RayFlow 是为这个范式而生的控制层。
 - **湖仓资源浏览**：Paimon 支持元数据、表定义、快照、manifest、index、文件内容浏览；StarRocks 支持库表、分区、预览和常用操作。
 - **SDK 优先对接**：后端 OpenAPI 驱动前端 TypeScript SDK，减少手写接口路径和类型漂移。
 - **升级可控**：Flyway 管理数据库结构，Flink/Paimon 依赖在 S3 中按版本归档，发布与运行时生效分开。
-- **本地开发友好**：一套 Makefile 收口 dev/prod、检查、格式化、SDK、迁移、开发数据和运行依赖。
+- **本地开发友好**：一套 Makefile 收口 dev/prod、检查、格式化、SDK、迁移、开发数据和运行环境。
 
 ---
 
@@ -90,7 +90,7 @@ RayFlow 不是单纯的 Flink SQL 编辑器，而是围绕“作业从开发到�
 - **配置中心**：统一管理租户用户、变量、通知渠道、模型提供商和系统配置。
 - **任务调度**：用 DAG 工作流编排开发运维里的 Flink 作业，支持串行依赖、运行记录和执行日志。
 - **湖仓浏览**：Paimon 支持 catalog/database/table/schema/快照/manifest/index 文件浏览；StarRocks 支持库表浏览、预览、分区和常用操作。
-- **生产级工程规范**：Flyway 管理数据库迁移，OpenAPI 生成前端 SDK，Makefile 收口本地开发、检查、迁移和运行依赖。
+- **生产级工程规范**：Flyway 管理数据库迁移，OpenAPI 生成前端 SDK，Makefile 收口本地开发、检查、迁移和运行环境。
 
 当前 Runtime 路线也有明确边界：
 
@@ -324,7 +324,7 @@ make setup-default
 make setup-dev
 ```
 
-首次启动时，后端 Bootstrap 会自动准备系统 Artifact、内置运行时、Paimon Catalog、站内通知和学习示例。`make setup-default` 可按需为默认工作空间增加 K8s 运行时和镜像仓库；`make setup-dev` 用于一键复刻本地测试环境：创建 `dev` 工作空间，配置测试 Paimon Catalog、StarRocks、Debezium/Kafka Connect、Kafka，以及 `standalone`、`k8s`、`k8s-cdc` Flink 运行时。两个命令创建的 K8s 运行时都默认读取 `~/.kube/data-center-config`，并将 kubeconfig 加密保存，路径可通过 `DEV_TEST_KUBECONFIG_PATH` 覆盖。`setup-dev` 还会从测试 Kafka Connect 自动恢复 Debezium CDC 作业及当前部署状态，并直接从 StarRocks `default_catalog.scm` 恢复表和物化视图部署作业。测试环境连接参数通过 `backend/.env` 中的 `DEV_TEST_*` 配置维护，仓库不保存实际凭据。该命令还会安装 StreamPark 迁移插件，并从同一文件的 `STREAMPARK_*` 配置写入数据库来源；可使用完整的 `STREAMPARK_HOST`、`STREAMPARK_PORT`、`STREAMPARK_DATABASE`、`STREAMPARK_USERNAME` 和 `STREAMPARK_PASSWORD` 参数临时覆盖。未配置 StreamPark 来源时只跳过该来源，不影响其他测试资源初始化。
+首次启动时，后端 Bootstrap 会自动准备系统 Artifact、内置运行时、Paimon Catalog、站内通知和学习示例。`make setup-default` 可按需为默认工作空间增加 Kubernetes Application / Session 运行时和镜像仓库；`make setup-dev` 用于一键复刻本地测试环境：创建 `dev` 工作空间，配置测试 Paimon Catalog、StarRocks、Debezium/Kafka Connect、Kafka，以及 `standalone`、`k8s`、`k8s-cdc` Flink 运行时。两个命令创建的 K8s 运行时都默认读取 `~/.kube/data-center-config`，并将 kubeconfig 加密保存，路径可通过 `DEV_TEST_KUBECONFIG_PATH` 覆盖。`setup-dev` 还会从测试 Kafka Connect 自动恢复 Debezium CDC 作业及当前部署状态，并直接从 StarRocks `default_catalog.scm` 恢复表和物化视图部署作业。测试环境连接参数通过 `backend/.env` 中的 `DEV_TEST_*` 配置维护，仓库不保存实际凭据。该命令还会安装 StreamPark 迁移插件，并从同一文件的 `STREAMPARK_*` 配置写入数据库来源；可使用完整的 `STREAMPARK_HOST`、`STREAMPARK_PORT`、`STREAMPARK_DATABASE`、`STREAMPARK_USERNAME` 和 `STREAMPARK_PASSWORD` 参数临时覆盖。未配置 StreamPark 来源时只跳过该来源，不影响其他测试资源初始化。
 
 ### 6. 生产部署
 
@@ -493,8 +493,6 @@ RayFlow/
 ### 内置 Flink 等待依赖
 
 平台管理员在“平台设置 → 依赖管理”准备并发布运行时依赖。内置 Flink 会从 S3 自动安装；可检查 S3 连接、清单发布状态和容器日志。下载失败在网页重试，无需维护宿主机 JAR。
-
-旧部署迁移时需在安排好作业恢复后重新创建 Flink 容器，以应用新的 S3 安装配置；不会自动重启现有实例。
 
 ### Flink UI 跳转打不开
 

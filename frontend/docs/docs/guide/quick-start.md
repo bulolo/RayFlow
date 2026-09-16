@@ -22,7 +22,7 @@ make dev-init
 make dev-up
 ```
 
-`make dev-up` 会按 runtime manifest 自动补齐本地 Flink/Paimon JAR，无需提前手动下载。
+`make dev-up` 会启动本地服务；Flink 平台依赖由“平台设置 → 依赖管理”准备并发布，无需提前手动下载。
 该命令以前台方式持续输出日志；后续初始化命令请在另一个终端执行。希望后台启动时可以使用 `make dev-rebuild`。
 
 启动完成后访问：
@@ -44,7 +44,7 @@ make dev-up
 首次启动不要求依次执行所有 setup 命令。后端 Bootstrap 会自动准备系统 Artifact、内置运行时、Paimon Catalog、站内通知和学习示例；按实际测试目标选择下面的附加初始化：
 
 ```bash
-# 可选：给 default 工作空间增加 K8s Application 运行时和镜像仓库
+# 可选：给 default 工作空间增加 Kubernetes Application / Session 运行时和镜像仓库
 make setup-default
 
 # 可选：写入本地调试工作空间和运行时
@@ -62,7 +62,7 @@ make setup-dev
 
 
 
-`make setup-default` 按需为默认工作空间添加 K8s Application 运行时和镜像仓库；`make setup-dev` 用于一键复刻本地测试环境：创建 `dev` 工作空间，配置测试 Paimon Catalog、StarRocks、Debezium/Kafka Connect、Kafka 和 `standalone`、`k8s`、`k8s-cdc` Flink 运行时。两个命令创建的 K8s 运行时都默认读取 `~/.kube/data-center-config` 并加密保存 kubeconfig，也可用 `DEV_TEST_KUBECONFIG_PATH` 覆盖路径。`setup-dev` 还会从测试 Kafka Connect 自动恢复 Debezium CDC 作业及当前部署状态，并直接从 StarRocks `default_catalog.scm` 恢复表和物化视图部署作业。测试连接通过 `backend/.env` 中的 `DEV_TEST_*` 参数配置，仓库不保存实际凭据。它还会安装 StreamPark 迁移插件，并从同一文件的 `STREAMPARK_*` 配置写入数据库来源；也可以通过完整的 `STREAMPARK_*` 连接参数临时覆盖。未配置 StreamPark 来源时只跳过该来源，不影响其他测试资源初始化。
+`make setup-default` 按需为默认工作空间添加 Kubernetes Application / Session 运行时和镜像仓库；`make setup-dev` 用于一键复刻本地测试环境：创建 `dev` 工作空间，配置测试 Paimon Catalog、StarRocks、Debezium/Kafka Connect、Kafka 和 `standalone`、`k8s`、`k8s-cdc` Flink 运行时。两个命令创建的 K8s 运行时都默认读取 `~/.kube/data-center-config` 并加密保存 kubeconfig，也可用 `DEV_TEST_KUBECONFIG_PATH` 覆盖路径。`setup-dev` 还会从测试 Kafka Connect 自动恢复 Debezium CDC 作业及当前部署状态，并直接从 StarRocks `default_catalog.scm` 恢复表和物化视图部署作业。测试连接通过 `backend/.env` 中的 `DEV_TEST_*` 参数配置，仓库不保存实际凭据。它还会安装 StreamPark 迁移插件，并从同一文件的 `STREAMPARK_*` 配置写入数据库来源；也可以通过完整的 `STREAMPARK_*` 连接参数临时覆盖。未配置 StreamPark 来源时只跳过该来源，不影响其他测试资源初始化。
 
 开发默认账号：
 
@@ -86,7 +86,7 @@ make setup-dev
 | `make dev-up` | 启动开发环境，不启动官网 website。 |
 | `make dev-down` | 停止开发环境，保留数据卷。 |
 | `make dev-clean` | 停止并清理数据卷。 |
-| `make setup-default` | 初始化默认工作空间的 K8s 运行时和镜像仓库。 |
+| `make setup-default` | 初始化默认工作空间的 Kubernetes Application / Session 运行时和镜像仓库。 |
 | `make setup-dev` | 一键初始化本地测试工作空间、外部资源、测试任务和 StreamPark 迁移插件。 |
 | `make gen-sdk` | 从 OpenAPI 生成 Admin TypeScript SDK。 |
 | `make format` | 自动修复 Admin 与 Website 可格式化的 ESLint 问题。 |
