@@ -26,7 +26,6 @@ import { FLINK_JAR_USAGE_OPTIONS, flinkJarUsageLabel } from '@/shared/domain/fli
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { FlinkDependencyManager } from '../components/flink-dependency-manager';
 
 export function FlinkJarResourcesPanel() {
   const [page, setPage] = useState(1);
@@ -164,7 +163,6 @@ export function FlinkJarResourcesPanel() {
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <FlinkDependencyManager />
             <Button size="sm" variant="primary" onClick={openUpload}>
               <Upload className="h-3.5 w-3.5" />
               上传 JAR

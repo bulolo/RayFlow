@@ -12,7 +12,7 @@ let client: QueryClient;
 const artifact = { id: 'mysql-connector-java', name: 'MySQL JDBC Driver', version: '8.0.27', groupId: 'mysql', loadTarget: 'FLINK_LIB' };
 function fixture(): DependencyOverview {
   return { profiles: [{ id: 'flink-2.2.1', flinkVersion: '2.2.1', label: 'Flink 2.2.1', available: true, reason: '', components: [artifact] }],
-    components: [{ component: artifact, stored: null, registered: false }], cleanupCandidates: [], latestTask: null, canManage: true };
+    components: [{ component: artifact, stored: null }], cleanupCandidates: [], latestTask: null, canManage: true };
 }
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -60,17 +60,14 @@ it('shows incomplete versions without actionable downloads', async () => {
   expect(startFlinkDependencyTask).not.toHaveBeenCalled();
 });
 
-it('recognizes existing platform files without claiming they are loaded into Flink', async () => {
+it('recognizes existing platform files and keeps runtime publication separate', async () => {
   const data = fixture();
-  data.components[0].registered = true;
   data.components[0].existing = { id: 7, scope: 'PLATFORM', storageUri: 's3://artifacts/flink-jars/system/mysql.jar', checksum: 'sha256:test', status: 'PRESENT', byteSize: 2500000 };
   vi.mocked(getFlinkDependencies).mockResolvedValue(data);
   await render();
   expect(document.querySelector('tbody')?.textContent).toContain('mysql-connector-java-8.0.27.jar');
   expect(document.querySelector('tbody')?.textContent).toContain('已下载');
-  expect(document.querySelector('tbody')?.textContent).toContain('平台内置');
-  expect(document.querySelector('tbody')?.textContent).not.toContain('未登记');
-  expect(button('登记已就绪依赖').disabled).toBe(true);
+  expect(document.querySelector('tbody')?.textContent).toContain('未发布');
   expect(button('重新下载')).toBeDefined();
 });
 
@@ -87,7 +84,7 @@ it('requires platform privilege and the complete prepared profile for runtime pu
   await act(async () => button('开始执行').click());
   expect(vi.mocked(startFlinkDependencyTask).mock.calls[0][0].action).toBe('PUBLISH_RUNTIME');
 });
-it('does not expose runtime publication to workspace administrators', async () => {
+it('does not expose runtime publication without platform privilege', async () => {
   await render();
   expect(button('发布运行时依赖')).toBeUndefined();
 });

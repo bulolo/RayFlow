@@ -24,10 +24,10 @@ public class FlinkDependencyService {
     public record Stored(long id, String profileId, String componentId, String version, String storageUri,
                          String checksum, long byteSize, String status, LocalDateTime createdAt) { }
     public record ExistingResource(long id, String scope, String storageUri, String checksum, String status, long byteSize) { }
-    public record ComponentState(FlinkDependencyCatalog.Artifact component, Stored stored, boolean registered, ExistingResource existing) { }
+    public record ComponentState(FlinkDependencyCatalog.Artifact component, Stored stored, ExistingResource existing) { }
     public record Overview(List<FlinkDependencyCatalog.Profile> profiles, List<ComponentState> components,
                            Task latestTask, List<Stored> cleanupCandidates, boolean canManage, boolean canPublishRuntime, String runtimeStatus) { }
-    private static final Set<String> ACTIONS = Set.of("PREPARE", "CHECK", "REDOWNLOAD", "REGISTER", "CLEANUP", "PUBLISH_RUNTIME");
+    private static final Set<String> ACTIONS = Set.of("PREPARE", "CHECK", "REDOWNLOAD", "CLEANUP", "PUBLISH_RUNTIME");
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final TenantAccessService access;
@@ -45,28 +45,22 @@ public class FlinkDependencyService {
     }
 
     public Overview overview(String profileId) {
-        long tenant = access.requireCurrentTenantId();
+        access.requirePlatformAdmin();
         var profile = catalog.require(profileId);
         List<ComponentState> components = profile.components().stream().map(a -> {
-            Stored row = latest(tenant, profile.id(), a);
-            ExistingResource existing = existingResource(tenant, profile, a);
-            return new ComponentState(a, row, existing != null || (row != null && db.queryForObject("SELECT count(*) FROM rf_flink_jar_resource WHERE tenant_id=? AND storage_uri=? AND deleted=0", Long.class, tenant, row.storageUri()) > 0), existing);
+            Stored row = latest(profile.id(), a);
+            ExistingResource existing = existingResource(profile, a);
+            return new ComponentState(a, row, existing);
         }).toList();
-        List<Task> tasks = db.query("SELECT * FROM rf_flink_dependency_task WHERE tenant_id=? ORDER BY created_at DESC LIMIT 1",
+        List<Task> tasks = db.query("SELECT * FROM rf_flink_dependency_task WHERE tenant_id IS NULL ORDER BY created_at DESC LIMIT 1",
                 (rs, n) -> new Task(rs.getString("id"), rs.getString("profile_id"), rs.getString("action"),
-                        rs.getString("status"), readProgress(rs.getString("progress_json"))), tenant);
-        boolean canManage = true;
-        try { access.requireCurrentTenantAdmin(); } catch (BusinessException e) { canManage = false; }
-        boolean canPublish = true;
-        try { access.requirePlatformAdmin(); } catch (BusinessException e) { canPublish = false; }
-        return new Overview(catalog.profiles(), components, tasks.isEmpty() ? null : tasks.get(0), cleanup(tenant), canManage, canPublish, storage.runtimeStatus(profile.id()));
+                        rs.getString("status"), readProgress(rs.getString("progress_json"))));
+        return new Overview(catalog.profiles(), components, tasks.isEmpty() ? null : tasks.get(0), cleanup(), true, true, storage.runtimeStatus(profile.id()));
     }
 
     public Task start(Request request) {
-        access.requireCurrentTenantAdmin();
-        long tenant = access.requireCurrentTenantId();
+        access.requirePlatformAdmin();
         if (request == null || request.action() == null || !ACTIONS.contains(request.action())) throw bad("不支持的操作");
-        if (request.action().equals("PUBLISH_RUNTIME")) access.requirePlatformAdmin();
         var profile = catalog.require(request.profileId());
         if (!profile.available()) throw bad(profile.reason());
         List<Progress> progress;
@@ -75,7 +69,7 @@ public class FlinkDependencyService {
             List<Long> ids = request.artifactIds();
             if (ids == null || ids.isEmpty() || ids.size() > 100 || new HashSet<>(ids).size() != ids.size()) throw bad("请选择待清理的旧包");
             Map<Long, Stored> allowed = new HashMap<>();
-            cleanup(tenant).forEach(a -> allowed.put(a.id(), a));
+            cleanup().forEach(a -> allowed.put(a.id(), a));
             if (!allowed.keySet().containsAll(ids)) throw bad("清理清单已变化，请刷新后重新确认");
             progress = ids.stream().map(id -> new Progress(id.toString(), allowed.get(id).componentId(), "QUEUED", 0, "")).toList();
             normalized = new Request(profile.id(), request.action(), List.of(), List.copyOf(ids));
@@ -89,36 +83,38 @@ public class FlinkDependencyService {
         if (db.queryForObject("SELECT count(*) FROM rf_flink_dependency_task WHERE status='QUEUED'", Long.class) >= 100) throw bad("任务队列繁忙，请稍后重试");
         String id = UUID.randomUUID().toString();
         try {
-            db.update("INSERT INTO rf_flink_dependency_task(id,tenant_id,profile_id,action,status,request_json,progress_json) VALUES (?,?,?,?,'QUEUED',?,?)",
-                    id, tenant, profile.id(), request.action(), write(normalized), write(progress));
-        } catch (DuplicateKeyException e) { throw new BusinessException(409, "当前工作空间已有依赖任务，请等待完成"); }
+            db.update("INSERT INTO rf_flink_dependency_task(id,tenant_id,profile_id,action,status,request_json,progress_json) VALUES (?,NULL,?,?,'QUEUED',?,?)",
+                    id, profile.id(), request.action(), write(normalized), write(progress));
+        } catch (DuplicateKeyException e) {
+            throw new BusinessException(409, "已有平台依赖任务，请等待完成");
+        }
         return new Task(id, profile.id(), request.action(), "QUEUED", progress);
     }
 
     @Scheduled(fixedDelay = 3000)
     public void dispatch() {
-        // A crashed process cannot leave the workspace locked forever. Live workers heartbeat while streaming.
+        // A crashed process cannot leave the platform task lock forever. Live workers heartbeat while streaming.
         db.update("UPDATE rf_flink_dependency_task SET status='INTERRUPTED',updated_at=CURRENT_TIMESTAMP WHERE status='RUNNING' AND updated_at < CURRENT_TIMESTAMP - INTERVAL '10 minutes'");
         if (workers.isShutdown() || workers.getActiveCount() >= 2) return;
-        List<Map<String,Object>> queued = db.queryForList("SELECT id,tenant_id,request_json,progress_json FROM rf_flink_dependency_task WHERE status='QUEUED' ORDER BY created_at LIMIT 2");
+        List<Map<String,Object>> queued = db.queryForList("SELECT id,request_json,progress_json FROM rf_flink_dependency_task WHERE tenant_id IS NULL AND status='QUEUED' ORDER BY created_at LIMIT 2");
         for (var row : queued) {
             String id = (String) row.get("id");
             if (db.update("UPDATE rf_flink_dependency_task SET status='RUNNING',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='QUEUED'", id) != 1) continue;
             try {
-                workers.execute(() -> run(id, ((Number) row.get("tenant_id")).longValue(), (String) row.get("request_json"), (String) row.get("progress_json")));
+                workers.execute(() -> run(id, (String) row.get("request_json"), (String) row.get("progress_json")));
             } catch (RejectedExecutionException e) {
                 db.update("UPDATE rf_flink_dependency_task SET status='QUEUED' WHERE id=? AND status='RUNNING'", id);
             }
         }
     }
 
-    private void run(String id, long tenant, String requestJson, String progressJson) {
+    private void run(String id, String requestJson, String progressJson) {
         try {
             Request request = json.readValue(requestJson, Request.class);
             var profile = catalog.require(request.profileId());
             List<Progress> progress = new ArrayList<>(readProgress(progressJson));
             if (request.action().equals("PUBLISH_RUNTIME")) {
-                publishRuntime(id, tenant, profile, progress);
+                publishRuntime(id, profile, progress);
                 return;
             }
             boolean failed = false;
@@ -138,11 +134,11 @@ public class FlinkDependencyService {
                 try {
                     String result;
                     if (request.action().equals("CLEANUP")) {
-                        cleanOne(tenant, Long.parseLong(item.id()));
+                        cleanOne(Long.parseLong(item.id()));
                         result = "已清理";
                     } else {
                         var artifact = catalog.requireArtifact(profile, item.id());
-                        result = execute(tenant, profile, artifact, request.action(), heartbeat);
+                        result = execute(profile, artifact, request.action(), heartbeat);
                     }
                     Progress current = progress.get(i);
                     progress.set(i, new Progress(item.id(), item.name(), "SUCCEEDED", current.bytes(), result));
@@ -159,7 +155,7 @@ public class FlinkDependencyService {
         }
     }
 
-    private void publishRuntime(String taskId, long tenant, FlinkDependencyCatalog.Profile profile, List<Progress> progress) {
+    private void publishRuntime(String taskId, FlinkDependencyCatalog.Profile profile, List<Progress> progress) {
         int index = 0;
         try {
             StringBuilder manifest = new StringBuilder("rayflow-flink-runtime-v1\t" + profile.flinkVersion() + "\t" + profile.components().size() + "\n");
@@ -174,12 +170,12 @@ public class FlinkDependencyService {
                         last[0] = System.nanoTime(); saveProgress(taskId, progress);
                     }
                 };
-                Stored row = latest(tenant, profile.id(), a);
+                Stored row = latest(profile.id(), a);
                 String uri, checksum;
                 if (row != null) {
-                    verify(tenant, row, heartbeat); uri = row.storageUri(); checksum = row.checksum();
+                    verify(row, heartbeat); uri = row.storageUri(); checksum = row.checksum();
                 } else {
-                    ExistingResource resource = existingResource(tenant, profile, a);
+                    ExistingResource resource = existingResource(profile, a);
                     if (resource == null) throw bad("依赖尚未准备，请先准备全部组件");
                     verifyExisting(resource, heartbeat); uri = resource.storageUri(); checksum = resource.checksum();
                 }
@@ -196,7 +192,9 @@ public class FlinkDependencyService {
             storage.publishRuntime(profile.id(), manifest.toString());
             for (int i = 0; i < staged.size(); i++) {
                 var a = profile.components().get(i);
-                String name = a.id().equals("paimon-flink-" + profile.flinkVersion().substring(0, profile.flinkVersion().lastIndexOf('.'))) ? "paimon-flink" : a.id();
+                // Common artifacts may be reused by multiple Flink lines. Keep each
+                // platform registration tied to the profile that published it.
+                String name = a.id() + "-" + profile.id();
                 String line = profile.flinkVersion().substring(0, profile.flinkVersion().lastIndexOf('.'));
                 List<Long> ids = db.queryForList("SELECT id FROM rf_flink_jar_resource WHERE resource_scope='PLATFORM' AND resource_name=? AND resource_version=? AND deleted=0", Long.class, name, a.version());
                 if (ids.isEmpty()) db.update("INSERT INTO rf_flink_jar_resource(resource_name,resource_version,compatible_flink_version,storage_uri,checksum,status,load_target,resource_scope,deleted) VALUES (?,?,?,?,?,'ACTIVE',?,'PLATFORM',0)", name, a.version(), line, staged.get(i)[1], staged.get(i)[2], a.loadTarget());
@@ -211,30 +209,25 @@ public class FlinkDependencyService {
         }
     }
 
-    private String execute(long tenant, FlinkDependencyCatalog.Profile profile, FlinkDependencyCatalog.Artifact artifact,
+    private String execute(FlinkDependencyCatalog.Profile profile, FlinkDependencyCatalog.Artifact artifact,
                            String action, LongConsumer heartbeat) throws Exception {
-        Stored existing = latest(tenant, profile.id(), artifact);
-        ExistingResource resource = existing == null && !action.equals("REDOWNLOAD") ? existingResource(tenant, profile, artifact) : null;
+        Stored existing = latest(profile.id(), artifact);
+        ExistingResource resource = existing == null && !action.equals("REDOWNLOAD") ? existingResource(profile, artifact) : null;
         if (resource != null) {
             try {
                 verifyExisting(resource, heartbeat);
-                return action.equals("CHECK") ? "已有资源完整性校验通过" : "已有资源可用，无需重复下载或登记";
+                return action.equals("CHECK") ? "已有资源完整性校验通过" : "已有资源可用，无需重复下载";
             } catch (Exception e) {
                 if (!action.equals("PREPARE") || Thread.currentThread().isInterrupted() || e instanceof IllegalStateException) throw e;
             }
         }
-        if (action.equals("CHECK") || action.equals("REGISTER")) {
+        if (action.equals("CHECK")) {
             if (existing == null) throw bad("依赖尚未准备");
-            verify(tenant, existing, heartbeat);
-            if (action.equals("REGISTER")) {
-                heartbeat.accept(Long.MIN_VALUE);
-                register(tenant, profile, artifact, existing);
-                return "已登记至 JAR 资源；未修改运行时";
-            }
+            verify(existing, heartbeat);
             return "完整性校验通过";
         }
         if (action.equals("PREPARE") && existing != null) {
-            try { verify(tenant, existing, heartbeat); return "已存在且校验通过，跳过下载"; }
+            try { verify(existing, heartbeat); return "已存在且校验通过，跳过下载"; }
             catch (Exception e) {
                 if (Thread.currentThread().isInterrupted() || e instanceof IllegalStateException) throw e;
                 // Fetch a fresh official copy; existing resources and object keys are never repointed.
@@ -242,65 +235,49 @@ public class FlinkDependencyService {
         }
         try (var download = downloader.download(artifact, heartbeat)) {
             heartbeat.accept(Long.MIN_VALUE);
-            String uri = storage.put(tenant, profile.id(), artifact, download);
+            String uri = storage.putPlatform(profile.id(), artifact, download);
             heartbeat.accept(Long.MIN_VALUE);
             db.update("""
                     INSERT INTO rf_flink_dependency_artifact(tenant_id,profile_id,component_id,version,storage_uri,checksum,byte_size,status)
-                    VALUES (?,?,?,?,?,?,?,'READY')
-                    ON CONFLICT (tenant_id,profile_id,component_id,version,checksum)
+                    VALUES (NULL,?,?,?,?,?,?,'READY')
+                    ON CONFLICT (profile_id,component_id,version,checksum) WHERE tenant_id IS NULL
                     DO UPDATE SET status='READY',updated_at=CURRENT_TIMESTAMP
-                    """, tenant, profile.id(), artifact.id(), artifact.version(), uri, download.checksum(), download.size());
+                    """, profile.id(), artifact.id(), artifact.version(), uri, download.checksum(), download.size());
             return "下载及官方校验通过";
         }
     }
 
-    private void verify(long tenant, Stored row, LongConsumer heartbeat) throws Exception {
-        if (!storage.exists(tenant, row.storageUri())) {
-            db.update("UPDATE rf_flink_dependency_artifact SET status='MISSING',updated_at=CURRENT_TIMESTAMP WHERE id=? AND tenant_id=?", row.id(), tenant);
+    private void verify(Stored row, LongConsumer heartbeat) throws Exception {
+        if (!storage.platformExists(row.storageUri())) {
+            db.update("UPDATE rf_flink_dependency_artifact SET status='MISSING',updated_at=CURRENT_TIMESTAMP WHERE id=? AND tenant_id IS NULL", row.id());
             throw bad("文件缺失，请重新下载");
         }
         String checksum;
-        try (InputStream input = storage.read(tenant, row.storageUri())) {
+        try (InputStream input = storage.readPlatform(row.storageUri())) {
             checksum = FlinkDependencyDownloader.check(input, heartbeat);
         } catch (java.io.IOException e) {
-            db.update("UPDATE rf_flink_dependency_artifact SET status='CORRUPT',updated_at=CURRENT_TIMESTAMP WHERE id=? AND tenant_id=?", row.id(), tenant);
+            db.update("UPDATE rf_flink_dependency_artifact SET status='CORRUPT',updated_at=CURRENT_TIMESTAMP WHERE id=? AND tenant_id IS NULL", row.id());
             throw e;
         }
         if (!checksum.equals(row.checksum())) {
-            db.update("UPDATE rf_flink_dependency_artifact SET status='CORRUPT',updated_at=CURRENT_TIMESTAMP WHERE id=? AND tenant_id=?", row.id(), tenant);
+            db.update("UPDATE rf_flink_dependency_artifact SET status='CORRUPT',updated_at=CURRENT_TIMESTAMP WHERE id=? AND tenant_id IS NULL", row.id());
             throw bad("文件校验失败，请重新下载");
         }
-        db.update("UPDATE rf_flink_dependency_artifact SET status='READY',updated_at=CURRENT_TIMESTAMP WHERE id=? AND tenant_id=?", row.id(), tenant);
+        db.update("UPDATE rf_flink_dependency_artifact SET status='READY',updated_at=CURRENT_TIMESTAMP WHERE id=? AND tenant_id IS NULL", row.id());
     }
 
-    private void register(long tenant, FlinkDependencyCatalog.Profile profile, FlinkDependencyCatalog.Artifact a, Stored row) {
-        String resourceName = a.id() + "-" + profile.id();
-        List<Map<String,Object>> matches = db.queryForList("SELECT storage_uri,checksum FROM rf_flink_jar_resource WHERE tenant_id=? AND resource_scope='TENANT' AND resource_name=? AND resource_version=? AND deleted=0",
-                tenant, resourceName, a.version());
-        if (!matches.isEmpty()) {
-            if (row.storageUri().equals(matches.get(0).get("storage_uri")) && row.checksum().equals(matches.get(0).get("checksum"))) return;
-            throw bad("已有同名同版本 JAR，保留原资源；请在 JAR 资源页处理冲突");
-        }
-        try {
-            db.update("""
-                    INSERT INTO rf_flink_jar_resource(resource_name,resource_version,compatible_flink_version,storage_uri,checksum,status,load_target,resource_scope,tenant_id,deleted)
-                    VALUES (?,?,?,?,?,'ACTIVE',?,'TENANT',?,0)
-                    """, resourceName, a.version(), profile.flinkVersion().substring(0, profile.flinkVersion().lastIndexOf('.')), row.storageUri(), row.checksum(), a.loadTarget(), tenant);
-        } catch (DuplicateKeyException e) { throw bad("已有同名同版本 JAR，请刷新资源列表"); }
-    }
-
-    ExistingResource existingResource(long tenant, FlinkDependencyCatalog.Profile profile, FlinkDependencyCatalog.Artifact artifact) {
+    ExistingResource existingResource(FlinkDependencyCatalog.Profile profile, FlinkDependencyCatalog.Artifact artifact) {
         String name = artifact.id().startsWith("paimon-flink-") && artifact.id().equals("paimon-flink-" + profile.flinkVersion().substring(0, profile.flinkVersion().lastIndexOf('.')))
                 ? "paimon-flink" : artifact.id();
         String line = profile.flinkVersion().substring(0, profile.flinkVersion().lastIndexOf('.'));
         List<ExistingResource> rows = db.query("""
                 SELECT id,resource_scope,storage_uri,checksum FROM rf_flink_jar_resource
-                WHERE deleted=0 AND status='ACTIVE' AND (resource_scope='PLATFORM' OR (resource_scope='TENANT' AND tenant_id=?))
+                WHERE deleted=0 AND status='ACTIVE' AND resource_scope='PLATFORM'
                   AND resource_version=? AND compatible_flink_version IN (?,?)
                   AND resource_name IN (?,?,?)
-                ORDER BY CASE WHEN resource_scope='PLATFORM' THEN 0 ELSE 1 END,id DESC
+                ORDER BY id DESC
                 """, (rs, n) -> new ExistingResource(rs.getLong("id"), rs.getString("resource_scope"), rs.getString("storage_uri"), rs.getString("checksum"), "UNCHECKED", 0),
-                tenant, artifact.version(), line, profile.flinkVersion(), name, artifact.id(), artifact.id() + "-" + profile.id());
+                artifact.version(), line, profile.flinkVersion(), name, artifact.id(), artifact.id() + "-" + profile.id());
         ExistingResource fallback = null;
         for (var row : rows) {
             ExistingResource inspected;
@@ -324,37 +301,37 @@ public class FlinkDependencyService {
         }
     }
 
-    private Stored latest(long tenant, String profile, FlinkDependencyCatalog.Artifact artifact) {
-        List<Stored> rows = db.query("SELECT * FROM rf_flink_dependency_artifact WHERE tenant_id=? AND profile_id=? AND component_id=? AND version=? ORDER BY id DESC LIMIT 1",
-                this::stored, tenant, profile, artifact.id(), artifact.version());
+    private Stored latest(String profile, FlinkDependencyCatalog.Artifact artifact) {
+        List<Stored> rows = db.query("SELECT * FROM rf_flink_dependency_artifact WHERE tenant_id IS NULL AND profile_id=? AND component_id=? AND version=? ORDER BY id DESC LIMIT 1",
+                this::stored, profile, artifact.id(), artifact.version());
         return rows.isEmpty() ? null : rows.get(0);
     }
 
-    private List<Stored> cleanup(long tenant) {
-        List<Stored> rows = db.query("SELECT * FROM rf_flink_dependency_artifact WHERE tenant_id=? ORDER BY id DESC", this::stored, tenant);
+    private List<Stored> cleanup() {
+        List<Stored> rows = db.query("SELECT * FROM rf_flink_dependency_artifact WHERE tenant_id IS NULL ORDER BY id DESC", this::stored);
         Set<String> current = new HashSet<>();
         for (var p : catalog.profiles()) for (var a : p.components()) current.add(p.id() + "/" + a.id() + "/" + a.version());
         Set<String> latest = new HashSet<>();
         return rows.stream().filter(row -> {
             String coordinate = row.profileId() + "/" + row.componentId() + "/" + row.version();
             boolean newest = latest.add(coordinate);
-            return (!current.contains(coordinate) || !newest) && !referenced(tenant, row);
+            return (!current.contains(coordinate) || !newest) && !referenced(row);
         }).limit(100).toList();
     }
 
-    private boolean referenced(long tenant, Stored row) {
+    private boolean referenced(Stored row) {
         // Keep even soft-deleted resource objects: snapshots may still contain these URIs.
         return db.queryForObject("SELECT count(*) FROM rf_flink_jar_resource WHERE storage_uri=?", Long.class, row.storageUri()) > 0
-                || db.queryForObject("SELECT count(*) FROM rf_job WHERE tenant_id=? AND jar_uri=?", Long.class, tenant, row.storageUri()) > 0
-                || db.queryForObject("SELECT count(*) FROM rf_job_version WHERE tenant_id=? AND position(? in snapshot_json)>0", Long.class, tenant, row.storageUri()) > 0;
+                || db.queryForObject("SELECT count(*) FROM rf_job WHERE jar_uri=?", Long.class, row.storageUri()) > 0
+                || db.queryForObject("SELECT count(*) FROM rf_job_version WHERE position(? in snapshot_json)>0", Long.class, row.storageUri()) > 0;
     }
 
-    private void cleanOne(long tenant, long id) throws Exception {
-        Stored row = cleanup(tenant).stream().filter(a -> a.id() == id).findFirst()
+    private void cleanOne(long id) throws Exception {
+        Stored row = cleanup().stream().filter(a -> a.id() == id).findFirst()
                 .orElseThrow(() -> bad("旧包已被引用或清理条件已变化，已跳过"));
-        // Recheck all references immediately before deleting; registered objects are never cleanup candidates.
-        storage.delete(tenant, row.storageUri());
-        db.update("DELETE FROM rf_flink_dependency_artifact WHERE id=? AND tenant_id=?", row.id(), tenant);
+        // Recheck all references immediately before deleting; published resources are never cleanup candidates.
+        storage.deletePlatform(row.storageUri());
+        db.update("DELETE FROM rf_flink_dependency_artifact WHERE id=? AND tenant_id IS NULL", row.id());
     }
 
     private Stored stored(java.sql.ResultSet rs, int n) throws java.sql.SQLException {

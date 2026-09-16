@@ -121,7 +121,6 @@ PURGE_FILES=(
     "ee"
     "backend/rayflow-server/src/main/resources/ee"
     "backend/rayflow-server/src/test/java/com/rayflow/server/service/EditionServiceTest.java"
-    "deploy/docker/flink/custom-lib/rayflow"
 )
 
 for file in "${PURGE_FILES[@]}"; do

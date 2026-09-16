@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Blocks, Building2, FileCode2, HardDrive, Info, Paintbrush, Server, ShieldCheck } from 'lucide-react';
+import { Blocks, Building2, FileCode2, HardDrive, Info, Package, Paintbrush, Server, ShieldCheck } from 'lucide-react';
 import { useUIStore } from '@/stores/ui-store';
 import { SettingsShell, type SettingsTab } from '@/components/layout/settings-shell';
 
@@ -14,11 +14,12 @@ const PlatformGlobalConfig = dynamic(() => import('./platform-global-config').th
 const PlatformJobTemplates = dynamic(() => import('./platform-job-templates').then((module) => module.PlatformJobTemplates), { loading: PlatformPanelLoading });
 const PlatformObjectStorage = dynamic(() => import('./platform-object-storage').then((module) => module.PlatformObjectStorage), { loading: PlatformPanelLoading });
 const PlatformRuntimes = dynamic(() => import('./platform-runtimes').then((module) => module.PlatformRuntimes), { loading: PlatformPanelLoading });
+const PlatformFlinkDependencies = dynamic(() => import('./platform-flink-dependencies').then((module) => module.PlatformFlinkDependencies), { loading: PlatformPanelLoading });
 const PlatformSystemInfo = dynamic(() => import('./platform-system-info').then((module) => module.PlatformSystemInfo), { loading: PlatformPanelLoading });
 const Tenants = dynamic(() => import('./tenants').then((module) => module.Tenants), { loading: PlatformPanelLoading });
 const BuiltinPlugins = dynamic(() => import('@/features/plugins').then((module) => module.BuiltinPlugins), { loading: PlatformPanelLoading });
 
-type PlatformTabKey = 'system' | 'settings' | 'tenants' | 'clusters' | 'jobTemplates' | 'objectStorage' | 'plugins';
+type PlatformTabKey = 'system' | 'settings' | 'tenants' | 'clusters' | 'flinkDependencies' | 'jobTemplates' | 'objectStorage' | 'plugins';
 
 const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
   {
@@ -57,6 +58,13 @@ const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
     icon: Server,
   },
   {
+    key: 'flinkDependencies',
+    label: '依赖管理',
+    description: '内置 Flink 运行时的共享依赖与发布清单',
+    group: '资源',
+    icon: Package,
+  },
+  {
     key: 'jobTemplates',
     label: '作业模板',
     description: '新建 SQL / Shell 作业时可套用的作业模板',
@@ -92,6 +100,7 @@ export function Platform() {
       {activeTab === 'settings' && <PlatformGlobalConfig />}
       {activeTab === 'tenants' && <Tenants />}
       {activeTab === 'clusters' && <PlatformRuntimes />}
+      {activeTab === 'flinkDependencies' && <PlatformFlinkDependencies />}
       {activeTab === 'jobTemplates' && <PlatformJobTemplates />}
       {activeTab === 'objectStorage' && <PlatformObjectStorage />}
       {activeTab === 'plugins' && <BuiltinPlugins scope="platform" />}
