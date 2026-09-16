@@ -23,8 +23,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -37,7 +35,6 @@ import java.util.HexFormat;
 public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
 
     private static final String PLATFORM_SCOPE = "PLATFORM";
-    private static final String DEFAULT_MANAGED_LIB_ROOT = "/opt/rayflow/flink-lib";
     private static final int STORAGE_CONNECT_ATTEMPTS = 30;
     private static final long STORAGE_CONNECT_RETRY_DELAY_MS = 2000L;
     private static final BuiltinJarSpec FLINK_WORD_COUNT_JAR = new BuiltinJarSpec(
@@ -46,45 +43,10 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
             BuiltinResourceNames.FLINK_WORD_COUNT_JAR_OBJECT_KEY,
             FlinkJarLoadTarget.USER_LIB,
             "6e05f6c61960f9738fc292667ca6fe87e94d507d85154869b72376bf0c731eb7",
-            null,
             "bootstrap/artifacts/" + BuiltinResourceNames.FLINK_WORD_COUNT_JAR_FILENAME);
-    private static final BuiltinJarSpec[] BUILTIN_JARS = {
-            managedJar(
-                    BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE,
-                    BuiltinResourceNames.PAIMON_FLINK_JAR_VERSION,
-                    BuiltinResourceNames.PAIMON_FLINK_JAR_FILENAME,
-                    FlinkJarLoadTarget.FLINK_LIB),
-            managedJar(
-                    BuiltinResourceNames.PAIMON_S3_JAR_RESOURCE,
-                    BuiltinResourceNames.PAIMON_S3_JAR_VERSION,
-                    BuiltinResourceNames.PAIMON_S3_JAR_FILENAME,
-                    FlinkJarLoadTarget.FLINK_LIB),
-            managedJar(
-                    BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE,
-                    BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION,
-                    BuiltinResourceNames.PAIMON_ACTION_JAR_FILENAME,
-                    FlinkJarLoadTarget.USER_LIB),
-            managedJar(
-                    BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_RESOURCE,
-                    BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_VERSION,
-                    BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_FILENAME,
-                    FlinkJarLoadTarget.FLINK_LIB),
-            managedVersionedJar(BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE,
-                    BuiltinResourceNames.FLINK_CDC_JAR_VERSION, FlinkJarLoadTarget.FLINK_LIB),
-            managedVersionedJar(BuiltinResourceNames.POSTGRES_CDC_JAR_RESOURCE,
-                    BuiltinResourceNames.FLINK_CDC_JAR_VERSION, FlinkJarLoadTarget.FLINK_LIB),
-            managedVersionedJar(BuiltinResourceNames.MONGODB_CDC_JAR_RESOURCE,
-                    BuiltinResourceNames.FLINK_CDC_JAR_VERSION, FlinkJarLoadTarget.FLINK_LIB),
-            managedVersionedJar(BuiltinResourceNames.SQLSERVER_CDC_JAR_RESOURCE,
-                    BuiltinResourceNames.FLINK_CDC_JAR_VERSION, FlinkJarLoadTarget.FLINK_LIB),
-            managedVersionedJar(BuiltinResourceNames.KAFKA_CONNECTOR_JAR_RESOURCE,
-                    BuiltinResourceNames.KAFKA_CONNECTOR_JAR_VERSION, FlinkJarLoadTarget.FLINK_LIB),
-            managedVersionedJar(BuiltinResourceNames.MYSQL_DRIVER_JAR_RESOURCE,
-                    BuiltinResourceNames.MYSQL_DRIVER_JAR_VERSION, FlinkJarLoadTarget.FLINK_LIB),
-            managedVersionedJar(BuiltinResourceNames.FLINK_HADOOP_JAR_RESOURCE,
-                    BuiltinResourceNames.FLINK_HADOOP_JAR_VERSION, FlinkJarLoadTarget.FLINK_LIB),
-            FLINK_WORD_COUNT_JAR
-    };
+    // External dependencies are prepared in S3 by the dependency manager. Startup only
+    // seeds the packaged demo; it must never require host-mounted extension JARs.
+    private static final BuiltinJarSpec[] BUILTIN_JARS = { FLINK_WORD_COUNT_JAR };
 
     private final FlinkJarResourceService flinkJarResourceService;
     private final RayflowArtifactProperties artifactProperties;
@@ -215,25 +177,11 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
     }
 
     private JarInput openJar(BuiltinJarSpec spec) throws Exception {
-        if (spec.managedPath() != null) {
-            Path jarPath = managedLibRoot().resolve(spec.managedPath()).normalize();
-            if (!jarPath.startsWith(managedLibRoot()) || !Files.isRegularFile(jarPath)) {
-                throw new IllegalStateException("Managed Flink JAR does not exist: " + jarPath);
-            }
-            return new JarInput(Files.newInputStream(jarPath), Files.size(jarPath));
-        }
         ClassPathResource jar = new ClassPathResource(spec.classpath());
         if (!jar.exists()) {
             throw new IllegalStateException("Built-in Flink JAR does not exist: " + spec.classpath());
         }
         return new JarInput(jar.getInputStream(), jar.contentLength());
-    }
-
-    private Path managedLibRoot() {
-        String configured = System.getenv("RAYFLOW_SYSTEM_FLINK_LIB_DIR");
-        return Path.of(StringUtils.hasText(configured) ? configured.trim() : DEFAULT_MANAGED_LIB_ROOT)
-                .toAbsolutePath()
-                .normalize();
     }
 
     private MinioClient connectArtifactStorage() {
@@ -285,33 +233,7 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
             String objectKey,
             FlinkJarLoadTarget loadTarget,
             String checksum,
-            String managedPath,
             String classpath) {
-    }
-
-    private static BuiltinJarSpec managedVersionedJar(
-            String resourceName, String resourceVersion, FlinkJarLoadTarget loadTarget) {
-        return managedJar(
-                resourceName,
-                resourceVersion,
-                BuiltinResourceNames.versionedJarFilename(resourceName, resourceVersion),
-                loadTarget);
-    }
-
-    private static BuiltinJarSpec managedJar(
-            String resourceName, String resourceVersion, String filename, FlinkJarLoadTarget loadTarget) {
-        return new BuiltinJarSpec(
-                resourceName,
-                resourceVersion,
-                BuiltinResourceNames.systemJarObjectKey(filename),
-                loadTarget,
-                null,
-                managedPathFor(filename),
-                null);
-    }
-
-    private static String managedPathFor(String filename) {
-        return "rayflow/" + filename;
     }
 
     private record JarInput(InputStream inputStream, long contentLength) implements AutoCloseable {

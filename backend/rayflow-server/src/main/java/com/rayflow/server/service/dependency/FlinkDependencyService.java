@@ -26,8 +26,8 @@ public class FlinkDependencyService {
     public record ExistingResource(long id, String scope, String storageUri, String checksum, String status, long byteSize) { }
     public record ComponentState(FlinkDependencyCatalog.Artifact component, Stored stored, boolean registered, ExistingResource existing) { }
     public record Overview(List<FlinkDependencyCatalog.Profile> profiles, List<ComponentState> components,
-                           Task latestTask, List<Stored> cleanupCandidates, boolean canManage) { }
-    private static final Set<String> ACTIONS = Set.of("PREPARE", "CHECK", "REDOWNLOAD", "REGISTER", "CLEANUP");
+                           Task latestTask, List<Stored> cleanupCandidates, boolean canManage, boolean canPublishRuntime, String runtimeStatus) { }
+    private static final Set<String> ACTIONS = Set.of("PREPARE", "CHECK", "REDOWNLOAD", "REGISTER", "CLEANUP", "PUBLISH_RUNTIME");
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final TenantAccessService access;
@@ -57,13 +57,16 @@ public class FlinkDependencyService {
                         rs.getString("status"), readProgress(rs.getString("progress_json"))), tenant);
         boolean canManage = true;
         try { access.requireCurrentTenantAdmin(); } catch (BusinessException e) { canManage = false; }
-        return new Overview(catalog.profiles(), components, tasks.isEmpty() ? null : tasks.get(0), cleanup(tenant), canManage);
+        boolean canPublish = true;
+        try { access.requirePlatformAdmin(); } catch (BusinessException e) { canPublish = false; }
+        return new Overview(catalog.profiles(), components, tasks.isEmpty() ? null : tasks.get(0), cleanup(tenant), canManage, canPublish, storage.runtimeStatus(profile.id()));
     }
 
     public Task start(Request request) {
         access.requireCurrentTenantAdmin();
         long tenant = access.requireCurrentTenantId();
         if (request == null || request.action() == null || !ACTIONS.contains(request.action())) throw bad("不支持的操作");
+        if (request.action().equals("PUBLISH_RUNTIME")) access.requirePlatformAdmin();
         var profile = catalog.require(request.profileId());
         if (!profile.available()) throw bad(profile.reason());
         List<Progress> progress;
@@ -77,7 +80,7 @@ public class FlinkDependencyService {
             progress = ids.stream().map(id -> new Progress(id.toString(), allowed.get(id).componentId(), "QUEUED", 0, "")).toList();
             normalized = new Request(profile.id(), request.action(), List.of(), List.copyOf(ids));
         } else {
-            List<String> ids = request.componentIds();
+            List<String> ids = request.action().equals("PUBLISH_RUNTIME") ? null : request.componentIds();
             if (ids == null || ids.isEmpty()) ids = profile.components().stream().map(FlinkDependencyCatalog.Artifact::id).toList();
             if (ids.size() > profile.components().size() || new HashSet<>(ids).size() != ids.size()) throw bad("组件选择不合法");
             progress = ids.stream().map(id -> new Progress(id, catalog.requireArtifact(profile, id).name(), "QUEUED", 0, "")).toList();
@@ -114,6 +117,10 @@ public class FlinkDependencyService {
             Request request = json.readValue(requestJson, Request.class);
             var profile = catalog.require(request.profileId());
             List<Progress> progress = new ArrayList<>(readProgress(progressJson));
+            if (request.action().equals("PUBLISH_RUNTIME")) {
+                publishRuntime(id, tenant, profile, progress);
+                return;
+            }
             boolean failed = false;
             for (int i = 0; i < progress.size(); i++) {
                 final int index = i;
@@ -149,6 +156,58 @@ public class FlinkDependencyService {
                     failed ? "FAILED" : "SUCCEEDED", write(progress), id);
         } catch (Exception e) {
             db.update("UPDATE rf_flink_dependency_task SET status='INTERRUPTED',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='RUNNING'", id);
+        }
+    }
+
+    private void publishRuntime(String taskId, long tenant, FlinkDependencyCatalog.Profile profile, List<Progress> progress) {
+        int index = 0;
+        try {
+            StringBuilder manifest = new StringBuilder("rayflow-flink-runtime-v1\t" + profile.flinkVersion() + "\t" + profile.components().size() + "\n");
+            List<String[]> staged = new ArrayList<>();
+            for (var a : profile.components()) {
+                final int i = index;
+                progress.set(i, new Progress(a.id(), a.name(), "RUNNING", 0, "校验并准备发布副本"));
+                saveProgress(taskId, progress);
+                long[] last = {0};
+                LongConsumer heartbeat = bytes -> {
+                    if (System.nanoTime() - last[0] > TimeUnit.SECONDS.toNanos(2)) {
+                        last[0] = System.nanoTime(); saveProgress(taskId, progress);
+                    }
+                };
+                Stored row = latest(tenant, profile.id(), a);
+                String uri, checksum;
+                if (row != null) {
+                    verify(tenant, row, heartbeat); uri = row.storageUri(); checksum = row.checksum();
+                } else {
+                    ExistingResource resource = existingResource(tenant, profile, a);
+                    if (resource == null) throw bad("依赖尚未准备，请先准备全部组件");
+                    verifyExisting(resource, heartbeat); uri = resource.storageUri(); checksum = resource.checksum();
+                }
+                saveProgress(taskId, progress);
+                String key = storage.stageRuntime(profile.id(), a.filename(), checksum, uri);
+                manifest.append(checksum.substring(7)).append('\t').append(a.filename()).append('\t').append(key).append('\n');
+                staged.add(new String[]{a.id(), storage.resourceUri(key), checksum});
+                progress.set(i, new Progress(a.id(), a.name(), "SUCCEEDED", 0, "发布副本已校验"));
+                saveProgress(taskId, progress);
+                index++;
+            }
+            // Publish the pointer only when the complete immutable bundle has passed verification.
+            saveProgress(taskId, progress);
+            storage.publishRuntime(profile.id(), manifest.toString());
+            for (int i = 0; i < staged.size(); i++) {
+                var a = profile.components().get(i);
+                String name = a.id().equals("paimon-flink-" + profile.flinkVersion().substring(0, profile.flinkVersion().lastIndexOf('.'))) ? "paimon-flink" : a.id();
+                String line = profile.flinkVersion().substring(0, profile.flinkVersion().lastIndexOf('.'));
+                List<Long> ids = db.queryForList("SELECT id FROM rf_flink_jar_resource WHERE resource_scope='PLATFORM' AND resource_name=? AND resource_version=? AND deleted=0", Long.class, name, a.version());
+                if (ids.isEmpty()) db.update("INSERT INTO rf_flink_jar_resource(resource_name,resource_version,compatible_flink_version,storage_uri,checksum,status,load_target,resource_scope,deleted) VALUES (?,?,?,?,?,'ACTIVE',?,'PLATFORM',0)", name, a.version(), line, staged.get(i)[1], staged.get(i)[2], a.loadTarget());
+                else db.update("UPDATE rf_flink_jar_resource SET storage_uri=?,checksum=?,status='ACTIVE',compatible_flink_version=?,load_target=? WHERE id=?", staged.get(i)[1], staged.get(i)[2], line, a.loadTarget(), ids.get(0));
+            }
+            db.update("UPDATE rf_flink_dependency_task SET status='SUCCEEDED',progress_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='RUNNING'", write(progress), taskId);
+        } catch (Exception e) {
+            int i = Math.min(index, progress.size() - 1);
+            Progress row = progress.get(i);
+            progress.set(i, new Progress(row.id(), row.name(), "FAILED", 0, message(e)));
+            db.update("UPDATE rf_flink_dependency_task SET status='FAILED',progress_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='RUNNING'", write(progress), taskId);
         }
     }
 

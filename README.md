@@ -58,10 +58,10 @@ RayFlow 是为这个范式而生的控制层。
 ## 项目亮点
 
 - **一体化闭环**：开发作业、运行运维、资源管理、任务调度和执行日志在同一控制台完成。
-- **Flink/Paimon 开箱即用**：`make setup-flink-paimon` 交互式准备 Flink、Paimon、CDC、Kafka、JDBC 和 filesystem 依赖。
+- **Flink/Paimon 开箱即用**：网页统一准备与发布 S3 依赖，内置 Flink 自动安装。
 - **湖仓资源浏览**：Paimon 支持元数据、表定义、快照、manifest、index、文件内容浏览；StarRocks 支持库表、分区、预览和常用操作。
 - **SDK 优先对接**：后端 OpenAPI 驱动前端 TypeScript SDK，减少手写接口路径和类型漂移。
-- **升级可控**：Flyway 管理数据库结构，Flink/Paimon 版本矩阵可校验，custom-lib 区分 RayFlow 托管依赖和用户自定义依赖。
+- **升级可控**：Flyway 管理数据库结构，Flink/Paimon 依赖在 S3 中按版本归档，发布与运行时生效分开。
 - **本地开发友好**：一套 Makefile 收口 dev/prod、检查、格式化、SDK、迁移、开发数据和运行依赖。
 
 ---
@@ -75,7 +75,7 @@ RayFlow 是为这个范式而生的控制层。
 - **湖仓浏览能力**：Paimon 支持 database/table/schema/表定义/快照/manifest/index/文件内容浏览；StarRocks 支持库表、预览、分区和常用操作。
 - **企业版任务调度闭环**：通过 `advanced_scheduler` 授权基于 DAG 编排 Flink 作业，并提供执行记录与日志审计。
 - **企业版平台管理**：通过 `multi_tenant_admin` 授权超级管理员跨租户管理；基础的租户内用户隔离仍用于工作空间数据边界。
-- **Flink/Paimon 运行环境工具化**：新增 `make setup-flink-paimon`、`make verify-flink-libs`、`make verify-flink-paimon-matrix`，支持交互式准备 Flink/Paimon/CDC/Kafka 依赖。
+- **Flink/Paimon 运行环境工具化**：支持网页准备、检查与发布 Flink/Paimon/CDC/Kafka 依赖，运行时从 S3 自动安装。
 - **工程规范收口**：统一 API 响应、分页结构、OpenAPI SDK 生成、Flyway 数据库迁移、Makefile 检查命令和前后端代码组织。
 - **开发体验优化**：Admin 支持 URL 直达开发/运维视图和指定作业，统一弹窗、提示、字体、编辑器样式和资源浏览窗口体验。
 
@@ -271,58 +271,11 @@ make dev-init
 
 该命令会从 [backend/.env.example](./backend/.env.example) 生成 `backend/.env`，并填充开发环境默认值。已有 `backend/.env` 时不会覆盖。
 
-### 3. 运行依赖（可选）
+### 3. 运行依赖
 
-`make dev-up` 会按 runtime manifest 自动补齐 Flink/Paimon 依赖。需要预下载或验证其他版本时可显式执行：
+无需提前下载本地 JAR。平台启动后，在“资源中心 → Flink JAR → 依赖管理”准备组件，再由平台管理员发布完整运行时清单。内置 Flink 自动从 S3 安装并启动；未发布时等待，不阻塞网页。
 
-```bash
-make setup-flink-paimon
-```
-
-交互式终端会提示版本，直接回车使用默认值：
-
-```text
-Flink 版本或版本线 [2.2.1]:
-Paimon 版本 [1.4.2]:
-Flink CDC Maven 版本 [3.6.0-2.2]:
-Flink Kafka Connector 版本 [5.0.0-2.2]:
-MySQL 驱动版本 [8.0.27]:
-Flink Shaded Hadoop 版本 [2.8.3-10.0]:
-是否清理旧版本托管依赖？1=是，0=否 [1]:
-是否强制重新下载？1=是，0=否 [0]:
-```
-
-非交互执行已验证的默认矩阵：
-
-```bash
-make setup-flink-paimon RAYFLOW_FLINK_VERSION=2.2.1 RAYFLOW_PAIMON_VERSION=1.4.2 RAYFLOW_FLINK_CDC_VERSION=3.6.0-2.2
-```
-
-脚本会自动推导 Paimon Flink 适配线（`2.2.1 -> paimon-flink-2.2`），并校验 CDC、Kafka Connector 的版本后缀必须与 Flink 版本线一致。输入 `2.2` 这类版本线时仍会从 Maven 元数据解析最新 patch。
-
-如果 K8s Application 发布镜像时需要使用内网 Harbor 基础镜像，先把 Flink 基础镜像同步到 `RAYFLOW_BUILTIN_FLINK_IMAGE`。脚本默认拉取并推送 `linux/amd64`，避免在 Apple Silicon 本机误推 `arm64` 镜像导致 K8s Pod `exec format error`：
-
-```bash
-REGISTRY_USERNAME=share REGISTRY_PASSWORD=Share2026 make mirror-flink-base-image
-```
-
-也可以显式指定源和目标：
-
-```bash
-SOURCE_IMAGE=flink:2.2.1 \
-TARGET_IMAGE=registry.example.com/rayflow/flink:2.2.1 \
-REGISTRY_USERNAME=share \
-REGISTRY_PASSWORD=Share2026 \
-make mirror-flink-base-image
-```
-
-依赖目录：
-
-```text
-deploy/docker/flink/custom-lib/
-  rayflow/      RayFlow 托管系统 JAR 源文件，由 make setup-flink-paimon 管理
-  custom/       管理员自定义全局 JAR，setup 不清理
-```
+已运行实例不会自动重启。业务 UDF 上传至资源中心并在作业中选择。内网部署仍可用 `make mirror-flink-base-image` 同步基础镜像。
 
 ### 4. 启动开发环境
 
@@ -399,9 +352,6 @@ make setup-dev
 | --- | --- |
 | `make help` | 查看全部项目命令 |
 | `make dev-init` | 初始化开发环境配置 |
-| `make setup-flink-paimon` | 交互式准备 Flink/Paimon/CDC/Kafka 运行依赖 |
-| `make verify-flink-libs` | 校验 `custom-lib` 下 jar 是否完整可读 |
-| `make verify-flink-paimon-matrix` | 在临时目录完整下载并校验当前 Flink/Paimon 目标矩阵 |
 | `make dev-up` | 前台启动开发环境 |
 | `make dev-rebuild` | 后台重建并启动开发环境 |
 | `make dev-down` | 停止开发环境 |
@@ -428,29 +378,11 @@ make setup-dev
 
 ---
 
-## Flink/Paimon 版本矩阵
+## Flink/Paimon 版本支持
 
-快速检查 Maven artifact 是否存在：
+资源中心的“版本支持说明”展示各版本线配套与依据。“依赖管理”负责准备、检查和发布 S3 依赖，不再维护宿主机目录或执行下载命令。
 
-```bash
-make verify-flink-paimon-matrix
-```
-
-当前项目锁定并验证的目标矩阵：
-
-| Flink | Paimon | Flink CDC | Kafka SQL Connector |
-| --- | --- | --- | --- |
-| 2.2.1 | 1.4.2 | 3.6.0-2.2 | 5.0.0-2.2 |
-
-版本统一维护在 `backend/rayflow-server/src/main/resources/flink-runtime-manifest.properties`。执行以下命令会在临时目录下载并校验全部目标 JAR，不污染当前运行目录：
-
-```bash
-make verify-flink-paimon-matrix
-```
-
-该命令会下载多个大 jar，仅在升级兼容性验证时使用。
-
----
+完整流程、权限与旧部署迁移见 [依赖管理说明](docs/flink-dependency-management.md)。
 
 ## 前后端 SDK 规范
 
@@ -534,7 +466,7 @@ RayFlow/
     docs/                       VitePress 文档站
     website/                    官网展示项目
   deploy/
-    docker/flink/custom-lib/    Flink 扩展依赖源目录
+    docker/flink/               S3 依赖安装与启动脚本
     nginx/                      Nginx 配置
     docker-compose.yml          生产 Compose
   docs/                         工程文档
@@ -559,29 +491,11 @@ RayFlow/
 
 ## 常见问题
 
-### `make setup-flink-paimon` 下载时出现 TLS 或 Maven 连接错误
+### 内置 Flink 等待依赖
 
-脚本默认使用多个 Maven 源重试：
+平台管理员在资源中心准备全部组件并发布运行时依赖。内置 Flink 会从 S3 自动安装；可检查 S3 连接、清单发布状态和容器日志。下载失败在网页重试，无需维护宿主机 JAR。
 
-```text
-https://maven.aliyun.com/repository/public
-https://repo.maven.apache.org/maven2
-https://repo1.maven.org/maven2
-```
-
-如果网络仍不稳定，可以重新执行命令。已下载且校验通过的 jar 会跳过。
-
-### Flink 启动后没有加载 custom-lib 里的 jar
-
-确认 `RAYFLOW_FLINK_LIB_DIR` 指向：
-
-```text
-./deploy/docker/flink/custom-lib
-```
-
-`custom-lib` 是唯一的宿主机系统 JAR 目录。开发和生产 Compose 直接挂载该目录到 `/opt/rayflow/flink-lib`；Flink 容器启动时在容器内生成 `/opt/flink/lib/rayflow` 运行时视图。运行时视图包含 Paimon、Paimon Action、Paimon CDC、Flink CDC、Kafka、MySQL 驱动、shaded Hadoop 和管理员放入 `custom/` 的公共 JAR。S3 Plugin 统一通过 symlink 从 Flink 自带的 `opt` 目录启用。业务 UDF、业务 SDK 和其他作业专属依赖应在资源中心登记，并在作业的“附加 JAR 依赖”中选择。
-
-外部 Standalone 可执行 `make prepare-flink-runtime` 校验源目录，再按提示把运行时级 JAR 同步到 SQL Gateway（如独立部署）、所有 JobManager 和 TaskManager 的 `<FLINK_HOME>/lib/rayflow`。详细目录和 S3 Plugin 规则见[外部 Standalone JAR 规范](./frontend/docs/docs/guide/flink-standalone-jars.md)。
+旧部署迁移时需在安排好作业恢复后重新创建 Flink 容器，以应用新的 S3 安装配置；不会自动重启现有实例。
 
 ### Flink UI 跳转打不开
 

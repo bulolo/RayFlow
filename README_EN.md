@@ -34,7 +34,7 @@ English | [简体中文](./README.md)
 ## Features
 
 - **Unified Lifecycle**: Develop, run, manage connections, schedule workflows, and audit logs all inside a single enterprise dashboard.
-- **Out of the Box Flink/Paimon**: One command `make setup-flink-paimon` interactively downloads all Flink, Paimon, CDC, Kafka, JDBC, and filesystem dependencies.
+- **Out of the Box Flink/Paimon**: Prepare, verify and publish dependencies in the web UI; built-in Flink installs them from S3 without a host JAR directory.
 - **Lakehouse Explorer**: Browse Paimon metadata, table schemas, snapshots, manifests, indexes, and raw data files. Preview StarRocks databases, tables, partitions, and execute SQL statements.
 - **SDK First**: Backend OpenAPI schema automatically drives frontend TypeScript SDK generation, preventing type drifting and path typos.
 - **Controlled Upgrades**: Database schemas are managed using Flyway migrations. Flink/Paimon version matrix is checkable, separating RayFlow managed dependencies from user custom libraries.
@@ -87,17 +87,9 @@ make dev-init
 
 This generates `backend/.env` from the template [backend/.env.example](./backend/.env.example) containing default parameters.
 
-### 3. Setup Flink/Paimon Dependencies
+### 3. Flink/Paimon Dependencies
 
-```bash
-make setup-flink-paimon
-```
-
-Press Enter to accept defaults when prompted. For non-interactive settings:
-
-```bash
-make setup-flink-paimon RAYFLOW_FLINK_VERSION=2.2.1 RAYFLOW_PAIMON_VERSION=1.4.2 RAYFLOW_FLINK_CDC_VERSION=3.6.0-2.2
-```
+No host JAR directory is required. Start the platform, then prepare dependencies in Resource Center → Flink JAR → Dependency Management. A platform administrator publishes the complete runtime profile. Built-in Flink installs the verified files from S3 before starting; running instances are never restarted automatically.
 
 ### 4. Start Development Environment
 
@@ -158,9 +150,6 @@ make setup-dev
 | --- | --- |
 | `make help` | View all available project tasks |
 | `make dev-init` | Initialize local development configurations |
-| `make setup-flink-paimon` | Download Flink/Paimon/CDC/Kafka jars |
-| `make verify-flink-libs` | Validate custom-lib files are readable |
-| `make prepare-flink-runtime` | Build the RayFlow runtime JAR directory for a Flink cluster |
 | `make dev-up` | Start development stack in foreground |
 | `make dev-down` | Stop development stack |
 | `make prod-init` | Generate production configuration without overriding credentials |

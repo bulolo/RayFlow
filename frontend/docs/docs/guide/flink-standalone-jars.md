@@ -1,92 +1,19 @@
-# 外部 Standalone JAR 规范
+# Standalone 依赖安装
 
-RayFlow 不通过 Flink REST 或 SQL Gateway 修改外部集群文件系统。外部 Standalone 的运行时级依赖由运维人员安装，并且 SQL Gateway（如独立部署）、JobManager、所有 TaskManager 必须保持完全一致。
+## 内置运行时
 
-## 准备源目录
+1. 资源中心 → Flink JAR → 依赖管理，准备全部组件。
+2. 平台管理员发布运行时依赖。
+3. 内置 Flink 启动脚本读取 S3 清单，将 JAR 下载到容器临时目录，校验 SHA-256 后安装到 `/opt/flink/lib/rayflow`，再启动 Flink 进程。
 
-先准备并校验系统 JAR：
+缺少清单时内置 Flink 等待，平台网页仍可使用。已运行实例不会自动重启。发布清单锁定精确 Flink 版本，镜像必须匹配。S3 文件系统插件来自发行包的 `opt` 目录。
 
-```bash
-make setup-flink-paimon
-make prepare-flink-runtime
-```
+无需宿主机 JAR 目录、rsync 或 Make 下载命令。旧部署迁移时，需在安排作业恢复后重新创建 Flink 容器以应用新部署配置，旧容器运行期间保留原目录。
 
-源目录：
+## 外部运行时
 
-```text
-deploy/docker/flink/custom-lib/
-├── rayflow/
-│   ├── paimon-flink-<flink-line>-<paimon-version>.jar
-│   ├── paimon-flink-action-<paimon-version>.jar
-│   ├── paimon-flink-cdc-<paimon-version>.jar
-│   ├── flink-sql-connector-*-cdc-<version>.jar
-│   ├── flink-sql-connector-kafka-<version>.jar
-│   ├── mysql-connector-java-<version>.jar
-│   └── flink-shaded-hadoop-2-uber-<version>.jar
-└── custom/
-    └── <管理员全局 JAR，可选>
-```
-
-`rayflow/` 是系统 JAR 源目录，包含资源中心需要注册的系统 JAR。Standalone 运行时级使用 Flink 全局 classpath，Paimon Action 也会同步进去，便于 SQL `CALL` 或 Action 入口直接使用。
-
-## 外部集群目录
-
-将生成目录复制到 SQL Gateway（如独立部署）、每一个 JobManager 和 TaskManager 节点：
-
-```text
-<FLINK_HOME>/
-├── lib/
-│   └── rayflow/
-│       ├── paimon-flink-2.2-1.4.2.jar
-│       ├── paimon-flink-cdc-1.4.2.jar
-│       ├── flink-sql-connector-mysql-cdc-3.6.0-2.2.jar
-│       ├── flink-sql-connector-kafka-5.0.0-2.2.jar
-│       ├── mysql-connector-java-8.0.27.jar
-│       └── flink-shaded-hadoop-2-uber-2.8.3-10.0.jar
-└── opt/
-    └── flink-s3-fs-hadoop-2.2.1.jar  # Flink 发行包自带，尚未启用
-```
-
-S3 Plugin 不属于 `<FLINK_HOME>/lib/rayflow` 运行时级依赖目录，必须从目标 Flink 发行包自身的 `opt` 启用，以确保版本一致。RayFlow 统一使用 symlink 启用方式，内置 Docker Compose、外部 Docker、裸机和自建服务都遵循同一目录结构。
-
-在 SQL Gateway（如独立部署）、JobManager 和每个 TaskManager 节点执行：
-
-```bash
-FLINK_HOME=/opt/flink
-S3_JAR="$(find "$FLINK_HOME/opt" -maxdepth 1 -name 'flink-s3-fs-hadoop-*.jar' | sort | head -n 1)"
-test -n "$S3_JAR"
-rm -rf "$FLINK_HOME/plugins/s3-fs-hadoop"
-mkdir -p "$FLINK_HOME/plugins/s3-fs-hadoop"
-ln -s "$S3_JAR" "$FLINK_HOME/plugins/s3-fs-hadoop/$(basename "$S3_JAR")"
-```
-
-清理的是 RayFlow 规范专用的 `s3-fs-hadoop` 插件目录，目的是避免升级后同时残留多个版本。不要把 S3 Plugin 放进 `lib`，也不要把普通 Connector 当作 Plugin 放进 `plugins`。
-
-Docker 部署应重建容器或重新执行启动脚本，裸机或自建服务应整体重启相关 Flink 进程。
-
-## 安装流程
-
-建议停集群后同步，并使用 `--delete` 清理旧版本：
-
-```bash
-rsync -av --delete \
-  deploy/docker/flink/custom-lib/rayflow/ \
-  root@<jobmanager>:/opt/flink/lib/rayflow/
-
-rsync -av \
-  deploy/docker/flink/custom-lib/custom/ \
-  root@<jobmanager>:/opt/flink/lib/rayflow/
-```
-
-对 SQL Gateway（如独立部署）和所有 TaskManager 节点执行相同同步，然后按部署方式启用 S3 Plugin，并重建容器或整体重启 Flink 进程。不能只更新 JobManager；否则 SQL 解析或 TaskManager 运行时仍可能出现 `ClassNotFoundException` 或版本冲突。
+外部 Standalone 的进程生命周期由其部署系统管理，资源中心不会自动 SSH、复制文件或重启外部集群。部署系统可读取相同的 S3 清单，在所有 JobManager、TaskManager 和独立 SQL Gateway 启动前安装同一套校验后的依赖；也可使用预构建镜像。
 
 ## 作业附加依赖
 
-运行时级目录已经包含默认的 Paimon、Paimon Action、CDC、Kafka、MySQL 驱动和 Hadoop 依赖。以下内容不进入该目录，应按作业管理：
-
-- UDF、业务 SDK 和其他作业专用 JAR。
-- 未纳入 RayFlow 默认运行时级依赖的其他连接器或驱动。
-
-`paimon-flink-action` 已在运行时级目录中可见；作为 JAR 作业运行 Paimon Action 时，仍应在“JAR 资源”中选择它作为主 JAR。
-
-安装完成后，在运行时配置中把“Standalone 依赖处理方式”设为匹配实际部署的选项。`make setup-dev` 创建的 `standalone` 运行时默认使用“运行时级”，表示 Standalone 自行处理作业依赖；这要求 SQL Gateway（如独立部署）、JobManager 和所有 TaskManager 已安装同一套公共依赖。不确定时应保持“作业级”，由 RayFlow 按作业提交所选依赖。
+业务 UDF、SDK 和作业专用 Connector 在资源中心上传，并在作业中选择。K8s Application 使用既有镜像构建流程从 S3 获取所选资源。平台默认运行时清单只包含经过维护的组件，不自动收纳所有上传 JAR。

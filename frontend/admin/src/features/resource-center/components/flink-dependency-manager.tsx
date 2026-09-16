@@ -10,7 +10,7 @@ import { getFlinkDependencies, startFlinkDependencyTask, type DependencyAction, 
 import { useTenantStore } from '@/stores/tenant-store';
 import { getErrorMessage } from '@/lib/error-message';
 
-const actionLabel: Record<DependencyAction, string> = { PREPARE: '准备依赖', CHECK: '检查依赖', REDOWNLOAD: '重新下载', REGISTER: '登记至 JAR 资源', CLEANUP: '清理旧包' };
+const actionLabel: Record<DependencyAction, string> = { PREPARE: '准备依赖', CHECK: '检查依赖', REDOWNLOAD: '重新下载', REGISTER: '登记至 JAR 资源', CLEANUP: '清理旧包', PUBLISH_RUNTIME: '发布运行时依赖' };
 const statusLabel: Record<string, string> = { QUEUED: '等待中', RUNNING: '处理中', SUCCEEDED: '完成', FAILED: '失败', INTERRUPTED: '任务中断', READY: '已就绪', CORRUPT: '文件损坏', MISSING: '文件缺失', PRESENT: '已下载', UNAVAILABLE: '存储不可访问' };
 const active = (status?: string) => status === 'QUEUED' || status === 'RUNNING';
 const sizeLabel = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -31,7 +31,7 @@ export function FlinkDependencyManager() {
   }
   return <>
     <Button size="sm" onClick={() => setOpen(true)}><Download className="h-3.5 w-3.5" />依赖管理</Button>
-    <Modal title="依赖管理" description="选择组件后准备、检查或登记。所有操作独立于正在运行的 Flink。" open={open || params.get('dependencies') === '1'} onOpenChange={changeOpen} size="wide" placement="right" showFooter={false}>
+    <Modal title="依赖管理" description="统一在 S3 中准备和检查依赖，无需维护本地 JAR。" open={open || params.get('dependencies') === '1'} onOpenChange={changeOpen} size="wide" placement="right" showFooter={false}>
       <DependencyManagerContent key={tenant ?? 'default'} />
     </Modal>
   </>;
@@ -61,7 +61,7 @@ export function DependencyManagerContent() {
   const lastTaskStatus = query.data?.latestTask?.status;
   const lastTaskAction = query.data?.latestTask?.action;
   useEffect(() => {
-    if (lastTaskAction === 'REGISTER' && lastTaskStatus && !active(lastTaskStatus)) {
+    if ((lastTaskAction === 'REGISTER' || lastTaskAction === 'PUBLISH_RUNTIME') && lastTaskStatus && !active(lastTaskStatus)) {
       void cache.invalidateQueries({ predicate: (q) => q.queryKey.some((key) => typeof key === 'string' && key.includes('/api/flink/jar-resources')) });
     }
   }, [cache, lastTaskId, lastTaskStatus, lastTaskAction]);
@@ -77,7 +77,7 @@ export function DependencyManagerContent() {
   const completed = task?.items.filter((item) => item.status === 'SUCCEEDED' || item.status === 'FAILED').length ?? 0;
   function propose(action: DependencyAction, ids = selected) {
     if (!profile) return;
-    const rows = data.components.filter((row) => ids.includes(row.component.id));
+    const rows = action === 'PUBLISH_RUNTIME' ? data.components : data.components.filter((row) => ids.includes(row.component.id));
     const filtered = action === 'REGISTER' ? rows.filter((row) => row.stored?.status === 'READY' && !row.registered) : rows;
     if (action !== 'CLEANUP' && !filtered.length) { toast.info('请先选择可操作的组件'); return; }
     setPending({ request: { profileId: profile.id, action, componentIds: filtered.map((row) => row.component.id), artifactIds: action === 'CLEANUP' ? data.cleanupCandidates.map((row) => row.id) : undefined },
@@ -91,6 +91,11 @@ export function DependencyManagerContent() {
     {!profile?.available ? <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-800">{profile?.reason}</p> : <>
       <p className="text-sm text-muted-foreground">自动识别平台内置及当前工作空间的同版本依赖，已有文件无需重复下载。新下载按工作空间、Flink 版本独立保存。</p>
       {!data.canManage ? <p className="text-sm text-amber-700">仅工作空间管理员可执行依赖管理操作。</p> : null}
+      <div className="rounded-lg border border-border bg-slate-50 p-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3"><span>内置运行时依赖：{data.runtimeStatus === 'PUBLISHED' ? '已发布' : data.runtimeStatus === 'UNAVAILABLE' ? '存储不可访问' : '未发布'}</span>
+          {data.canPublishRuntime ? <Button size="sm" disabled={disabled || !data.components.every((r) => r.stored?.status === 'READY' || r.existing?.status === 'PRESENT')} onClick={() => propose('PUBLISH_RUNTIME')}>发布运行时依赖</Button> : null}</div>
+        <p className="mt-2 text-xs text-muted-foreground">准备全部组件后，由平台管理员发布。等待首次启动的内置 Flink 会自动安装；已运行实例在下次启动时使用新清单，不会自动重启。</p>
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="primary" disabled={disabled || !selected.length} onClick={() => propose('PREPARE')}>准备依赖</Button>
         <Button size="sm" disabled={disabled || !selected.length} onClick={() => propose('CHECK')}>检查依赖</Button>
@@ -123,6 +128,6 @@ export function DependencyManagerContent() {
       {!busy && task.status === 'FAILED' && task.profileId === profile?.id && task.action !== 'CLEANUP' ? <Button className="mt-3" size="sm" disabled={!data.canManage} onClick={() => propose(task.action, task.items.filter((i) => i.status === 'FAILED').map((i) => i.id))}>重试失败项</Button> : null}
       {task.status === 'SUCCEEDED' && task.action === 'REGISTER' ? <Button className="mt-3" size="sm" onClick={() => void cache.invalidateQueries({ predicate: (q) => q.queryKey.some((key) => typeof key === 'string' && key.includes('/api/flink/jar-resources')) })}>刷新 JAR 资源列表</Button> : null}
     </section> : null}
-    <ConfirmModal open={Boolean(pending)} onClose={() => setPending(null)} title={pending ? actionLabel[pending.request.action] : ''} confirmLabel="开始执行" loading={mutation.isPending} tone={pending?.request.action === 'CLEANUP' ? 'danger' : 'default'} onConfirm={() => { if (pending) mutation.mutate(pending.request); }} description={<div className="space-y-3"><p>{pending?.request.action === 'CLEANUP' ? '将删除以下未引用旧包，执行前会再次检查引用。' : pending?.request.action === 'REGISTER' ? '登记为可选 JAR 资源，不会自动应用到运行时。' : pending?.request.action === 'CHECK' ? '检查以下组件的文件完整性。' : '将准备以下组件，已有有效文件自动跳过；重新下载会重新获取所选包。'}</p><ul className="max-h-64 space-y-1 overflow-y-auto text-xs">{pending?.names.map((name) => <li key={name}>{name}</li>)}</ul></div>} />
+    <ConfirmModal open={Boolean(pending)} onClose={() => setPending(null)} title={pending ? actionLabel[pending.request.action] : ''} confirmLabel="开始执行" loading={mutation.isPending} tone={pending?.request.action === 'CLEANUP' ? 'danger' : 'default'} onConfirm={() => { if (pending) mutation.mutate(pending.request); }} description={<div className="space-y-3"><p>{pending?.request.action === 'CLEANUP' ? '将删除以下未引用旧包，执行前会再次检查引用。' : pending?.request.action === 'REGISTER' ? '登记为可选 JAR 资源，不会自动应用到运行时。' : pending?.request.action === 'PUBLISH_RUNTIME' ? '发布完整版本清单并更新平台默认 JAR 资源，供所有工作空间使用。等待启动的内置 Flink 将从 S3 自动安装；不会重启运行中的实例。' : pending?.request.action === 'CHECK' ? '检查以下组件的文件完整性。' : '将准备以下组件，已有有效文件自动跳过；重新下载会重新获取所选包。'}</p><ul className="max-h-64 space-y-1 overflow-y-auto text-xs">{pending?.names.map((name) => <li key={name}>{name}</li>)}</ul></div>} />
   </div>;
 }

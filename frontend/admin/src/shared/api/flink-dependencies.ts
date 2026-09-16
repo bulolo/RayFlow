@@ -26,7 +26,7 @@ export interface PreparedDependency {
   status: string;
   createdAt: string;
 }
-export type DependencyAction = 'PREPARE' | 'CHECK' | 'REDOWNLOAD' | 'REGISTER' | 'CLEANUP';
+export type DependencyAction = 'PREPARE' | 'CHECK' | 'REDOWNLOAD' | 'REGISTER' | 'CLEANUP' | 'PUBLISH_RUNTIME';
 export interface DependencyTaskRequest {
   profileId: string;
   action: DependencyAction;
@@ -46,6 +46,8 @@ export interface DependencyOverview {
   latestTask: DependencyTask | null;
   cleanupCandidates: PreparedDependency[];
   canManage: boolean;
+  canPublishRuntime?: boolean;
+  runtimeStatus?: string;
 }
 export function getFlinkDependencies(profileId?: string, signal?: AbortSignal) {
   return apiClient<DependencyOverview>(`/api/flink/dependencies${profileId ? `?profileId=${encodeURIComponent(profileId)}` : ''}`, { signal });
