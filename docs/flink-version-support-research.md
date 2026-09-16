@@ -55,19 +55,10 @@
 
 同日核对四种 CDC 元数据，最新列出的正式组合为 3.6.0-1.20 和 3.6.0-2.2；未发现 -2.3 包。Paimon `paimon-flink-2.3` 元数据未找到。结论同时结合官方支持矩阵，未将 HTTP 状态作为唯一兼容依据。
 
-## 本地功能依据
+## 平台功能依据
 
 基线精确版本来自 [运行时清单](../backend/rayflow-server/src/main/resources/flink-runtime-manifest.properties)。页面各项外部支持依据如上；基线选择本身不是官方唯一推荐或最低要求。
 
-四个命令逐条核对 [Makefile](../Makefile)、[下载脚本](../scripts/setup_flink_paimon_libs.sh)、[下载链路检查](../scripts/verify_flink_paimon_matrix.sh)、[运行时准备脚本](../scripts/prepare_flink_runtime.sh)：
-
-| 命令 | 实际行为 |
-| --- | --- |
-| `make setup-flink-paimon` | 下载及检查；可清理旧包、写入 backend/.env；随后检查运行时依赖并输出部署说明 |
-| `make verify-flink-libs` | 补齐缺失包并检查；WRITE_ENV=0、CLEAN_STALE=0 |
-| `make verify-flink-paimon-matrix` | 临时目录重新下载并检查 JAR；不执行作业兼容性测试 |
-| `make prepare-flink-runtime` | 补齐、清理依赖并输出说明；不自动同步外部集群 |
-
-命令允许覆盖部分版本参数，但当前没有按 Runtime Profile 隔离两套依赖的完整流程。
+依赖由“平台设置 → 依赖管理”准备、校验并发布到 S3；内置 Flink 启动时读取发布清单安装依赖。已移除本地下载、检查和运行时准备命令，宿主机目录不再是依赖来源。
 
 Runner 的 Flink 依赖由 [父 POM](../backend/pom.xml)的 `flink.version` 和 [Runner POM](../backend/rayflow-flink-sql-runner/pom.xml)确定。按目标版本构建与测试是平台接入要求，不将“尚未构建”标为外部组件不支持，也未声称已完成 2.3 集成验收。

@@ -1,6 +1,6 @@
 # Flink 2.2.x / 2.3.x 双版本线支持实施方案
 
-> 1.3.7 已改为网页管理 S3 依赖，并移除本地准备命令。当前实现以 [依赖管理说明](flink-dependency-management.md) 为准；下文旧命令仅为历史调研或规划记录。
+> 1.3.7 已改为网页管理 S3 依赖，并移除本地准备命令和 `custom-lib` 挂载。当前实现以 [依赖管理说明](flink-dependency-management.md) 为准；下文旧命令仅为历史调研或规划记录。
 
 
 > 状态：设计方案，尚未实施。本文描述拟改造行为，不能视为现有功能说明。
@@ -298,7 +298,7 @@ backend/runtime-artifacts/<rayflow-build>/
 
 同一 Profile 的并发命令使用文件锁或原子锁目录；不同 Profile 可独立执行。清理前校验目录归属、规范化路径和边界，禁止清理 Profile 根目录、其他修订、用户自定义目录或经符号链接跳转的外部位置。
 
-旧 `deploy/docker/flink/custom-lib` 的迁移采用复制、校验、切换挂载的方式。新旧路径不能同时进入同一个 Flink classpath；不得直接覆盖正在被集群挂载的目录。
+历史 `deploy/docker/flink/custom-lib` 已在 S3 运行时安装链路验证后移除。迁移期间不得让本地目录和 S3 安装目录同时进入同一个 Flink classpath。
 
 ## 8. 构建与部署改造
 
