@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight, Folder } from 'lucide-react';
 import { JobTreeItem } from '@/features/development/components/job-tree-item';
 import { collectGroupRows, type GroupTreeNode } from '@/features/development/lib/job-groups';
-import type { ExtendedJob } from '@/types/extended';
+import type { JobResponse } from '@/shared/api';
 
 type JobGroupNodeProps = {
   collapsedGroups: Record<string, boolean>;
@@ -15,11 +15,11 @@ type JobGroupNodeProps = {
   onDragEnd: () => void;
   onGroupDragEnd: () => void;
   onGroupDragStart: (event: React.DragEvent, group: string) => void;
-  onDragStart: (event: React.DragEvent, job: ExtendedJob) => void;
+  onDragStart: (event: React.DragEvent, job: JobResponse) => void;
   onDrop: (event: React.DragEvent, group: string) => void;
-  onGroupContextMenu: (event: React.MouseEvent, group: string, rows: ExtendedJob[]) => void;
-  onJobContextMenu: (event: React.MouseEvent, job: ExtendedJob) => void;
-  onJobSelect: (job: ExtendedJob) => void;
+  onGroupContextMenu: (event: React.MouseEvent, group: string, rows: JobResponse[]) => void;
+  onJobContextMenu: (event: React.MouseEvent, job: JobResponse) => void;
+  onJobSelect: (job: JobResponse) => void;
   onToggle: (key: string) => void;
   selectedJobId?: number;
 };

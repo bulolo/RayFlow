@@ -37,7 +37,7 @@ function httpErrorMessage(status: number, statusText?: string): string {
 function handleUnauthorized() {
   if (typeof window === 'undefined') return;
   if (window.location.pathname !== '/login') {
-    window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+    window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
   }
 }
 

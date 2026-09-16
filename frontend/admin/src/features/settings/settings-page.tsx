@@ -17,7 +17,7 @@ const ModelProviders = dynamic(() => import('./components/model-providers').then
 const Permissions = dynamic(() => import('./components/permissions').then((module) => module.Permissions), { loading: SettingsPanelLoading });
 const OpenApiSettings = dynamic(() => import('./components/open-api').then((module) => module.OpenApiSettings), { loading: SettingsPanelLoading });
 const Users = dynamic(() => import('./components/users').then((module) => module.Users), { loading: SettingsPanelLoading });
-const BuiltinPlugins = dynamic(() => import('@/features/plugins/builtin-plugins').then((module) => module.BuiltinPlugins), { loading: SettingsPanelLoading });
+const BuiltinPlugins = dynamic(() => import('@/features/plugins').then((module) => module.BuiltinPlugins), { loading: SettingsPanelLoading });
 
 const DEFAULT_TAB: SettingsTabKey = 'defaults';
 const TAB_PARAM = 'tab';

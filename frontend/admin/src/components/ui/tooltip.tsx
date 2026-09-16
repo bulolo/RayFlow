@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
+import { useModalPortal } from './modal-portal-context';
 
 interface TooltipProps {
   asChild?: boolean;
@@ -41,20 +42,22 @@ export function tooltipViewportOffset(
 ) {
   const availableWidth = Math.max(0, viewportWidth - TOOLTIP_VIEWPORT_PADDING * 2);
   const availableHeight = Math.max(0, viewportHeight - TOOLTIP_VIEWPORT_PADDING * 2);
-  const left = rect.width > availableWidth
-    ? TOOLTIP_VIEWPORT_PADDING - rect.left
-    : rect.left < TOOLTIP_VIEWPORT_PADDING
+  const left =
+    rect.width > availableWidth
       ? TOOLTIP_VIEWPORT_PADDING - rect.left
-      : rect.right > viewportWidth - TOOLTIP_VIEWPORT_PADDING
-        ? viewportWidth - TOOLTIP_VIEWPORT_PADDING - rect.right
-        : 0;
-  const top = rect.height > availableHeight
-    ? TOOLTIP_VIEWPORT_PADDING - rect.top
-    : rect.top < TOOLTIP_VIEWPORT_PADDING
+      : rect.left < TOOLTIP_VIEWPORT_PADDING
+        ? TOOLTIP_VIEWPORT_PADDING - rect.left
+        : rect.right > viewportWidth - TOOLTIP_VIEWPORT_PADDING
+          ? viewportWidth - TOOLTIP_VIEWPORT_PADDING - rect.right
+          : 0;
+  const top =
+    rect.height > availableHeight
       ? TOOLTIP_VIEWPORT_PADDING - rect.top
-      : rect.bottom > viewportHeight - TOOLTIP_VIEWPORT_PADDING
-        ? viewportHeight - TOOLTIP_VIEWPORT_PADDING - rect.bottom
-        : 0;
+      : rect.top < TOOLTIP_VIEWPORT_PADDING
+        ? TOOLTIP_VIEWPORT_PADDING - rect.top
+        : rect.bottom > viewportHeight - TOOLTIP_VIEWPORT_PADDING
+          ? viewportHeight - TOOLTIP_VIEWPORT_PADDING - rect.bottom
+          : 0;
   return { left, top };
 }
 
@@ -66,6 +69,7 @@ export function Tooltip({
   side = 'bottom',
   tooltipClassName,
 }: TooltipProps) {
+  const portalRoot = useModalPortal();
   const [position, setPosition] = useState<TooltipPosition | null>(null);
   const [owner] = useState(() => Symbol('tooltip'));
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -90,11 +94,14 @@ export function Tooltip({
       window.innerHeight,
     );
     if (Math.abs(offset.left) < 0.5 && Math.abs(offset.top) < 0.5) return;
-    setPosition((current) => current && ({
-      ...current,
-      left: current.left + offset.left,
-      top: current.top + offset.top,
-    }));
+    setPosition(
+      (current) =>
+        current && {
+          ...current,
+          left: current.left + offset.left,
+          top: current.top + offset.top,
+        },
+    );
   }, [position]);
 
   function showTooltip(target: HTMLElement) {
@@ -132,24 +139,30 @@ export function Tooltip({
     });
   }
 
-  const tooltip = position && typeof document !== 'undefined'
-    ? createPortal(
-        <div
-          ref={tooltipRef}
-          className="pointer-events-none fixed z-[200]"
-          style={{
-            left: position.left,
-            top: position.top,
-            transform: position.transform,
-          }}
-        >
-          <div className={cn('whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] font-medium text-white shadow-lg', tooltipClassName)}>
-            {content}
-          </div>
-        </div>,
-        document.body,
-      )
-    : null;
+  const tooltip =
+    position && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            ref={tooltipRef}
+            className="pointer-events-none fixed z-[200]"
+            style={{
+              left: position.left,
+              top: position.top,
+              transform: position.transform,
+            }}
+          >
+            <div
+              className={cn(
+                'whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] font-medium text-white shadow-lg',
+                tooltipClassName,
+              )}
+            >
+              {content}
+            </div>
+          </div>,
+          portalRoot ?? document.body,
+        )
+      : null;
 
   if (asChild && isValidElement(children)) {
     const child = children as ReactElement<{

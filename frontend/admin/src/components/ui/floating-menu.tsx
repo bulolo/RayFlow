@@ -1,8 +1,17 @@
 'use client';
 
-import { type ComponentPropsWithoutRef, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
+import { useModalPortal } from './modal-portal-context';
 
 type FloatingMenuAlign = 'start' | 'end';
 
@@ -30,6 +39,7 @@ export function FloatingMenu({
   width,
   ...props
 }: FloatingMenuProps) {
+  const portalRoot = useModalPortal();
   const fallbackMenuRef = useRef<HTMLDivElement | null>(null);
   const effectiveMenuRef = menuRef ?? fallbackMenuRef;
   const [position, setPosition] = useState<{ left: number; top: number; width: number } | null>(null);
@@ -44,11 +54,16 @@ export function FloatingMenu({
       const rect = trigger.getBoundingClientRect();
       const viewportPadding = 8;
       const menuWidth = width ?? rect.width;
-      const menuHeight = Math.min(effectiveMenuRef.current?.offsetHeight ?? 0, window.innerHeight - viewportPadding * 2);
+      const menuHeight = Math.min(
+        effectiveMenuRef.current?.offsetHeight ?? 0,
+        window.innerHeight - viewportPadding * 2,
+      );
       const rawLeft = align === 'end' ? rect.right - menuWidth : rect.left;
       const below = rect.bottom + offset;
-      const top = below + menuHeight <= window.innerHeight - viewportPadding
-        ? below : Math.max(viewportPadding, rect.top - offset - menuHeight);
+      const top =
+        below + menuHeight <= window.innerHeight - viewportPadding
+          ? below
+          : Math.max(viewportPadding, rect.top - offset - menuHeight);
       setPosition({
         left: Math.min(Math.max(rawLeft, viewportPadding), window.innerWidth - menuWidth - viewportPadding),
         top,
@@ -77,7 +92,9 @@ export function FloatingMenu({
     }
 
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        triggerRef.current?.focus();
         onClose();
       }
     }
@@ -97,7 +114,10 @@ export function FloatingMenu({
   return createPortal(
     <div
       ref={effectiveMenuRef}
-      className={cn('fixed z-[140] rounded-lg border border-border bg-white shadow-[0_16px_36px_rgba(15,23,42,0.18)]', className)}
+      className={cn(
+        'fixed z-[140] rounded-lg border border-border bg-white shadow-[0_16px_36px_rgba(15,23,42,0.18)]',
+        className,
+      )}
       style={{
         left: position?.left ?? 0,
         top: position?.top ?? 0,
@@ -110,6 +130,6 @@ export function FloatingMenu({
     >
       {children}
     </div>,
-    document.body,
+    portalRoot ?? document.body,
   );
 }

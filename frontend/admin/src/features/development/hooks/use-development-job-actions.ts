@@ -20,7 +20,6 @@ import type { DevelopmentConfirmDialogState } from '@/features/development/types
 import { defaultSql, emptyJobForm } from '@/features/development/lib/job-forms';
 import { getSqlRuntimeModeWarning } from '@/features/development/lib/job-command-preview';
 import { getErrorMessage } from '@/lib/error-message';
-import type { ExtendedJob } from '@/types/extended';
 import { isK8sApplicationJob, isK8sSessionJob } from '@/features/development/lib/execution-mode';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
 
@@ -80,7 +79,7 @@ interface UseDevelopmentJobActionsOptions {
   firstClusterId?: number;
   jobsRefetch: () => Promise<unknown>;
   onAfterDelete?: (job: JobResponse) => void;
-  selectedJob: ExtendedJob | null;
+  selectedJob: JobResponse | null;
   selectedJobId: number | null;
   setConfirmDialog: Dispatch<SetStateAction<DevelopmentConfirmDialogState | null>>;
   setSelectedJobId: (value: number | null) => void;
@@ -169,7 +168,7 @@ export function useDevelopmentJobActions({
   updateJob,
 }: UseDevelopmentJobActionsOptions) {
   const queryClient = useQueryClient();
-  const [batchSavepointJobs, setBatchSavepointJobs] = useState<ExtendedJob[]>([]);
+  const [batchSavepointJobs, setBatchSavepointJobs] = useState<JobResponse[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [newJob, setNewJob] = useState<JobRequest>(emptyJobForm());
   const [operatingJobIds, setOperatingJobIds] = useState<Record<number, OperatingJobAction>>({});
@@ -411,9 +410,9 @@ export function useDevelopmentJobActions({
     }
   }
 
-  async function handleBatchPublishJobs(rows: ExtendedJob[]) {
+  async function handleBatchPublishJobs(rows: JobResponse[]) {
     const publishable = rows.filter(
-      (job): job is ExtendedJob & { id: number } =>
+      (job): job is JobResponse & { id: number } =>
         Boolean(job.id),
     );
     if (!publishable.length) {
@@ -447,8 +446,8 @@ export function useDevelopmentJobActions({
     }
   }
 
-  function handleBatchDeleteJobs(rows: ExtendedJob[]) {
-    const deletable = rows.filter((job): job is ExtendedJob & { id: number } => (
+  function handleBatchDeleteJobs(rows: JobResponse[]) {
+    const deletable = rows.filter((job): job is JobResponse & { id: number } => (
       Boolean(job.id) && !isActiveJobStatus(job.status) && !operatingJobIds[job.id!]
     ));
     if (!deletable.length) {
@@ -474,7 +473,7 @@ export function useDevelopmentJobActions({
     });
   }
 
-  async function handleBatchRunJobs(rows: ExtendedJob[]) {
+  async function handleBatchRunJobs(rows: JobResponse[]) {
     const runnable = rows.filter(canRunPublishedJob);
     if (!runnable.length) {
       toast.info('没有可运行的已发布作业');
@@ -488,7 +487,7 @@ export function useDevelopmentJobActions({
     });
   }
 
-  async function executeBatchRunJobs(runnable: ExtendedJob[]) {
+  async function executeBatchRunJobs(runnable: JobResponse[]) {
     const results = await Promise.allSettled(runnable.map(async (job) => {
       if (!job.id) throw new Error('作业 ID 为空');
       if (isK8sSessionJob(job)) {
@@ -602,14 +601,14 @@ export function useDevelopmentJobActions({
     });
   }
 
-  function handleBatchCancelJobs(rows: ExtendedJob[]) {
+  function handleBatchCancelJobs(rows: JobResponse[]) {
     const activeRows = rows.filter((job) => job.id && isActiveJobStatus(job.status));
     if (!activeRows.length) return;
     setStopWithSavepoint(false);
     setStopJobs(activeRows);
   }
 
-  function openBatchSavepoint(rows: ExtendedJob[]) {
+  function openBatchSavepoint(rows: JobResponse[]) {
     const runningRows = rows.filter((job) => job.id && job.status === 'RUNNING');
     if (!runningRows.length) return;
     setBatchSavepointJobs(runningRows);

@@ -1,6 +1,6 @@
 import type { JobExecutionResponse } from '@/shared/api';
 import { formatBackendUtcDateTime } from '@/lib/date';
-import type { ExtendedJob } from '@/types/extended';
+import type { JobResponse } from '@/shared/api';
 
 export type ExecutionRuntimeSummary = {
   applicationImage?: string;
@@ -119,7 +119,7 @@ export function parseExecutionRuntimeSummary(row?: JobExecutionResponse | null):
   }
 }
 
-function buildFlinkSubmitParameters(job?: ExtendedJob | null) {
+function buildFlinkSubmitParameters(job?: JobResponse | null) {
   if (!job) return ['[Flink] jobContext=-'];
   return [
     `[Flink] submitType=${normalizeText(job.submitType)}`,
@@ -137,7 +137,7 @@ function buildFlinkSubmitParameters(job?: ExtendedJob | null) {
   ];
 }
 
-export function buildRayFlowExecutionInfo(row?: JobExecutionResponse | null, job?: ExtendedJob | null) {
+export function buildRayFlowExecutionInfo(row?: JobExecutionResponse | null, job?: JobResponse | null) {
   if (!row) return '';
   const lines = [
     `[RayFlow] execution=${row.id ?? '-'}`,
@@ -167,7 +167,7 @@ export function buildRayFlowExecutionInfo(row?: JobExecutionResponse | null, job
   return lines.join('\n');
 }
 
-export function buildExecutionOutputText(row?: JobExecutionResponse | null, job?: ExtendedJob | null) {
+export function buildExecutionOutputText(row?: JobExecutionResponse | null, job?: JobResponse | null) {
   if (!row) return '';
   return [
     '==== RayFlow 信息 ====',
@@ -180,7 +180,7 @@ export function buildExecutionOutputText(row?: JobExecutionResponse | null, job?
   ].join('\n');
 }
 
-export function buildFallbackExecutionOutputText(errorMessage: string, job?: ExtendedJob | null) {
+export function buildFallbackExecutionOutputText(errorMessage: string, job?: JobResponse | null) {
   return [
     '==== RayFlow 信息 ====',
     '[RayFlow] execution=-',

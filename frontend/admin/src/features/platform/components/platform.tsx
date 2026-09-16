@@ -16,7 +16,7 @@ const PlatformObjectStorage = dynamic(() => import('./platform-object-storage').
 const PlatformRuntimes = dynamic(() => import('./platform-runtimes').then((module) => module.PlatformRuntimes), { loading: PlatformPanelLoading });
 const PlatformSystemInfo = dynamic(() => import('./platform-system-info').then((module) => module.PlatformSystemInfo), { loading: PlatformPanelLoading });
 const Tenants = dynamic(() => import('./tenants').then((module) => module.Tenants), { loading: PlatformPanelLoading });
-const BuiltinPlugins = dynamic(() => import('@/features/plugins/builtin-plugins').then((module) => module.BuiltinPlugins), { loading: PlatformPanelLoading });
+const BuiltinPlugins = dynamic(() => import('@/features/plugins').then((module) => module.BuiltinPlugins), { loading: PlatformPanelLoading });
 
 type PlatformTabKey = 'system' | 'settings' | 'tenants' | 'clusters' | 'jobTemplates' | 'objectStorage' | 'plugins';
 

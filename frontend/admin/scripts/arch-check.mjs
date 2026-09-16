@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { createRequire } from 'node:module';
+import { collectImportSpecifiers, inspectSourceConventions } from './architecture-imports.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -48,33 +49,41 @@ function resolveSourceImport(fromFile, specifier) {
   return candidates.map((candidate) => path.resolve(candidate)).find((candidate) => sourceFileSet.has(candidate)) ?? null;
 }
 
+const importsByFile = new Map(sourceFiles.map((file) => [
+  file,
+  collectImportSpecifiers(file, fs.readFileSync(file, 'utf8')),
+]));
+
 function importSpecifiers(file) {
-  const content = fs.readFileSync(file, 'utf8');
-  const specifiers = [];
-  const importPattern = /import(?:[\s\S]*?)from\s+['"]([^'"]+)['"]|export(?:[\s\S]*?)from\s+['"]([^'"]+)['"]/g;
-  let match;
-  while ((match = importPattern.exec(content))) {
-    specifiers.push(match[1] ?? match[2]);
-  }
-  return specifiers;
+  return importsByFile.get(file) ?? [];
 }
+
+function featureOwner(file) {
+  const relative = path.relative(featureRoot, file);
+  return relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)
+    ? null
+    : relative.split(path.sep)[0];
+}
+
+// These composition screens intentionally embed the plugins public entry point.
+const sharedFeatureEntries = new Map([
+  ['plugins/index.ts', new Set(['platform', 'settings'])],
+]);
 
 function checkFeatureBoundaries() {
   const violations = [];
-  const featureFiles = sourceFiles.filter((file) => path.relative(featureRoot, file) && !path.relative(featureRoot, file).startsWith('..'));
-  const featureImportPattern = /@\/features\/([^/'"]+)\//;
-
-  for (const file of featureFiles) {
-    const relativeFeaturePath = path.relative(featureRoot, file);
-    const ownerFeature = relativeFeaturePath.split(path.sep)[0];
+  for (const file of sourceFiles) {
+    const owner = featureOwner(file);
+    if (!owner) continue;
     for (const specifier of importSpecifiers(file)) {
-      const match = specifier.match(featureImportPattern);
-      if (match && match[1] !== ownerFeature) {
+      const target = resolveSourceImport(file, specifier);
+      const targetOwner = target ? featureOwner(target) : null;
+      const allowedConsumers = target ? sharedFeatureEntries.get(path.relative(featureRoot, target).split(path.sep).join('/')) : null;
+      if (targetOwner && targetOwner !== owner && !allowedConsumers?.has(owner)) {
         violations.push(`${path.relative(projectRoot, file)} imports ${specifier}`);
       }
     }
   }
-
   return violations;
 }
 
@@ -82,19 +91,18 @@ function checkLayerBoundaries() {
   const violations = [];
   for (const file of sourceFiles) {
     const relative = path.relative(sourceRoot, file);
-    const specifiers = importSpecifiers(file);
-    if (relative.startsWith(`shared${path.sep}`)) {
-      for (const specifier of specifiers) {
-        if (specifier.startsWith('@/features/') || specifier.startsWith('@/app/')) {
-          violations.push(`${relative} imports ${specifier}`);
-        }
+    for (const specifier of importSpecifiers(file)) {
+      const target = resolveSourceImport(file, specifier);
+      if (!target) continue;
+      const targetRelative = path.relative(sourceRoot, target);
+      const targetLayer = targetRelative.split(path.sep)[0];
+      if (relative.startsWith(`shared${path.sep}`) && ['features', 'app'].includes(targetLayer)) {
+        violations.push(`${relative} imports ${specifier}`);
       }
-    }
-    if (relative !== path.join('shared', 'api', 'index.ts')) {
-      for (const specifier of specifiers) {
-        if (specifier.startsWith('@/lib/sdk')) {
-          violations.push(`${relative} imports generated SDK directly: ${specifier}`);
-        }
+      if (relative !== path.join('shared', 'api', 'index.ts')
+        && !relative.startsWith(path.join('lib', 'sdk') + path.sep)
+        && targetRelative.startsWith(path.join('lib', 'sdk') + path.sep)) {
+        violations.push(`${relative} imports generated SDK directly: ${specifier}`);
       }
     }
   }
@@ -105,7 +113,7 @@ function checkUnboundedFeatureQueries() {
   const violations = [];
   for (const file of sourceFiles.filter((sourceFile) => sourceFile.startsWith(featureRoot))) {
     const content = fs.readFileSync(file, 'utf8');
-    if (/isPager\s*:\s*0|size\s*:\s*500|LARGE_PAGE_PARAMS/.test(content)) {
+    if (inspectSourceConventions(file, content).hasUnboundedQuery) {
       violations.push(path.relative(projectRoot, file));
     }
   }
@@ -160,13 +168,10 @@ function findCycles(graph) {
 
 function checkClientDirectives() {
   const violations = [];
-  const hooksPattern = /use(State|Effect|Memo|Callback|Ref|Reducer|LayoutEffect)\s*\(/;
-
   for (const file of sourceFiles) {
     const content = fs.readFileSync(file, 'utf8');
-    if (!hooksPattern.test(content)) continue;
-    if (content.startsWith("'use client';") || content.startsWith('"use client";')) continue;
-    violations.push(path.relative(projectRoot, file));
+    const { usesClientHooks, hasClientDirective } = inspectSourceConventions(file, content);
+    if (usesClientHooks && !hasClientDirective) violations.push(path.relative(projectRoot, file));
   }
 
   return violations;

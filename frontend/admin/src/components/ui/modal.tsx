@@ -1,7 +1,9 @@
 'use client';
 
 import { Loader2, X } from 'lucide-react';
-import type React from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useId, useState } from 'react';
+import { manageModalFocus } from './modal-focus';
+import { ModalPortalContext } from './modal-portal-context';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { Button } from './button';
@@ -22,7 +24,7 @@ const modalSizeClass: Record<ModalSize, string> = {
 };
 
 export interface ModalProps {
-  children: React.ReactNode;
+  children: ReactNode;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   cancelLabel?: string;
@@ -36,7 +38,7 @@ export interface ModalProps {
   submitLoading?: boolean;
   submitClassName?: string;
   title: string;
-  titleExtra?: React.ReactNode;
+  titleExtra?: ReactNode;
   onSubmit?: () => void | Promise<void>;
   disabled?: boolean;
   className?: string;
@@ -66,6 +68,17 @@ export function Modal({
   headerClassName,
   bodyClassName,
 }: ModalProps) {
+  const [dialogElement, setDialogElement] = useState<HTMLDivElement | null>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  const closeFromKeyboard = useEffectEvent(() => {
+    if (!(closeDisabled ?? disabled)) onOpenChange(false);
+  });
+  useEffect(() => {
+    if (!open || !dialogElement) return;
+    return manageModalFocus(dialogElement, closeFromKeyboard);
+  }, [open, dialogElement]);
+
   if (!open || typeof document === 'undefined') return null;
   const closeBlocked = closeDisabled ?? disabled;
   const submitBlocked = submitLoading || (submitDisabled ?? disabled);
@@ -86,43 +99,72 @@ export function Modal({
         }
       }}
     >
-      <div
-        className={cn('flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-white shadow-[var(--shadow-modal)]', modalSizeClass[size], className)}
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className={cn('flex shrink-0 items-start justify-between gap-4 border-b border-border-subtle bg-white px-4 py-4 sm:px-6', headerClassName)}>
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-2">
-              <h2 className="truncate text-base font-bold text-foreground">{title}</h2>
-              {titleExtra}
+      <ModalPortalContext.Provider value={dialogElement}>
+        <div
+          ref={setDialogElement}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={description ? descriptionId : undefined}
+          tabIndex={-1}
+          className={cn(
+            'flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-white shadow-[var(--shadow-modal)]',
+            modalSizeClass[size],
+            className,
+          )}
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          <div
+            className={cn(
+              'flex shrink-0 items-start justify-between gap-4 border-b border-border-subtle bg-white px-4 py-4 sm:px-6',
+              headerClassName,
+            )}
+          >
+            <div className="min-w-0">
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 id={titleId} className="truncate text-base font-bold text-foreground">
+                  {title}
+                </h2>
+                {titleExtra}
+              </div>
+              {description ? (
+                <p id={descriptionId} className="mt-1 text-sm font-medium leading-5 text-muted-foreground">
+                  {description}
+                </p>
+              ) : null}
             </div>
-            {description ? <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground">{description}</p> : null}
+            <button
+              type="button"
+              aria-label="关闭"
+              className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition hover:bg-slate-100 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={() => onOpenChange(false)}
+              disabled={closeBlocked}
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <button type="button" aria-label="关闭" className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition hover:bg-slate-100 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50" onClick={() => onOpenChange(false)} disabled={closeBlocked}>
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className={cn('min-h-0 flex-1 overflow-y-auto p-4 sm:p-6', bodyClassName)}>{children}</div>
-        {showFooter ? (
-          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border-subtle bg-slate-50/80 px-4 py-4 sm:px-6">
-            <Button type="button" onClick={() => onOpenChange(false)} disabled={closeBlocked}>
-              {cancelLabel}
-            </Button>
-            {showSubmit ? (
-              <Button
-                type="button"
-                variant="primary"
-                onClick={() => void handleSubmit()}
-                disabled={submitBlocked}
-                className={submitClassName}
-              >
-                {submitLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {submitLabel}
+          <div className={cn('min-h-0 flex-1 overflow-y-auto p-4 sm:p-6', bodyClassName)}>{children}</div>
+          {showFooter ? (
+            <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border-subtle bg-slate-50/80 px-4 py-4 sm:px-6">
+              <Button type="button" onClick={() => onOpenChange(false)} disabled={closeBlocked}>
+                {cancelLabel}
               </Button>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+              {showSubmit ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={() => void handleSubmit()}
+                  disabled={submitBlocked}
+                  className={submitClassName}
+                >
+                  {submitLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  {submitLabel}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </ModalPortalContext.Provider>
     </div>
   );
 

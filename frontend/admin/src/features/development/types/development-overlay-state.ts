@@ -1,14 +1,14 @@
-import type { ExtendedJob } from '@/types/extended';
+import type { JobResponse } from '@/shared/api';
 
 export interface DevelopmentJobContextMenuState {
-  job: ExtendedJob;
+  job: JobResponse;
   x: number;
   y: number;
 }
 
 export interface DevelopmentGroupContextMenuState {
   group: string;
-  rows: ExtendedJob[];
+  rows: JobResponse[];
   x: number;
   y: number;
 }

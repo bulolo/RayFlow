@@ -17,7 +17,6 @@ import { useDevelopmentJobTemplates, useDevelopmentNotificationChannels } from '
 import { applyTemplateContent, templateMatchesJobType } from '@/features/development/lib/job-templates';
 import { ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
-import type { ExtendedJob } from '@/types/extended';
 import { useAuthStore } from '@/stores/auth-store';
 import { buildSubmitTypeOptions, isK8sApplicationJob, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
 import { FLINK_JOB_ALERT_RULE_OPTIONS } from '@/features/development/lib/job-alerts';
@@ -83,7 +82,7 @@ export function DevelopmentModals({
   triggerSavepointPending,
   updatePending,
 }: {
-  batchSavepointJobs: ExtendedJob[];
+  batchSavepointJobs: JobResponse[];
   cancelDeletePending: boolean;
   clusterList: FlinkRuntimeResponse[];
   confirmDialog: DevelopmentConfirmDialogState | null;

@@ -8,7 +8,7 @@ export function proxy(request: NextRequest) {
   if (!token && pathname !== '/login') {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
-    url.searchParams.set('redirect', pathname);
+    url.searchParams.set('redirect', `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(url);
   }
 

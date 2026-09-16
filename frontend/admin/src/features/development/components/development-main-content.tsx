@@ -19,7 +19,6 @@ import {
 import type { SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
 import { JobOpsView, type OpsColumnFilterOption } from '@/features/development/components/job-ops-view';
 import type { RightPanelTab } from '@/features/development/components/panel-rails';
-import type { ExtendedJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { jobTabIdsByIndex, otherJobTabIds } from '@/features/development/lib/job-tabs';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
@@ -85,12 +84,12 @@ interface DevelopmentMainContentProps {
   onForceCancelJob: (job: JobResponse) => void;
   onFormatSql: () => void;
   onJobNameKeywordChange: (value: string) => void;
-  onOpsBatchCancel: (jobs: ExtendedJob[]) => void;
-  onOpsBatchDelete: (jobs: ExtendedJob[]) => void;
-  onOpsBatchExport: (jobs: ExtendedJob[]) => void;
-  onOpsBatchPublish: (jobs: ExtendedJob[]) => void;
-  onOpsBatchRun: (jobs: ExtendedJob[]) => void;
-  onOpsBatchSavepoint: (jobs: ExtendedJob[]) => void;
+  onOpsBatchCancel: (jobs: JobResponse[]) => void;
+  onOpsBatchDelete: (jobs: JobResponse[]) => void;
+  onOpsBatchExport: (jobs: JobResponse[]) => void;
+  onOpsBatchPublish: (jobs: JobResponse[]) => void;
+  onOpsBatchRun: (jobs: JobResponse[]) => void;
+  onOpsBatchSavepoint: (jobs: JobResponse[]) => void;
   onOpsPageChange: (page: number) => void;
   onOpsPageSizeChange: (size: number) => void;
   onOpsPublish: (job: JobResponse) => void;
@@ -121,7 +120,7 @@ interface DevelopmentMainContentProps {
   onToggleSettings: () => void;
   onTriggerSavepoint: () => void;
   operatingJobIds: Record<number, 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | 'recover' | boolean>;
-  opsJobs: ExtendedJob[];
+  opsJobs: JobResponse[];
   opsJobNameKeyword: string;
   opsLoading: boolean;
   opsPage: number;
@@ -155,7 +154,7 @@ interface DevelopmentMainContentProps {
   selectedJob: JobResponse | null;
   selectedJobId?: number;
   selectedOpsJobIds: number[];
-  selectedOpsJobs: ExtendedJob[];
+  selectedOpsJobs: JobResponse[];
   setPreviewTab: (tab: 'result' | 'output') => void;
   setRightPanelTab: (tab: RightPanelTab) => void;
   settingsCollapsed: boolean;

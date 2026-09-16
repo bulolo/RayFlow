@@ -12,7 +12,6 @@ import {
   buildFallbackExecutionOutputText,
   isActiveExecutionStatus,
 } from '@/features/development/lib/job-executions';
-import type { ExtendedJob } from '@/types/extended';
 
 type DraftRunResult = {
   errorMessage: string | null;
@@ -41,7 +40,7 @@ export function useDevelopmentDraftOutput({
   selectedJob,
 }: {
   enabled: boolean;
-  selectedJob: ExtendedJob | null;
+  selectedJob: JobResponse | null;
 }) {
   const [executionId, setExecutionId] = useState<number | null>(null);
   const [baselineExecutionId, setBaselineExecutionId] = useState(0);
