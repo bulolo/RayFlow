@@ -27,6 +27,11 @@ import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
+function displayPlatformJarName(storageUri?: string, fallback?: string) {
+  const filename = storageUri?.split('/').pop();
+  return filename ? decodeURIComponent(filename) : fallback;
+}
+
 export function FlinkJarResourcesPanel() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -207,7 +212,7 @@ export function FlinkJarResourcesPanel() {
                   <HelpCircle className="h-3.5 w-3.5 cursor-help text-slate-400" aria-label="JAR 用途说明" />
                 </Tooltip>
               </span>
-              <span>S3 地址</span>
+              <span>来源</span>
               <span className="text-right">启用状态</span>
               <span className="text-right">操作</span>
             </div>
@@ -225,12 +230,12 @@ export function FlinkJarResourcesPanel() {
                     >
                     <span className="flex min-w-0 items-center gap-2 font-bold text-slate-900">
                       {row.resourceScope === 'PLATFORM' ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
-                      <span className="min-w-0 break-all">{row.resourceName}</span>
+                      <span className="min-w-0 break-all">{row.resourceScope === 'PLATFORM' ? displayPlatformJarName(row.storageUri, row.resourceName) : row.resourceName}</span>
                     </span>
                     <span className="min-w-0 break-words text-slate-600">{row.resourceVersion}</span>
                     <span className="min-w-0 break-words text-slate-600">{row.compatibleFlinkVersion}</span>
                     <span className="min-w-0 break-words text-slate-600">{flinkJarUsageLabel(row.loadTarget)}</span>
-                    <span className="min-w-0 break-all text-slate-600">{row.storageUri}</span>
+                    <span className="min-w-0 text-slate-600">{row.resourceScope === 'PLATFORM' ? <details className="group"><summary className="cursor-pointer list-none hover:text-primary">Flink {row.compatibleFlinkVersion} 运行时清单</summary><span className="mt-1 block break-all font-mono text-xs text-slate-500">{row.storageUri}</span></details> : <span className="break-all">{row.storageUri}</span>}</span>
                     <span className="text-right"><ConnectionStatusBadge status={flinkJarResourceStatusLabel(row.status)} /></span>
                     <span className="flex justify-end gap-2">
                       <ResourceActionButton
