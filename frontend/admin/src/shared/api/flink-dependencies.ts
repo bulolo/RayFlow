@@ -26,7 +26,7 @@ export interface PreparedDependency {
   status: string;
   createdAt: string;
 }
-export type DependencyAction = 'PREPARE' | 'CHECK' | 'REDOWNLOAD' | 'REGISTER' | 'CLEANUP' | 'PUBLISH_RUNTIME';
+export type DependencyAction = 'PREPARE' | 'CHECK' | 'REDOWNLOAD' | 'CLEANUP' | 'PUBLISH_RUNTIME';
 export interface DependencyTaskRequest {
   profileId: string;
   action: DependencyAction;
@@ -42,7 +42,7 @@ export interface DependencyTask {
 }
 export interface DependencyOverview {
   profiles: DependencyProfile[];
-  components: Array<{ component: DependencyArtifact; stored: PreparedDependency | null; registered: boolean; existing?: { id: number; scope: string; storageUri: string; checksum: string; status: string; byteSize: number } | null }>;
+  components: Array<{ component: DependencyArtifact; stored: PreparedDependency | null; existing?: { id: number; scope: string; storageUri: string; checksum: string; status: string; byteSize: number } | null }>;
   latestTask: DependencyTask | null;
   cleanupCandidates: PreparedDependency[];
   canManage: boolean;
@@ -50,8 +50,8 @@ export interface DependencyOverview {
   runtimeStatus?: string;
 }
 export function getFlinkDependencies(profileId?: string, signal?: AbortSignal) {
-  return apiClient<DependencyOverview>(`/api/flink/dependencies${profileId ? `?profileId=${encodeURIComponent(profileId)}` : ''}`, { signal });
+  return apiClient<DependencyOverview>(`/api/platform/flink/dependencies${profileId ? `?profileId=${encodeURIComponent(profileId)}` : ''}`, { signal });
 }
 export function startFlinkDependencyTask(request: DependencyTaskRequest) {
-  return apiClient<DependencyTask>('/api/flink/dependencies/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) });
+  return apiClient<DependencyTask>('/api/platform/flink/dependencies/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) });
 }

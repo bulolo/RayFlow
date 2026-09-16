@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Flink Dependency Management")
 @RestController
-@RequestMapping("/api/flink/dependencies")
+@RequestMapping("/api/platform/flink/dependencies")
 @RequiredArgsConstructor
 public class FlinkDependencyController {
     private final FlinkDependencyService service;

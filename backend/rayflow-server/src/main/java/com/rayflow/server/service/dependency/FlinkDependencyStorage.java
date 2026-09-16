@@ -32,6 +32,21 @@ public class FlinkDependencyStorage {
         return "s3://" + bucket + "/" + key;
     }
 
+    public String putPlatform(String profile, FlinkDependencyCatalog.Artifact artifact,
+                              FlinkDependencyDownloader.Download download) throws Exception {
+        String key = "flink-dependencies/platform/" + profile + "/" + artifact.id() + "/"
+                + artifact.version() + "/" + download.checksum().substring(7) + ".jar";
+        try (InputStream input = Files.newInputStream(download.path())) {
+            client.putObject(PutObjectArgs.builder().bucket(bucket).object(key)
+                    .stream(input, download.size(), -1).contentType("application/java-archive").build());
+        }
+        return resourceUri(key);
+    }
+
+    public boolean platformExists(String uri) throws Exception { return existsInPrefix(uri, "flink-dependencies/platform/"); }
+    public InputStream readPlatform(String uri) throws Exception { return client.getObject(GetObjectArgs.builder().bucket(bucket).object(keyInPrefix(uri, "flink-dependencies/platform/")).build()); }
+    public void deletePlatform(String uri) throws Exception { client.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(keyInPrefix(uri, "flink-dependencies/platform/")).build()); }
+
     public boolean exists(long tenant, String uri) throws Exception {
         try {
             client.statObject(StatObjectArgs.builder().bucket(bucket).object(key(tenant, uri)).build());
@@ -114,5 +129,17 @@ public class FlinkDependencyStorage {
             throw new IllegalArgumentException("不是当前工作空间的托管依赖");
         }
         return uri.substring(("s3://" + bucket + "/").length());
+    }
+    private boolean existsInPrefix(String uri, String prefix) throws Exception {
+        try { client.statObject(StatObjectArgs.builder().bucket(bucket).object(keyInPrefix(uri, prefix)).build()); return true; }
+        catch (ErrorResponseException e) {
+            if ("NoSuchKey".equals(e.errorResponse().code()) || "NoSuchObject".equals(e.errorResponse().code())) return false;
+            throw e;
+        }
+    }
+    private String keyInPrefix(String uri, String prefix) {
+        String key = resourceKey(uri);
+        if (!key.startsWith(prefix)) throw new IllegalArgumentException("不是平台托管依赖");
+        return key;
     }
 }
