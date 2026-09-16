@@ -68,4 +68,39 @@ class FlinkDependencyServiceTest {
         when(storage.resourceSize(row.storageUri())).thenThrow(new java.io.IOException("offline"));
         assertEquals("UNAVAILABLE", service.existingResource(42, profile, artifact).status());
     }
+    @Test void onlyPlatformAdminsCanPublishRuntimeDependencies() {
+        doThrow(new BusinessException(403, "platform only")).when(access).requirePlatformAdmin();
+        assertThrows(BusinessException.class, () -> service.start(request(catalog.profiles().get(0).id(), "PUBLISH_RUNTIME", null)));
+        verifyNoInteractions(db, storage);
+    }
+    @Test void runtimePublicationAlwaysIncludesCompleteProfile() {
+        var task = service.start(request(catalog.profiles().get(0).id(), "PUBLISH_RUNTIME", List.of("mysql-connector-java")));
+        assertEquals(catalog.profiles().get(0).components().size(), task.items().size());
+        verify(access).requirePlatformAdmin();
+    }
+    @Test void incompleteBundleNeverReplacesPublishedManifest() throws Exception {
+        var profile = catalog.profiles().get(0);
+        var a = profile.components().get(0);
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var zip = new java.util.zip.ZipOutputStream(bytes)) {
+            zip.putNextEntry(new java.util.zip.ZipEntry("META-INF/MANIFEST.MF"));
+            zip.write("Manifest-Version: 1.0\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        String hash = "sha256:" + java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray()));
+        var row = new FlinkDependencyService.Stored(1, profile.id(), a.id(), a.version(), "s3://artifacts/prepared.jar", hash, bytes.size(), "READY", java.time.LocalDateTime.now());
+        doReturn(List.of(row)).when(db).query(startsWith("SELECT * FROM rf_flink_dependency_artifact WHERE tenant_id=? AND profile_id=?"),
+                org.mockito.ArgumentMatchers.<org.springframework.jdbc.core.RowMapper<FlinkDependencyService.Stored>>any(), eq(42L), eq(profile.id()), eq(a.id()), eq(a.version()));
+        when(storage.exists(42, row.storageUri())).thenReturn(true);
+        when(storage.read(42, row.storageUri())).thenReturn(new java.io.ByteArrayInputStream(bytes.toByteArray()));
+        when(storage.stageRuntime(profile.id(), a.filename(), hash, row.storageUri())).thenReturn("published-first.jar");
+        when(db.update(startsWith("UPDATE rf_flink_dependency_task SET progress_json="), anyString(), eq("task"))).thenReturn(1);
+        var progress = new java.util.ArrayList<>(profile.components().stream().map(x -> new FlinkDependencyService.Progress(x.id(), x.name(), "QUEUED", 0, "")).toList());
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "publishRuntime", "task", 42L, profile, progress);
+        verify(storage).stageRuntime(profile.id(), a.filename(), hash, row.storageUri());
+        verify(storage, never()).publishRuntime(anyString(), anyString());
+        assertEquals("SUCCEEDED", progress.get(0).status());
+        assertEquals("FAILED", progress.get(1).status());
+        assertTrue(progress.get(1).message().contains("依赖尚未准备"));
+    }
 }

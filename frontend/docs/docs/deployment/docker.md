@@ -45,41 +45,15 @@ make run-website
 
 ## Flink/Paimon 依赖
 
-Flink 扩展 JAR 目录：
+无需准备宿主机 JAR。平台启动后，在“资源中心 → Flink JAR → 依赖管理”完成：
 
-```text
-deploy/docker/flink/custom-lib
-```
+1. 准备全部组件，或复用已识别的 S3 资源。
+2. 平台管理员点击“发布运行时依赖”。
+3. 等待中的内置 Flink 自动从 S3 下载、校验并启动。
 
-目录约定：
+Compose 不挂载本地依赖目录，后端也不依赖 Flink 启动。内置 Flink 通过 `RAYFLOW_FLINK_DEPENDENCY_PROFILE` 选择清单，默认 `flink-2.2.1`，必须与镜像版本一致。
 
-```text
-custom-lib/
-  rayflow/   RayFlow 管理的系统资源源文件，setup 命令会清理旧版本
-  custom/    管理员维护的 Standalone 全局依赖，setup 命令不会清理
-```
-
-Compose 只挂载系统 JAR 源目录到 `/opt/rayflow/flink-lib`。Flink 容器启动时在容器内生成 `/opt/flink/lib/rayflow` 运行时视图；外部 Flink 也按同一规则同步运行时级 JAR。其中包含 Paimon runtime、Paimon Action、Paimon CDC、Flink CDC、Kafka、MySQL 驱动、shaded Hadoop 和 `custom/`。S3 Plugin 统一通过 symlink 从 Flink 发行包自带的 `opt` 目录启用，内置 Compose 也按同一方式处理。
-
-准备依赖：
-
-```bash
-make setup-flink-paimon
-```
-
-下载的 JAR 不进入 Git。Compose 启动命令会按 manifest 自动补齐，也可以先执行该命令预下载。
-
-验证依赖：
-
-```bash
-make verify-flink-libs
-```
-
-验证 Flink 2.x 与 Paimon 1.x 可用矩阵：
-
-```bash
-make verify-flink-paimon-matrix
-```
+发布不会重启已运行实例。旧部署切换到新安装链路时，应安排作业恢复后重新创建 Flink 容器，使新的环境变量和挂载配置生效；不要直接删除仍被旧容器使用的目录。业务 UDF 在资源中心上传并由作业选择。
 
 ## RustFS / S3
 

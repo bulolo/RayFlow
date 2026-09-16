@@ -54,11 +54,6 @@ backend:
     enabled: false
     existingSecret: ""
     mountPath: /root/.kube
-  flinkLib:
-    enabled: false
-    existingClaim: ""
-    hostPath: ""
-    mountPath: /opt/rayflow/flink-lib
 
 admin:
   enabled: true
@@ -196,6 +191,7 @@ flink:
   service:
     restPort: 8081
     sqlGatewayPort: 8083
+  dependencyProfile: flink-2.2.1
   taskSlots: 4
   resources:
     requests:
@@ -205,11 +201,6 @@ flink:
       cpu: "2250m"
       memory: 5Gi
   extraProperties: {}
-  flinkLib:
-    enabled: false
-    existingClaim: ""
-    hostPath: ""
-    mountPath: /opt/rayflow/flink-lib
 
 worker:
   enabled: true

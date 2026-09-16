@@ -135,16 +135,11 @@ spec:
             timeoutSeconds: 5
           resources:
             {{- toYaml .Values.backend.resources | nindent 12 }}
-          {{- if or .Values.backend.flinkLib.enabled .Values.backend.kubeconfig.enabled .Values.backend.heapDump.enabled }}
+          {{- if or .Values.backend.kubeconfig.enabled .Values.backend.heapDump.enabled }}
           volumeMounts:
             {{- if .Values.backend.heapDump.enabled }}
             - name: heapdumps
               mountPath: {{ .Values.backend.heapDump.mountPath }}
-            {{- end }}
-            {{- if .Values.backend.flinkLib.enabled }}
-            - name: flink-lib
-              mountPath: {{ .Values.backend.flinkLib.mountPath }}
-              readOnly: true
             {{- end }}
             {{- if .Values.backend.kubeconfig.enabled }}
             - name: kubeconfig
@@ -152,26 +147,13 @@ spec:
               readOnly: true
             {{- end }}
           {{- end }}
-      {{- if or .Values.backend.flinkLib.enabled .Values.backend.kubeconfig.enabled .Values.backend.heapDump.enabled }}
+      {{- if or .Values.backend.kubeconfig.enabled .Values.backend.heapDump.enabled }}
       volumes:
         {{- if .Values.backend.heapDump.enabled }}
         - name: heapdumps
           {{- if .Values.backend.heapDump.existingClaim }}
           persistentVolumeClaim:
             claimName: {{ .Values.backend.heapDump.existingClaim }}
-          {{- else }}
-          emptyDir: {}
-          {{- end }}
-        {{- end }}
-        {{- if .Values.backend.flinkLib.enabled }}
-        - name: flink-lib
-          {{- if .Values.backend.flinkLib.existingClaim }}
-          persistentVolumeClaim:
-            claimName: {{ .Values.backend.flinkLib.existingClaim }}
-          {{- else if .Values.backend.flinkLib.hostPath }}
-          hostPath:
-            path: {{ .Values.backend.flinkLib.hostPath }}
-            type: Directory
           {{- else }}
           emptyDir: {}
           {{- end }}

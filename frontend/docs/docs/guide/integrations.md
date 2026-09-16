@@ -43,7 +43,7 @@ RayFlow 通过 Flink REST API 和 SQL Gateway 集成 Flink。
 - Cancel、状态同步、Flink UI 跳转。
 - 批任务完成状态检测。
 
-内置 Flink 默认使用 2.2.1，可通过 `make setup-flink-paimon` 准备 Paimon、CDC、Kafka、JDBC 和 filesystem 依赖。
+内置 Flink 默认使用 2.2.1，通过资源中心准备并发布依赖，启动时从 S3 自动安装，无需本地 JAR。
 
 ## Apache Paimon
 

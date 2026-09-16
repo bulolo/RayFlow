@@ -191,9 +191,5 @@ metadata:
     {{- include "rayflow.labels" . | nindent 4 }}
 data:
   start-rayflow-standalone.sh: |
-    #!/usr/bin/env bash
-    set -euo pipefail
-    /docker-entrypoint.sh jobmanager &
-    /docker-entrypoint.sh taskmanager &
-    /docker-entrypoint.sh sql-gateway
+{{ .Files.Get "files/start-rayflow-standalone.sh" | indent 4 }}
 {{- end }}

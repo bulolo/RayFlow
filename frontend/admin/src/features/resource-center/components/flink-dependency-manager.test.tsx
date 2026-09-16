@@ -73,3 +73,21 @@ it('recognizes existing platform files without claiming they are loaded into Fli
   expect(button('登记已就绪依赖').disabled).toBe(true);
   expect(button('重新下载')).toBeDefined();
 });
+
+it('requires platform privilege and the complete prepared profile for runtime publication', async () => {
+  const data = fixture();
+  data.canPublishRuntime = true;
+  data.runtimeStatus = 'UNPUBLISHED';
+  data.components[0].existing = { id: 7, scope: 'PLATFORM', storageUri: 's3://artifacts/a.jar', checksum: 'sha256:test', status: 'PRESENT', byteSize: 1 };
+  vi.mocked(getFlinkDependencies).mockResolvedValue(data);
+  await render();
+  await act(async () => button('发布运行时依赖').click());
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('不会重启运行中的实例');
+  expect(startFlinkDependencyTask).not.toHaveBeenCalled();
+  await act(async () => button('开始执行').click());
+  expect(vi.mocked(startFlinkDependencyTask).mock.calls[0][0].action).toBe('PUBLISH_RUNTIME');
+});
+it('does not expose runtime publication to workspace administrators', async () => {
+  await render();
+  expect(button('发布运行时依赖')).toBeUndefined();
+});

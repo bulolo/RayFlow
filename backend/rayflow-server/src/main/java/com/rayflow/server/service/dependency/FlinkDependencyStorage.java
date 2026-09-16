@@ -71,6 +71,43 @@ public class FlinkDependencyStorage {
         return uri.substring(prefix.length());
     }
 
+    public String stageRuntime(String profile, String filename, String checksum, String sourceUri) throws Exception {
+        if (!profile.matches("flink-[0-9]+\\.[0-9]+\\.[0-9]+") || !filename.matches("[a-zA-Z0-9._-]+\\.jar")
+                || !checksum.matches("sha256:[a-f0-9]{64}")) throw new IllegalArgumentException("运行时依赖清单不合法");
+        String target = "flink-runtime/" + profile + "/" + checksum.substring(7) + "/" + filename;
+        String temporary = "flink-runtime-staging/" + java.util.UUID.randomUUID() + ".jar";
+        try {
+            client.copyObject(CopyObjectArgs.builder().bucket(bucket).object(temporary)
+                    .source(CopySource.builder().bucket(bucket).object(resourceKey(sourceUri)).build()).build());
+            // Verify a private snapshot before writing a content-addressed object. A changed
+            // source must never overwrite an already published object with invalid bytes.
+            try (InputStream input = readResource(resourceUri(temporary))) {
+                if (!checksum.equals(FlinkDependencyDownloader.check(input, ignored -> { })))
+                    throw new IllegalStateException("发布副本校验失败，未更新运行时清单");
+            }
+            client.copyObject(CopyObjectArgs.builder().bucket(bucket).object(target)
+                    .source(CopySource.builder().bucket(bucket).object(temporary).build()).build());
+        } finally {
+            client.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(temporary).build());
+        }
+        return target;
+    }
+
+    public String resourceUri(String key) { return "s3://" + bucket + "/" + key; }
+
+    public void publishRuntime(String profile, String manifest) throws Exception {
+        byte[] bytes = manifest.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        try (InputStream input = new java.io.ByteArrayInputStream(bytes)) {
+            client.putObject(PutObjectArgs.builder().bucket(bucket).object("flink-runtime/" + profile + "/manifest.tsv")
+                    .stream(input, bytes.length, -1).contentType("text/tab-separated-values").build());
+        }
+    }
+
+    public String runtimeStatus(String profile) {
+        try { return resourceSize(resourceUri("flink-runtime/" + profile + "/manifest.tsv")) >= 0 ? "PUBLISHED" : "UNPUBLISHED"; }
+        catch (Exception e) { return "UNAVAILABLE"; }
+    }
+
     String key(long tenant, String uri) {
         String prefix = "s3://" + bucket + "/flink-dependencies/" + tenant + "/";
         if (!uri.startsWith(prefix) || uri.contains("..") || uri.contains("\\")) {

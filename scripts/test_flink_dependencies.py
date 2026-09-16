@@ -1,0 +1,100 @@
+"""Runtime installer regression checks; fake S3, no host JAR management or network."""
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / 'deploy/docker/flink/start-rayflow-standalone.sh'
+
+class RuntimeDependencyInstallerTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name)
+        self.flink = self.path / 'flink'
+        for d in ['lib/rayflow', 'opt', 'plugins']:
+            (self.flink / d).mkdir(parents=True)
+        (self.flink / 'lib/flink-dist-2.2.1.jar').touch()
+        (self.flink / 'opt/flink-s3-fs-hadoop-2.2.1.jar').touch()
+        (self.flink / 'lib/rayflow/old.jar').write_bytes(b'existing installation')
+        self.s3 = self.path / 's3'
+        self.profile = self.s3 / 'flink-runtime/flink-2.2.1'
+        self.profile.mkdir(parents=True)
+        self.content = b'verified artifact snapshot'
+        self.digest = hashlib.sha256(self.content).hexdigest()
+        self.key = f'flink-runtime/flink-2.2.1/{self.digest}/component.jar'
+        jar = self.s3 / self.key
+        jar.parent.mkdir(parents=True)
+        jar.write_bytes(self.content)
+        self.entry = f'{self.digest}\tcomponent.jar\t{self.key}\n'
+        self.manifest('rayflow-flink-runtime-v1\t2.2.1\t1\n' + self.entry)
+        tools = self.path / 'bin'
+        tools.mkdir()
+        curl = tools / 'curl'
+        curl.write_text('''#!/usr/bin/env python3
+import os, pathlib, sys
+args=sys.argv[1:]
+output=args[args.index('--output')+1]
+key=args[-1].split('/artifacts/',1)[1]
+source=pathlib.Path(os.environ['FAKE_S3'])/key
+if not source.exists(): sys.exit(22)
+pathlib.Path(output).write_bytes(source.read_bytes())
+''')
+        curl.chmod(0o755)
+        self.env = dict(os.environ, PATH=str(tools)+os.pathsep+os.environ['PATH'], FLINK_HOME=str(self.flink), FAKE_S3=str(self.s3), RAYFLOW_VALIDATE_ONLY='1', RAYFLOW_FLINK_DEPENDENCY_PROFILE='flink-2.2.1', RAYFLOW_ARTIFACT_S3_ENDPOINT='http://s3.test', RAYFLOW_ARTIFACT_S3_BUCKET='artifacts', RAYFLOW_ARTIFACT_S3_ACCESS_KEY='test', RAYFLOW_ARTIFACT_S3_SECRET_KEY='test-secret')
+        self.env.pop('RAYFLOW_RUNTIME_LIB_DIR', None)
+
+    def manifest(self, text):
+        (self.profile / 'manifest.tsv').write_text(text)
+
+    def run_installer(self):
+        return subprocess.run(['bash', str(SCRIPT)], env=self.env, capture_output=True, text=True, timeout=10)
+
+    def test_installs_verified_bundle_and_plugin_without_host_mount(self):
+        result = self.run_installer()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(self.content, (self.flink / 'lib/rayflow/component.jar').read_bytes())
+        self.assertFalse((self.flink / 'lib/rayflow/old.jar').exists())
+        self.assertTrue((self.flink / 'plugins/s3-fs-hadoop/flink-s3-fs-hadoop-2.2.1.jar').is_symlink())
+        self.assertNotIn('test-secret', result.stdout + result.stderr)
+
+    def test_rejects_corruption_without_replacing_installed_bundle(self):
+        (self.s3 / self.key).write_bytes(b'corrupt')
+        result = self.run_installer()
+        self.assertNotEqual(0, result.returncode)
+        self.assertTrue((self.flink / 'lib/rayflow/old.jar').exists())
+
+    def test_rejects_incomplete_or_duplicate_manifest(self):
+        for text in ['rayflow-flink-runtime-v1\t2.2.1\t2\n'+self.entry, 'rayflow-flink-runtime-v1\t2.2.1\t2\n'+self.entry*2]:
+            self.manifest(text)
+            self.assertNotEqual(0, self.run_installer().returncode)
+            self.assertTrue((self.flink / 'lib/rayflow/old.jar').exists())
+
+    def test_rejects_version_mismatch_and_path_traversal(self):
+        for text in ['rayflow-flink-runtime-v1\t2.3.0\t1\n'+self.entry, 'rayflow-flink-runtime-v1\t2.2.1\t1\n'+self.entry.replace('component.jar', '../outside.jar')]:
+            self.manifest(text)
+            self.assertNotEqual(0, self.run_installer().returncode)
+            self.assertTrue((self.flink / 'lib/rayflow/old.jar').exists())
+
+    def test_missing_manifest_never_starts_flink(self):
+        (self.profile / 'manifest.tsv').unlink()
+        self.assertNotEqual(0, self.run_installer().returncode)
+        self.assertTrue((self.flink / 'lib/rayflow/old.jar').exists())
+
+    def test_compose_and_helm_share_installer_and_no_local_jar_mounts(self):
+        self.assertEqual(SCRIPT.read_text(), (ROOT / 'deploy/helm/rayflow/files/start-rayflow-standalone.sh').read_text())
+        for name in ['docker-compose.dev.yml', 'deploy/docker-compose.yml']:
+            content = (ROOT / name).read_text()
+            self.assertNotIn('custom-lib', content)
+            self.assertNotIn('/opt/rayflow/flink-lib', content)
+            backend = content.split('  backend:', 1)[1].split('\n  worker:', 1)[0]
+            self.assertNotIn('      flink:', backend)
+        make = (ROOT / 'Makefile').read_text()
+        self.assertNotIn('prepare-flink-runtime', make)
+        self.assertNotIn('setup-flink-paimon', make)
+
+if __name__ == '__main__':
+    unittest.main()
