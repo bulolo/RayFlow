@@ -483,7 +483,7 @@ RayFlow/
 - [架构说明](./docs/architecture.md) - 后端、前端、资源中心和部署拓扑说明。
 - [REST API 说明](./docs/api.md) - API 设计、响应结构和认证约定。
 - [数据库迁移规范](./docs/database-migrations.md) - Flyway migration 命名、边界和校验规则。
-- [Flink Runtime Roadmap](./docs/flink-runtime-roadmap.md) - Flink 运行时能力规划。
+- [Flink 双版本运行计划](./docs/flink-dual-version-plan.md) - 版本化 Kubernetes Session / Application 运行策略。
 - [SQL Preview Plan](./docs/sql-preview-plan.md) - SQL 预览执行链路和回调设计。
 - [Docs 文档站源码](./frontend/docs/docs) - VitePress 文档内容目录。
 

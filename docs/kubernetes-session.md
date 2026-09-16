@@ -1,6 +1,12 @@
 # Kubernetes Session
 
-部署模式统一为 Standalone Session、Kubernetes Session、Kubernetes Application。新增 Session 不迁移、不替换已有运行时，不修改现有 Application 的创建和清理逻辑。
+部署模式包括 Standalone、Kubernetes Session、Kubernetes Application。Kubernetes Session 是可版本化的共享集群：Flink 2.2.x 与 2.3.x 必须是两个独立运行时，不能在同一个 Session 中混用。新增 Session 不迁移、不替换已有运行时，也不修改已有 Application。
+
+## 版本边界
+
+每条版本线分别配置 Flink 镜像、Session Deployment、SQL Gateway、运行时依赖、状态路径和资源配额。作业按目标运行时提交；2.2.x 作业不提交到 2.3.x Session，反之亦然。
+
+内置 Standalone 保持单版本默认体验。多版本正式运行使用 Kubernetes Session 或 Kubernetes Application；Flink 2.3.0 在配套验收完成前不能创建为可用运行时。
 
 ## 使用流程
 
@@ -14,7 +20,7 @@ Pod Template 及其他自定义文本可能含敏感信息，请检查文件后�
 批任务 `k8s-sql-batch-demo` 默认使用 Session / SQL Gateway，运行前需确保 Gateway 就绪；流任务仍保留 Application。
 初始化的 Session 专用于 `k8s-worker8`：JM 1 核 / 2 GiB，每个 TM 8 核 / 7 GiB、4 Slots；仅创建记录，不启动集群。Pod Template 通过 `kubernetes.io/hostname: k8s-worker8` 固定节点，容忍 `env=k8s-session:NoSchedule`，不再要求旧的 dev/dwd/dws/ads 标签。
 新建默认运行时设置最大 3 个 TM（4 Slots/TM，共 12 Slots），含 JM/Gateway 合计请求 26 核 / 25 GiB。表单“最大 TaskManager 数量”留空时不限制；后端将数量乘以每 TM Slots 写入 Session 的 `slotmanager.number-of-slots.max`，用于当前统一规格批任务资源限制，不是任务排队。已有运行时不会自动加限，需停止、保存、重新启动才生效。部署前应检查节点 Allocatable、其他 Pod 请求和存储连通性。
-Session 模板参照现有配置，以只读方式将 `flink-extra-jars-pvc` 挂到 `/opt/flink/lib/rayflow`，依赖模式为 `RUNTIME_MANAGED`；启动前必须在目标命名空间准备该 PVC 及所需 JAR。Application 仍只挂载状态 PVC，不强制依赖 extra-jars。
+当前 `make setup-default` 的示例 Session 以只读方式挂载 `flink-extra-jars-pvc` 到 `/opt/flink/lib/rayflow`，用于既有 2.2.1 演示环境。它不是跨版本共享依赖方案：正式新增版本线应使用该版本独立的镜像或不可变依赖包，并在目标命名空间单独准备所需存储。Application 仍只挂载状态 PVC，不强制依赖该示例 PVC。
 初始化的 Session 默认勾选随 Session 启动 Gateway，预设请求 1 CPU / 2048 MiB、上限 2 CPU / 2048 MiB、堆 1024 MiB；初始化只写配置，不启动 Session 或 Gateway。此为 setup-default 的专用规格，不改变表单的通用默认值。
 重复初始化保留已有 Application / Session 配置、已保存的 kubeconfig 和运行状态，只迁移闲置的旧模式批任务；运行中的旧 demo 需先正常结束，再执行初始化。
 初始化集成测试：本地开发 Postgres 启动后执行 `node scripts/test_setup_default.mjs`，测试仅使用临时数据库。
