@@ -56,6 +56,7 @@ helm upgrade --install rayflow deploy/helm/rayflow \
 ```
 
 如果使用外部 PostgreSQL / Redis / S3 / Flink，可以关闭内置组件并配置对应地址和凭据。
+关闭内置 Flink 后，平台不提供运行时重启操作；外部 Flink 的生命周期由其部署系统管理。
 密码可以直接填在各组件的 `auth` 配置中；如果不希望密码落在 values 文件里，则创建 Kubernetes Secret，并通过 `existingSecret` 引用。
 `backend.env` 用于补充额外后端环境变量；数据库、Redis、S3、Flink 这些 Chart 已内置的变量优先使用下面示例里的固定字段。
 内置 RustFS 开启时，Flink K8s Pod 默认通过 Kubernetes Service DNS 访问 S3：`http://<release>-rustfs.<namespace>.svc.cluster.local:9000`。

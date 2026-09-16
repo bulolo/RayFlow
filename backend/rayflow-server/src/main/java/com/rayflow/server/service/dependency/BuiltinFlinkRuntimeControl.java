@@ -31,6 +31,7 @@ public class BuiltinFlinkRuntimeControl {
     public String restart() throws Exception {
         if ("docker".equals(mode)) return restartDocker();
         if ("kubernetes".equals(mode)) return restartKubernetes();
+        if ("disabled".equals(mode)) throw new IllegalStateException("当前部署未启用平台内置 Flink，无法重启");
         throw new IllegalStateException("未配置内置 Flink 重启方式");
     }
 
