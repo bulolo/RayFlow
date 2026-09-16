@@ -39,7 +39,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <PlatformBrandingProvider>{children}</PlatformBrandingProvider>
-      <Toaster position="top-right" richColors />
+      <Toaster position="top-right" richColors duration={6000} closeButton />
     </QueryClientProvider>
   );
 }
