@@ -48,30 +48,52 @@ done
 IFS=$'\t' read -r format version expected extra < "$WORK/manifest.tsv"
 [[ "$format" == rayflow-flink-runtime-v1 && "$version" == "${PROFILE#flink-}" && "$expected" =~ ^[1-9][0-9]*$ && "$expected" -le 100 && -z "$extra" ]] || { echo 'Invalid dependency manifest header' >&2; exit 1; }
 mkdir -p "$(dirname "$RAYFLOW_RUNTIME_LIB_DIR")"
-STAGE="$(mktemp -d "${RAYFLOW_RUNTIME_LIB_DIR}.install.XXXXXX")"
-count=0
-while IFS=$'\t' read -r checksum filename key extra; do
-  [[ "$checksum" =~ ^[a-f0-9]{64}$ && "$filename" =~ ^[a-zA-Z0-9._-]+\.jar$ && "$filename" != *..* && -z "$extra" ]] || { echo 'Invalid dependency manifest entry' >&2; exit 1; }
-  [[ "$key" == "flink-runtime/$PROFILE/$checksum/$filename" && ! -e "$STAGE/$filename" ]] || { echo 'Invalid or duplicate dependency object' >&2; exit 1; }
-  fetch "$key" "$STAGE/$filename" 536870912
-  actual="$(sha256sum "$STAGE/$filename" | awk '{print $1}')"
-  [[ "$actual" == "$checksum" ]] || { echo "Checksum mismatch: $filename" >&2; exit 1; }
-  count=$((count + 1))
-done < <(tail -n +2 "$WORK/manifest.tsv")
-[[ "$count" -eq "$expected" ]] || { echo 'Incomplete dependency manifest' >&2; exit 1; }
-cp "$WORK/manifest.tsv" "$STAGE/.manifest.tsv"
-# Installation is performed before starting any Flink process. Preserve the old
-# directory until the complete new profile is verified.
-backup="${RAYFLOW_RUNTIME_LIB_DIR}.previous"
-rm -rf "$backup"
-if [[ -e "$RAYFLOW_RUNTIME_LIB_DIR" ]]; then mv "$RAYFLOW_RUNTIME_LIB_DIR" "$backup"; fi
-if ! mv "$STAGE" "$RAYFLOW_RUNTIME_LIB_DIR"; then
-  [[ ! -e "$backup" ]] || mv "$backup" "$RAYFLOW_RUNTIME_LIB_DIR"
-  exit 1
+verify_installed_bundle() {
+  [[ -f "$RAYFLOW_RUNTIME_LIB_DIR/.manifest.tsv" ]] && cmp -s "$WORK/manifest.tsv" "$RAYFLOW_RUNTIME_LIB_DIR/.manifest.tsv" || return 1
+  local checksum filename key extra actual count=0
+  local seen='|'
+  while IFS=$'\t' read -r checksum filename key extra; do
+    [[ "$checksum" =~ ^[a-f0-9]{64}$ && "$filename" =~ ^[a-zA-Z0-9._-]+\.jar$ && "$filename" != *..* && -z "$extra" ]] || return 1
+    [[ "$key" == "flink-runtime/$PROFILE/$checksum/$filename" && "$seen" != *"|$filename|"* && -f "$RAYFLOW_RUNTIME_LIB_DIR/$filename" ]] || return 1
+    seen="${seen}${filename}|"
+    actual="$(sha256sum "$RAYFLOW_RUNTIME_LIB_DIR/$filename" | awk '{print $1}')"
+    [[ "$actual" == "$checksum" ]] || return 1
+    count=$((count + 1))
+  done < <(tail -n +2 "$WORK/manifest.tsv")
+  [[ "$count" -eq "$expected" ]]
+}
+
+if verify_installed_bundle; then
+  count="$expected"
+  echo "Reusing $count verified dependencies for $PROFILE"
+else
+  STAGE="$(mktemp -d "${RAYFLOW_RUNTIME_LIB_DIR}.install.XXXXXX")"
+  count=0
+  staged='|'
+  while IFS=$'\t' read -r checksum filename key extra; do
+    [[ "$checksum" =~ ^[a-f0-9]{64}$ && "$filename" =~ ^[a-zA-Z0-9._-]+\.jar$ && "$filename" != *..* && -z "$extra" ]] || { echo 'Invalid dependency manifest entry' >&2; exit 1; }
+    [[ "$key" == "flink-runtime/$PROFILE/$checksum/$filename" && "$staged" != *"|$filename|"* ]] || { echo 'Invalid or duplicate dependency object' >&2; exit 1; }
+    staged="${staged}${filename}|"
+    fetch "$key" "$STAGE/$filename" 536870912
+    actual="$(sha256sum "$STAGE/$filename" | awk '{print $1}')"
+    [[ "$actual" == "$checksum" ]] || { echo "Checksum mismatch: $filename" >&2; exit 1; }
+    count=$((count + 1))
+  done < <(tail -n +2 "$WORK/manifest.tsv")
+  [[ "$count" -eq "$expected" ]] || { echo 'Incomplete dependency manifest' >&2; exit 1; }
+  cp "$WORK/manifest.tsv" "$STAGE/.manifest.tsv"
+  # Installation is performed before starting any Flink process. Preserve the old
+  # directory until the complete new profile is verified.
+  backup="${RAYFLOW_RUNTIME_LIB_DIR}.previous"
+  rm -rf "$backup"
+  if [[ -e "$RAYFLOW_RUNTIME_LIB_DIR" ]]; then mv "$RAYFLOW_RUNTIME_LIB_DIR" "$backup"; fi
+  if ! mv "$STAGE" "$RAYFLOW_RUNTIME_LIB_DIR"; then
+    [[ ! -e "$backup" ]] || mv "$backup" "$RAYFLOW_RUNTIME_LIB_DIR"
+    exit 1
+  fi
+  STAGE=""
+  rm -rf "$backup"
+  echo "Installed $count verified dependencies from S3 for $PROFILE"
 fi
-STAGE=""
-rm -rf "$backup"
-echo "Installed $count verified dependencies from S3 for $PROFILE"
 
 s3_jar="$FLINK_HOME/opt/flink-s3-fs-hadoop-${PROFILE#flink-}.jar"
 test -f "$s3_jar"

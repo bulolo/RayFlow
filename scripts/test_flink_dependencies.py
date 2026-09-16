@@ -41,10 +41,12 @@ output=args[args.index('--output')+1]
 key=args[-1].split('/artifacts/',1)[1]
 source=pathlib.Path(os.environ['FAKE_S3'])/key
 if not source.exists(): sys.exit(22)
+with open(os.environ['CURL_LOG'], 'a') as log: log.write(key+'\\n')
 pathlib.Path(output).write_bytes(source.read_bytes())
 ''')
         curl.chmod(0o755)
-        self.env = dict(os.environ, PATH=str(tools)+os.pathsep+os.environ['PATH'], FLINK_HOME=str(self.flink), FAKE_S3=str(self.s3), RAYFLOW_VALIDATE_ONLY='1', RAYFLOW_FLINK_DEPENDENCY_PROFILE='flink-2.2.1', RAYFLOW_ARTIFACT_S3_ENDPOINT='http://s3.test', RAYFLOW_ARTIFACT_S3_BUCKET='artifacts', RAYFLOW_ARTIFACT_S3_ACCESS_KEY='test', RAYFLOW_ARTIFACT_S3_SECRET_KEY='test-secret')
+        self.curl_log = self.path / 'curl.log'
+        self.env = dict(os.environ, PATH=str(tools)+os.pathsep+os.environ['PATH'], FLINK_HOME=str(self.flink), FAKE_S3=str(self.s3), CURL_LOG=str(self.curl_log), RAYFLOW_VALIDATE_ONLY='1', RAYFLOW_FLINK_DEPENDENCY_PROFILE='flink-2.2.1', RAYFLOW_ARTIFACT_S3_ENDPOINT='http://s3.test', RAYFLOW_ARTIFACT_S3_BUCKET='artifacts', RAYFLOW_ARTIFACT_S3_ACCESS_KEY='test', RAYFLOW_ARTIFACT_S3_SECRET_KEY='test-secret')
         self.env.pop('RAYFLOW_RUNTIME_LIB_DIR', None)
 
     def manifest(self, text):
@@ -60,6 +62,15 @@ pathlib.Path(output).write_bytes(source.read_bytes())
         self.assertFalse((self.flink / 'lib/rayflow/old.jar').exists())
         self.assertTrue((self.flink / 'plugins/s3-fs-hadoop/flink-s3-fs-hadoop-2.2.1.jar').is_symlink())
         self.assertNotIn('test-secret', result.stdout + result.stderr)
+
+    def test_reuses_verified_bundle_when_manifest_is_unchanged(self):
+        self.assertEqual(0, self.run_installer().returncode)
+        result = self.run_installer()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('Reusing 1 verified dependencies', result.stdout)
+        requests = self.curl_log.read_text().splitlines()
+        self.assertEqual(1, requests.count(self.key))
+        self.assertEqual(2, requests.count('flink-runtime/flink-2.2.1/manifest.tsv'))
 
     def test_rejects_corruption_without_replacing_installed_bundle(self):
         (self.s3 / self.key).write_bytes(b'corrupt')
