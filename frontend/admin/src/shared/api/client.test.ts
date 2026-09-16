@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/client';
+import * as tenantStorage from '@/shared/tenant/storage';
 
 const originalDocument = globalThis.document;
 
@@ -28,7 +29,7 @@ describe('apiClient CSRF protection', () => {
     await expect(apiClient<{ ok: boolean }>('/api/jobs', { method: 'POST', body: '{}' }))
       .resolves.toEqual({ ok: true });
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/auth/csrf', { credentials: 'include' });
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/auth/csrf', { credentials: 'include', cache: 'no-store' });
     const mutationInit = fetchMock.mock.calls[1]?.[1];
     expect(new Headers(mutationInit?.headers).get('X-XSRF-TOKEN')).toBe('test-token');
   });
@@ -42,6 +43,156 @@ describe('apiClient CSRF protection', () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/jobs');
+  });
+
+  it('shares initialization across concurrent mutations', async () => {
+    const jar = { cookie: '' };
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: jar });
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    const tokens: Array<string | null> = [];
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (url === '/api/auth/csrf') {
+        await pending;
+        jar.cookie = 'XSRF-TOKEN=shared-token';
+        return new Response('{}');
+      }
+      tokens.push(new Headers(init?.headers).get('X-XSRF-TOKEN'));
+      return new Response('{"code":0}');
+    });
+    const first = apiClient('/api/jobs/1', { method: 'PUT', body: '{}' });
+    const second = apiClient('/api/jobs/2', { method: 'PUT', body: '{}' });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    release();
+    await Promise.all([first, second]);
+    expect(tokens).toEqual(['shared-token', 'shared-token']);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('refreshes and retries a rejected mutation with the same body exactly once', async () => {
+    const jar = { cookie: 'XSRF-TOKEN=stale' };
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: jar });
+    const tokens: Array<string | null> = [];
+    const bodies: Array<BodyInit | null | undefined> = [];
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (url === '/api/auth/csrf') {
+        jar.cookie = 'XSRF-TOKEN=fresh';
+        return new Response('{}');
+      }
+      tokens.push(new Headers(init?.headers).get('X-XSRF-TOKEN'));
+      bodies.push(init?.body);
+      return tokens.length === 1
+        ? new Response('{"code":403}', { status: 403, headers: { 'X-RayFlow-Error': 'CSRF_INVALID' } })
+        : new Response('{"code":0,"data":{"id":5}}');
+    });
+    await expect(apiClient('/api/jobs/1/versions', { method: 'POST', body: '{"remark":"release"}' }))
+      .resolves.toEqual({ id: 5 });
+    expect(tokens).toEqual(['stale', 'fresh']);
+    expect(bodies).toEqual(['{"remark":"release"}', '{"remark":"release"}']);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('stops after a second CSRF rejection', async () => {
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'XSRF-TOKEN=token' } });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => url === '/api/auth/csrf'
+      ? new Response('{}')
+      : new Response('{"msg":"请求安全校验失败"}', { status: 403, headers: { 'X-RayFlow-Error': 'CSRF_INVALID' } }));
+    await expect(apiClient('/api/jobs/1', { method: 'PUT', body: '{}' }))
+      .rejects.toMatchObject({ status: 403, message: '请求安全校验失败' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('allows initialization again after a shared network failure', async () => {
+    const jar = { cookie: '' };
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: jar });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('offline'));
+    const outcomes = await Promise.allSettled([
+      apiClient('/api/jobs/1', { method: 'PUT', body: '{}' }),
+      apiClient('/api/jobs/2', { method: 'PUT', body: '{}' }),
+    ]);
+    expect(outcomes).toMatchObject([
+      { status: 'rejected', reason: { status: 0 } },
+      { status: 'rejected', reason: { status: 0 } },
+    ]);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    fetchMock.mockImplementationOnce(async () => {
+      jar.cookie = 'XSRF-TOKEN=recovered';
+      return new Response('{}');
+    }).mockResolvedValueOnce(new Response('{"code":0}'));
+    await expect(apiClient('/api/jobs/1', { method: 'PUT', body: '{}' })).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('shares token refresh across concurrent CSRF rejections', async () => {
+    const jar = { cookie: 'XSRF-TOKEN=stale' };
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: jar });
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (url === '/api/auth/csrf') {
+        await pending;
+        jar.cookie = 'XSRF-TOKEN=fresh';
+        return new Response('{}');
+      }
+      return new Headers(init?.headers).get('X-XSRF-TOKEN') === 'stale'
+        ? new Response('{"code":403}', { status: 403, headers: { 'X-RayFlow-Error': 'CSRF_INVALID' } })
+        : new Response('{"code":0}');
+    });
+    const requests = Promise.all([
+      apiClient('/api/jobs/1', { method: 'PUT', body: '{}' }),
+      apiClient('/api/jobs/2', { method: 'PUT', body: '{}' }),
+    ]);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    release();
+    await requests;
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/auth/csrf')).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
+  it('does not replay after the workspace changes during refresh', async () => {
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'XSRF-TOKEN=token' } });
+    const tenant = vi.spyOn(tenantStorage, 'getStoredTenantSlug').mockReturnValue('first');
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('{}', { status: 403, headers: { 'X-RayFlow-Error': 'CSRF_INVALID' } }))
+      .mockImplementationOnce(async () => {
+        tenant.mockReturnValue('second');
+        return new Response('{}');
+      });
+    await expect(apiClient('/api/jobs/1/versions', { method: 'POST', body: '{}' }))
+      .rejects.toMatchObject({ message: '工作空间已切换，请在当前工作空间重新操作' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('X-Tenant-Slug')).toBe('first');
+  });
+
+  it.each([
+    { headers: { 'X-XSRF-TOKEN': 'caller-owned' }, body: '{}' },
+    { body: new ReadableStream() },
+  ])('does not replay caller-managed tokens or streaming bodies: %j', async (init) => {
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'XSRF-TOKEN=token' } });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('{"msg":"请求安全校验失败"}', { status: 403, headers: { 'X-RayFlow-Error': 'CSRF_INVALID' } }),
+    );
+    await expect(apiClient('/api/jobs/1', { method: 'PUT', ...init }))
+      .rejects.toMatchObject({ status: 403 });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('never retries a real permission denial', async () => {
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'XSRF-TOKEN=token' } });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('{"msg":"无权访问当前工作空间"}', { status: 403 }),
+    );
+    await expect(apiClient('/api/jobs/1', { method: 'PUT', body: '{}' }))
+      .rejects.toMatchObject({ status: 403, message: '无权访问当前工作空间' });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('does not retry an uncertain network failure', async () => {
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'XSRF-TOKEN=token' } });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(apiClient('/api/jobs/1/versions', { method: 'POST', body: '{}' }))
+      .rejects.toMatchObject({ status: 0 });
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it('reports login 401 without treating it as an expired session', async () => {

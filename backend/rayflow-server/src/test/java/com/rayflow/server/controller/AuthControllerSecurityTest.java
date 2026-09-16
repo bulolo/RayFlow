@@ -13,18 +13,31 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @WebMvcTest(AuthController.class)
 @ContextConfiguration(classes = {AuthController.class, SecurityConfig.class, JwtAuthenticationFilter.class})
 class AuthControllerSecurityTest {
+
+    // Use the production cookie/header contract. The csrf() test helper replaces
+    // the filter's token repository and can leak that replacement between tests.
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor browserCsrf() {
+        return request -> {
+            request.setCookies(new jakarta.servlet.http.Cookie("XSRF-TOKEN", "browser-token"));
+            request.addHeader("X-XSRF-TOKEN", "browser-token");
+            return request;
+        };
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -43,7 +56,22 @@ class AuthControllerSecurityTest {
         mockMvc.perform(post("/api/auth/login")
                         .contentType("application/json")
                         .content("{\"username\":\"admin\",\"password\":\"secret\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("X-RayFlow-Error", "CSRF_INVALID"))
+                .andExpect(jsonPath("$.msg").value("请求安全校验失败，请重试；若持续失败，请刷新页面"));
+        verifyNoInteractions(userService);
+    }
+
+    @Test
+    void identifiesStaleCsrfTokenWithoutExecutingMutation() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                        .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", "current-token"))
+                        .header("X-XSRF-TOKEN", "stale-token")
+                        .contentType("application/json")
+                        .content("{\"username\":\"admin\",\"password\":\"secret\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("X-RayFlow-Error", "CSRF_INVALID"));
+        verifyNoInteractions(userService);
     }
 
     @Test
@@ -51,6 +79,28 @@ class AuthControllerSecurityTest {
         mockMvc.perform(get("/api/auth/csrf"))
                 .andExpect(status().isOk())
                 .andExpect(cookie().exists("XSRF-TOKEN"));
+    }
+
+    @Test
+    void acceptsBrowserMutationAfterFetchingFreshCsrfCookie() throws Exception {
+        var tokenCookie = mockMvc.perform(get("/api/auth/csrf"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getCookie("XSRF-TOKEN");
+        org.junit.jupiter.api.Assertions.assertNotNull(tokenCookie);
+
+        mockMvc.perform(post("/api/auth/logout").with(user("browser-user"))
+                        .cookie(tokenCookie)
+                        .header("X-XSRF-TOKEN", "stale-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("X-RayFlow-Error", "CSRF_INVALID"))
+                .andExpect(cookie().doesNotExist("rf_token"));
+
+        mockMvc.perform(post("/api/auth/logout").with(user("browser-user"))
+                        .cookie(tokenCookie)
+                        .header("X-XSRF-TOKEN", tokenCookie.getValue()))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("X-RayFlow-Error"))
+                .andExpect(cookie().maxAge("rf_token", 0));
     }
 
     @Test
@@ -68,7 +118,7 @@ class AuthControllerSecurityTest {
         when(jwtService.getExpirationMs()).thenReturn(3600000L);
 
         mockMvc.perform(post("/api/auth/login")
-                        .with(csrf())
+                        .with(browserCsrf())
                         .contentType("application/json")
                         .content("{\"username\":\"admin\",\"password\":\"secret\"}"))
                 .andExpect(status().isOk())
@@ -92,7 +142,7 @@ class AuthControllerSecurityTest {
         when(jwtService.getExpirationMs()).thenReturn(3600000L);
 
         mockMvc.perform(post("/api/auth/login")
-                        .with(csrf())
+                        .with(browserCsrf())
                         .contentType("application/json")
                         .content("{\"username\":\"admin@example.com\",\"password\":\"secret\"}"))
                 .andExpect(status().isOk())
@@ -113,7 +163,7 @@ class AuthControllerSecurityTest {
         when(jwtService.getExpirationMs()).thenReturn(3600000L);
 
         mockMvc.perform(post("/api/auth/login")
-                        .with(csrf())
+                        .with(browserCsrf())
                         .header("X-Forwarded-Proto", "https")
                         .contentType("application/json")
                         .content("{\"username\":\"secure-user\",\"password\":\"secret\"}"))

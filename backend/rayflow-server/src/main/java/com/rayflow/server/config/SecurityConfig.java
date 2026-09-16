@@ -19,6 +19,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.csrf.CsrfException;
 
 import java.util.Set;
 
@@ -69,9 +70,11 @@ public class SecurityConfig {
                 .accessDeniedHandler((request, response, accessDeniedException) -> {
                     response.setStatus(HttpStatus.FORBIDDEN.value());
                     response.setContentType(APPLICATION_JSON_UTF8.toString());
+                    boolean csrfFailure = accessDeniedException instanceof CsrfException;
+                    if (csrfFailure) response.setHeader("X-RayFlow-Error", "CSRF_INVALID");
                     objectMapper.writeValue(response.getWriter(), R.fail(
                             ResultCode.FORBIDDEN.getCode(),
-                            ResultCode.FORBIDDEN.getMessage()
+                            csrfFailure ? "请求安全校验失败，请重试；若持续失败，请刷新页面" : ResultCode.FORBIDDEN.getMessage()
                     ));
                 })
             )

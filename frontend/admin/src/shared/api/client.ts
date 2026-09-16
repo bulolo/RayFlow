@@ -48,11 +48,23 @@ function readCookie(name: string): string | null {
   return entry ? decodeURIComponent(entry.slice(prefix.length)) : null;
 }
 
-async function getCsrfToken(): Promise<string> {
-  const existing = readCookie(CSRF_COOKIE_NAME);
-  if (existing) return existing;
+let csrfRequest: Promise<string> | null = null;
 
-  const response = await fetch(`${BASE_URL}/api/auth/csrf`, { credentials: 'include' });
+async function getCsrfToken(refresh = false): Promise<string> {
+  if (csrfRequest) return csrfRequest;
+  const existing = readCookie(CSRF_COOKIE_NAME);
+  if (!refresh && existing) return existing;
+
+  csrfRequest = initializeCsrfToken();
+  try {
+    return await csrfRequest;
+  } finally {
+    csrfRequest = null;
+  }
+}
+
+async function initializeCsrfToken(): Promise<string> {
+  const response = await fetchResponse('/api/auth/csrf', { cache: 'no-store' });
   if (!response.ok) {
     throw new ApiError(response.status, httpErrorMessage(response.status, response.statusText));
   }
@@ -63,24 +75,40 @@ async function getCsrfToken(): Promise<string> {
   return token;
 }
 
+async function fetchResponse(url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`${BASE_URL}${url}`, { ...init, credentials: 'include' });
+  } catch {
+    throw new ApiError(0, '服务暂不可用，请检查后端服务或网关配置');
+  }
+}
+
 export async function apiClient<T>(url: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   const tenantSlug = getStoredTenantSlug();
   const method = (init?.method ?? 'GET').toUpperCase();
+  const managedCsrf = !SAFE_METHODS.has(method) && !headers.has(CSRF_HEADER_NAME);
 
   if (tenantSlug) headers.set('X-Tenant-Slug', tenantSlug);
-  if (!SAFE_METHODS.has(method) && !headers.has(CSRF_HEADER_NAME)) {
+  if (managedCsrf) {
     headers.set(CSRF_HEADER_NAME, await getCsrfToken());
   }
   if (init?.body !== undefined && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
-  let response: Response;
-  try {
-    response = await fetch(`${BASE_URL}${url}`, { ...init, headers, credentials: 'include' });
-  } catch {
-    throw new ApiError(0, '服务暂不可用，请检查后端服务或网关配置');
+  let response = await fetchResponse(url, { ...init, headers });
+
+  // Only replay requests rejected by the CSRF filter before business code ran.
+  // Permission denials and uncertain network failures must never be replayed.
+  if (managedCsrf && response.status === 403 && response.headers.get('X-RayFlow-Error') === 'CSRF_INVALID'
+      && !(typeof ReadableStream !== 'undefined' && init?.body instanceof ReadableStream)) {
+    const token = await getCsrfToken(true);
+    if (getStoredTenantSlug() !== tenantSlug) {
+      throw new ApiError(0, '工作空间已切换，请在当前工作空间重新操作');
+    }
+    headers.set(CSRF_HEADER_NAME, token);
+    response = await fetchResponse(url, { ...init, headers });
   }
 
   let body: unknown = null;
