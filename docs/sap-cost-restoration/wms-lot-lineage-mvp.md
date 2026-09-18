@@ -92,7 +92,23 @@ dt >= '20260801' AND dt < '20260901'
 
 根批次自身保留一行：`root_lot_raw = target_lot_raw`、`depth=0`、`source_lot_raw=NULL`。
 
-## 6. 查询示例
+## 6. 操作
+
+### 刷新 StarRocks 外部表元数据
+
+Paimon 表重建、字段调整或 Flink 作业重新生成结果后，StarRocks 可能仍使用旧的外部表元数据。查询前执行：
+
+```sql
+REFRESH EXTERNAL TABLE
+  `paimon`.`default`.dwm_wms_lot_change;
+
+REFRESH EXTERNAL TABLE
+  `paimon`.`default`.dws_wms_lot_origin_allocation;
+```
+
+该操作只刷新 StarRocks 缓存的外部表元数据，不会修复新旧 Parquet 文件混用造成的类型冲突。若仍出现 `INT32 -> VARCHAR` 等读取错误，需要清理旧结果表目录后重新生成。
+
+## 7. 查询示例
 
 ```sql
 SELECT
@@ -111,7 +127,7 @@ WHERE target_warehouse = 'wmwhse1'
   AND target_lot_raw = 'LOTC';
 ```
 
-## 7. 验收标准
+## 8. 验收标准
 
 1. 有效入库行生成一条 `PURCHASE_RECEIPT` 根记录。
 2. 已确认的 `LOTA → LOTB → LOTC → LOTD` 生成深度 1、2、3 的结果。
@@ -120,7 +136,7 @@ WHERE target_warehouse = 'wmwhse1'
 5. 调拨记录不会写入一期已确认血缘结果。
 6. 父批次缺失、数量不一致或无法配对的数据不强行推断。
 
-## 8. 作业文件
+## 9. 作业文件
 
 - [`wms-lot-change-rayflow.sql`](./wms-lot-change-rayflow.sql)：生成直接批次变化。
 - [`wms-lot-origin-allocation-rayflow.sql`](./wms-lot-origin-allocation-rayflow.sql)：最多展开 3 层来源。
