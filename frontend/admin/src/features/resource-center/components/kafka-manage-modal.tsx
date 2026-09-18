@@ -202,6 +202,7 @@ export function KafkaManageModal({
             />
           ) : activeTab === 'topics' ? (
             <KafkaTopicsMasterDetail
+              clusterId={cluster?.id}
               cleanupPolicyFilter={cleanupPolicyFilter}
               cleanupPolicyOptions={cleanupPolicyOptions}
               disabled={disabled}

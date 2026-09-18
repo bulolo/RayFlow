@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.rayflow.server.model.response.resource.KafkaMessageResponse;
+import java.util.List;
 
 @Tag(name = "Kafka Topic Management")
 @RestController
@@ -52,5 +54,18 @@ public class KafkaTopicController {
     public R<Void> delete(@RequestParam(name = "clusterId") Long clusterId, @PathVariable String topicName) {
         kafkaAdminService.deleteTopic(clusterId, topicName);
         return R.ok();
+    }
+
+    @Operation(summary = "读取 Kafka Topic 消息", operationId = "readKafkaTopicMessages")
+    @GetMapping("/{topicName}/messages")
+    public R<List<KafkaMessageResponse>> messages(
+            @RequestParam(name = "clusterId") Long clusterId,
+            @PathVariable String topicName,
+            @RequestParam(name = "partition", required = false) Integer partition,
+            @RequestParam(name = "offset", required = false) Long offset,
+            @RequestParam(name = "seekType", defaultValue = "BEGINNING") String seekType,
+            @RequestParam(name = "q", required = false) String query,
+            @RequestParam(name = "limit", defaultValue = "100") Integer limit) {
+        return R.ok(kafkaAdminService.readMessages(clusterId, topicName, partition, offset, seekType, query, limit));
     }
 }

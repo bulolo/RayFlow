@@ -9,20 +9,24 @@ import {
   buildStarRocksMaterializedViewDropSql,
   buildStarRocksMaterializedViewPartitionRefreshSql,
   buildStarRocksMaterializedViewRefreshSql,
+  buildStarRocksExternalTableRefreshSql,
   objectTypeLabel,
   parseStarRocksPartitions,
   quoteSqlIdentifier,
   type StarRocksPartitionOption,
 } from '@/features/resource-center/lib/starrocks-browser-utils';
 
-export function StarRocksObjectOperationsPanel({ catalogName, databaseName, disabled, objectName, objectType, partitionsLoading, partitionRows, onExecute }: {
+export function StarRocksObjectOperationsPanel({ catalogName, catalogType, databaseName, disabled, objectName, objectType, onQuickActionHandled, partitionsLoading, partitionRows, quickAction, onExecute }: {
   catalogName: string;
+  catalogType?: string | null;
   databaseName: string;
   disabled: boolean;
   objectName: string;
   objectType?: string | null;
   partitionsLoading: boolean;
   partitionRows: Array<Record<string, unknown>>;
+  quickAction?: 'truncate' | 'drop' | null;
+  onQuickActionHandled?: () => void;
   onExecute: (sql: string, successMessage: string) => void;
 }) {
   const [pendingDanger, setPendingDanger] = useState<{ label: string; sql: string; successMessage: string } | null>(null);
@@ -31,6 +35,8 @@ export function StarRocksObjectOperationsPanel({ catalogName, databaseName, disa
   const qualifiedName = `${quoteSqlIdentifier(catalogName)}.${quoteSqlIdentifier(databaseName)}.${quoteSqlIdentifier(objectName)}`;
   const isMaterializedView = objectType === 'MATERIALIZED_VIEW';
   const isView = objectType === 'VIEW';
+  const isPaimonCatalog = catalogType?.trim().toLowerCase() === 'paimon';
+  const isPaimonExternalTable = isPaimonCatalog && !isView && !isMaterializedView;
   const readableObjectType = objectTypeLabel(objectType);
   const partitionOptions = useMemo(() => parseStarRocksPartitions(partitionRows).slice(0, 20), [partitionRows]);
   const selectedPartition = partitionOptions.find((partition) => partition.start === partitionStart && partition.end === partitionEnd);
@@ -38,8 +44,16 @@ export function StarRocksObjectOperationsPanel({ catalogName, databaseName, disa
     ? buildStarRocksMaterializedViewDropSql(catalogName, databaseName, objectName)
     : isView ? `DROP VIEW ${qualifiedName};` : `DROP TABLE ${qualifiedName};`;
 
+  const quickPendingDanger = quickAction === 'truncate' && !isView
+    ? { label: '确认清空表', sql: `TRUNCATE TABLE ${qualifiedName};`, successMessage: '表数据已清空' }
+    : quickAction === 'drop'
+      ? { label: '确认删除对象', sql: dropSql, successMessage: '对象已删除' }
+      : null;
+  const effectivePendingDanger = pendingDanger ?? quickPendingDanger;
+
   function executeSafe(sql: string, successMessage: string) {
     setPendingDanger(null);
+    onQuickActionHandled?.();
     onExecute(sql, successMessage);
   }
 
@@ -113,19 +127,30 @@ export function StarRocksObjectOperationsPanel({ catalogName, databaseName, disa
       </div>
     </OperationSection>
 
+    <OperationSection eyebrow="Paimon Catalog" description={isPaimonExternalTable ? '刷新 StarRocks 缓存的 Paimon 外部表元数据。' : '仅 Paimon Catalog 下的普通外部表支持此操作。'} tone={isPaimonExternalTable ? 'primary' : 'muted'} title="外部表元数据">
+      <OperationCard
+        title="刷新外部表元数据"
+        description={isPaimonExternalTable ? '表结构或 Paimon 数据变更后，重新读取当前外部表元数据。' : '当前对象不是可刷新的 Paimon 外部表。'}
+        actionLabel="刷新元数据"
+        featured
+        disabled={disabled || !isPaimonExternalTable}
+        onAction={() => executeSafe(buildStarRocksExternalTableRefreshSql(catalogName, databaseName, objectName), 'Paimon 外部表元数据刷新已提交')}
+      />
+    </OperationSection>
+
     <OperationSection eyebrow="维护操作" description="数据维护和删除操作分开展示，避免把清空数据和删除对象混在同一层级。" tone="danger" title="维护与危险操作">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <OperationCard title="清空表" description={isView || isMaterializedView ? '仅普通表开放清空；视图无数据可清空，物化视图请使用刷新或删除重建。' : '清空当前表全部数据。'}
-          actionLabel="准备清空" tone="danger" disabled={disabled || isView || isMaterializedView}
+        <OperationCard title="清空表" description={isView ? '视图无数据可清空。' : '清空当前表或物化视图的全部数据。'}
+          actionLabel="准备清空" tone="danger" disabled={disabled || isView}
           onAction={() => setPendingDanger({ label: '确认清空表', sql: `TRUNCATE TABLE ${qualifiedName};`, successMessage: '表数据已清空' })} />
         <OperationCard title={`删除${readableObjectType}`} description="删除当前对象定义及相关数据。该操作不可撤销。" actionLabel="准备删除" tone="danger" disabled={disabled}
           onAction={() => setPendingDanger({ label: '确认删除对象', sql: dropSql, successMessage: '对象已删除' })} />
       </div>
-      {pendingDanger ? <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4">
-        <div className="text-sm font-black text-rose-800">{pendingDanger.label}</div><div className="mt-1 text-xs font-semibold leading-5 text-rose-700">请确认要执行以下 SQL。该操作不可撤销。</div>
-        <pre className="mt-3 overflow-auto rounded-md bg-white p-3 text-xs font-semibold text-rose-900">{pendingDanger.sql}</pre>
-        <div className="mt-3 flex justify-end gap-2"><Button size="sm" onClick={() => setPendingDanger(null)} disabled={disabled}>取消</Button>
-          <Button size="sm" variant="primary" className="bg-rose-600 hover:bg-rose-700" disabled={disabled} onClick={() => executeSafe(pendingDanger.sql, pendingDanger.successMessage)}>确认执行</Button></div>
+      {effectivePendingDanger ? <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4">
+        <div className="text-sm font-black text-rose-800">{effectivePendingDanger.label}</div><div className="mt-1 text-xs font-semibold leading-5 text-rose-700">请确认要执行以下 SQL。该操作不可撤销。</div>
+        <pre className="mt-3 overflow-auto rounded-md bg-white p-3 text-xs font-semibold text-rose-900">{effectivePendingDanger.sql}</pre>
+        <div className="mt-3 flex justify-end gap-2"><Button size="sm" onClick={() => { setPendingDanger(null); onQuickActionHandled?.(); }} disabled={disabled}>取消</Button>
+          <Button size="sm" variant="primary" className="bg-rose-600 hover:bg-rose-700" disabled={disabled} onClick={() => executeSafe(effectivePendingDanger.sql, effectivePendingDanger.successMessage)}>确认执行</Button></div>
       </div> : null}
     </OperationSection>
   </div>;

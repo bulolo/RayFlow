@@ -17203,6 +17203,134 @@
         }
       }
     },
+    "/api/kafka/topics/{topicName}/messages": {
+      "get": {
+        "tags": [
+          "Kafka Topic Management"
+        ],
+        "summary": "读取 Kafka Topic 消息",
+        "operationId": "readKafkaTopicMessages",
+        "parameters": [
+          {
+            "name": "clusterId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "topicName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "partition",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "seekType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "BEGINNING"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KafkaMessageResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/kafka/consumers": {
       "get": {
         "tags": [
@@ -18302,6 +18430,67 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/FlussTopicStatsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/version-support": {
+      "get": {
+        "tags": [
+          "Flink Version Support"
+        ],
+        "summary": "获取平台内置及规划中的 Flink 依赖版本清单",
+        "operationId": "getFlinkVersionSupport",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionSupport"
                 }
               }
             }
@@ -20717,6 +20906,7 @@
           "jobName": {
             "maxLength": 256,
             "minLength": 0,
+            "pattern": "^[^_]*$",
             "type": "string"
           },
           "jobGroup": {
@@ -20850,6 +21040,7 @@
           "jobName": {
             "maxLength": 256,
             "minLength": 0,
+            "pattern": "^[^_]*$",
             "type": "string"
           }
         }
@@ -22651,6 +22842,7 @@
           "jobName": {
             "maxLength": 256,
             "minLength": 0,
+            "pattern": "^[^_]*$",
             "type": "string"
           },
           "jobGroup": {
@@ -24631,6 +24823,29 @@
           }
         }
       },
+      "KafkaMessageResponse": {
+        "type": "object",
+        "properties": {
+          "partition": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
       "KafkaConsumerGroupResponse": {
         "type": "object",
         "properties": {
@@ -25342,6 +25557,78 @@
           },
           "pagination": {
             "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "ComponentVersion": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "PlannedVersion": {
+        "type": "object",
+        "properties": {
+          "flinkVersion": {
+            "type": "string"
+          },
+          "flinkLine": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "checkedOn": {
+            "type": "string"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComponentVersion"
+            }
+          }
+        }
+      },
+      "VersionSupport": {
+        "type": "object",
+        "properties": {
+          "flinkVersion": {
+            "type": "string"
+          },
+          "flinkLine": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "checkedOn": {
+            "type": "string"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComponentVersion"
+            }
+          },
+          "plannedVersions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedVersion"
+            }
           }
         }
       },

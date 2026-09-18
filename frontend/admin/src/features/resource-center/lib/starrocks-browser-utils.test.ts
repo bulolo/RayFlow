@@ -4,6 +4,7 @@ import {
   buildStarRocksMaterializedViewDropSql,
   buildStarRocksMaterializedViewPartitionRefreshSql,
   buildStarRocksMaterializedViewRefreshSql,
+  buildStarRocksExternalTableRefreshSql,
   extractStarRocksObjectComment,
   formatStarRocksBrowserError,
   formatStarRocksColumnExtra,
@@ -33,6 +34,11 @@ describe('StarRocks SQL helpers', () => {
       .toBe('CANCEL REFRESH MATERIALIZED VIEW `default_catalog`.`analytics`.`daily_sales`;');
     expect(buildStarRocksMaterializedViewDropSql('default_catalog', 'analytics', 'daily_sales'))
       .toBe('DROP MATERIALIZED VIEW `default_catalog`.`analytics`.`daily_sales`;');
+  });
+
+  it('builds external table metadata refresh commands', () => {
+    expect(buildStarRocksExternalTableRefreshSql('paimon', 'default', 'dwm_wms_lot_change'))
+      .toBe('REFRESH EXTERNAL TABLE `paimon`.`default`.`dwm_wms_lot_change`;');
   });
 
   it('escapes materialized view partition boundaries', () => {
@@ -67,7 +73,7 @@ describe('StarRocks SQL helpers', () => {
     });
   });
 
-  it('reads partition ranges returned by the partitions_meta fallback', () => {
+  it('reads partition ranges returned by external catalog metadata', () => {
     expect(parseStarRocksPartitions([{
       PARTITION_NAME: 'p20260901',
       PARTITION_VALUE: '[2026-09-01, 2026-09-02)',

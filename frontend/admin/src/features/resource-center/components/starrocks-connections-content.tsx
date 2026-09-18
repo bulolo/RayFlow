@@ -1,7 +1,7 @@
 'use client';
 
-import { type MouseEvent as ReactMouseEvent, type ReactNode, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Columns3, Database, DatabaseZap, Eye, FileClock, FileText, Layers3, Play, RefreshCw, Rocket, Search, Table2, X } from 'lucide-react';
+import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, Columns3, Database, DatabaseZap, Eye, FileClock, FileText, Layers3, MoreHorizontal, Play, RefreshCw, Rocket, Search, Table2, X } from 'lucide-react';
 import {
   type StarRocksConnectionResponse,
   useExecuteStarRocksQuery,
@@ -12,12 +12,14 @@ import {
   useListStarRocksObjectPartitions,
   useListStarRocksObjects,
   usePreviewStarRocksObject,
+  listStarRocksDatabases,
+  listStarRocksObjects,
 } from '@/shared/api';
 import { Button, Tooltip } from '@/components/ui';
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
 import { StarRocksSqlCommandPanel } from '@/features/resource-center/components/starrocks-operation-ui';
 import { StarRocksObjectOperationsPanel } from '@/features/resource-center/components/starrocks-object-operations';
-import { buildStarRocksQuickCommands, buildStarRocksRefreshHistorySql, buildStarRocksRefreshTaskNameSql, extractStarRocksTaskNames, formatStarRocksBrowserError, formatStarRocksColumnExtra, matchesStarRocksTreeKeyword, objectTypeLabel, sortStarRocksPartitionRows } from '@/features/resource-center/lib/starrocks-browser-utils';
+import { buildStarRocksExternalTableRefreshSql, buildStarRocksMaterializedViewCancelSql, buildStarRocksMaterializedViewRefreshSql, buildStarRocksQuickCommands, buildStarRocksRefreshHistorySql, buildStarRocksRefreshTaskNameSql, extractStarRocksTaskNames, formatStarRocksBrowserError, formatStarRocksColumnExtra, matchesStarRocksTreeKeyword, objectTypeLabel, sortStarRocksPartitionRows } from '@/features/resource-center/lib/starrocks-browser-utils';
 import { getErrorMessage } from '@/lib/error-message';
 import { StarRocksDeploymentJobsPanel } from '@/features/resource-center/components/starrocks-deployment-jobs-content';
 import { cn } from '@/lib/utils';
@@ -64,8 +66,9 @@ export function StarRocksBrowserSection({
   const [selectedCatalog, setSelectedCatalog] = useState<string | null>(null);
   const [selectedDatabase, setSelectedDatabase] = useState<string | null>(null);
   const [selectedObject, setSelectedObject] = useState('');
+  const [openObjectMenu, setOpenObjectMenu] = useState('');
+  const [quickObjectAction, setQuickObjectAction] = useState<{ action: 'truncate' | 'drop'; objectName: string } | null>(null);
   const [treeKeyword, setTreeKeyword] = useState('');
-  const [autoOpenDone, setAutoOpenDone] = useState(false);
   const [treeWidth, setTreeWidth] = useState(352);
   const [activeDetail, setActiveDetail] = useState<StarRocksDetailTab>('definition');
   const [querySql, setQuerySql] = useState('');
@@ -76,6 +79,18 @@ export function StarRocksBrowserSection({
   const refreshTaskNameQuery = useExecuteStarRocksQuery();
   const refreshHistoryQuery = useExecuteStarRocksQuery();
 
+  useEffect(() => {
+    if (!openObjectMenu) return undefined;
+    const closeMenuOnOutsideClick = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && !target.closest('[data-starrocks-object-menu]')) {
+        setOpenObjectMenu('');
+      }
+    };
+    document.addEventListener('pointerdown', closeMenuOnOutsideClick);
+    return () => document.removeEventListener('pointerdown', closeMenuOnOutsideClick);
+  }, [openObjectMenu]);
+
   const catalogs = useListStarRocksCatalogs(connectionId, refreshParams, {
     query: {
       enabled: Boolean(connectionId),
@@ -83,11 +98,7 @@ export function StarRocksBrowserSection({
     },
   });
   const catalogRows = useMemo(() => catalogs.data ?? [], [catalogs.data]);
-  const preferredCatalog = useMemo(() => {
-    const defaultCatalog = catalogRows.find((catalog) => catalog.catalogName === 'default_catalog')?.catalogName;
-    return defaultCatalog ?? catalogRows[0]?.catalogName ?? '';
-  }, [catalogRows]);
-  const effectiveSelectedCatalog = selectedCatalog ?? (!autoOpenDone ? preferredCatalog : null);
+  const effectiveSelectedCatalog = selectedCatalog;
   const selectedCatalogExists = effectiveSelectedCatalog !== null && catalogRows.some((catalog) => catalog.catalogName === effectiveSelectedCatalog);
   const resolvedCatalog = selectedCatalogExists ? effectiveSelectedCatalog ?? '' : '';
   const catalogAwareParams = resolvedCatalog ? { ...refreshParams, catalogName: resolvedCatalog } : refreshParams;
@@ -99,12 +110,7 @@ export function StarRocksBrowserSection({
     },
   });
   const databaseRows = useMemo(() => databases.data ?? [], [databases.data]);
-  const preferredDatabase = useMemo(() => {
-    const defaultDatabase = connection?.defaultDatabase?.trim();
-    if (!defaultDatabase) return '';
-    return databaseRows.find((database) => database.databaseName === defaultDatabase)?.databaseName ?? '';
-  }, [connection?.defaultDatabase, databaseRows]);
-  const effectiveSelectedDatabase = selectedDatabase ?? (!autoOpenDone ? preferredDatabase || null : null);
+  const effectiveSelectedDatabase = selectedDatabase;
   const selectedDatabaseExists = effectiveSelectedDatabase !== null && databaseRows.some((database) => database.databaseName === effectiveSelectedDatabase);
   const resolvedDatabase = effectiveSelectedDatabase === null
     ? ''
@@ -145,13 +151,86 @@ export function StarRocksBrowserSection({
     || matchesStarRocksTreeKeyword(treeKeyword, catalog.catalogName, catalog.catalogType)
     || (catalog.catalogName === resolvedCatalog && (currentDatabaseMatchesKeyword || currentObjectMatchesKeyword))
   ));
+
+  useEffect(() => {
+    const keyword = treeKeyword.trim();
+    if (!keyword) return;
+    if (!resolvedCatalog) {
+      const matchingCatalog = catalogRows.find((catalog) => matchesStarRocksTreeKeyword(keyword, catalog.catalogName, catalog.catalogType));
+      if (matchingCatalog?.catalogName) {
+        window.setTimeout(() => {
+          setSelectedCatalog(matchingCatalog.catalogName ?? null);
+          setSelectedDatabase(null);
+          setSelectedObject('');
+        }, 0);
+      }
+      return;
+    }
+    if (!resolvedDatabase) {
+      const matchingDatabase = databaseRows.find((database) => matchesStarRocksTreeKeyword(keyword, database.databaseName));
+      if (matchingDatabase?.databaseName) {
+        window.setTimeout(() => {
+          setSelectedDatabase(matchingDatabase.databaseName ?? null);
+          setSelectedObject('');
+        }, 0);
+      }
+      return;
+    }
+    if (!resolvedObject) {
+      const matchingObject = objectRows.find((object) => matchesStarRocksTreeKeyword(keyword, object.objectName, objectTypeLabel(object.objectType)));
+      if (matchingObject?.objectName) window.setTimeout(() => setSelectedObject(matchingObject.objectName ?? ''), 0);
+    }
+  }, [catalogRows, databaseRows, objectRows, resolvedCatalog, resolvedDatabase, resolvedObject, treeKeyword]);
+
+  useEffect(() => {
+    const keyword = treeKeyword.trim();
+    if (!keyword || !connectionId || !catalogRows.length) return undefined;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      for (const catalog of catalogRows) {
+        const catalogName = catalog.catalogName?.trim();
+        if (!catalogName || matchesStarRocksTreeKeyword(keyword, catalogName, catalog.catalogType)) continue;
+        try {
+          const databases = await listStarRocksDatabases(connectionId, { catalogName });
+          for (const database of databases) {
+            const databaseName = database.databaseName?.trim();
+            if (!databaseName) continue;
+            if (matchesStarRocksTreeKeyword(keyword, databaseName)) {
+              if (!cancelled) {
+                setSelectedCatalog(catalogName);
+                setSelectedDatabase(databaseName);
+                setSelectedObject('');
+              }
+              return;
+            }
+            const objects = await listStarRocksObjects(connectionId, databaseName, { catalogName });
+            const matchingObject = objects.find((object) => matchesStarRocksTreeKeyword(keyword, object.objectName, objectTypeLabel(object.objectType)));
+            if (matchingObject?.objectName) {
+              if (!cancelled) {
+                setSelectedCatalog(catalogName);
+                setSelectedDatabase(databaseName);
+                setSelectedObject(matchingObject.objectName);
+              }
+              return;
+            }
+          }
+        } catch {
+          // Ignore catalogs that cannot be searched and continue with the next catalog.
+        }
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [catalogRows, connectionId, treeKeyword]);
   const refreshHistoryKey = connectionId && resolvedCatalog && resolvedDatabase && resolvedObject
     ? `${connectionId}:${resolvedCatalog}.${resolvedDatabase}.${resolvedObject}`
     : '';
 
   const schema = useGetStarRocksObjectSchema(connectionId, resolvedDatabase, resolvedObject, catalogAwareParams, {
     query: {
-      enabled: Boolean(connectionId && resolvedDatabase && resolvedObject && activeDetail === 'schema'),
+      enabled: Boolean(connectionId && resolvedDatabase && resolvedObject && (activeDetail === 'schema' || activeDetail === 'preview')),
       retry: false,
     },
   });
@@ -210,7 +289,7 @@ export function StarRocksBrowserSection({
     void databases.refetch();
     if (resolvedDatabase) void objects.refetch();
     if (resolvedDatabase && resolvedObject && activeDetail === 'definition') void definition.refetch();
-    if (resolvedDatabase && resolvedObject && activeDetail === 'schema') void schema.refetch();
+    if (resolvedDatabase && resolvedObject && (activeDetail === 'schema' || activeDetail === 'preview')) void schema.refetch();
     if (resolvedDatabase && resolvedObject && activeDetail === 'partitions') void partitions.refetch();
     if (resolvedDatabase && resolvedObject && activeDetail === 'preview') void preview.refetch();
     if (resolvedDatabase && resolvedObject && activeDetail === 'refreshHistory') void loadRefreshHistory(true);
@@ -371,7 +450,6 @@ export function StarRocksBrowserSection({
                       <button
                         type="button"
                         onClick={() => {
-                          setAutoOpenDone(true);
                           if (activeCatalog) {
                             setSelectedCatalog(null);
                             setSelectedDatabase(null);
@@ -410,7 +488,6 @@ export function StarRocksBrowserSection({
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        setAutoOpenDone(true);
                                         setSelectedDatabase(resolvedDatabase === databaseName ? '' : databaseName);
                                         setSelectedObject('');
                                       }}
@@ -433,28 +510,130 @@ export function StarRocksBrowserSection({
                                           filteredObjectRows.map((object) => {
                                             const objectName = object.objectName ?? '';
                                             const activeObject = resolvedObject === objectName;
+                                            const canRefreshPaimonMetadata = activeCatalogInfo?.catalogType?.trim().toLowerCase() === 'paimon'
+                                              && object.objectType !== 'VIEW'
+                                              && object.objectType !== 'MATERIALIZED_VIEW';
                                             return (
-                                              <button
-                                                key={`${catalogName}.${databaseName}.${objectName}`}
-                                                type="button"
-                                                onClick={() => {
-                                                  setSelectedObject(objectName);
-                                                  if (activeDetail === 'refreshHistory' && object.objectType !== 'MATERIALIZED_VIEW') {
-                                                    setActiveDetail('definition');
-                                                  } else if (activeDetail === 'refreshHistory' && object.objectType === 'MATERIALIZED_VIEW') {
-                                                    setTimeout(() => {
-                                                      void loadRefreshHistoryFor(resolvedCatalog, databaseName, objectName, true);
-                                                    }, 0);
-                                                  }
-                                                }}
-                                                className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs font-semibold transition ${
-                                                  activeObject ? 'bg-primary/10 text-primary' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                                                }`}
-                                              >
-                                                <Table2 className="h-3.5 w-3.5 shrink-0" />
-                                                <Tooltip asChild content={objectName}><span className="min-w-0 flex-1 truncate">{objectName}</span></Tooltip>
-                                                <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectTypeLabel(object.objectType)}</span>
-                                              </button>
+                                              <div key={`${catalogName}.${databaseName}.${objectName}`} className={`flex h-8 w-full items-center rounded-md transition ${
+                                                activeObject ? 'bg-primary/10 text-primary' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                                              }`}>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setSelectedObject(objectName);
+                                                    setOpenObjectMenu('');
+                                                    setQuickObjectAction(null);
+                                                    if (activeDetail === 'refreshHistory' && object.objectType !== 'MATERIALIZED_VIEW') {
+                                                      setActiveDetail('definition');
+                                                    } else if (activeDetail === 'refreshHistory' && object.objectType === 'MATERIALIZED_VIEW') {
+                                                      setTimeout(() => {
+                                                        void loadRefreshHistoryFor(resolvedCatalog, databaseName, objectName, true);
+                                                      }, 0);
+                                                    }
+                                                  }}
+                                                  className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-xs font-semibold"
+                                                >
+                                                  <Table2 className="h-3.5 w-3.5 shrink-0" />
+                                                  <Tooltip asChild content={objectName}><span className="min-w-0 flex-1 truncate">{objectName}</span></Tooltip>
+                                                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectTypeLabel(object.objectType)}</span>
+                                                </button>
+                                                <div className="relative shrink-0 pr-1" data-starrocks-object-menu>
+                                                  <button
+                                                    type="button"
+                                                    aria-label={`打开 ${objectName} 操作菜单`}
+                                                    title="更多操作"
+                                                    onClick={(event) => {
+                                                      event.stopPropagation();
+                                                      setOpenObjectMenu(openObjectMenu === objectName ? '' : objectName);
+                                                    }}
+                                                    className={`flex h-6 w-6 items-center justify-center rounded-md ${openObjectMenu === objectName ? 'bg-white text-primary shadow-sm' : 'text-slate-400 hover:bg-white hover:text-slate-700'}`}
+                                                  >
+                                                    <MoreHorizontal className="h-3.5 w-3.5" />
+                                                  </button>
+                                                  {openObjectMenu === objectName ? (
+                                                    <div className="absolute right-1 top-7 z-30 w-52 rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl">
+                                                      {canRefreshPaimonMetadata ? (
+                                                        <button
+                                                          type="button"
+                                                          disabled={executeQuery.isPending}
+                                                          onClick={() => {
+                                                            setOpenObjectMenu('');
+                                                            void executeObjectCommand(
+                                                              buildStarRocksExternalTableRefreshSql(resolvedCatalog, databaseName, objectName),
+                                                              'Paimon 外部表元数据刷新已提交',
+                                                            );
+                                                          }}
+                                                          className="flex w-full rounded-md px-2.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                                        >
+                                                          刷新元数据
+                                                        </button>
+                                                      ) : null}
+                                                      {object.objectType === 'MATERIALIZED_VIEW' ? (
+                                                        <>
+                                                          <button
+                                                            type="button"
+                                                            disabled={executeQuery.isPending}
+                                                            onClick={() => {
+                                                              setOpenObjectMenu('');
+                                                              void executeObjectCommand(buildStarRocksMaterializedViewRefreshSql(resolvedCatalog, databaseName, objectName), '物化视图刷新已提交');
+                                                            }}
+                                                            className="mt-0.5 flex w-full rounded-md px-2.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                                          >
+                                                            刷新
+                                                          </button>
+                                                          <button
+                                                            type="button"
+                                                            disabled={executeQuery.isPending}
+                                                            onClick={() => {
+                                                              setOpenObjectMenu('');
+                                                              void executeObjectCommand(buildStarRocksMaterializedViewRefreshSql(resolvedCatalog, databaseName, objectName, true), '物化视图全量刷新已提交');
+                                                            }}
+                                                            className="mt-0.5 flex w-full rounded-md px-2.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                                          >
+                                                            全量刷新
+                                                          </button>
+                                                          <button
+                                                            type="button"
+                                                            disabled={executeQuery.isPending}
+                                                            onClick={() => {
+                                                              setOpenObjectMenu('');
+                                                              void executeObjectCommand(buildStarRocksMaterializedViewCancelSql(resolvedCatalog, databaseName, objectName), '物化视图刷新已取消');
+                                                            }}
+                                                            className="mt-0.5 flex w-full rounded-md px-2.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                                          >
+                                                            取消刷新
+                                                          </button>
+                                                        </>
+                                                      ) : null}
+                                                      <button
+                                                        type="button"
+                                                        disabled={object.objectType === 'VIEW'}
+                                                        onClick={() => {
+                                                          setSelectedObject(objectName);
+                                                          setOpenObjectMenu('');
+                                                          setQuickObjectAction({ action: 'truncate', objectName });
+                                                          setActiveDetail('operations');
+                                                        }}
+                                                        className="mt-0.5 flex w-full rounded-md px-2.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                                      >
+                                                        清空表
+                                                      </button>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                          setSelectedObject(objectName);
+                                                          setOpenObjectMenu('');
+                                                          setQuickObjectAction({ action: 'drop', objectName });
+                                                          setActiveDetail('operations');
+                                                        }}
+                                                        className="mt-0.5 flex w-full rounded-md px-2.5 py-2 text-left text-xs font-bold text-rose-600 hover:bg-rose-50"
+                                                      >
+                                                        删除{objectTypeLabel(object.objectType)}
+                                                      </button>
+                                                    </div>
+                                                  ) : null}
+                                                </div>
+                                              </div>
                                             );
                                           })
                                         ) : (
@@ -568,12 +747,15 @@ export function StarRocksBrowserSection({
             ) : activeDetail === 'operations' ? (
               <StarRocksObjectOperationsPanel
                 catalogName={resolvedCatalog}
+                catalogType={activeCatalogInfo?.catalogType}
                 databaseName={resolvedDatabase}
                 disabled={executeQuery.isPending}
                 objectName={resolvedObject}
                 objectType={selectedObjectInfo?.objectType}
                 partitionsLoading={partitions.isFetching}
                 partitionRows={sortedPartitionRows}
+                quickAction={quickObjectAction?.objectName === resolvedObject ? quickObjectAction.action : null}
+                onQuickActionHandled={() => setQuickObjectAction(null)}
                 onExecute={executeObjectCommand}
               />
             ) : activeDetail === 'definition' ? (
@@ -623,7 +805,11 @@ export function StarRocksBrowserSection({
                   </Button>
                 </div>
                 {previewRows.length ? (
-                  <ObjectTable columns={previewColumns} rows={previewRows as Array<Record<string, unknown>>} />
+                <ObjectTable
+                  columnLabels={Object.fromEntries((schema.data?.columns ?? []).map((column) => [column.name ?? '', column.comment ?? '']))}
+                  columns={previewColumns}
+                  rows={previewRows as Array<Record<string, unknown>>}
+                />
                 ) : (
                   <div className="rounded-lg border border-dashed border-slate-200 px-4 py-10 text-center text-sm font-medium text-slate-400">
                     {previewQueried ? `查询完成，返回 0 条，预览上限 ${STARROCKS_PREVIEW_LIMIT} 条` : preview.isFetching ? `正在读取前 ${STARROCKS_PREVIEW_LIMIT} 条数据` : `选择对象后自动读取前 ${STARROCKS_PREVIEW_LIMIT} 条数据`}

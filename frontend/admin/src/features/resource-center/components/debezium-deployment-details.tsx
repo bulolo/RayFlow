@@ -21,8 +21,8 @@ import type {
   DebeziumConnector,
 } from '@/features/resource-center/types/debezium-connectors';
 import { formatDateTime } from '@/shared/domain/resource-format';
-import { Activity, ListTree, MoreHorizontal, Pencil, RefreshCw, Rocket, Trash2, Unplug } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Activity, ListTree, MoreHorizontal, Pencil, RefreshCw, Rocket, Search, Trash2, Unplug } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CdcStatusBadge,
   ConnectorLogo,
@@ -36,7 +36,6 @@ import {
   EmptyRow,
   InfoTile,
   RemoteStateBadge,
-  SearchInput,
   SourceTargetSummary,
   TopicConfigSummary,
   cdcStatusLabel,
@@ -133,11 +132,7 @@ export function DebeziumDeploymentJobsPanel({
     <div className="min-w-0 bg-white">
       <div className="flex flex-col gap-3 border-b border-border-subtle p-4 md:flex-row md:items-center md:justify-between">
         <div className="relative max-w-sm flex-1">
-          <SearchInput
-            onChange={onJobKeywordChange}
-            placeholder="搜索部署作业、描述或连接器类型"
-            value={jobKeyword}
-          />
+          <DebouncedJobSearchInput onChange={onJobKeywordChange} value={jobKeyword} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-slate-400">本页异常 {failedDeploymentCount}</span>
@@ -469,6 +464,52 @@ export function SourceCdcDetailsModal({ job, onClose }: { job: DebeziumCdcJob | 
         )}
       </div>
     </Modal>
+  );
+}
+
+function DebouncedJobSearchInput({ onChange, value }: { onChange: (value: string) => void; value: string }) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (document.activeElement !== inputRef.current && inputRef.current && inputRef.current.value !== value) {
+      inputRef.current.value = value;
+    }
+  }, [value]);
+
+  function restoreFocus() {
+    const input = document.querySelector<HTMLInputElement>('[data-debezium-job-search="true"]');
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    const cursor = input.value.length;
+    input.setSelectionRange(cursor, cursor);
+  }
+
+  return (
+    <div className="relative max-w-sm">
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <input
+        ref={inputRef}
+        data-debezium-job-search="true"
+        defaultValue={value}
+        autoComplete="off"
+        placeholder="搜索部署作业、描述或连接器类型"
+        className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+        onChange={(event) => {
+          if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+          const nextValue = event.currentTarget.value;
+          timerRef.current = window.setTimeout(() => {
+            onChange(nextValue);
+            window.setTimeout(restoreFocus, 0);
+            window.setTimeout(restoreFocus, 120);
+          }, 250);
+        }}
+      />
+    </div>
   );
 }
 

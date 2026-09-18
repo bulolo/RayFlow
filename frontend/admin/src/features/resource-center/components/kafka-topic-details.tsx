@@ -5,7 +5,7 @@ import { TablePagination } from '@/components/data-display/table-shell';
 import { Tooltip } from '@/components/ui';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import { cn } from '@/lib/utils';
-import { type KafkaTopicResponse } from '@/shared/api';
+import { readKafkaTopicMessages, type KafkaMessageResponse, type KafkaTopicResponse } from '@/shared/api';
 import { Eye, Search, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
@@ -22,6 +22,7 @@ import {
 import { KafkaTopicDetailTab } from '@/features/resource-center/types/kafka-resources';
 
 export function KafkaTopicsMasterDetail({
+  clusterId,
   cleanupPolicyFilter,
   cleanupPolicyOptions,
   disabled,
@@ -41,6 +42,7 @@ export function KafkaTopicsMasterDetail({
   topicsLoaded,
   total,
 }: {
+  clusterId?: number;
   cleanupPolicyFilter: string;
   cleanupPolicyOptions: string[];
   disabled?: boolean;
@@ -209,6 +211,7 @@ export function KafkaTopicsMasterDetail({
           <div className="flex min-h-0 min-w-0 flex-col overflow-hidden border border-border-subtle bg-white">
             <KafkaTopicDetailContent
               key={selectedTopic.topicName}
+              clusterId={clusterId}
               onClose={onCloseDetail}
               topic={selectedTopic}
             />
@@ -220,14 +223,44 @@ export function KafkaTopicsMasterDetail({
 }
 
 function KafkaTopicDetailContent({
+  clusterId,
   onClose,
   topic,
 }: {
+  clusterId?: number;
   onClose: () => void;
   topic: KafkaTopicResponse;
 }) {
   const [activeTab, setActiveTab] = useState<KafkaTopicDetailTab>('overview');
   const [configKeyword, setConfigKeyword] = useState('');
+  const [messages, setMessages] = useState<KafkaMessageResponse[]>([]);
+  const [messageKeyword, setMessageKeyword] = useState('');
+  const [messageSeekType, setMessageSeekType] = useState<'BEGINNING' | 'LATEST'>('BEGINNING');
+  const [messageOffset, setMessageOffset] = useState('');
+  const [messagePartition, setMessagePartition] = useState('');
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messagesError, setMessagesError] = useState<string | null>(null);
+  const loadMessages = async () => {
+    if (!clusterId) return;
+    setMessagesLoading(true);
+    setMessagesError(null);
+    try {
+      const rows = await readKafkaTopicMessages(topic.topicName ?? '', {
+        clusterId,
+        limit: 100,
+        q: messageKeyword.trim() || undefined,
+        seekType: messageSeekType,
+        offset: messageOffset.trim() ? Number(messageOffset) : undefined,
+        partition: messagePartition ? Number(messagePartition) : undefined,
+      });
+      setMessages(rows ?? []);
+    } catch (error) {
+      setMessagesError(error instanceof Error ? error.message : '读取消息失败');
+      setMessages([]);
+    } finally {
+      setMessagesLoading(false);
+    }
+  };
   const configEntries = useMemo(
     () =>
       (topic.configEntries ?? []).filter((entry) => {
@@ -274,7 +307,7 @@ function KafkaTopicDetailContent({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <div className="inline-flex w-fit rounded-lg bg-slate-200/70 p-0.5">
-            {(['overview', 'partitions', 'configs'] as const).map((tab) => (
+            {(['overview', 'messages', 'partitions', 'configs'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -286,7 +319,13 @@ function KafkaTopicDetailContent({
                 )}
                 onClick={() => setActiveTab(tab)}
               >
-                {tab === 'overview' ? 'Overview' : tab === 'partitions' ? 'Partitions' : 'Configs'}
+                {tab === 'overview'
+                  ? 'Overview'
+                  : tab === 'messages'
+                    ? '消息'
+                    : tab === 'partitions'
+                      ? 'Partitions'
+                      : 'Configs'}
               </button>
             ))}
           </div>
@@ -334,6 +373,55 @@ function KafkaTopicDetailContent({
                 )}
               </div>
             </div>
+          </div>
+        ) : activeTab === 'messages' ? (
+          <div className="grid gap-3">
+            <div className="grid gap-3 border border-border-subtle bg-white px-5 py-3 md:grid-cols-2 xl:grid-cols-5">
+              <div>
+                <div className="text-sm font-semibold text-slate-800">消息预览</div>
+                <div className="mt-1 text-xs text-slate-400">服务端过滤，最多返回 100 条</div>
+              </div>
+              <label className="text-xs text-slate-500">读取位置<select value={messageSeekType} onChange={(event) => setMessageSeekType(event.target.value as 'BEGINNING' | 'LATEST')} className="mt-1 h-8 w-full rounded border border-border bg-white px-2 text-sm text-slate-700"><option value="BEGINNING">Oldest First</option><option value="LATEST">Latest</option></select></label>
+              <label className="text-xs text-slate-500">Offset<input value={messageOffset} onChange={(event) => setMessageOffset(event.target.value.replace(/[^0-9]/g, ''))} placeholder="可选" className="mt-1 h-8 w-full rounded border border-border px-2 text-sm text-slate-700" /></label>
+              <label className="text-xs text-slate-500">Partition<select value={messagePartition} onChange={(event) => setMessagePartition(event.target.value)} className="mt-1 h-8 w-full rounded border border-border bg-white px-2 text-sm text-slate-700"><option value="">All partitions</option>{(topic.partitions ?? []).map((item) => <option key={item.partition} value={item.partition}>{item.partition}</option>)}</select></label>
+              <button type="button" className="h-8 self-end rounded-md bg-primary px-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" disabled={!clusterId || messagesLoading} onClick={loadMessages}>{messagesLoading ? '读取中...' : 'Search'}</button>
+            </div>
+            <div className="flex items-center gap-3 border border-border-subtle bg-white px-5 py-3">
+                <Search className="h-4 w-4 shrink-0 text-slate-400" />
+                <input
+                  value={messageKeyword}
+                  onChange={(event) => setMessageKeyword(event.target.value)}
+                  placeholder="搜索消息 key、value、partition 或 offset"
+                  className="h-8 min-w-0 flex-1 text-sm outline-none placeholder-slate-400"
+                />
+                <span className="shrink-0 text-xs text-slate-400">
+                  已返回 {messages.length} 条
+                </span>
+              </div>
+            {messagesError ? (
+              <div className="border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">{messagesError}</div>
+            ) : messages.length > 0 ? (
+                  <div className="overflow-x-auto rounded-lg border border-border-subtle bg-white">
+                    <div className="grid min-w-[900px] grid-cols-[8rem_7rem_12rem_14rem_minmax(18rem,1fr)] border-b border-border-subtle bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500"><span>Offset</span><span>Partition</span><span>Timestamp</span><span>KeyPreview</span><span>ValuePreview</span></div>
+                {messages.map((message, index) => (
+                  <details
+                    key={`${message.partition ?? 0}-${message.offset ?? index}`}
+                    className="group border-b border-border-subtle last:border-b-0"
+                  >
+                    <summary className="grid cursor-pointer list-none grid-cols-[8rem_7rem_12rem_14rem_minmax(18rem,1fr)] items-center px-4 py-3 text-xs text-slate-600 hover:bg-slate-50">
+                      <span>{message.offset ?? '-'}</span><span>{message.partition ?? '-'}</span><span>{message.timestamp ? new Date(message.timestamp).toLocaleString() : '-'}</span><span className="truncate">{message.key ?? '-'}</span><span className="truncate">{message.value ?? '-'}</span>
+                    </summary>
+                    <pre className="overflow-auto bg-slate-950 p-4 text-xs whitespace-pre-wrap break-all text-slate-100">
+                      {highlightJson(JSON.stringify(message, null, 2), messageKeyword)}
+                    </pre>
+                  </details>
+                ))}
+                  </div>
+            ) : (
+              <div className="border border-border-subtle bg-white px-5 py-12 text-center text-sm font-medium text-slate-400">
+                点击“查询消息”读取 Topic 数据。
+              </div>
+            )}
           </div>
         ) : activeTab === 'partitions' ? (
           <div className="overflow-hidden border border-border-subtle bg-white">
@@ -454,5 +542,20 @@ export function TopicStat({ label, value }: { label: string; value: string }) {
         <div className="mt-1 truncate text-sm font-semibold text-slate-800">{value}</div>
       </Tooltip>
     </div>
+  );
+}
+
+function highlightJson(value: string, keyword: string) {
+  const keywords = keyword.trim().split(/\s+/).filter(Boolean);
+  if (keywords.length === 0) return value;
+  const pattern = new RegExp(`(${keywords.map((item) => item.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+  return value.split(pattern).map((part, index) =>
+    keywords.some((item) => part.toLowerCase() === item.toLowerCase()) ? (
+      <mark key={index} className="rounded bg-yellow-300 px-0.5 text-slate-950">
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
   );
 }

@@ -36,13 +36,19 @@ import type {
   DeleteKafkaTopic405,
   DeleteKafkaTopic500,
   DeleteKafkaTopicParams,
+  KafkaMessageResponse,
   KafkaTopicRequest,
   ListKafkaTopics400,
   ListKafkaTopics404,
   ListKafkaTopics405,
   ListKafkaTopics500,
   ListKafkaTopicsParams,
-  PageResponseKafkaTopicResponse
+  PageResponseKafkaTopicResponse,
+  ReadKafkaTopicMessages400,
+  ReadKafkaTopicMessages404,
+  ReadKafkaTopicMessages405,
+  ReadKafkaTopicMessages500,
+  ReadKafkaTopicMessagesParams
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
@@ -245,7 +251,122 @@ export const useCreateKafkaTopic = <TError = CreateKafkaTopic400 | CreateKafkaTo
       > => {
       return useMutation(getCreateKafkaTopicMutationOptions(options), queryClient);
     }
-    export const getDeleteKafkaTopicUrl = (topicName: string,
+    export const getReadKafkaTopicMessagesUrl = (topicName: string,
+    params: ReadKafkaTopicMessagesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/kafka/topics/${topicName}/messages?${stringifiedParams}` : `/api/kafka/topics/${topicName}/messages`
+}
+
+/**
+ * @summary 读取 Kafka Topic 消息
+ */
+export const readKafkaTopicMessages = async (topicName: string,
+    params: ReadKafkaTopicMessagesParams, options?: RequestInit): Promise<KafkaMessageResponse[]> => {
+
+  return customFetch<KafkaMessageResponse[]>(getReadKafkaTopicMessagesUrl(topicName,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getReadKafkaTopicMessagesQueryKey = (topicName: string,
+    params?: ReadKafkaTopicMessagesParams,) => {
+    return [
+    `/api/kafka/topics/${topicName}/messages`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getReadKafkaTopicMessagesQueryOptions = <TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ReadKafkaTopicMessages400 | ReadKafkaTopicMessages404 | ReadKafkaTopicMessages405 | ReadKafkaTopicMessages500>(topicName: string,
+    params: ReadKafkaTopicMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReadKafkaTopicMessagesQueryKey(topicName,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof readKafkaTopicMessages>>> = ({ signal }) => readKafkaTopicMessages(topicName,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: topicName !== null && topicName !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ReadKafkaTopicMessagesQueryResult = NonNullable<Awaited<ReturnType<typeof readKafkaTopicMessages>>>
+export type ReadKafkaTopicMessagesQueryError = ReadKafkaTopicMessages400 | ReadKafkaTopicMessages404 | ReadKafkaTopicMessages405 | ReadKafkaTopicMessages500
+
+
+export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ReadKafkaTopicMessages400 | ReadKafkaTopicMessages404 | ReadKafkaTopicMessages405 | ReadKafkaTopicMessages500>(
+ topicName: string,
+    params: ReadKafkaTopicMessagesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof readKafkaTopicMessages>>,
+          TError,
+          Awaited<ReturnType<typeof readKafkaTopicMessages>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ReadKafkaTopicMessages400 | ReadKafkaTopicMessages404 | ReadKafkaTopicMessages405 | ReadKafkaTopicMessages500>(
+ topicName: string,
+    params: ReadKafkaTopicMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof readKafkaTopicMessages>>,
+          TError,
+          Awaited<ReturnType<typeof readKafkaTopicMessages>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ReadKafkaTopicMessages400 | ReadKafkaTopicMessages404 | ReadKafkaTopicMessages405 | ReadKafkaTopicMessages500>(
+ topicName: string,
+    params: ReadKafkaTopicMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 读取 Kafka Topic 消息
+ */
+
+export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ReadKafkaTopicMessages400 | ReadKafkaTopicMessages404 | ReadKafkaTopicMessages405 | ReadKafkaTopicMessages500>(
+ topicName: string,
+    params: ReadKafkaTopicMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getReadKafkaTopicMessagesQueryOptions(topicName,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getDeleteKafkaTopicUrl = (topicName: string,
     params: DeleteKafkaTopicParams,) => {
   const normalizedParams = new URLSearchParams();
 

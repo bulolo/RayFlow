@@ -17,6 +17,7 @@ import {
 import { getErrorMessage } from '@/lib/error-message';
 import { normalizeGroupPath } from '@/features/development/lib/job-groups';
 import { useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
+import { jobNameError } from '@/features/development/lib/job-name';
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 export type ImportGroupMode = 'PRESERVE' | 'TARGET';
@@ -61,14 +62,15 @@ export function useDevelopmentJobTransfer({
 
   async function submitCopy() {
     if (!copySource?.id) return;
-    if (!copyDraft.jobName?.trim()) {
-      toast.error('作业名称不能为空');
+    const copyJobNameError = jobNameError(copyDraft.jobName);
+    if (copyJobNameError) {
+      toast.error(copyJobNameError);
       return;
     }
     try {
       const copied = await copyMutation.mutateAsync({
         id: copySource.id,
-        data: { ...copyDraft, jobName: copyDraft.jobName.trim() },
+        data: { ...copyDraft, jobName: (copyDraft.jobName ?? '').trim() },
       });
       await jobsRefetch();
       setCopySource(null);

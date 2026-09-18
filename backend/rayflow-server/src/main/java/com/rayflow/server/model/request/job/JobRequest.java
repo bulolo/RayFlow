@@ -18,6 +18,7 @@ public class JobRequest {
 
     @NotBlank(message = "作业名称不能为空")
     @Size(max = 256, message = "作业名称不能超过 256 字符")
+    @Pattern(regexp = "^[^_]*$", message = "作业名称不能包含下划线 _")
     private String jobName;
 
     @Size(max = 128, message = "作业目录不能超过 128 字符")

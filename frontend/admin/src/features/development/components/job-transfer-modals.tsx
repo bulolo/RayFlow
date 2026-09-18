@@ -12,6 +12,7 @@ import type {
 import { Field, Modal, SelectField } from '@/components/ui';
 import { DEFAULT_JOB_GROUP, normalizeGroupPath } from '@/features/development/lib/job-groups';
 import type { ImportGroupMode } from '@/features/development/hooks/use-development-job-transfer';
+import { jobNameError } from '@/features/development/lib/job-name';
 
 export function JobTransferModals({
   clusterList,
@@ -86,7 +87,7 @@ export function JobTransferModals({
         description={`复制「${copySource?.jobName ?? '-'}」的定义，不包含运行状态、版本和执行历史。`}
         submitLabel="复制"
         disabled={copyPending}
-        submitDisabled={copyPending || !copyDraft.jobName?.trim()}
+        submitDisabled={copyPending || Boolean(jobNameError(copyDraft.jobName))}
         size="compact"
       >
         <div className="grid gap-4">
@@ -95,6 +96,7 @@ export function JobTransferModals({
             value={copyDraft.jobName ?? ''}
             onChange={(event) => onCopyDraftChange({ ...copyDraft, jobName: event.target.value })}
             required
+            error={jobNameError(copyDraft.jobName)}
           />
           <SelectField
             label="所属目录"

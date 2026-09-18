@@ -23,6 +23,7 @@ import {
   removeK8sRuntimeStorageConfig,
 } from '@/features/development/lib/flink-resource-config';
 import { flinkJarUsageLabel } from '@/shared/domain/flink-jar-usage';
+import { jobNameError } from '@/features/development/lib/job-name';
 import { useAuthStore } from '@/stores/auth-store';
 import { FieldLabelWithHelp, standaloneDependencyModeMeta } from './shared';
 
@@ -85,7 +86,7 @@ function ShellSettingsPanel({ draft, groupOptions, onChange }: SettingsPanelProp
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
       <div className="mb-3 border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">Shell 作业配置</div>
       <div className="space-y-3">
-        <Field label="作业名称" value={draft.jobName ?? ''} onChange={(event) => onChange({ ...draft, jobName: event.target.value })} required error={!draft.jobName?.trim() ? '请输入作业名称' : undefined} />
+        <Field label="作业名称" value={draft.jobName ?? ''} onChange={(event) => onChange({ ...draft, jobName: event.target.value })} required error={jobNameError(draft.jobName)} />
         <SelectField label="所属目录" value={draft.jobGroup ?? ''} onValueChange={(value) => onChange({ ...draft, jobGroup: value })} options={[{ label: '未分组', value: '' }, ...groupOptions.map((group) => ({ label: group, value: group }))]} />
         <SelectField
           label="目标服务器"
@@ -294,7 +295,7 @@ function FlinkSettingsPanel({
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
       <div className="mb-3 border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">作业参数配置</div>
       <div className="space-y-3">
-        <Field label="作业名称" value={draft.jobName ?? ''} onChange={(event) => onChange({ ...draft, jobName: event.target.value })} required error={!draft.jobName?.trim() ? '请输入作业名称' : undefined} />
+        <Field label="作业名称" value={draft.jobName ?? ''} onChange={(event) => onChange({ ...draft, jobName: event.target.value })} required error={jobNameError(draft.jobName)} />
         <SelectField
           label="所属目录"
           value={draft.jobGroup ?? ''}

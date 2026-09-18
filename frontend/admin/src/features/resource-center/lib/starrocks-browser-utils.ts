@@ -65,6 +65,10 @@ export function buildStarRocksMaterializedViewDropSql(catalogName: string, datab
   return `DROP MATERIALIZED VIEW ${qualifyStarRocksObject(catalogName, databaseName, objectName)};`;
 }
 
+export function buildStarRocksExternalTableRefreshSql(catalogName: string, databaseName: string, objectName: string) {
+  return `REFRESH EXTERNAL TABLE ${qualifyStarRocksObject(catalogName, databaseName, objectName)};`;
+}
+
 export function formatStarRocksColumnExtra(value?: string | null) {
   const normalized = value?.trim();
   if (!normalized || ['NONE', 'NULL'].includes(normalized.toUpperCase())) return '-';

@@ -4,4 +4,4 @@ export type KafkaTopicForm = KafkaTopicRequest & { configsJson: string };
 
 export type KafkaManageTab = 'brokers' | 'topics' | 'consumers';
 
-export type KafkaTopicDetailTab = 'overview' | 'partitions' | 'configs';
+export type KafkaTopicDetailTab = 'overview' | 'messages' | 'partitions' | 'configs';

@@ -20,6 +20,7 @@ import type { DevelopmentConfirmDialogState } from '@/features/development/types
 import { useAuthStore } from '@/stores/auth-store';
 import { buildSubmitTypeOptions, isK8sApplicationJob, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
 import { FLINK_JOB_ALERT_RULE_OPTIONS } from '@/features/development/lib/job-alerts';
+import { jobNameError } from '@/features/development/lib/job-name';
 import { cn } from '@/lib/utils';
 
 function getTemplateKey(template: FlinkJobTemplateResponse) {
@@ -192,9 +193,9 @@ export function DevelopmentModals({
   const previewContent = selectedTemplate?.content ?? newJob.content ?? '';
   const previewLines = useMemo(() => previewContent.split(/\r?\n/), [previewContent]);
   const previewLineCount = previewContent ? previewLines.length : 0;
-  const newJobNameError = createOpen && !newJob.jobName?.trim() ? '请输入作业名称' : undefined;
+  const newJobNameError = createOpen ? jobNameError(newJob.jobName) : undefined;
   const newJobClusterError = createOpen && newJob.jobType !== 'SHELL' && !newJob.clusterId ? '请选择 Flink 运行时' : undefined;
-  const canCreateJob = Boolean(newJob.jobName?.trim()
+  const canCreateJob = Boolean(!jobNameError(newJob.jobName)
     && (newJob.jobType === 'SHELL' ? newJob.serverConnectionId && newJob.content?.trim() : newJob.clusterId));
   const canEditGroup = Boolean(editGroupName.trim());
   const canCreateGroup = Boolean(newGroupName.trim());
@@ -535,7 +536,7 @@ export function DevelopmentModals({
         title="重命名作业"
         onSubmit={onRenameJobSubmit}
         disabled={updatePending}
-        submitDisabled={updatePending || !renameJobName.trim()}
+        submitDisabled={updatePending || Boolean(jobNameError(renameJobName))}
         size="sm"
       >
         <Field
@@ -543,7 +544,7 @@ export function DevelopmentModals({
           value={renameJobName}
           onChange={(event) => onRenameJobNameChange(event.target.value)}
           required
-          error={renameJobOpen && !renameJobName.trim() ? '请输入作业名称' : undefined}
+          error={renameJobOpen ? jobNameError(renameJobName) : undefined}
         />
       </Modal>
 

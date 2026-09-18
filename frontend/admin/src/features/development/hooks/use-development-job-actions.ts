@@ -22,6 +22,7 @@ import { getSqlRuntimeModeWarning } from '@/features/development/lib/job-command
 import { getErrorMessage } from '@/lib/error-message';
 import { isK8sApplicationJob, isK8sSessionJob } from '@/features/development/lib/execution-mode';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
+import { jobNameError } from '@/features/development/lib/job-name';
 
 type MutationWithId = {
   mutateAsync: (input: { id: number }) => Promise<unknown>;
@@ -209,8 +210,9 @@ export function useDevelopmentJobActions({
   }
 
   async function handleCreate() {
-    if (!newJob.jobName?.trim()) {
-      toast.error('作业名称不能为空');
+    const newJobNameError = jobNameError(newJob.jobName);
+    if (newJobNameError) {
+      toast.error(newJobNameError);
       return;
     }
     if (newJob.jobType !== 'SHELL' && !newJob.clusterId) {
@@ -248,8 +250,9 @@ export function useDevelopmentJobActions({
       toast.error('请先选择作业');
       return false;
     }
-    if (!draft.jobName?.trim()) {
-      toast.error('作业名称不能为空');
+    const draftJobNameError = jobNameError(draft.jobName);
+    if (draftJobNameError) {
+      toast.error(draftJobNameError);
       return false;
     }
     if (draft.jobType === 'SHELL' && !draft.serverConnectionId) {

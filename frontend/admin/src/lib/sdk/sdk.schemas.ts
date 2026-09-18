@@ -614,6 +614,7 @@ export interface JobRequest {
   /**
      * @minLength 0
      * @maxLength 256
+     * @pattern ^[^_]*$
      */
   jobName: string;
   /**
@@ -701,6 +702,7 @@ export interface JobNameRequest {
   /**
      * @minLength 0
      * @maxLength 256
+     * @pattern ^[^_]*$
      */
   jobName: string;
 }
@@ -1580,6 +1582,7 @@ export interface JobCopyRequest {
   /**
      * @minLength 0
      * @maxLength 256
+     * @pattern ^[^_]*$
      */
   jobName?: string;
   /**
@@ -2281,6 +2284,14 @@ export interface PageResponseKafkaTopicResponse {
   pagination?: Pagination;
 }
 
+export interface KafkaMessageResponse {
+  partition?: number;
+  offset?: number;
+  timestamp?: number;
+  key?: string;
+  value?: string;
+}
+
 export interface KafkaConsumerGroupResponse {
   groupId?: string;
   state?: string;
@@ -2523,6 +2534,31 @@ export interface FlussClusterResponse {
 export interface PageResponseFlussClusterResponse {
   list?: FlussClusterResponse[];
   pagination?: Pagination;
+}
+
+export interface ComponentVersion {
+  name?: string;
+  version?: string;
+  purpose?: string;
+  status?: string;
+  sourceUrl?: string;
+}
+
+export interface PlannedVersion {
+  flinkVersion?: string;
+  flinkLine?: string;
+  source?: string;
+  checkedOn?: string;
+  components?: ComponentVersion[];
+}
+
+export interface VersionSupport {
+  flinkVersion?: string;
+  flinkLine?: string;
+  source?: string;
+  checkedOn?: string;
+  components?: ComponentVersion[];
+  plannedVersions?: PlannedVersion[];
 }
 
 export interface FlinkRuntimeResponse {
@@ -4939,6 +4975,23 @@ export type ListNotificationRecords405 = { [key: string]: unknown };
 
 export type ListNotificationRecords500 = { [key: string]: unknown };
 
+export type ReadKafkaTopicMessagesParams = {
+clusterId: number;
+partition?: number;
+offset?: number;
+seekType?: string;
+q?: string;
+limit?: number;
+};
+
+export type ReadKafkaTopicMessages400 = { [key: string]: unknown };
+
+export type ReadKafkaTopicMessages404 = { [key: string]: unknown };
+
+export type ReadKafkaTopicMessages405 = { [key: string]: unknown };
+
+export type ReadKafkaTopicMessages500 = { [key: string]: unknown };
+
 export type ListKafkaConsumersParams = {
 clusterId: number;
 isPager?: number;
@@ -5078,6 +5131,14 @@ export type GetFlussTopicStats404 = { [key: string]: unknown };
 export type GetFlussTopicStats405 = { [key: string]: unknown };
 
 export type GetFlussTopicStats500 = { [key: string]: unknown };
+
+export type GetFlinkVersionSupport400 = { [key: string]: unknown };
+
+export type GetFlinkVersionSupport404 = { [key: string]: unknown };
+
+export type GetFlinkVersionSupport405 = { [key: string]: unknown };
+
+export type GetFlinkVersionSupport500 = { [key: string]: unknown };
 
 export type GetFlinkSqlPreviewParams = {
 clusterId: number;

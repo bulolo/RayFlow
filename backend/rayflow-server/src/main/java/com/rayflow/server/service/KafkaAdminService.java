@@ -9,6 +9,7 @@ import com.rayflow.server.model.response.resource.KafkaConsumerGroupResponse;
 import com.rayflow.server.model.response.resource.KafkaTopicConfigResponse;
 import com.rayflow.server.model.response.resource.KafkaTopicPartitionResponse;
 import com.rayflow.server.model.response.resource.KafkaTopicResponse;
+import com.rayflow.server.model.response.resource.KafkaMessageResponse;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,9 @@ import org.apache.kafka.clients.admin.OffsetSpec;
 import org.apache.kafka.clients.admin.ReplicaInfo;
 import org.apache.kafka.clients.admin.TopicDescription;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartitionInfo;
 import org.apache.kafka.common.Node;
 import org.apache.kafka.common.TopicPartition;
@@ -45,6 +49,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 
 @Slf4j
 @Service
@@ -313,6 +318,48 @@ public class KafkaAdminService {
         } catch (Exception e) {
             kafkaClusterService.updateConnectionStatus(clusterId, false);
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "删除 Kafka Topic 失败：" + rootMessage(e));
+        }
+    }
+
+    public List<KafkaMessageResponse> readMessages(Long clusterId, String topicName, Integer partition, Long offset, String seekType, String query, Integer limit) {
+        KafkaCluster cluster = kafkaClusterService.getRequired(clusterId);
+        int max = Math.min(Math.max(limit == null ? 100 : limit, 1), 500);
+        Properties properties = buildProperties(cluster);
+        properties.put(ConsumerConfig.GROUP_ID_CONFIG, "rayflow-preview-" + clusterId + "-" + System.nanoTime());
+        properties.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "false");
+        properties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        properties.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, "org.apache.kafka.common.serialization.StringDeserializer");
+        properties.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, "org.apache.kafka.common.serialization.StringDeserializer");
+        try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(properties)) {
+            List<org.apache.kafka.common.TopicPartition> partitions = partition == null
+                    ? consumer.partitionsFor(topicName, Duration.ofSeconds(5)).stream().map(info -> new org.apache.kafka.common.TopicPartition(topicName, info.partition())).toList()
+                    : List.of(new org.apache.kafka.common.TopicPartition(topicName, partition));
+            consumer.assign(partitions);
+            if (offset != null) {
+                partitions.forEach(item -> consumer.seek(item, offset));
+            } else if ("LATEST".equalsIgnoreCase(seekType)) {
+                consumer.endOffsets(partitions).forEach((item, end) -> consumer.seek(item, Math.max(0, end - max)));
+            } else {
+                consumer.seekToBeginning(partitions);
+            }
+            List<KafkaMessageResponse> result = new ArrayList<>();
+            String keyword = query == null ? "" : query.trim().toLowerCase();
+            while (result.size() < max) {
+                var records = consumer.poll(Duration.ofMillis(500));
+                if (records.isEmpty()) break;
+                for (ConsumerRecord<String, String> record : records) {
+                    String searchable = (String.valueOf(record.key()) + " " + String.valueOf(record.value())).toLowerCase();
+                    if (!keyword.isEmpty() && !searchable.contains(keyword)) continue;
+                    result.add(KafkaMessageResponse.builder().partition(record.partition()).offset(record.offset()).timestamp(record.timestamp()).key(record.key()).value(record.value()).build());
+                    if (result.size() >= max) break;
+                }
+                if (result.size() >= max) break;
+            }
+            kafkaClusterService.updateConnectionStatus(clusterId, true);
+            return result;
+        } catch (Exception e) {
+            kafkaClusterService.updateConnectionStatus(clusterId, false);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "读取 Kafka 消息失败：" + rootMessage(e));
         }
     }
 

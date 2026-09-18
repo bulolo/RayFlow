@@ -30,6 +30,7 @@ import {
   opsTypeFilters,
 } from '@/features/development/lib/ops-filters';
 import { extractSqlPlaceholders } from '@/features/development/lib/variables';
+import { jobNameError } from '@/features/development/lib/job-name';
 import type { DevelopmentViewMode } from '@/features/development/lib/view-mode';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { getErrorMessage } from '@/lib/error-message';
@@ -55,6 +56,7 @@ import {
   type JobResponse,
 } from '@/shared/api';
 import { useAuthStore } from '@/stores/auth-store';
+import { useTenantStore } from '@/stores/tenant-store';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 function normalizeDraftForCompare(draft: JobRequest) {
@@ -68,6 +70,21 @@ type DraftWorkspaceState = {
   cacheByJobId: Record<number, JobRequest>;
   current: JobRequest;
 };
+
+const OPEN_JOB_TABS_STORAGE_PREFIX = 'rayflow_development_open_tabs:';
+
+function readOpenJobIds(tenantSlug: string | null) {
+  if (typeof window === 'undefined') return [];
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(`${OPEN_JOB_TABS_STORAGE_PREFIX}${tenantSlug || 'default'}`) || '[]');
+    return Array.isArray(stored)
+      ? stored.filter((value): value is number => Number.isSafeInteger(value) && value > 0)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 export function useDevelopmentWorkspaceController({
   selectedJobId: controlledSelectedJobId,
   onSelectedJobChange,
@@ -80,10 +97,11 @@ export function useDevelopmentWorkspaceController({
   viewMode: DevelopmentViewMode;
 }) {
   const hasToken = useAuthStore((state) => state.authenticated);
+  const tenantSlug = useTenantStore((state) => state.selectedTenantSlug);
   const [uncontrolledSelectedJobId, setUncontrolledSelectedJobId] = useState<number | null>(null);
   const selectedJobId =
     controlledSelectedJobId !== undefined ? controlledSelectedJobId : uncontrolledSelectedJobId;
-  const [openJobIds, setOpenJobIds] = useState<number[]>([]);
+  const [openJobIds, setOpenJobIds] = useState<number[]>(() => readOpenJobIds(tenantSlug));
   const [pendingCloseJobIds, setPendingCloseJobIds] = useState<number[]>([]);
   const [leftPanelTab, setLeftPanelTab] = useState<LeftPanelTab>('jobs');
   const [draftState, setDraftState] = useState<DraftWorkspaceState>({
@@ -91,6 +109,13 @@ export function useDevelopmentWorkspaceController({
     cacheByJobId: {},
     current: emptyJobForm(),
   });
+
+  useEffect(() => {
+    window.localStorage.setItem(
+      `${OPEN_JOB_TABS_STORAGE_PREFIX}${tenantSlug || 'default'}`,
+      JSON.stringify(openJobIds),
+    );
+  }, [openJobIds, tenantSlug]);
   const draft = draftState.current;
   const deferredDraftState = useDeferredValue(draftState);
   const deferredDraft = deferredDraftState.current;
@@ -749,6 +774,11 @@ export function useDevelopmentWorkspaceController({
     const currentName = renameJob?.jobName?.trim();
     const nextName = renameJobName.trim();
     if (!jobId || !nextName) return;
+    const nextNameError = jobNameError(nextName);
+    if (nextNameError) {
+      toast.error(nextNameError);
+      return;
+    }
     if (nextName === currentName) {
       setRenameJob(null);
       return;

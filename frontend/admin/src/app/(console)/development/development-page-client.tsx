@@ -18,6 +18,15 @@ function normalizeJobId(value: string | null) {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
+function lastDevelopmentJobStorageKey(tenantSlug: string | null) {
+  return `rayflow_development_last_job:${tenantSlug || 'default'}`;
+}
+
+function readLastDevelopmentJobId(tenantSlug: string | null) {
+  if (typeof window === 'undefined') return null;
+  return normalizeJobId(window.localStorage.getItem(lastDevelopmentJobStorageKey(tenantSlug)));
+}
+
 function persistViewMode(mode: DevelopmentViewMode) {
   window.localStorage.setItem(DEVELOPMENT_VIEW_MODE_KEY, mode);
   window.dispatchEvent(new Event(DEVELOPMENT_VIEW_MODE_KEY));
@@ -50,9 +59,10 @@ export function DevelopmentPageClient() {
   const urlViewMode = normalizeViewMode(searchParams.get('view'));
   const storedViewMode = useSyncExternalStore(subscribeStoredViewMode, readStoredViewMode, getServerStoredViewMode);
   const viewMode = urlViewMode ?? storedViewMode;
-  const selectedJobId = normalizeJobId(searchParams.get('jobId'));
   const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
+  const urlJobId = normalizeJobId(searchParams.get('jobId'));
   const previousTenantSlugRef = useRef<string | null>(null);
+  const selectedJobId = urlJobId ?? readLastDevelopmentJobId(selectedTenantSlug);
 
   const updateViewModeUrl = useCallback((mode: DevelopmentViewMode) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -78,8 +88,14 @@ export function DevelopmentPageClient() {
   }, [updateViewModeUrl, viewMode]);
 
   const handleSelectedJobChange = useCallback((jobId: number | null) => {
+    const storageKey = lastDevelopmentJobStorageKey(selectedTenantSlug);
+    if (jobId) {
+      window.localStorage.setItem(storageKey, String(jobId));
+    } else {
+      window.localStorage.removeItem(storageKey);
+    }
     updateSelectedJobUrl(jobId);
-  }, [updateSelectedJobUrl]);
+  }, [selectedTenantSlug, updateSelectedJobUrl]);
 
   useEffect(() => {
     if (!selectedTenantSlug) return;
