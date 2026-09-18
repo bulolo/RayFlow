@@ -423,7 +423,7 @@ export function StarRocksBrowserSection({
                 value={treeKeyword}
                 onChange={(event) => setTreeKeyword(event.target.value)}
                 placeholder="搜索 Catalog、数据库或对象"
-                className="h-8 w-full rounded-md border border-slate-200 bg-slate-50 pl-8 pr-8 text-xs font-semibold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary/40 focus:bg-white focus:ring-2 focus:ring-primary/10"
+                className="h-8 w-full appearance-none rounded-md border border-slate-200 bg-slate-50 pl-8 pr-8 text-xs font-semibold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary/40 focus:bg-white focus:ring-2 focus:ring-primary/10"
               />
               {treeKeyword ? (
                 <button
