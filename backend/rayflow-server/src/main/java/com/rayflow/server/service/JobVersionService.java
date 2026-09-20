@@ -454,7 +454,20 @@ public class JobVersionService {
                 .filter(Objects::nonNull)
                 .forEach(version -> imageRegistryConfigService.deletePublishedImage(
                         tenantId, version.getImageUri(), version.getImageDigest()));
+        // 先逻辑删除全部过期版本，保证历史执行仍可关联到版本记录；
+        // 再物理删除没有执行引用的版本，避免 snapshot_json 长期堆积。
         jobVersionMapper.delete(query);
+        Set<Long> prunedVersionIds = prunedVersions.stream()
+                .filter(Objects::nonNull)
+                .map(JobVersion::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (!prunedVersionIds.isEmpty()) {
+            jobVersionMapper.hardDeleteByIds(
+                    tenantId,
+                    jobId,
+                    prunedVersionIds);
+        }
     }
 
     private void reconcileJobAfterLatestVersionDeleted(Job job) {
