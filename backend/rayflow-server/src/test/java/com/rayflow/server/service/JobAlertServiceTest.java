@@ -111,6 +111,23 @@ class JobAlertServiceTest {
     }
 
     @Test
+    void doesNotSendAlertsForDraftDebugExecution() {
+        Job job = job();
+        job.setAlertChannelId(12L);
+        job.setAlertRule("FAILED,FINISHED,CANCELED");
+        job.setCurrentExecutionId(31L);
+        JobExecution execution = new JobExecution();
+        execution.setId(31L);
+        execution.setVersionId(null);
+        execution.setSubmitPayload("{\"versionName\":\"草稿\"}");
+        when(jobExecutionService.getSummaryById(31L)).thenReturn(execution);
+
+        service.notifyStatusChange(job, "RUNNING", "FAILED", "flink-debug");
+
+        verify(notificationChannelService, never()).sendAlert(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
     void skipsConfiguredChannelWhenRuleDoesNotMatch() {
         Job job = job();
         job.setAlertChannelId(12L);

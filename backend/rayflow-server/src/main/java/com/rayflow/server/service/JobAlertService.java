@@ -57,6 +57,11 @@ public class JobAlertService {
             return;
         }
         JobExecution execution = resolveCurrentExecution(job);
+        // Draft debug runs have no published version and are intentionally silent.
+        // They are developer feedback loops, not production executions.
+        if (isDraftDebugExecution(execution)) {
+            return;
+        }
         Job alertJob = resolveAlertJob(job, execution);
         String eventName = eventName(currentStatus);
         String title = String.format("[Flink作业] %s", eventName);
@@ -79,6 +84,18 @@ public class JobAlertService {
                         job.getId(), alertJob.getAlertChannelId(), currentStatus, e.getMessage());
             }
             return;
+        }
+    }
+
+    private boolean isDraftDebugExecution(JobExecution execution) {
+        if (execution == null || execution.getVersionId() != null || !StringUtils.hasText(execution.getSubmitPayload())) {
+            return false;
+        }
+        try {
+            JsonNode payload = objectMapper.readTree(execution.getSubmitPayload());
+            return "草稿".equals(payload.path("versionName").asText());
+        } catch (Exception e) {
+            return false;
         }
     }
 

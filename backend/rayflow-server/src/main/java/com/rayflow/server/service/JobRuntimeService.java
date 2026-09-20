@@ -235,7 +235,10 @@ public class JobRuntimeService {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         Job job = getRequiredForTenantForUpdate(id, tenantId);
-        return startJob(job, tenantId, null, Map.of(), operatorId, job.getSavepointPath());
+        // Draft debugging always starts from the saved draft definition. A persisted
+        // savepoint belongs to explicit production execution and can make a draft
+        // debug fail when its state is unavailable or incompatible.
+        return startJob(job, tenantId, null, Map.of(), operatorId, null);
     }
 
     public void cancelJob(Long id) {
