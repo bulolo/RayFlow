@@ -14,6 +14,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class OpenJobControllerLockTest {
@@ -35,9 +36,13 @@ class OpenJobControllerLockTest {
         mvc.perform(post("/api/open/v1/jobs/21:cancel")
                         .header("X-RayFlow-API-Key", "test-key"))
                 .andExpect(status().isOk());
+        mvc.perform(get("/api/open/v1/jobs/21:status")
+                        .header("X-RayFlow-API-Key", "test-key"))
+                .andExpect(status().isOk());
 
         verify(openApiService).startJob("test-key", 21L);
         verify(openApiService).cancelJob("test-key", 21L);
+        verify(openApiService).getJobStatus("test-key", 21L);
         verifyNoInteractions(users, tenants, memberships);
     }
 }

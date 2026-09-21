@@ -22,6 +22,7 @@ export * from './notification-channel-management';
 export * from './notification-records';
 export * from './open-api-config-controller';
 export * from './open-job-controller';
+export * from './open-scheduler-controller';
 export * from './paimon-management';
 export * from './platform-builtin-plugin-controller';
 export * from './platform-license';

@@ -203,6 +203,10 @@ http://localhost:3000/api
 | `GET` | `/open/v1/jobs` | 可用 `jobType` 过滤。 |
 | `POST` | `/open/v1/jobs/{jobId}:start` | 启动作业。 |
 | `POST` | `/open/v1/jobs/{jobId}:cancel` | 取消作业。 |
+| `GET` | `/open/v1/jobs/{jobId}:status` | 查询作业当前状态及运行实例信息。 |
+| `POST` | `/open/v1/scheduler/workflows/{workflowId}:start` | 启动已发布的调度任务并返回运行实例。 |
+| `POST` | `/open/v1/scheduler/executions/{executionId}:cancel` | 取消调度运行实例。 |
+| `GET` | `/open/v1/scheduler/executions/{executionId}:status` | 查询调度运行实例状态。 |
 
 每把有效密钥均可调用当前工作空间的全部开放接口。密钥管理和轮换方式见[插件与开放 API](../guide/plugins-open-api)。
 

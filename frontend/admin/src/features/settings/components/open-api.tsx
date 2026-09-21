@@ -93,6 +93,26 @@ export function OpenApiSettings() {
     path: '/api/open/v1/jobs/{jobId}:cancel',
     name: '取消 Flink 作业',
     description: '按作业 ID 取消当前运行实例。',
+  }, {
+    method: 'GET',
+    path: '/api/open/v1/jobs/{jobId}:status',
+    name: '查询 Flink 作业状态',
+    description: '按作业 ID 查询当前作业状态及运行实例信息。',
+  }, {
+    method: 'POST',
+    path: '/api/open/v1/scheduler/workflows/{workflowId}:start',
+    name: '启动调度任务',
+    description: '按工作流 ID 启动已发布的调度任务，并返回运行实例 ID。',
+  }, {
+    method: 'POST',
+    path: '/api/open/v1/scheduler/executions/{executionId}:cancel',
+    name: '取消调度任务',
+    description: '按运行实例 ID 取消调度任务。',
+  }, {
+    method: 'GET',
+    path: '/api/open/v1/scheduler/executions/{executionId}:status',
+    name: '查询调度任务状态',
+    description: '按运行实例 ID 查询调度任务当前状态。',
   }] : [];
   if (licenseError) return <div className="w-full space-y-6"><SectionHeader title="开放 API" description="为第三方系统提供受控接口，并独立管理访问密钥。" /><LicenseFeatureNotice feature="开放 API" description="上传有效授权后才能配置和使用开放 API。" /></div>;
   return <div className="w-full space-y-6">

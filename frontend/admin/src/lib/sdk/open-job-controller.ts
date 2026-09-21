@@ -32,6 +32,10 @@ import type {
   OpenCancelJob404,
   OpenCancelJob405,
   OpenCancelJob500,
+  OpenGetJobStatus400,
+  OpenGetJobStatus404,
+  OpenGetJobStatus405,
+  OpenGetJobStatus500,
   OpenListJobs400,
   OpenListJobs404,
   OpenListJobs405,
@@ -302,6 +306,106 @@ export function useOpenListJobs<TData = Awaited<ReturnType<typeof openListJobs>>
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getOpenListJobsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getOpenGetJobStatusUrl = (jobId: number,) => {
+
+
+
+
+  return `/api/open/v1/jobs/${jobId}:status`
+}
+
+/**
+ * @summary 查询工作空间中的作业状态
+ */
+export const openGetJobStatus = async (jobId: number, options?: RequestInit): Promise<JobResponse> => {
+
+  return customFetch<JobResponse>(getOpenGetJobStatusUrl(jobId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getOpenGetJobStatusQueryKey = (jobId: number,) => {
+    return [
+    `/api/open/v1/jobs/${jobId}:status`
+    ] as const;
+    }
+
+
+export const getOpenGetJobStatusQueryOptions = <TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = OpenGetJobStatus400 | OpenGetJobStatus404 | OpenGetJobStatus405 | OpenGetJobStatus500>(jobId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetJobStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getOpenGetJobStatusQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof openGetJobStatus>>> = ({ signal }) => openGetJobStatus(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof openGetJobStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type OpenGetJobStatusQueryResult = NonNullable<Awaited<ReturnType<typeof openGetJobStatus>>>
+export type OpenGetJobStatusQueryError = OpenGetJobStatus400 | OpenGetJobStatus404 | OpenGetJobStatus405 | OpenGetJobStatus500
+
+
+export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = OpenGetJobStatus400 | OpenGetJobStatus404 | OpenGetJobStatus405 | OpenGetJobStatus500>(
+ jobId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetJobStatus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof openGetJobStatus>>,
+          TError,
+          Awaited<ReturnType<typeof openGetJobStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = OpenGetJobStatus400 | OpenGetJobStatus404 | OpenGetJobStatus405 | OpenGetJobStatus500>(
+ jobId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetJobStatus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof openGetJobStatus>>,
+          TError,
+          Awaited<ReturnType<typeof openGetJobStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = OpenGetJobStatus400 | OpenGetJobStatus404 | OpenGetJobStatus405 | OpenGetJobStatus500>(
+ jobId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetJobStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 查询工作空间中的作业状态
+ */
+
+export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = OpenGetJobStatus400 | OpenGetJobStatus404 | OpenGetJobStatus405 | OpenGetJobStatus500>(
+ jobId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetJobStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getOpenGetJobStatusQueryOptions(jobId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

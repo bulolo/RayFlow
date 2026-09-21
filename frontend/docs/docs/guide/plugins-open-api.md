@@ -38,7 +38,7 @@ RayFlow 的扩展能力分为工作空间内置插件和版本化开放 API。�
 
 密钥创建后只显示一次完整值，格式以 `rfk_` 开头；后端只保存 SHA-256 摘要和可展示前缀，无法再次找回。遗失后应吊销并创建新密钥。
 
-每把有效密钥均可读取、启动和取消当前工作空间中的 Flink 作业。
+每把有效密钥均可读取、启动、取消和查询当前工作空间中的 Flink 作业；如果授权包含高级调度功能，还可启动、取消和查询调度运行实例。
 
 所有开放接口使用请求头：
 
@@ -66,6 +66,22 @@ curl -fsS -X POST \
 curl -fsS -X POST \
   -H 'X-RayFlow-API-Key: rfk_xxx' \
   'https://rayflow.example.com/api/open/v1/jobs/123:cancel'
+
+curl -fsS \
+  -H 'X-RayFlow-API-Key: rfk_xxx' \
+  'https://rayflow.example.com/api/open/v1/jobs/123:status'
+
+curl -fsS -X POST \
+  -H 'X-RayFlow-API-Key: rfk_xxx' \
+  'https://rayflow.example.com/api/open/v1/scheduler/workflows/10:start'
+
+curl -fsS \
+  -H 'X-RayFlow-API-Key: rfk_xxx' \
+  'https://rayflow.example.com/api/open/v1/scheduler/executions/1001:status'
+
+curl -fsS -X POST \
+  -H 'X-RayFlow-API-Key: rfk_xxx' \
+  'https://rayflow.example.com/api/open/v1/scheduler/executions/1001:cancel'
 ```
 
 服务端根据访问密钥自动确定工作空间，无需在 URL 中传入工作空间标识。

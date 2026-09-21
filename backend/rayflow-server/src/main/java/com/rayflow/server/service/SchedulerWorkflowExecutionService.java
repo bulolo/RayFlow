@@ -165,6 +165,12 @@ public class SchedulerWorkflowExecutionService {
     }
 
     @Transactional
+    public SchedulerExecutionResponse runWorkflowForTenant(Long workflowId, Long tenantId) {
+        SchedulerWorkflow workflow = workflowService.getRequiredForTenant(workflowId, tenantId);
+        return runWorkflowInternal(workflow, "OPEN_API", null, true);
+    }
+
+    @Transactional
     public SchedulerExecutionResponse runWorkflowBySchedule(SchedulerWorkflow workflow) {
         return runWorkflowBySchedule(workflow, workflow.getNextRunTime());
     }
@@ -338,8 +344,23 @@ public class SchedulerWorkflowExecutionService {
 
     public SchedulerExecutionResponse cancelExecution(Long executionId) {
         SchedulerExecution execution = getExecutionRequired(executionId);
+        return cancelExecution(execution, true);
+    }
+
+    @Transactional
+    public SchedulerExecutionResponse cancelExecutionForTenant(Long executionId, Long tenantId) {
+        return cancelExecution(getExecutionRequired(executionId, tenantId), false);
+    }
+
+    public SchedulerExecutionResponse getExecutionStatusForTenant(Long executionId, Long tenantId) {
+        return SchedulerExecutionResponse.from(getExecutionRequired(executionId, tenantId));
+    }
+
+    private SchedulerExecutionResponse cancelExecution(SchedulerExecution execution, boolean includeCreator) {
         if (isTerminalExecutionStatus(execution.getStatus())) {
-            return SchedulerExecutionResponse.from(execution, creatorName(execution.getCreatedBy()));
+            return includeCreator
+                    ? SchedulerExecutionResponse.from(execution, creatorName(execution.getCreatedBy()))
+                    : SchedulerExecutionResponse.from(execution);
         }
         execution.setStatus(EXECUTION_STATUS_CANCELED);
         execution.setMessage("用户取消运行");
@@ -348,7 +369,7 @@ public class SchedulerWorkflowExecutionService {
         executionLogService.appendExecutionLog(execution, "WARN", "EXECUTION_CANCELED", "用户取消运行");
 
         List<SchedulerNodeExecution> activeNodes = nodeExecutionMapper.selectList(new LambdaQueryWrapper<SchedulerNodeExecution>()
-                .eq(SchedulerNodeExecution::getExecutionId, executionId)
+                .eq(SchedulerNodeExecution::getExecutionId, execution.getId())
                 .eq(SchedulerNodeExecution::getTenantId, execution.getTenantId())
                 .in(SchedulerNodeExecution::getStatus, EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_RETRYING));
         for (SchedulerNodeExecution nodeExecution : activeNodes) {
@@ -365,7 +386,9 @@ public class SchedulerWorkflowExecutionService {
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_CANCELED", nodeExecution.getMessage());
         }
         workflowAlertService.notifyTerminalStatus(workflowForExecutionAlert(execution), execution);
-        return SchedulerExecutionResponse.from(execution, creatorName(execution.getCreatedBy()));
+        return includeCreator
+                ? SchedulerExecutionResponse.from(execution, creatorName(execution.getCreatedBy()))
+                : SchedulerExecutionResponse.from(execution);
     }
 
     public IPage<SchedulerExecution> pageExecutions(Page<SchedulerExecution> page, Long workflowId, String status) {
@@ -697,9 +720,13 @@ public class SchedulerWorkflowExecutionService {
     }
 
     private SchedulerExecution getExecutionRequired(Long executionId) {
+        return getExecutionRequired(executionId, tenantAccessService.requireCurrentTenantId());
+    }
+
+    private SchedulerExecution getExecutionRequired(Long executionId, Long tenantId) {
         SchedulerExecution execution = executionMapper.selectOne(new LambdaQueryWrapper<SchedulerExecution>()
                 .eq(SchedulerExecution::getId, executionId)
-                .eq(SchedulerExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(SchedulerExecution::getTenantId, tenantId)
                 .last("LIMIT 1"));
         if (execution == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);

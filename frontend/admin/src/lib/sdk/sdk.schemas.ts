@@ -3795,6 +3795,22 @@ export type CheckPaimonCatalog405 = { [key: string]: unknown };
 
 export type CheckPaimonCatalog500 = { [key: string]: unknown };
 
+export type OpenStartSchedulerWorkflow400 = { [key: string]: unknown };
+
+export type OpenStartSchedulerWorkflow404 = { [key: string]: unknown };
+
+export type OpenStartSchedulerWorkflow405 = { [key: string]: unknown };
+
+export type OpenStartSchedulerWorkflow500 = { [key: string]: unknown };
+
+export type OpenCancelSchedulerExecution400 = { [key: string]: unknown };
+
+export type OpenCancelSchedulerExecution404 = { [key: string]: unknown };
+
+export type OpenCancelSchedulerExecution405 = { [key: string]: unknown };
+
+export type OpenCancelSchedulerExecution500 = { [key: string]: unknown };
+
 export type OpenStartJob400 = { [key: string]: unknown };
 
 export type OpenStartJob404 = { [key: string]: unknown };
@@ -4936,6 +4952,14 @@ export type GetPaimonTableDefinition405 = { [key: string]: unknown };
 
 export type GetPaimonTableDefinition500 = { [key: string]: unknown };
 
+export type OpenGetSchedulerExecutionStatus400 = { [key: string]: unknown };
+
+export type OpenGetSchedulerExecutionStatus404 = { [key: string]: unknown };
+
+export type OpenGetSchedulerExecutionStatus405 = { [key: string]: unknown };
+
+export type OpenGetSchedulerExecutionStatus500 = { [key: string]: unknown };
+
 export type OpenListJobsParams = {
 jobType?: string;
 };
@@ -4947,6 +4971,14 @@ export type OpenListJobs404 = { [key: string]: unknown };
 export type OpenListJobs405 = { [key: string]: unknown };
 
 export type OpenListJobs500 = { [key: string]: unknown };
+
+export type OpenGetJobStatus400 = { [key: string]: unknown };
+
+export type OpenGetJobStatus404 = { [key: string]: unknown };
+
+export type OpenGetJobStatus405 = { [key: string]: unknown };
+
+export type OpenGetJobStatus500 = { [key: string]: unknown };
 
 export type GetOpenApiConfig400 = { [key: string]: unknown };
 

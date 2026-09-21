@@ -14,6 +14,7 @@ import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.request.system.OpenApiKeyRequest;
 import com.rayflow.server.model.response.job.JobExportDocument;
 import com.rayflow.server.model.response.job.JobResponse;
+import com.rayflow.server.model.response.scheduler.SchedulerExecutionResponse;
 import com.rayflow.server.model.response.system.OpenApiConfigResponse;
 import com.rayflow.server.model.response.system.OpenApiKeyCreatedResponse;
 import com.rayflow.server.model.response.system.OpenApiKeyResponse;
@@ -39,6 +40,7 @@ public class OpenApiService {
     private final JobMapper jobMapper;
     private final TenantAccessService tenantAccessService;
     private final JobRuntimeService jobRuntimeService;
+    private final SchedulerWorkflowExecutionService schedulerWorkflowExecutionService;
 
     public OpenApiConfigResponse current() {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
@@ -129,6 +131,26 @@ public class OpenApiService {
     public void cancelJob(String apiKey, Long jobId) {
         Tenant tenant = requireAuthorizedWorkspace(apiKey);
         jobRuntimeService.cancelJobForTenant(jobId, tenant.getId());
+    }
+
+    public JobResponse getJobStatus(String apiKey, Long jobId) {
+        Tenant tenant = requireAuthorizedWorkspace(apiKey);
+        return JobResponse.from(jobRuntimeService.getJobStatusForTenant(jobId, tenant.getId()));
+    }
+
+    public SchedulerExecutionResponse startSchedulerWorkflow(String apiKey, Long workflowId) {
+        Tenant tenant = requireAuthorizedWorkspace(apiKey);
+        return schedulerWorkflowExecutionService.runWorkflowForTenant(workflowId, tenant.getId());
+    }
+
+    public SchedulerExecutionResponse cancelSchedulerExecution(String apiKey, Long executionId) {
+        Tenant tenant = requireAuthorizedWorkspace(apiKey);
+        return schedulerWorkflowExecutionService.cancelExecutionForTenant(executionId, tenant.getId());
+    }
+
+    public SchedulerExecutionResponse getSchedulerExecutionStatus(String apiKey, Long executionId) {
+        Tenant tenant = requireAuthorizedWorkspace(apiKey);
+        return schedulerWorkflowExecutionService.getExecutionStatusForTenant(executionId, tenant.getId());
     }
 
     private Tenant requireAuthorizedWorkspace(String apiKey) {

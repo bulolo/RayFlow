@@ -85,7 +85,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/open/v1/**").permitAll()
                 .requestMatchers(HttpMethod.POST,
                         "/api/open/v1/jobs/*:start",
-                        "/api/open/v1/jobs/*:cancel").permitAll()
+                        "/api/open/v1/jobs/*:cancel",
+                        "/api/open/v1/scheduler/workflows/*:start",
+                        "/api/open/v1/scheduler/executions/*:cancel").permitAll()
                 .requestMatchers("/internal/flink/sql-preview-results/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/platform/settings").permitAll()
                 .requestMatchers("/api/**").authenticated()

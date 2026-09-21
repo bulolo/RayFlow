@@ -128,7 +128,8 @@ class OpenApiServiceTest {
         when(tenantMapper.selectById(2L)).thenReturn(tenant);
         when(runtimeService.startJobForTenant(21L, 2L)).thenReturn(job);
         OpenApiService service = new OpenApiService(configMapper, keyMapper, tenantMapper,
-                mock(JobMapper.class), mock(TenantAccessService.class), runtimeService);
+                mock(JobMapper.class), mock(TenantAccessService.class), runtimeService,
+                mock(SchedulerWorkflowExecutionService.class));
 
         var response = service.startJob("rfk_example", 21L);
 
@@ -151,7 +152,8 @@ class OpenApiServiceTest {
         when(configMapper.selectOne(any())).thenReturn(config);
         when(tenantMapper.selectById(2L)).thenReturn(tenant);
         OpenApiService service = new OpenApiService(configMapper, keyMapper, tenantMapper,
-                mock(JobMapper.class), mock(TenantAccessService.class), runtimeService);
+                mock(JobMapper.class), mock(TenantAccessService.class), runtimeService,
+                mock(SchedulerWorkflowExecutionService.class));
 
         service.cancelJob("rfk_example", 21L);
 
@@ -159,11 +161,63 @@ class OpenApiServiceTest {
     }
 
     @Test
+    void readsJobStatusOnlyInKeyBoundWorkspace() {
+        OpenApiConfigMapper configMapper = mock(OpenApiConfigMapper.class);
+        OpenApiKeyMapper keyMapper = mock(OpenApiKeyMapper.class);
+        TenantMapper tenantMapper = mock(TenantMapper.class);
+        JobRuntimeService runtimeService = mock(JobRuntimeService.class);
+        OpenApiConfig config = new OpenApiConfig(); config.setTenantId(2L); config.setEnabled(true);
+        OpenApiKey key = new OpenApiKey(); key.setTenantId(2L);
+        Tenant tenant = new Tenant(); tenant.setId(2L);
+        Job job = new Job(); job.setId(21L); job.setTenantId(2L); job.setJobName("orders"); job.setStatus("RUNNING");
+        when(keyMapper.selectOne(any())).thenReturn(key);
+        when(configMapper.selectOne(any())).thenReturn(config);
+        when(tenantMapper.selectById(2L)).thenReturn(tenant);
+        when(runtimeService.getJobStatusForTenant(21L, 2L)).thenReturn(job);
+
+        OpenApiService service = new OpenApiService(configMapper, keyMapper, tenantMapper,
+                mock(JobMapper.class), mock(TenantAccessService.class), runtimeService,
+                mock(SchedulerWorkflowExecutionService.class));
+
+        var response = service.getJobStatus("rfk_example", 21L);
+
+        assertThat(response.getId()).isEqualTo(21L);
+        assertThat(response.getStatus()).isEqualTo("RUNNING");
+        verify(runtimeService).getJobStatusForTenant(21L, 2L);
+    }
+
+    @Test
+    void controlsSchedulerExecutionOnlyInKeyBoundWorkspace() {
+        OpenApiConfigMapper configMapper = mock(OpenApiConfigMapper.class);
+        OpenApiKeyMapper keyMapper = mock(OpenApiKeyMapper.class);
+        TenantMapper tenantMapper = mock(TenantMapper.class);
+        SchedulerWorkflowExecutionService schedulerService = mock(SchedulerWorkflowExecutionService.class);
+        OpenApiConfig config = new OpenApiConfig(); config.setTenantId(2L); config.setEnabled(true);
+        OpenApiKey key = new OpenApiKey(); key.setTenantId(2L);
+        Tenant tenant = new Tenant(); tenant.setId(2L);
+        when(keyMapper.selectOne(any())).thenReturn(key);
+        when(configMapper.selectOne(any())).thenReturn(config);
+        when(tenantMapper.selectById(2L)).thenReturn(tenant);
+
+        OpenApiService service = new OpenApiService(configMapper, keyMapper, tenantMapper,
+                mock(JobMapper.class), mock(TenantAccessService.class), mock(JobRuntimeService.class), schedulerService);
+
+        service.startSchedulerWorkflow("rfk_example", 10L);
+        service.cancelSchedulerExecution("rfk_example", 100L);
+        service.getSchedulerExecutionStatus("rfk_example", 100L);
+
+        verify(schedulerService).runWorkflowForTenant(10L, 2L);
+        verify(schedulerService).cancelExecutionForTenant(100L, 2L);
+        verify(schedulerService).getExecutionStatusForTenant(100L, 2L);
+    }
+
+    @Test
     void rejectsInvalidKeyForAutomationWithoutCallingRuntime() {
         JobRuntimeService runtimeService = mock(JobRuntimeService.class);
         OpenApiService service = new OpenApiService(mock(OpenApiConfigMapper.class),
                 mock(OpenApiKeyMapper.class), mock(TenantMapper.class),
-                mock(JobMapper.class), mock(TenantAccessService.class), runtimeService);
+                mock(JobMapper.class), mock(TenantAccessService.class), runtimeService,
+                mock(SchedulerWorkflowExecutionService.class));
 
         assertThatThrownBy(() -> service.startJob("invalid", 21L)).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> service.cancelJob("invalid", 21L)).isInstanceOf(BusinessException.class);
@@ -182,7 +236,8 @@ class OpenApiServiceTest {
         when(keyMapper.selectOne(any())).thenReturn(key);
         when(configMapper.selectOne(any())).thenReturn(config);
         OpenApiService service = new OpenApiService(configMapper, keyMapper, mock(TenantMapper.class),
-                mock(JobMapper.class), mock(TenantAccessService.class), runtimeService);
+                mock(JobMapper.class), mock(TenantAccessService.class), runtimeService,
+                mock(SchedulerWorkflowExecutionService.class));
 
         assertThatThrownBy(() -> service.startJob("test-key", 21L)).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> service.cancelJob("test-key", 21L)).isInstanceOf(BusinessException.class);
@@ -226,6 +281,6 @@ class OpenApiServiceTest {
                                           TenantMapper tenantMapper,
                                           JobMapper jobMapper, TenantAccessService access) {
         return new OpenApiService(configMapper, keyMapper, tenantMapper, jobMapper, access,
-                mock(JobRuntimeService.class));
+                mock(JobRuntimeService.class), mock(SchedulerWorkflowExecutionService.class));
     }
 }

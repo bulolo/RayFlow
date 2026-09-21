@@ -205,6 +205,22 @@ public class JobRuntimeService {
         return startJobForTenant(id, tenantId, Map.of());
     }
 
+    /**
+     * Reads the persisted job state and refreshes it from the runtime when the
+     * job has an active runtime reference. Used by API-key based integrations
+     * that cannot go through the console tenant context.
+     */
+    public Job getJobStatusForTenant(Long id, Long tenantId) {
+        Job job = getRequiredForTenant(id, tenantId);
+        if (JobStatus.isActive(job.getStatus())
+                && job.getClusterId() != null
+                && (StringUtils.hasText(job.getFlinkJobId())
+                || StringUtils.hasText(job.getK8sDeploymentName()))) {
+            return jobStatusSyncService.syncJobStatusForTenant(job, tenantId);
+        }
+        return job;
+    }
+
     @Transactional(noRollbackFor = BusinessException.class)
     public Job startJobForTenant(Long id, Long tenantId, Map<String, String> variableOverrides) {
         return startJobForTenant(id, tenantId, variableOverrides, null);

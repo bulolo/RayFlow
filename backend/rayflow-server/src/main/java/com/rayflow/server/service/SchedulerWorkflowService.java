@@ -273,6 +273,18 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         return workflow;
     }
 
+    public SchedulerWorkflow getRequiredForTenant(Long id, Long tenantId) {
+        SchedulerWorkflow workflow = lambdaQuery()
+                .eq(SchedulerWorkflow::getId, id)
+                .eq(SchedulerWorkflow::getTenantId, tenantId)
+                .last("LIMIT 1")
+                .one();
+        if (workflow == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        return workflow;
+    }
+
     public SchedulerDefinitionResponse getDefinition(Long workflowId) {
         SchedulerWorkflow workflow = getRequired(workflowId);
         return definitionService.buildDefinitionResponse(workflow, toWorkflowResponse(workflow));

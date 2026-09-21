@@ -8137,6 +8137,160 @@
         }
       }
     },
+    "/api/open/v1/scheduler/workflows/{workflowId}:start": {
+      "post": {
+        "tags": [
+          "open-scheduler-controller"
+        ],
+        "summary": "启动工作空间中的调度任务",
+        "operationId": "openStartSchedulerWorkflow",
+        "parameters": [
+          {
+            "name": "workflowId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulerExecutionResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "rayflowOpenApiKey": []
+          }
+        ]
+      }
+    },
+    "/api/open/v1/scheduler/executions/{executionId}:cancel": {
+      "post": {
+        "tags": [
+          "open-scheduler-controller"
+        ],
+        "summary": "取消工作空间中的调度运行实例",
+        "operationId": "openCancelSchedulerExecution",
+        "parameters": [
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulerExecutionResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "rayflowOpenApiKey": []
+          }
+        ]
+      }
+    },
     "/api/open/v1/jobs/{jobId}:start": {
       "post": {
         "tags": [
@@ -16933,6 +17087,83 @@
         }
       }
     },
+    "/api/open/v1/scheduler/executions/{executionId}:status": {
+      "get": {
+        "tags": [
+          "open-scheduler-controller"
+        ],
+        "summary": "查询工作空间中的调度运行状态",
+        "operationId": "openGetSchedulerExecutionStatus",
+        "parameters": [
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulerExecutionResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "rayflowOpenApiKey": []
+          }
+        ]
+      }
+    },
     "/api/open/v1/jobs": {
       "get": {
         "tags": [
@@ -16997,6 +17228,83 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/JobExportDocument"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "rayflowOpenApiKey": []
+          }
+        ]
+      }
+    },
+    "/api/open/v1/jobs/{jobId}:status": {
+      "get": {
+        "tags": [
+          "open-job-controller"
+        ],
+        "summary": "查询工作空间中的作业状态",
+        "operationId": "openGetJobStatus",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
                 }
               }
             }
