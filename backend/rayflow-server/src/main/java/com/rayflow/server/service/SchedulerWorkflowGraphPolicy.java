@@ -67,6 +67,20 @@ public class SchedulerWorkflowGraphPolicy {
             String nodeKey,
             List<SchedulerWorkflowEdge> edges,
             Map<String, SchedulerNodeExecution> nodeExecutions) {
+        return dependenciesSatisfied(nodeKey, edges, nodeExecutions, false);
+    }
+
+    /**
+     * Evaluates inbound edges while optionally allowing the workflow-level
+     * CONTINUE_NEXT policy to pass a failed upstream through the default
+     * WAIT_SUCCESS edge. Explicit WAIT_FAILED/WAIT_ENDED strategies retain
+     * their own semantics.
+     */
+    public boolean dependenciesSatisfied(
+            String nodeKey,
+            List<SchedulerWorkflowEdge> edges,
+            Map<String, SchedulerNodeExecution> nodeExecutions,
+            boolean allowFailedUpstream) {
         List<SchedulerWorkflowEdge> inboundEdges = edges.stream()
                 .filter(edge -> nodeKey.equals(edge.getToNodeKey()))
                 .toList();
@@ -75,14 +89,16 @@ public class SchedulerWorkflowGraphPolicy {
         }
         for (SchedulerWorkflowEdge edge : inboundEdges) {
             SchedulerNodeExecution upstreamExecution = nodeExecutions.get(edge.getFromNodeKey());
-            if (upstreamExecution == null || !edgeConditionSatisfied(edge, upstreamExecution.getStatus())) {
+            if (upstreamExecution == null
+                    || !edgeConditionSatisfied(edge, upstreamExecution.getStatus(), allowFailedUpstream)) {
                 return false;
             }
         }
         return true;
     }
 
-    private static boolean edgeConditionSatisfied(SchedulerWorkflowEdge edge, String upstreamStatus) {
+    private static boolean edgeConditionSatisfied(
+            SchedulerWorkflowEdge edge, String upstreamStatus, boolean allowFailedUpstream) {
         String strategy = defaultString(edge.getStrategy(), EDGE_STRATEGY_WAIT_SUCCESS);
         if (EDGE_STRATEGY_WAIT_FAILED.equals(strategy)) {
             return EXECUTION_STATUS_FAILED.equals(upstreamStatus);
@@ -92,7 +108,9 @@ public class SchedulerWorkflowGraphPolicy {
                     || EXECUTION_STATUS_FAILED.equals(upstreamStatus)
                     || EXECUTION_STATUS_SKIPPED.equals(upstreamStatus);
         }
-        return EXECUTION_STATUS_SUCCESS.equals(upstreamStatus) || EXECUTION_STATUS_SKIPPED.equals(upstreamStatus);
+        return EXECUTION_STATUS_SUCCESS.equals(upstreamStatus)
+                || EXECUTION_STATUS_SKIPPED.equals(upstreamStatus)
+                || (allowFailedUpstream && EXECUTION_STATUS_FAILED.equals(upstreamStatus));
     }
 
     private static String defaultString(String value, String fallback) {

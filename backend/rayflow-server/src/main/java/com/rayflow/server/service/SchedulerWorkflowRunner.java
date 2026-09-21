@@ -217,7 +217,11 @@ public class SchedulerWorkflowRunner {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "调度节点不存在: " + nodeKey);
             }
             if (!EXECUTION_MODE_SERIAL_QUEUE.equals(workflow.getExecutionMode())
-                    && !graphPolicy.dependenciesSatisfied(nodeKey, edges, nodeExecutions)) {
+                    && !graphPolicy.dependenciesSatisfied(
+                            nodeKey,
+                            edges,
+                            nodeExecutions,
+                            FAILURE_STRATEGY_CONTINUE_NEXT.equals(workflow.getFailureStrategy()))) {
                 markNodeSkipped(nodeExecution, "依赖条件未满足，节点跳过执行");
                 executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_SKIPPED", "依赖条件未满足，节点跳过执行");
                 skippedCount++;
