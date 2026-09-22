@@ -12,25 +12,34 @@ LOTA → LOTB → LOTC → LOTD
 当前不处理成本计算、SAP 接口、版本回溯、无限递归和拆分/合并数量分摊。
 作业不按月份过滤，读取来源表中的全量数据。
 
-本方案统一处理采购入库、库内批次变化和跨仓调拨：先将三类来源标准化写入
-`dwm_wms_lot_change`，再依据 `is_lineage_edge` 统一展开到
-`dws_wms_lot_origin_allocation`。其中跨仓调拨由出库明细和入库明细匹配生成
-`CROSS_WH_TRANSFER` 事件，作为整体血缘链路的一部分；所有来源匹配结果均需经过业务核验。
+本方案统一处理采购入库、库内批次变化和跨仓调拨：所有来源先标准化为批次事件，统一写入
+`dwm_wms_lot_change`，再依据 `is_lineage_edge` 将可参与血缘的事件展开到
+`dws_wms_lot_origin_allocation`。事件类型由 `operation_type` 表示，采购入库、库内移库、
+同仓换批、同仓转换、跨仓调拨和未配置类型都遵循同一套事件明细结构。跨仓调拨只是其中一种
+事件类型，由出库明细和入库明细匹配生成；所有来源匹配结果均需经过业务核验。
 
 ## 2. 数据链路
 
 ```text
-dwd_wms_receipt_detail ──────────────> PURCHASE_RECEIPT ─┐
-dwd_wms_transfer_detail ─────────────> INNER_WH_MOVE/INNER_WH_RELOT/INNER_WH_CONVERT/UNMAPPED ─┼─> dwm_wms_lot_change
-dwd_wms_pick_detail + receipt ───────> CROSS_WH_TRANSFER ───────────────────────────────────────┘         │
-                                                                   ↓
-                                                dws_wms_lot_origin_allocation
-                                                                   ↓
-                                                        WMS 批次血缘查询结果
+dwd_wms_receipt_detail ──────────────> 批次事件：PURCHASE_RECEIPT ─┐
+dwd_wms_transfer_detail ─────────────> 批次事件：INNER_WH_MOVE / INNER_WH_RELOT /
+                                      INNER_WH_CONVERT / UNMAPPED ─┼─> dwm_wms_lot_change
+dwd_wms_pick_detail + receipt ───────> 批次事件：CROSS_WH_TRANSFER ─┘         │
+                                                                            ↓
+                                                         dws_wms_lot_origin_allocation
+                                                                            ↓
+                                                                 WMS 批次血缘查询结果
 ```
 
-这里的 `CROSS_WH_TRANSFER` 不是单独的表或处理层，而是 `dwm_wms_lot_change.operation_type`
-中的一种事件类型：出库明细与入库明细匹配后，直接写入统一的批次变化表。
+图中的每个 `PURCHASE_RECEIPT`、`INNER_WH_MOVE`、`INNER_WH_RELOT`、`INNER_WH_CONVERT`、
+`CROSS_WH_TRANSFER` 和 `UNMAPPED` 都是 `dwm_wms_lot_change.operation_type` 的事件值，
+不是独立的表或处理层。各来源生成事件后，都直接写入统一的批次变化表；只有
+`is_lineage_edge = TRUE` 的事件才继续进入血缘展开。具体规则如下：
+
+- `dwd_wms_receipt_detail` 生成 `PURCHASE_RECEIPT` 根事件；
+- `dwd_wms_transfer_detail` 生成 `INNER_WH_MOVE`、`INNER_WH_RELOT`、`INNER_WH_CONVERT` 或 `UNMAPPED` 事件；
+- `dwd_wms_pick_detail + dwd_wms_receipt_detail` 匹配生成 `CROSS_WH_TRANSFER` 事件；
+- 所有事件均保留 `source_type_code`、`source_type_name` 和来源单据字段，便于回查。
 
 来源规则（统一进入同一条处理链路）：
 
@@ -77,9 +86,11 @@ SQL 使用 `COALESCE(..., '')` 后再 `CONCAT_WS('|', ...)`，因此缺失维度
 
 事件映射规则：
 
-1. `from_lot = to_lot` 映射为 `INNER_WH_MOVE`，不参与来源展开。
-2. 类型为 `RELOT` 的记录映射为 `INNER_WH_RELOT`。
-3. `XS`、`T3`、`STORER` 映射为 `INNER_WH_CONVERT`；只有来源批次和目标批次不同时才作为血缘边。
+1. 先按 `source_type_code/source_type_name` 识别明确业务类型：`RELOT` 映射为 `INNER_WH_RELOT`，
+   `XS`、`T3`、`STORER` 映射为 `INNER_WH_CONVERT`。
+2. 只有在没有明确转换类型时，`from_lot = to_lot` 才映射为 `INNER_WH_MOVE`。
+3. `INNER_WH_RELOT` 和 `INNER_WH_CONVERT` 是否参与血缘展开，按完整父/子批次实例键是否变化判断，
+   不能只比较裸批次号；同批次号但工厂、库存地点、物料或货主变化时仍保留血缘边。
 4. 调拨出库与入库匹配结果映射为 `CROSS_WH_TRANSFER`，作为有效血缘边。
 5. 其他类型映射为 `UNMAPPED`，不参与来源展开。
 
@@ -89,7 +100,7 @@ SQL 使用 `COALESCE(..., '')` 后再 `CONCAT_WS('|', ...)`，因此缺失维度
 |---|---|---:|
 | `PURCHASE_RECEIPT` | 采购入库，建立根采购批次 | 是 |
 | `CROSS_WH_TRANSFER` | 跨仓调拨，出库明细与入库明细匹配得到 | 是 |
-| `INNER_WH_MOVE` | 同仓移库，库位移动且批次不变 | 否 |
+| `INNER_WH_MOVE` | 未命中明确转换类型，且父子实例未发生批次/属性变化的同仓移库 | 否 |
 | `INNER_WH_RELOT` | 同仓换批，旧批号到新批号 | 是 |
 | `INNER_WH_CONVERT` | 同仓转换，形态、状态或货主转换 | 是（批次变化时） |
 | `UNMAPPED` | 未配置的来源单据类型 | 否 |
@@ -163,7 +174,157 @@ REFRESH EXTERNAL TABLE `paimon`.`default`.dwm_wms_lot_change;
 REFRESH EXTERNAL TABLE `paimon`.`default`.dws_wms_lot_origin_allocation;
 ```
 
-## 7. 查询示例
+## 7. 常见业务场景
+
+| 场景 | `dwm_wms_lot_change` | `dws_wms_lot_origin_allocation` | 查询重点 |
+|---|---|---|---|
+| 采购入库建根 | `PURCHASE_RECEIPT`，父批次为空 | `depth=0` 的根记录 | 核对采购单、入库数量和根批次实例 |
+| 同仓移库 | `INNER_WH_MOVE`，批次不变 | 不生成血缘边 | 只在直接变化表核对库位变化 |
+| 同仓换批 | `INNER_WH_RELOT` | 生成一跳或多跳来源 | 查看 `path`、`source_change_id` |
+| 库存/货主转换 | `INNER_WH_CONVERT` | 批次变化时生成血缘边 | 核对 `source_type_code` 为 `XS/T3/STORER` |
+| 跨仓调拨 | `CROSS_WH_TRANSFER` | 作为跨仓来源边展开 | 核对出库容器、出库单和入库批次 |
+| 同一批次多次采购 | 多条 `PURCHASE_RECEIPT` 事件 | 按批次实例和根实例去重 | 需要逐笔核对时回查直接变化表 |
+| 有变化但无采购根 | 有 `INNER_*` 或 `CROSS_WH_TRANSFER` | 不会生成 `CONFIRMED` 根链 | 使用目标批次向上诊断 SQL |
+
+`dws_wms_lot_origin_allocation` 是关系结果，不是采购事件明细。同一
+`child_lot_instance_id` 对应多次采购时，结果表按复合主键去重；逐笔事件必须回查
+`dwm_wms_lot_change`，不能根据结果表行数反推采购事件数。
+
+## 8. 异常诊断与核对 SQL
+
+以下查询均只读，不修改 Paimon 表。查询批次时优先使用完整的
+`lot_instance_id`，不要只使用裸批次号，因为同一批次号可能存在于不同仓库、工厂或库存地点。
+
+### 8.1 查询当前批次的确认血缘
+
+```sql
+SELECT
+  root_lot_raw,
+  source_lot_raw,
+  target_lot_raw,
+  path,
+  depth,
+  root_warehouse,
+  target_warehouse,
+  allocated_qty,
+  operation_type,
+  source_change_id,
+  event_time
+FROM `paimon`.`default`.dws_wms_lot_origin_allocation
+WHERE current_lot_instance_id = '替换为完整目标批次实例键'
+ORDER BY depth;
+```
+
+### 8.2 回查具体采购事件
+
+结果表中的 `purchase_receipt_id` 是 `dwm_wms_lot_change.change_id`，不是业务单据号。
+同一个根批次实例可能回查出多条采购事件，这是预期行为。
+
+```sql
+SELECT
+  c.change_id,
+  c.source_document_no,
+  c.source_document_line_no,
+  c.child_lot_instance_id,
+  c.target_lot_raw,
+  c.child_qty,
+  c.unit,
+  c.owner_code,
+  c.event_time
+FROM `paimon`.`default`.dwm_wms_lot_change c
+JOIN `paimon`.`default`.dws_wms_lot_origin_allocation a
+  ON c.child_lot_instance_id = a.origin_lot_instance_id
+WHERE a.current_lot_instance_id = '替换为完整目标批次实例键'
+  AND c.operation_type = 'PURCHASE_RECEIPT'
+ORDER BY c.event_time, c.change_id;
+```
+
+### 8.3 检查采购事件重复使用批次实例
+
+```sql
+SELECT
+  child_lot_instance_id,
+  COUNT(*) AS purchase_event_count,
+  SUM(child_qty) AS total_receipt_qty,
+  MIN(event_time) AS first_event_time,
+  MAX(event_time) AS last_event_time
+FROM `paimon`.`default`.dwm_wms_lot_change
+WHERE operation_type = 'PURCHASE_RECEIPT'
+GROUP BY child_lot_instance_id
+HAVING COUNT(*) > 1
+ORDER BY purchase_event_count DESC;
+```
+
+### 8.4 检查有变化边但没有采购根的实例
+
+```sql
+SELECT DISTINCT
+  e.child_lot_instance_id,
+  e.target_lot_raw,
+  e.operation_type,
+  e.source_type_code,
+  e.parent_lot_instance_id,
+  e.change_id,
+  e.event_time
+FROM `paimon`.`default`.dwm_wms_lot_change e
+LEFT JOIN `paimon`.`default`.dwm_wms_lot_change r
+  ON r.operation_type = 'PURCHASE_RECEIPT'
+ AND r.child_lot_instance_id = e.parent_lot_instance_id
+WHERE e.is_lineage_edge = TRUE
+  AND e.parent_lot_instance_id IS NOT NULL
+  AND r.change_id IS NULL
+ORDER BY e.event_time;
+```
+
+### 8.5 检查同批次号但实例键不一致
+
+```sql
+SELECT
+  e.parent_lot_instance_id,
+  e.source_lot_raw,
+  e.source_factory,
+  e.source_warehouse,
+  r.child_lot_instance_id AS candidate_root_instance_id,
+  r.target_factory AS root_factory,
+  r.target_warehouse AS root_warehouse
+FROM `paimon`.`default`.dwm_wms_lot_change e
+JOIN `paimon`.`default`.dwm_wms_lot_change r
+  ON r.operation_type = 'PURCHASE_RECEIPT'
+ AND r.target_lot_raw = e.source_lot_raw
+ AND r.child_lot_instance_id <> e.parent_lot_instance_id
+WHERE e.is_lineage_edge = TRUE;
+```
+
+该结果表示裸批次号相同，但完整实例键不同。常见原因是跨仓、工厂、库存地点、物料或货主发生变化，不能直接按批次号强行连接。
+
+### 8.6 目标批次向上追溯诊断
+
+最多六层的目标向上追溯、采购根匹配和断链分类，见
+[wms-lot-lineage-diagnosis-starrocks.sql](wms-lot-lineage-diagnosis-starrocks.sql)。它会区分：
+
+- `CONFIRMED_PURCHASE_ROOT`：找到完全相同的采购根实例；
+- `CHAIN_WITHOUT_PURCHASE_ROOT`：存在变化链，但没有采购根；
+- `INSTANCE_KEY_MISMATCH`：批次号相同，但完整实例键不同；
+- `CROSS_WAREHOUSE_OR_ATTRIBUTE_BREAK`：候选采购根的仓库或工厂属性不一致。
+
+### 8.7 检查结果表是否因复合主键去重
+
+```sql
+SELECT COUNT(*) AS purchase_events
+FROM `paimon`.`default`.dwm_wms_lot_change
+WHERE operation_type = 'PURCHASE_RECEIPT';
+
+SELECT COUNT(DISTINCT child_lot_instance_id) AS distinct_purchase_instances
+FROM `paimon`.`default`.dwm_wms_lot_change
+WHERE operation_type = 'PURCHASE_RECEIPT';
+
+SELECT COUNT(*) AS lineage_rows
+FROM `paimon`.`default`.dws_wms_lot_origin_allocation;
+```
+
+第一项是事件数，第二项是采购批次实例数，第三项是去重后的血缘关系行数，三者不要求相等。
+
+## 9. 查询示例
 
 ```sql
 SELECT
@@ -182,9 +343,10 @@ WHERE target_warehouse = 'wmwhse1'
   AND target_lot_raw = 'LOTC';
 ```
 
-## 8. 作业文件
+## 10. 作业文件
 
 - [`wms-lot-change-rayflow.sql`](./wms-lot-change-rayflow.sql)：全量生成直接批次变化。
 - [`wms-lot-origin-allocation-rayflow.sql`](./wms-lot-origin-allocation-rayflow.sql)：全量展开最多 3 层来源。
+- [`wms-lot-lineage-diagnosis-starrocks.sql`](./wms-lot-lineage-diagnosis-starrocks.sql)：目标批次向上追溯和断链诊断。
 
 SQL 文件中的字段定义和实现优先于本文档。
