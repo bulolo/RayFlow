@@ -20,14 +20,17 @@ LOTA → LOTB → LOTC → LOTD
 ## 2. 数据链路
 
 ```text
-dwd_wms_receipt_detail ─────────────┐
-dwd_wms_transfer_detail ────────────┼─> dwm_wms_lot_change
-dwd_wms_pick_detail + receipt ──────┘      （ALLOCATION）
-                                             ↓
-                             dws_wms_lot_origin_allocation
-                                             ↓
-                                  WMS 批次血缘查询结果
+dwd_wms_receipt_detail ──────────────> PURCHASE_RECEIPT ─┐
+dwd_wms_transfer_detail ─────────────> MOVE/RELOT/... ───┼─> dwm_wms_lot_change
+dwd_wms_pick_detail + receipt ───────> ALLOCATION ───────┘         │
+                                                                   ↓
+                                                dws_wms_lot_origin_allocation
+                                                                   ↓
+                                                        WMS 批次血缘查询结果
 ```
+
+这里的 `ALLOCATION` 不是单独的表或处理层，而是 `dwm_wms_lot_change.operation_type`
+中的一种事件类型：出库明细与入库明细匹配后，直接写入统一的批次变化表。
 
 来源规则（统一进入同一条处理链路）：
 
