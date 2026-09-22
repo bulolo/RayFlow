@@ -1,8 +1,8 @@
 -- RayFlow 作业：WMS 批次变化生成
 -- 作业类型：Flink SQL / Batch
--- 当前 MVP 固定处理 2026 年 8 月：dt >= 20260801 且 dt < 20260901。
+-- 当前 MVP 全量处理来源表数据，不按月份过滤。
 -- 说明：本作业只生成 dwm_wms_lot_change，不做递归来源展开。
--- 调拨待评估。
+-- 采购入库、同仓批次变化和跨仓调拨统一写入 dwm_wms_lot_change。
 
 SET 'execution.runtime-mode' = 'BATCH';
 
@@ -16,10 +16,10 @@ DROP TABLE IF EXISTS `paimon`.`default`.dwm_wms_lot_change;
 -- 结果表：一条 WMS 业务事件对应一条直接批次变化记录。
 CREATE TABLE IF NOT EXISTS `paimon`.`default`.dwm_wms_lot_change (
   change_id STRING COMMENT '批次变化幂等键',
-  operation_type STRING COMMENT '操作类型：PURCHASE_RECEIPT=采购入库建根；MOVE=库内转移且批次不变；RELOT=重新编批号；INTERNAL_CHANGE=内部批次变化；UNMAPPED=未配置的单据类型',
+  operation_type STRING COMMENT '标准批次变化类型：PURCHASE_RECEIPT=采购入库根；CROSS_WH_TRANSFER=跨仓调拨；INNER_WH_MOVE=同仓移库且批次不变；INNER_WH_RELOT=同仓换批；INNER_WH_CONVERT=同仓转换；UNMAPPED=未配置类型',
   source_type_code STRING COMMENT '来源单据原始类型编码',
   source_type_name STRING COMMENT '来源单据原始类型名称',
-  is_lineage_edge BOOLEAN COMMENT '是否参与来源展开；批次不变的 MOVE 为 FALSE',
+  is_lineage_edge BOOLEAN COMMENT '是否参与来源展开；INNER_WH_MOVE 和 UNMAPPED 为 FALSE',
   parent_lot_instance_id STRING COMMENT '父批次实例键：货主|工厂|仓库|库存地点|物料|批次；采购入库为空',
   child_lot_instance_id STRING COMMENT '子批次实例键：货主|工厂|仓库|库存地点|物料|批次；单据号由 change_id 单独标识',
   source_lot_raw STRING COMMENT '原始来源批次号',
@@ -48,7 +48,7 @@ WITH (
   'changelog-producer' = 'input'
 );
 
--- 临时视图只在本次 RayFlow 作业运行期间存在，不是新增 Paimon 表。
+-- 1. 临时视图：采购入库事件
 CREATE TEMPORARY VIEW v_receipt_event AS
 SELECT
   CAST(receipt_no AS STRING) AS source_document_no,
@@ -65,12 +65,13 @@ SELECT
   CAST(order_type_name AS STRING) AS source_type_name,
   CAST(COALESCE(order_date, created_date) AS TIMESTAMP(3)) AS event_time
 FROM `paimon-prod`.`default`.dwd_wms_receipt_detail
-  WHERE dt >= '20260801'
-  AND dt < '20260901'
-  AND COALESCE(order_type_code, '') NOT IN ('T2', '14')
+WHERE 
+  -- dt >= '20260801' AND dt < '20260901'
+   COALESCE(order_type_code, '') NOT IN ('T2', '14')
   AND NULLIF(TRIM(to_batch), '') IS NOT NULL
   AND qty_received > 0;
 
+-- 2. 临时视图：库内转移/换批/转换事件
 CREATE TEMPORARY VIEW v_transfer_event AS
 SELECT
   CAST(transfer_no AS STRING) AS source_document_no,
@@ -92,23 +93,56 @@ SELECT
   CAST(doc_type_code AS STRING) AS source_type_code,
   CAST(doc_type_name AS STRING) AS source_type_name,
   CASE
-    WHEN TRIM(from_lot) = TRIM(to_lot) THEN 'MOVE'
+    WHEN TRIM(from_lot) = TRIM(to_lot) THEN 'INNER_WH_MOVE'
     WHEN UPPER(COALESCE(doc_type_code, '')) = 'RELOT'
-      OR UPPER(COALESCE(doc_type_name, '')) LIKE '%RELOT%'
-      THEN 'RELOT'
-    WHEN doc_type_code IN ('XS', 'T3', 'STORER') THEN 'INTERNAL_CHANGE'
+      OR UPPER(COALESCE(doc_type_name, '')) LIKE '%RELOT%' THEN 'INNER_WH_RELOT'
+    WHEN doc_type_code IN ('XS', 'T3', 'STORER') THEN 'INNER_WH_CONVERT'
     ELSE 'UNMAPPED'
   END AS operation_type
 FROM `paimon-prod`.`default`.dwd_wms_transfer_detail
-  WHERE dt >= '20260801'
-  AND dt < '20260901'
-  AND status_code = '9'
+WHERE 
+  -- dt >= '20260801' AND dt < '20260901'
+   status_code = '9'
   AND NULLIF(TRIM(from_lot), '') IS NOT NULL
   AND NULLIF(TRIM(to_lot), '') IS NOT NULL
-  AND from_qty > 0
-  AND to_qty > 0;
+  AND from_qty > 0 AND to_qty > 0;
 
--- 采购入库：建立采购根批次。
+-- 3. 临时视图：跨仓调拨事件
+CREATE TEMPORARY VIEW v_allocation_event AS
+SELECT
+  CAST(pd.order_no AS STRING)             AS source_document_no,
+  CAST(pd.order_line_no AS STRING)        AS source_document_line_no,
+  CAST(pd.lot AS STRING)                  AS source_lot_raw,         -- 恢复为 WMS 内部批号后的字段
+  CAST(pd.qty AS DECIMAL(20, 6))          AS parent_qty,
+  CAST(pd.sku AS STRING)                  AS parent_material_code,
+  CAST(pd.storer_code AS STRING)          AS owner_code,
+  CAST(pd.warehouse_code AS STRING)       AS source_warehouse,
+  CAST(pd.factory_code AS STRING)         AS source_factory,
+  CAST(pd.storage_loc_code AS STRING)     AS source_inventory_location,
+  CAST(pd.order_type_code AS STRING)      AS source_type_code,
+  CAST(pd.order_type_name AS STRING)      AS source_type_name,
+  CAST(pd.container_no AS STRING)         AS pick_container_no,
+  CAST(rd.to_batch AS STRING)             AS target_lot_raw,
+  CAST(rd.qty_received AS DECIMAL(20, 6)) AS child_qty,
+  CAST(rd.sku AS STRING)                  AS child_material_code,
+  CAST(rd.warehouse_code AS STRING)       AS target_warehouse,
+  CAST(rd.batch_attr_01_code AS STRING)   AS target_factory,
+  CAST(rd.batch_attr_02_code AS STRING)   AS target_inventory_location,
+  CAST(rd.uom AS STRING)                  AS unit,
+  CAST(COALESCE(rd.order_date, rd.created_date) AS TIMESTAMP(3)) AS event_time
+FROM `paimon-prod`.`default`.dwd_wms_pick_detail pd
+JOIN `paimon-prod`.`default`.dwd_wms_receipt_detail rd
+  ON  rd.wms_transfer_no = pd.order_no
+  AND rd.to_box_no       = pd.container_no
+  AND rd.qty_received > 0
+WHERE pd.order_type_code = 'T1'
+  -- AND pd.dt >= '20260801' AND pd.dt < '20260901'
+  -- AND rd.dt >= '20260801' AND rd.dt < '20260901'
+  AND NULLIF(TRIM(pd.lot), '') IS NOT NULL
+  AND NULLIF(TRIM(rd.to_batch), '') IS NOT NULL
+  AND pd.qty > 0;
+
+-- 4. 单一 INSERT INTO 写入目标表（通过 UNION ALL 汇聚三个来源）
 INSERT INTO `paimon`.`default`.dwm_wms_lot_change (
   change_id, operation_type, source_type_code, source_type_name,
   is_lineage_edge, parent_lot_instance_id, child_lot_instance_id, source_lot_raw,
@@ -118,47 +152,98 @@ INSERT INTO `paimon`.`default`.dwm_wms_lot_change (
   source_warehouse, target_warehouse, source_factory, target_factory, source_inventory_location, target_inventory_location,
   event_time
 )
+-- 分支 1：采购入库
 SELECT
-  CAST(SHA2(CONCAT_WS('|', 'RECEIPT', source_document_no,
-                 source_document_line_no, target_lot_raw), 256) AS STRING),
-  'PURCHASE_RECEIPT', source_type_code, source_type_name, TRUE,
-  CAST(NULL AS STRING),
-  CONCAT_WS('|', owner_code, target_factory, warehouse_code,
-            target_inventory_location, material_code, target_lot_raw),
-  CAST(NULL AS STRING), target_lot_raw, 'dwd_wms_receipt_detail',
-  source_document_no, source_document_line_no,
-  material_code, material_code, CAST(NULL AS DECIMAL(20, 6)), child_qty, unit,
-  owner_code, CAST(NULL AS STRING), warehouse_code, CAST(NULL AS STRING), target_factory,
-  CAST(NULL AS STRING), target_inventory_location, event_time
-FROM v_receipt_event;
-
--- 库内转移/RELOT/库存转换/货主变更：保存相邻批次关系。
-INSERT INTO `paimon`.`default`.dwm_wms_lot_change (
-  change_id, operation_type, source_type_code, source_type_name,
-  is_lineage_edge, parent_lot_instance_id, child_lot_instance_id, source_lot_raw,
-  target_lot_raw, primary_source_table,
-  source_document_no, source_document_line_no, parent_material_code,
-  child_material_code, parent_qty, child_qty, unit, owner_code,
-  source_warehouse, target_warehouse, source_factory, target_factory, source_inventory_location, target_inventory_location,
-  event_time
-)
-SELECT
-  CAST(SHA2(CONCAT_WS('|', 'WMS_CHANGE', source_document_no,
+  CAST(SHA2(CONCAT_WS('|', 'RECEIPT', source_document_no, source_document_line_no, target_lot_raw), 256) AS STRING) AS change_id,
+  'PURCHASE_RECEIPT' AS operation_type, 
+  source_type_code, 
+  source_type_name, 
+  TRUE AS is_lineage_edge,
+  CAST(NULL AS STRING) AS parent_lot_instance_id,
+  CONCAT_WS('|', COALESCE(owner_code, ''), COALESCE(target_factory, ''), COALESCE(warehouse_code, ''),
+            COALESCE(target_inventory_location, ''), COALESCE(material_code, ''), COALESCE(target_lot_raw, '')) AS child_lot_instance_id,
+  CAST(NULL AS STRING) AS source_lot_raw, 
+  target_lot_raw, 
+  'dwd_wms_receipt_detail' AS primary_source_table,
+  source_document_no, 
   source_document_line_no,
-                 source_lot_raw, target_lot_raw), 256) AS STRING),
-  operation_type,
-  source_type_code, source_type_name,
-  operation_type IN ('RELOT', 'INTERNAL_CHANGE')
-    AND source_lot_raw <> target_lot_raw,
-  -- transfer_detail 当前只有一个 warehouse_code，同仓转移时父/子仓库均取该值；
-  -- 跨仓调拨记录由调拨来源补齐 source_warehouse 与 target_warehouse。
-  CONCAT_WS('|', owner_code, source_factory, target_warehouse,
-            source_inventory_location, parent_material_code, source_lot_raw),
-  CONCAT_WS('|', owner_code, target_factory, target_warehouse,
-            target_inventory_location, child_material_code, target_lot_raw),
-  source_lot_raw, target_lot_raw, 'dwd_wms_transfer_detail',
-  source_document_no, source_document_line_no,
-  parent_material_code, child_material_code, parent_qty, child_qty, unit,
-  owner_code, target_warehouse, target_warehouse, source_factory, target_factory,
-  source_inventory_location, target_inventory_location, event_time
-FROM v_transfer_event;
+  material_code AS parent_material_code, 
+  material_code AS child_material_code, 
+  CAST(NULL AS DECIMAL(20, 6)) AS parent_qty, 
+  child_qty, 
+  unit,
+  owner_code, 
+  CAST(NULL AS STRING) AS source_warehouse, 
+  warehouse_code AS target_warehouse, 
+  CAST(NULL AS STRING) AS source_factory, 
+  target_factory,
+  CAST(NULL AS STRING) AS source_inventory_location, 
+  target_inventory_location, 
+  event_time
+FROM v_receipt_event
+
+UNION ALL
+
+-- 分支 2：同仓移库/换批/转换
+SELECT
+  CAST(SHA2(CONCAT_WS('|', 'WMS_CHANGE', source_document_no, source_document_line_no, source_lot_raw, target_lot_raw), 256) AS STRING) AS change_id,
+  operation_type, 
+  source_type_code, 
+  source_type_name,
+  operation_type IN ('INNER_WH_RELOT', 'INNER_WH_CONVERT') AND source_lot_raw <> target_lot_raw AS is_lineage_edge,
+  CONCAT_WS('|', COALESCE(owner_code, ''), COALESCE(source_factory, ''), COALESCE(target_warehouse, ''),
+            COALESCE(source_inventory_location, ''), COALESCE(parent_material_code, ''), COALESCE(source_lot_raw, '')) AS parent_lot_instance_id,
+  CONCAT_WS('|', COALESCE(owner_code, ''), COALESCE(target_factory, ''), COALESCE(target_warehouse, ''),
+            COALESCE(target_inventory_location, ''), COALESCE(child_material_code, ''), COALESCE(target_lot_raw, '')) AS child_lot_instance_id,
+  source_lot_raw, 
+  target_lot_raw, 
+  'dwd_wms_transfer_detail' AS primary_source_table,
+  source_document_no, 
+  source_document_line_no,
+  parent_material_code, 
+  child_material_code, 
+  parent_qty, 
+  child_qty, 
+  unit,
+  owner_code, 
+  target_warehouse AS source_warehouse, 
+  target_warehouse, 
+  source_factory, 
+  target_factory,
+  source_inventory_location, 
+  target_inventory_location, 
+  event_time
+FROM v_transfer_event
+
+UNION ALL
+
+-- 分支 3：跨仓调拨
+SELECT
+  CAST(SHA2(CONCAT_WS('|', 'CROSS_WH_TRANSFER', source_document_no, source_document_line_no, source_lot_raw, target_lot_raw, pick_container_no), 256) AS STRING) AS change_id,
+  'CROSS_WH_TRANSFER' AS operation_type, 
+  source_type_code, 
+  source_type_name, 
+  TRUE AS is_lineage_edge,
+  CONCAT_WS('|', COALESCE(owner_code, ''), COALESCE(source_factory, ''), COALESCE(source_warehouse, ''),
+            COALESCE(source_inventory_location, ''), COALESCE(parent_material_code, ''), COALESCE(source_lot_raw, '')) AS parent_lot_instance_id,
+  CONCAT_WS('|', COALESCE(owner_code, ''), COALESCE(target_factory, ''), COALESCE(target_warehouse, ''),
+            COALESCE(target_inventory_location, ''), COALESCE(child_material_code, ''), COALESCE(target_lot_raw, '')) AS child_lot_instance_id,
+  source_lot_raw, 
+  target_lot_raw, 
+  'dwd_wms_pick_detail,dwd_wms_receipt_detail' AS primary_source_table,
+  source_document_no, 
+  source_document_line_no,
+  parent_material_code, 
+  child_material_code, 
+  parent_qty, 
+  child_qty, 
+  unit,
+  owner_code, 
+  source_warehouse, 
+  target_warehouse, 
+  source_factory, 
+  target_factory,
+  source_inventory_location, 
+  target_inventory_location, 
+  event_time
+FROM v_allocation_event;

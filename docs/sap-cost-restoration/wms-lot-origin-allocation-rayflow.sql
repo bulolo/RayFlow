@@ -29,7 +29,7 @@ CREATE TABLE `paimon`.`default`.dws_wms_lot_origin_allocation (
   purchase_receipt_id STRING COMMENT '来源采购入库记录ID',
   lineage_status STRING COMMENT '来源状态：CONFIRMED=已确认；PARTIAL=部分归属',
   source_change_id STRING COMMENT '产生该归属的批次变化记录ID',
-  operation_type STRING COMMENT '当前这一跳标准操作类型',
+  operation_type STRING COMMENT '当前这一跳标准批次变化类型：PURCHASE_RECEIPT、CROSS_WH_TRANSFER、INNER_WH_MOVE、INNER_WH_RELOT、INNER_WH_CONVERT、UNMAPPED',
   source_type_code STRING COMMENT '来源单据原始类型编码',
   source_type_name STRING COMMENT '来源单据原始类型名称',
   event_time TIMESTAMP(3) COMMENT '当前这一跳批次变化的业务事件时间',

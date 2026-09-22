@@ -15,28 +15,28 @@ LOTA → LOTB → LOTC → LOTD
 本方案统一处理采购入库、库内批次变化和跨仓调拨：先将三类来源标准化写入
 `dwm_wms_lot_change`，再依据 `is_lineage_edge` 统一展开到
 `dws_wms_lot_origin_allocation`。其中跨仓调拨由出库明细和入库明细匹配生成
-`ALLOCATION` 事件，作为整体血缘链路的一部分；所有来源匹配结果均需经过业务核验。
+`CROSS_WH_TRANSFER` 事件，作为整体血缘链路的一部分；所有来源匹配结果均需经过业务核验。
 
 ## 2. 数据链路
 
 ```text
 dwd_wms_receipt_detail ──────────────> PURCHASE_RECEIPT ─┐
-dwd_wms_transfer_detail ─────────────> MOVE/RELOT/... ───┼─> dwm_wms_lot_change
-dwd_wms_pick_detail + receipt ───────> ALLOCATION ───────┘         │
+dwd_wms_transfer_detail ─────────────> INNER_WH_MOVE/INNER_WH_RELOT/INNER_WH_CONVERT/UNMAPPED ─┼─> dwm_wms_lot_change
+dwd_wms_pick_detail + receipt ───────> CROSS_WH_TRANSFER ───────────────────────────────────────┘         │
                                                                    ↓
                                                 dws_wms_lot_origin_allocation
                                                                    ↓
                                                         WMS 批次血缘查询结果
 ```
 
-这里的 `ALLOCATION` 不是单独的表或处理层，而是 `dwm_wms_lot_change.operation_type`
+这里的 `CROSS_WH_TRANSFER` 不是单独的表或处理层，而是 `dwm_wms_lot_change.operation_type`
 中的一种事件类型：出库明细与入库明细匹配后，直接写入统一的批次变化表。
 
 来源规则（统一进入同一条处理链路）：
 
 - `dwd_wms_receipt_detail`：排除入库类型 `T2`、`14`，生成 `PURCHASE_RECEIPT` 根事件。
 - `dwd_wms_transfer_detail`：读取状态为 `9` 的记录，生成库内转移、重新编批和内部批次变化事件。
-- `dwd_wms_pick_detail` + `dwd_wms_receipt_detail`：匹配 `order_no`、`container_no`，仅处理出库类型 `T1`，生成跨仓 `ALLOCATION` 事件。
+- `dwd_wms_pick_detail` + `dwd_wms_receipt_detail`：匹配 `order_no`、`container_no`，仅处理出库类型 `T1`，生成跨仓 `CROSS_WH_TRANSFER` 事件。
 
 ## 3. 直接变化表：`dwm_wms_lot_change`
 
@@ -44,13 +44,13 @@ dwd_wms_pick_detail + receipt ───────> ALLOCATION ─────�
 
 | 字段 | 含义 |
 |---|---|
-| `change_id` | SHA-256 幂等键，按来源分支组成：入库=`RECEIPT \| source_document_no \| source_document_line_no \| target_lot_raw`；转移=`WMS_CHANGE \| source_document_no \| source_document_line_no \| source_lot_raw \| target_lot_raw`；调拨=`ALLOCATION \| source_document_no \| source_document_line_no \| source_lot_raw \| target_lot_raw \| pick_container_no` |
+| `change_id` | SHA-256 幂等键，按来源分支组成：入库=`RECEIPT \| source_document_no \| source_document_line_no \| target_lot_raw`；转移=`WMS_CHANGE \| source_document_no \| source_document_line_no \| source_lot_raw \| target_lot_raw`；跨仓调拨=`CROSS_WH_TRANSFER \| source_document_no \| source_document_line_no \| source_lot_raw \| target_lot_raw \| pick_container_no` |
 | `operation_type` | 见下方枚举说明 |
 | `source_type_code/name` | WMS 原始类型，保留用于核对 `RELOT`、`XS`、`T3`、`STORER` 等记录 |
-| `is_lineage_edge` | 是否进入来源展开；采购入库、有效批次变化和调拨为 `TRUE`，批次不变的 `MOVE`、未映射类型为 `FALSE` |
+| `is_lineage_edge` | 是否进入来源展开；`PURCHASE_RECEIPT`、`CROSS_WH_TRANSFER`、`INNER_WH_RELOT`、`INNER_WH_CONVERT` 为 `TRUE`，`INNER_WH_MOVE`、`UNMAPPED` 为 `FALSE` |
 | `parent_lot_instance_id` / `child_lot_instance_id` | 父、子批次实例键，具体组成见下方规则 |
 | `source_lot_raw` / `target_lot_raw` | 原始来源、目标批次号 |
-| `primary_source_table` | 来源表；调拨记录为 `dwd_wms_pick_detail,dwd_wms_receipt_detail` |
+| `primary_source_table` | 来源表；跨仓调拨记录为 `dwd_wms_pick_detail,dwd_wms_receipt_detail` |
 | `source_document_no/line_no` | 来源单据号和行号，用于回钻；调拨使用出库单号和出库行号 |
 | `parent_qty/child_qty/unit` | 父、子数量及单位 |
 | `source_warehouse/target_warehouse` | 来源、目标 WMS 仓库；转移分支当前按同一仓库填充 |
@@ -77,10 +77,10 @@ SQL 使用 `COALESCE(..., '')` 后再 `CONCAT_WS('|', ...)`，因此缺失维度
 
 事件映射规则：
 
-1. `from_lot = to_lot` 映射为 `MOVE`，不参与来源展开。
-2. 类型为 `RELOT` 的记录映射为 `RELOT`。
-3. `XS`、`T3`、`STORER` 映射为 `INTERNAL_CHANGE`；只有来源批次和目标批次不同时才作为血缘边。
-4. 调拨出库与入库匹配结果映射为 `ALLOCATION`，作为有效血缘边。
+1. `from_lot = to_lot` 映射为 `INNER_WH_MOVE`，不参与来源展开。
+2. 类型为 `RELOT` 的记录映射为 `INNER_WH_RELOT`。
+3. `XS`、`T3`、`STORER` 映射为 `INNER_WH_CONVERT`；只有来源批次和目标批次不同时才作为血缘边。
+4. 调拨出库与入库匹配结果映射为 `CROSS_WH_TRANSFER`，作为有效血缘边。
 5. 其他类型映射为 `UNMAPPED`，不参与来源展开。
 
 操作类型枚举：
@@ -88,10 +88,10 @@ SQL 使用 `COALESCE(..., '')` 后再 `CONCAT_WS('|', ...)`，因此缺失维度
 | 值 | 含义 | 是否参与来源展开 |
 |---|---|---:|
 | `PURCHASE_RECEIPT` | 采购入库，建立根采购批次 | 是 |
-| `MOVE` | 库内转移且来源、目标批次号不变 | 否 |
-| `RELOT` | 重新编批号，来源和目标批次发生变化 | 是 |
-| `INTERNAL_CHANGE` | 内部批次变化，当前由 `XS`、`T3`、`STORER` 映射 | 是（批次变化时） |
-| `ALLOCATION` | 出库明细与入库明细匹配得到的跨仓调拨 | 是 |
+| `CROSS_WH_TRANSFER` | 跨仓调拨，出库明细与入库明细匹配得到 | 是 |
+| `INNER_WH_MOVE` | 同仓移库，库位移动且批次不变 | 否 |
+| `INNER_WH_RELOT` | 同仓换批，旧批号到新批号 | 是 |
+| `INNER_WH_CONVERT` | 同仓转换，形态、状态或货主转换 | 是（批次变化时） |
 | `UNMAPPED` | 未配置的来源单据类型 | 否 |
 
 其他状态枚举：
@@ -123,7 +123,7 @@ SQL 使用 `COALESCE(..., '')` 后再 `CONCAT_WS('|', ...)`，因此缺失维度
 | `purchase_receipt_id` | 根采购入库行的 `change_id`，不是业务单据号 |
 | `lineage_status` | 当前 SQL 输出固定为 `CONFIRMED` |
 | `source_change_id` | 产生当前展开边的直接变化事件 `change_id`；根行等于 `purchase_receipt_id` |
-| `operation_type` | 当前展开边的标准操作类型 |
+| `operation_type` | 当前展开边的标准批次变化类型 |
 | `source_type_code/name` | 当前展开边对应的 WMS 原始类型 |
 | `event_time` | 当前展开边的业务事件时间 |
 
@@ -137,7 +137,7 @@ SQL 使用 `COALESCE(..., '')` 后再 `CONCAT_WS('|', ...)`，因此缺失维度
 2. `LOTA → LOTB → LOTC → LOTD` 生成深度 `1`、`2`、`3` 的结果。
 3. 结果直接展示根/来源/目标批次、路径、工厂和 WMS 仓库，不把复合实例键作为批次号展示。
 4. 每条结果可通过来源表、单据号、行号和 `source_change_id` 回钻。
-5. 所有有效来源事件（包括采购入库、批次变化和 `ALLOCATION`）均能回钻至对应来源，并进入统一三层展开。
+5. 所有有效来源事件（包括采购入库、同仓批次变化和 `CROSS_WH_TRANSFER`）均能回钻至对应来源，并进入统一三层展开。
 6. 父批次缺失、批次为空或数量不合法的数据不强行建立血缘。
 
 ## 6. 其他方案评估
