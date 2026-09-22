@@ -37,47 +37,15 @@ CREATE TABLE `paimon`.`default`.dws_wms_lot_origin_allocation (
 )
 COMMENT 'WMS 批次来源归属结果（MVP 三层展开）'
 WITH (
-  'bucket' = '4',
+  -- 全量结果规模较大，使用 16 个 bucket 提高写入并行度和分布均衡性。
+  'bucket' = '16',
   'file.format' = 'parquet',
   'changelog-producer' = 'input'
 );
 
--- 采购入库本身就是根来源。
-INSERT INTO `paimon`.`default`.dws_wms_lot_origin_allocation (
-  root_lot_raw, source_lot_raw, target_lot_raw, root_factory, source_factory, target_factory,
-  root_warehouse, source_warehouse, target_warehouse, path, depth, allocated_qty,
-  current_lot_instance_id, origin_lot_instance_id, purchase_receipt_id, lineage_status,
-  source_change_id, operation_type, source_type_code, source_type_name, event_time
-)
-SELECT
-  target_lot_raw,
-  CAST(NULL AS STRING),
-  target_lot_raw,
-  target_factory,
-  CAST(NULL AS STRING),
-  target_factory,
-  target_warehouse,
-  CAST(NULL AS STRING),
-  target_warehouse,
-  target_lot_raw,
-  0,
-  child_qty,
-  child_lot_instance_id,
-  child_lot_instance_id,
-  change_id,
-  'CONFIRMED',
-  change_id,
-  'PURCHASE_RECEIPT',
-  source_type_code,
-  source_type_name,
-  event_time
-FROM `paimon`.`default`.dwm_wms_lot_change
-WHERE operation_type = 'PURCHASE_RECEIPT';
-
--- MVP 仅按 3 层展开转移关系，使 LOTB/LOTC/LOTD 都能归属到根批次 LOTA。
--- 超过第 3 层的批次暂不进入本表。
--- 输出是一行一个“根批次 → 当前批次”：LOTA→LOTB、LOTA→LOTC、LOTA→LOTD，
--- path 保留完整中间路径，origin_lot_instance_id 固定为根批次。
+-- 全量展开，仍只生成三层：根批次、LOTA→LOTB、LOTA→LOTC、LOTA→LOTD。
+-- 根批次和三层结果合并为一次 INSERT，避免两个独立 Paimon Sink 和两次提交。
+-- 仅投影 JOIN 必需字段，避免把 dwm_wms_lot_change 的无关列带入 shuffle。
 INSERT INTO `paimon`.`default`.dws_wms_lot_origin_allocation (
   root_lot_raw, source_lot_raw, target_lot_raw, root_factory, source_factory, target_factory,
   root_warehouse, source_warehouse, target_warehouse, path, depth, allocated_qty,
@@ -86,15 +54,40 @@ INSERT INTO `paimon`.`default`.dws_wms_lot_origin_allocation (
 )
 WITH
 edges AS (
-  SELECT *
+  SELECT
+    parent_lot_instance_id,
+    child_lot_instance_id,
+    source_lot_raw,
+    target_lot_raw,
+    source_factory,
+    target_factory,
+    source_warehouse,
+    target_warehouse,
+    child_qty,
+    change_id,
+    operation_type,
+    source_type_code,
+    source_type_name,
+    event_time
   FROM `paimon`.`default`.dwm_wms_lot_change
   WHERE is_lineage_edge = TRUE
+    AND parent_lot_instance_id IS NOT NULL
+    AND child_lot_instance_id IS NOT NULL
 ),
 roots AS (
-  SELECT child_lot_instance_id, target_lot_raw, change_id,
-         child_qty, target_factory, target_warehouse
+  SELECT
+    child_lot_instance_id,
+    target_lot_raw,
+    change_id,
+    child_qty,
+    target_factory,
+    target_warehouse,
+    source_type_code,
+    source_type_name,
+    event_time
   FROM `paimon`.`default`.dwm_wms_lot_change
   WHERE operation_type = 'PURCHASE_RECEIPT'
+    AND child_lot_instance_id IS NOT NULL
 ),
 level_1 AS (
   SELECT e.child_lot_instance_id, e.source_lot_raw AS source_lot_raw,
@@ -104,10 +97,10 @@ level_1 AS (
          e.target_factory AS target_factory,
          r.target_warehouse AS root_warehouse, e.source_warehouse AS source_warehouse,
          e.target_warehouse AS target_warehouse,
-         e.operation_type AS operation_type,
-         r.change_id AS receipt_id, e.child_qty,
-         CONCAT_WS(' → ', r.target_lot_raw, e.target_lot_raw) AS path,
-         1 AS depth, e.change_id, e.source_type_code, e.source_type_name, e.event_time
+       e.operation_type AS operation_type,
+       r.change_id AS receipt_id, e.child_qty,
+       CONCAT_WS(' → ', r.target_lot_raw, e.target_lot_raw) AS path,
+       1 AS depth, e.change_id, e.source_type_code, e.source_type_name, e.event_time
   FROM edges e JOIN roots r ON e.parent_lot_instance_id = r.child_lot_instance_id
 ),
 level_2 AS (
@@ -132,6 +125,14 @@ level_3 AS (
          e.source_type_code, e.source_type_name, e.event_time
   FROM edges e JOIN level_2 l ON e.parent_lot_instance_id = l.child_lot_instance_id
 )
+SELECT target_lot_raw, CAST(NULL AS STRING), target_lot_raw,
+       target_factory, CAST(NULL AS STRING), target_factory,
+       target_warehouse, CAST(NULL AS STRING), target_warehouse,
+       target_lot_raw, 0, child_qty,
+       child_lot_instance_id, child_lot_instance_id, change_id, 'CONFIRMED',
+       change_id, 'PURCHASE_RECEIPT', source_type_code, source_type_name, event_time
+FROM roots
+UNION ALL
 SELECT root_lot_raw, source_lot_raw, target_lot_raw, root_factory, source_factory, target_factory,
        root_warehouse, source_warehouse, target_warehouse, path, depth, child_qty,
        child_lot_instance_id, origin_id, receipt_id, 'CONFIRMED',
