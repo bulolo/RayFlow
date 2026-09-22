@@ -87,7 +87,7 @@ dt >= '20260801' AND dt < '20260901'
 | `depth` | 根为 0，展开层级为 1～3 |
 | `allocated_qty` | 当前来源归属数量 |
 | 内部实例键 | `current_lot_instance_id`、`origin_lot_instance_id` |
-| 来源信息 | `purchase_receipt_id`、`source_change_id`、`operation_type`、`source_type_code/name` |
+| 来源信息 | `purchase_receipt_id`、`source_change_id`、`operation_type`、`source_type_code/name`、`event_time` |
 | `lineage_status` | 当前 MVP 生成的有效结果为 `CONFIRMED` |
 
 根批次自身保留一行：`root_lot_raw = target_lot_raw`、`depth=0`、`source_lot_raw=NULL`。
