@@ -34,7 +34,7 @@ roots AS (
     target_lot_raw,
     target_factory,
     target_warehouse,
-    change_id AS purchase_receipt_id,
+    change_id AS purchase_receipt_change_id,
     event_time
   FROM `paimon`.`default`.dwm_wms_lot_change
   WHERE operation_type = 'PURCHASE_RECEIPT'
@@ -128,8 +128,9 @@ SELECT
   a.change_id,
   a.event_time,
   r.child_lot_instance_id AS exact_root_instance_id,
-  r.purchase_receipt_id,
+  r.purchase_receipt_change_id,
   CASE
+    WHEN a.ancestor_instance_id = a.target_instance_id THEN 'CYCLE'
     WHEN r.child_lot_instance_id IS NOT NULL THEN 'CONFIRMED_PURCHASE_ROOT'
     WHEN same_raw.child_lot_instance_id IS NOT NULL
       AND (COALESCE(same_raw.target_factory, '') <> COALESCE(a.ancestor_factory, '')
@@ -139,6 +140,8 @@ SELECT
     ELSE 'CHAIN_WITHOUT_PURCHASE_ROOT'
   END AS diagnosis_status,
   CASE
+    WHEN a.ancestor_instance_id = a.target_instance_id
+      THEN '向上追溯时再次回到目标实例，检测到循环边；该边不应写入确认血缘结果'
     WHEN r.child_lot_instance_id IS NOT NULL
       THEN '找到相同 child_lot_instance_id 的采购入库根记录'
     WHEN same_raw.child_lot_instance_id IS NOT NULL

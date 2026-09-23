@@ -91,7 +91,7 @@ depth
 visited_ids
 root_factory
 root_warehouse
-purchase_receipt_id
+purchase_receipt_change_id
 ```
 
 匹配条件：
