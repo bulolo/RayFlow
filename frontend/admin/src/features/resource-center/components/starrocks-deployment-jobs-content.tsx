@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { ListTree, Pencil, RefreshCw, Rocket, Search, Trash2, Unplug } from 'lucide-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type StarRocksConnectionResponse } from '@/shared/api';
-import { Badge, Button, ConfirmModal, Field, Modal, Textarea } from '@/components/ui';
+import { Badge, Button, ConfirmModal, Field, Modal, SelectField, Textarea } from '@/components/ui';
 import { ColumnFilterHeader } from '@/components/data-display/table-column-controls';
 import { TablePagination } from '@/components/data-display/table-shell';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
@@ -380,8 +380,9 @@ function StarRocksDeploymentJobModal({
     <Modal disabled={disabled} size="xl" submitDisabled={disabled || !canSubmit} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="作业名称" value={form.jobName} onChange={(event) => onFormChange({ ...form, jobName: event.target.value })} placeholder="ads_wms_stock_pool_mv" required error={open && !form.jobName.trim() ? '请输入作业名称' : undefined} />
-        <NativeSelectField
+        <SelectField
           label="对象类型"
+          disabled={disabled}
           required
           value={form.objectType}
           onValueChange={(value) => onFormChange({ ...form, objectType: value })}
@@ -395,8 +396,9 @@ function StarRocksDeploymentJobModal({
         <Field label="目标库" value={form.databaseName} onChange={(event) => onFormChange({ ...form, databaseName: event.target.value })} placeholder="scm" required error={open && !form.databaseName.trim() ? '请输入目标库' : undefined} />
         <Field label="分组" value={form.groupName} onChange={(event) => onFormChange({ ...form, groupName: event.target.value })} placeholder="wms / crm / sap" />
         <Field label="排序" type="number" value={form.sortOrder} onChange={(event) => onFormChange({ ...form, sortOrder: Number(event.target.value) })} placeholder="100" />
-        <NativeSelectField
+        <SelectField
           label="作业状态"
+          disabled={disabled}
           required
           value={form.status}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
@@ -452,8 +454,9 @@ function StarRocksDeployModal({
       title={`部署 StarRocks 作业${job?.jobName ? `：${job.jobName}` : ''}`}
     >
       <div className="grid gap-4">
-        <NativeSelectField
+        <SelectField
           label="目标 StarRocks 连接"
+          disabled={disabled || !connections.length}
           value={selectedConnectionId}
           onValueChange={onConnectionChange}
           required
@@ -501,8 +504,9 @@ function StarRocksDropModal({
       title={`卸载 StarRocks 部署${job?.jobName ? `：${job.jobName}` : ''}`}
     >
       <div className="grid gap-4">
-        <NativeSelectField
+        <SelectField
           label="要卸载的部署目标"
+          disabled={disabled || !deployments.length}
           value={selectedConnectionId}
           onValueChange={onConnectionChange}
           required
@@ -616,32 +620,6 @@ function StarRocksObjectTypeBadge({ type }: { type?: string }) {
         ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
         : 'border-slate-200 bg-slate-50 text-slate-600';
   return <span className={`inline-flex w-fit rounded-full border px-2 py-0.5 text-[11px] font-bold ${className}`}>{starRocksObjectTypeLabel(type)}</span>;
-}
-
-function NativeSelectField({
-  label,
-  onValueChange,
-  options,
-  required,
-  value,
-}: {
-  label: string;
-  onValueChange: (value: string) => void;
-  options: Array<{ label: string; value: string }>;
-  required?: boolean;
-  value: string;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-        {label}
-        {required ? <span className="text-rose-500">*</span> : null}
-      </span>
-      <select className="h-10 w-full rounded-lg border border-border bg-white px-3 text-sm font-semibold text-slate-700 outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10" value={value} onChange={(event) => onValueChange(event.target.value)}>
-        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
-    </label>
-  );
 }
 
 function InfoTile({ label, value }: { label: string; value?: string }) {

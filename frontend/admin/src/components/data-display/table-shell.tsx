@@ -1,5 +1,7 @@
 'use client';
 
+import { Select } from '@/components/ui/select';
+
 import type { ReactNode } from 'react';
 import { Search } from 'lucide-react';
 import { Button } from '@/components/ui';
@@ -99,18 +101,14 @@ export function TablePagination({
         </span>
         <label className="flex items-center gap-1.5">
           <span className="text-slate-400">每页</span>
-          <select
-            value={pageSize}
-            onChange={(event) => onPageSizeChange(Number(event.target.value))}
-            className="h-7 rounded-md border border-border bg-white px-2 text-xs font-semibold text-slate-600 outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-primary/10"
+          <Select
+            aria-label="每页条数"
+            value={String(pageSize)}
+            onValueChange={(value) => onPageSizeChange(Number(value))}
+            className="w-20 [&>button]:h-7 [&>button]:px-2 [&>button]:text-xs"
             disabled={disabled}
-          >
-            {pageSizeOptions.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
+            options={pageSizeOptions.map((size) => ({ value: String(size), label: String(size) }))}
+          />
           <span className="text-slate-400">条</span>
         </label>
       </div>

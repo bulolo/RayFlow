@@ -85,10 +85,14 @@ it('clears old content and truncation when switching to a process without files'
   );
   await render();
   await until(() => expect(document.querySelector('pre')?.textContent).toContain('old log text'));
-  const select = document.querySelector('select')!;
   await act(async () => {
-    select.value = 'TASK_MANAGER:empty';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    (document.querySelector('button[aria-label="进程"]') as HTMLButtonElement).click();
+  });
+  await act(async () => {
+    const option = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="option"]'))
+      .find((item) => item.textContent === 'No logs');
+    expect(option).toBeDefined();
+    option!.click();
   });
   expect(document.querySelector('pre')?.textContent).toBe('暂无日志内容');
   expect(document.body.textContent).not.toContain('页面仅显示前 10 MB');

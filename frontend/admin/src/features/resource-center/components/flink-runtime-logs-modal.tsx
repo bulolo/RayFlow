@@ -1,6 +1,8 @@
 'use client';
 
-import { Button, Modal, Tooltip } from '@/components/ui';
+import { Select } from '@/components/ui/select';
+
+import { Button, Modal } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import {
@@ -118,37 +120,28 @@ export function FlinkRuntimeLogsModal({
           <div className="grid gap-3 md:grid-cols-[minmax(16rem,0.8fr)_minmax(20rem,1.2fr)]">
             <label className="grid min-w-0 gap-1 text-xs font-bold text-slate-600">
               进程
-              <select
-                className="h-9 min-w-0 rounded-lg border border-border bg-white px-3 text-sm font-medium"
+              <Select
+                aria-label="进程"
                 value={processKey}
-                onChange={(event) => selectProcess(event.target.value)}
-              >
-                {processes.map((process) => (
-                  <option
-                    key={`${process.processType}:${process.processId}`}
-                    value={`${process.processType}:${process.processId}`}
-                  >
-                    {process.displayName}
-                  </option>
-                ))}
-              </select>
+                onValueChange={selectProcess}
+                options={processes.map((process) => ({
+                  value: `${process.processType}:${process.processId}`,
+                  label: process.displayName ?? process.processId ?? '',
+                }))}
+              />
             </label>
             <label className="grid min-w-0 gap-1 text-xs font-bold text-slate-600">
               日志文件
-              <Tooltip asChild content={fileName}>
-                <select
-                  className="h-9 w-full min-w-0 max-w-full truncate rounded-lg border border-border bg-white px-3 text-sm font-medium"
-                  value={fileName}
-                  onChange={(event) => setFileName(event.target.value)}
-                >
-                  {(selectedProcess?.files ?? []).map((file) => (
-                    <option key={file.name} value={file.name}>
-                      {compactLogFileName(file.name)}
-                      {file.size !== undefined ? ` · ${formatLogSize(file.size)}` : ''}
-                    </option>
-                  ))}
-                </select>
-              </Tooltip>
+              <Select
+                aria-label="日志文件"
+                value={fileName}
+                onValueChange={setFileName}
+                disabled={!selectedProcess?.files?.length}
+                options={(selectedProcess?.files ?? []).flatMap((file) => file.name ? [{
+                  value: file.name,
+                  label: `${compactLogFileName(file.name)}${file.size !== undefined ? ` · ${formatLogSize(file.size)}` : ''}`,
+                }] : [])}
+              />
             </label>
           </div>
           <div className="flex flex-wrap items-center gap-2">

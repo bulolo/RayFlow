@@ -17,6 +17,7 @@ export interface SelectOption {
 }
 
 interface SelectProps {
+  'aria-label'?: string;
   className?: string;
   disabled?: boolean;
   emptyText?: string;
@@ -44,6 +45,7 @@ export interface SelectFieldProps extends Omit<ComponentPropsWithoutRef<'button'
 }
 
 export function Select({
+  'aria-label': ariaLabel,
   className,
   disabled,
   emptyText = '暂无选项',
@@ -71,6 +73,7 @@ export function Select({
     <div ref={containerRef} className={cn('relative', className)}>
       <button
         type="button"
+        aria-label={ariaLabel}
         disabled={disabled}
         aria-expanded={open}
         aria-haspopup="listbox"
@@ -169,6 +172,7 @@ export function SelectField({
         {required ? <span className="text-rose-500">*</span> : null}
       </span>
       <Select
+        aria-label={label}
         className={props.className}
         disabled={disabled}
         onValueChange={onValueChange}

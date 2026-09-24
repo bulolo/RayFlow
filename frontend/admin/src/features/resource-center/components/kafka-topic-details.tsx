@@ -1,5 +1,7 @@
 'use client';
 
+import { Select } from '@/components/ui/select';
+
 import { ColumnFilterHeader } from '@/components/data-display/table-column-controls';
 import { TablePagination } from '@/components/data-display/table-shell';
 import { Tooltip } from '@/components/ui';
@@ -381,9 +383,9 @@ function KafkaTopicDetailContent({
                 <div className="text-sm font-semibold text-slate-800">消息预览</div>
                 <div className="mt-1 text-xs text-slate-400">服务端过滤，最多返回 100 条</div>
               </div>
-              <label className="text-xs text-slate-500">读取位置<select value={messageSeekType} onChange={(event) => setMessageSeekType(event.target.value as 'BEGINNING' | 'LATEST')} className="mt-1 h-8 w-full rounded border border-border bg-white px-2 text-sm text-slate-700"><option value="BEGINNING">Oldest First</option><option value="LATEST">Latest</option></select></label>
+              <label className="text-xs text-slate-500">读取位置<Select aria-label="读取位置" value={messageSeekType} onValueChange={(value) => setMessageSeekType(value as 'BEGINNING' | 'LATEST')} className="mt-1" options={[{ value: 'BEGINNING', label: 'Oldest First' }, { value: 'LATEST', label: 'Latest' }]} /></label>
               <label className="text-xs text-slate-500">Offset<input value={messageOffset} onChange={(event) => setMessageOffset(event.target.value.replace(/[^0-9]/g, ''))} placeholder="可选" className="mt-1 h-8 w-full rounded border border-border px-2 text-sm text-slate-700" /></label>
-              <label className="text-xs text-slate-500">Partition<select value={messagePartition} onChange={(event) => setMessagePartition(event.target.value)} className="mt-1 h-8 w-full rounded border border-border bg-white px-2 text-sm text-slate-700"><option value="">All partitions</option>{(topic.partitions ?? []).map((item) => <option key={item.partition} value={item.partition}>{item.partition}</option>)}</select></label>
+              <label className="text-xs text-slate-500">Partition<Select aria-label="Partition" value={messagePartition} onValueChange={setMessagePartition} className="mt-1" options={[{ value: '', label: 'All partitions' }, ...(topic.partitions ?? []).filter((item) => item.partition !== undefined).map((item) => ({ value: String(item.partition), label: String(item.partition) }))]} /></label>
               <button type="button" className="h-8 self-end rounded-md bg-primary px-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" disabled={!clusterId || messagesLoading} onClick={loadMessages}>{messagesLoading ? '读取中...' : 'Search'}</button>
             </div>
             <div className="flex items-center gap-3 border border-border-subtle bg-white px-5 py-3">

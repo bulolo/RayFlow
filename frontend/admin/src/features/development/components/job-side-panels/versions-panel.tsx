@@ -1,5 +1,7 @@
 'use client';
 
+import { Select } from '@/components/ui/select';
+
 import { FileSearch, GitCompare, Loader2, Play, RefreshCw, Rocket, RotateCcw, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -662,27 +664,21 @@ export function VersionsPanel({
           <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
             <label className="grid gap-1 text-xs font-bold text-muted-foreground">
               左侧版本
-              <select
-                className="h-9 rounded-lg border border-border bg-white px-2 text-xs font-semibold text-slate-700 outline-none"
+              <Select
+                aria-label="左侧版本"
                 value={compareLeftKey}
-                onChange={(event) => handleCompareKeyChange('left', event.target.value as CompareKey)}
-              >
-                {compareOptions.map((option) => (
-                  <option key={option.key} value={option.key}>{option.label}</option>
-                ))}
-              </select>
+                onValueChange={(value) => handleCompareKeyChange('left', value as CompareKey)}
+                options={compareOptions.map((option) => ({ value: option.key, label: option.label }))}
+              />
             </label>
             <label className="grid gap-1 text-xs font-bold text-muted-foreground">
               右侧版本
-              <select
-                className="h-9 rounded-lg border border-border bg-white px-2 text-xs font-semibold text-slate-700 outline-none"
+              <Select
+                aria-label="右侧版本"
                 value={compareRightKey}
-                onChange={(event) => handleCompareKeyChange('right', event.target.value as CompareKey)}
-              >
-                {compareOptions.map((option) => (
-                  <option key={option.key} value={option.key}>{option.label}</option>
-                ))}
-              </select>
+                onValueChange={(value) => handleCompareKeyChange('right', value as CompareKey)}
+                options={compareOptions.map((option) => ({ value: option.key, label: option.label }))}
+              />
             </label>
             <div className="flex items-end gap-2">
               <Button

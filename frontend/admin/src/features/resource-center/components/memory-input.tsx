@@ -1,5 +1,7 @@
 'use client';
 
+import { Select } from '@/components/ui/select';
+
 import { useId, useState } from 'react';
 import { draftMiB, draftQuantity, memoryDraft, switchMemoryUnit, validMemoryAmount, type MemoryDraft, type MemoryUnit } from '../lib/runtime-memory';
 
@@ -37,11 +39,11 @@ export function MemoryInput(props: Props) {
         aria-describedby={`${id}-hint`} placeholder={draft.legacy ? '确认后填写' : '内存大小'}
         className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-white px-2 text-sm outline-none focus:border-primary disabled:opacity-50 aria-[invalid=true]:border-rose-300"
         onChange={(event) => change({ amount: event.target.value, unit: draft.unit })} />
-      <select aria-label={`${props.label}单位`} value={draft.unit} disabled={props.disabled}
-        className="h-9 w-[4.5rem] shrink-0 rounded-lg border border-border bg-white px-1 text-xs outline-none focus:border-primary"
-        onChange={(event) => setState({ ...state, draft: switchMemoryUnit(draft, event.target.value as MemoryUnit) })}>
-        <option value="MiB">MiB</option><option value="GiB">GiB</option>
-      </select>
+      <Select aria-label={`${props.label}单位`} value={draft.unit} disabled={props.disabled}
+        className="w-20 shrink-0 [&>button]:px-2 [&>button]:text-xs"
+        onValueChange={(value) => setState({ ...state, draft: switchMemoryUnit(draft, value as MemoryUnit) })}
+        options={[{ value: 'MiB', label: 'MiB' }, { value: 'GiB', label: 'GiB' }]}
+      />
     </div>
     <div id={`${id}-hint`}>
       {draft.legacy ? <p className="mt-1 text-[11px] text-amber-700">旧值：{draft.legacy}。单位含义待确认，未自动转换；确认后填写数字并选择单位。</p> : null}
