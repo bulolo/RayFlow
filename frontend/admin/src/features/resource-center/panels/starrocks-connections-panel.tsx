@@ -1,5 +1,7 @@
 'use client';
 
+import { ResourceNameCell } from '@/features/resource-center/components/resource-name-cell';
+
 import { useCallback, useMemo, useState } from 'react';
 import { Activity, DatabaseZap, Eye, Pencil, Search, Trash2 } from 'lucide-react';
 import {
@@ -51,7 +53,7 @@ export function StarRocksConnectionsPanel() {
     const normalizedKeyword = keyword.trim().toLowerCase();
     if (!normalizedKeyword) return rows;
     return rows.filter((row) =>
-      [row.connectionName, row.feAddress, row.defaultDatabase, row.username, row.connectionStatus, row.status]
+      [row.connectionName, row.description, row.feAddress, row.defaultDatabase, row.username, row.connectionStatus, row.status]
         .join(' ')
         .toLowerCase()
         .includes(normalizedKeyword),
@@ -93,10 +95,11 @@ export function StarRocksConnectionsPanel() {
     setForm({
       connectionName: connection.connectionName ?? '',
       defaultDatabase: connection.defaultDatabase ?? 'scm',
+      description: connection.description ?? '',
       feAddress: connection.feAddress ?? '',
       password: '',
       queryPort: connection.queryPort ?? 9030,
-      status: connection.status ?? 'ACTIVE',
+      status: connection.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       username: connection.username ?? '',
     });
     setEditingConnection(connection);
@@ -226,7 +229,7 @@ export function StarRocksConnectionsPanel() {
                         selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                       )}
                     >
-                      <span className="min-w-0 break-words font-bold text-slate-900">{row.connectionName}</span>
+                      <ResourceNameCell name={row.connectionName} description={row.description} />
                       <span className="min-w-0 break-all text-slate-600">{row.feAddress}</span>
                       <span className="min-w-0 break-words text-slate-600">{row.queryPort}</span>
                       <span className="min-w-0 break-words text-slate-600">{row.defaultDatabase}</span>

@@ -328,6 +328,7 @@ INSERT INTO rf_starrocks_connection (
   password,
   default_database,
   status,
+  connection_status,
   description,
   tenant_id
 )
@@ -338,6 +339,7 @@ VALUES (
   :'test_starrocks_username',
   :'test_starrocks_password',
   :'test_starrocks_database',
+  'ACTIVE',
   'UNTESTED',
   '测试环境 StarRocks 连接',
   :dev_tenant_id
@@ -356,12 +358,12 @@ SET
 -- StarRocks 4.1 测试连接，与原 starrocks 连接独立维护。
 INSERT INTO rf_starrocks_connection (
   connection_name, fe_address, query_port, username, password,
-  default_database, status, description, tenant_id
+  default_database, status, connection_status, description, tenant_id
 )
 VALUES (
   'starrocks4.1', '192.168.103.170', 19030,
   'root', '@dakewe2022',
-  '', 'UNTESTED', '测试环境 StarRocks 4.1 连接', :dev_tenant_id
+  '', 'ACTIVE', 'UNTESTED', '测试环境 StarRocks 4.1 连接', :dev_tenant_id
 )
 ON CONFLICT (tenant_id, connection_name) WHERE deleted = 0 DO UPDATE
 SET

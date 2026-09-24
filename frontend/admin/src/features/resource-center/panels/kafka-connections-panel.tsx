@@ -1,5 +1,7 @@
 'use client';
 
+import { ResourceNameCell } from '@/features/resource-center/components/resource-name-cell';
+
 import { TablePagination } from '@/components/data-display/table-shell';
 import { Button, ConfirmModal } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
@@ -79,6 +81,7 @@ export function KafkaConnectionsPanel() {
     return clusterRows.filter((row) =>
       [
         row.clusterName,
+        row.description,
         row.bootstrapServers,
         row.securityProtocol,
         row.saslMechanism,
@@ -387,7 +390,7 @@ export function KafkaConnectionsPanel() {
                       setKafkaManageTab('brokers');
                     }}
                   >
-                    <span className="min-w-0 break-words font-bold text-slate-900">{row.clusterName}</span>
+                    <ResourceNameCell name={row.clusterName} description={row.description} />
                     <span className="min-w-0 break-all text-slate-600">{row.bootstrapServers}</span>
                     <span className="min-w-0 break-words text-slate-600">{row.securityProtocol}</span>
                     <span className="text-right">

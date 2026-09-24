@@ -441,7 +441,8 @@ export function normalizeStarRocksForm(form: StarRocksConnectionRequest): StarRo
     feAddress: form.feAddress.trim(),
     password: form.password?.trim() || undefined,
     queryPort: Number(form.queryPort) || 9030,
-    status: form.status || 'ACTIVE',
+    // Legacy setup data used connection-health values in the enablement field.
+    status: form.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
     username: form.username.trim(),
   };
 }

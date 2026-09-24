@@ -1,5 +1,7 @@
 'use client';
 
+import { ResourceNameCell } from '@/features/resource-center/components/resource-name-cell';
+
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Activity, Pencil, Search, Server, Trash2 } from 'lucide-react';
@@ -99,7 +101,7 @@ export function ServerConnectionsPanel() {
       <div className="border-b p-4"><div className="relative max-w-sm"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className="h-9 w-full rounded-lg border pl-9 pr-3 text-sm" placeholder="搜索服务器" value={keyword} onChange={(event) => setKeyword(event.target.value)} /></div></div>
       <div className="grid grid-cols-[1fr_1fr_0.5fr_0.8fr_0.7fr_10rem] gap-4 border-b bg-slate-50 px-5 py-2 text-xs font-semibold text-slate-500"><span>名称</span><span>地址</span><span>端口</span><span>用户/认证</span><span>状态</span><span className="text-right">操作</span></div>
       {filteredRows.map((row) => <div key={row.id} onClick={() => edit(row)} className="grid cursor-pointer grid-cols-[1fr_1fr_0.5fr_0.8fr_0.7fr_10rem] items-center gap-4 border-b px-5 py-3 text-sm hover:bg-slate-50">
-        <span className="font-bold">{row.connectionName}</span><span className="break-all">{row.host}</span><span>{row.port}</span><span>{row.username} · {row.authType === 'PRIVATE_KEY' ? '私钥' : '密码'}</span><span className="justify-self-start"><ConnectionStatusBadge status={row.connectionStatus === 'ACTIVE' ? '可用' : row.connectionStatus === 'UNREACHABLE' ? '不可用' : '未检测'} /></span>
+        <ResourceNameCell name={row.connectionName} description={row.description} /><span className="break-all">{row.host}</span><span>{row.port}</span><span>{row.username} · {row.authType === 'PRIVATE_KEY' ? '私钥' : '密码'}</span><span className="justify-self-start"><ConnectionStatusBadge status={row.connectionStatus === 'ACTIVE' ? '可用' : row.connectionStatus === 'UNREACHABLE' ? '不可用' : '未检测'} /></span>
         <span className="flex justify-end gap-2"><ResourceActionButton label="测试" onClick={(event) => { event.stopPropagation(); void check(row); }}><Activity className="h-3.5 w-3.5" /></ResourceActionButton><ResourceActionButton label="编辑" onClick={(event) => { event.stopPropagation(); edit(row); }}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton><ResourceActionButton label="删除" tone="danger" onClick={(event) => { event.stopPropagation(); setDeleting(row); }}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton></span>
       </div>)}
       {!filteredRows.length ? <div className="p-10 text-center text-sm text-muted-foreground">暂无服务器连接</div> : null}

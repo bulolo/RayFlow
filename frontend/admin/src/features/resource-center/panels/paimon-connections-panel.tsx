@@ -1,6 +1,7 @@
 'use client';
 
-import { Tooltip } from '@/components/ui';
+import { ResourceNameCell } from '@/features/resource-center/components/resource-name-cell';
+
 import { useCallback, useMemo, useState } from 'react';
 import { Activity, Database, Eye, Pencil, Search, Trash2 } from 'lucide-react';
 import {
@@ -53,7 +54,7 @@ export function PaimonConnectionsPanel() {
     const normalizedKeyword = keyword.trim().toLowerCase();
     if (!normalizedKeyword) return rows;
     return rows.filter((row) =>
-      [row.catalogName, row.metastoreType, row.warehouse, getPaimonEndpoint(row.options), row.connectionStatus, row.status]
+      [row.catalogName, row.description, row.metastoreType, row.warehouse, getPaimonEndpoint(row.options), row.connectionStatus, row.status]
         .join(' ')
         .toLowerCase()
         .includes(normalizedKeyword),
@@ -214,17 +215,11 @@ export function PaimonConnectionsPanel() {
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                     )}
                   >
-                    <div className="min-w-0 flex flex-col justify-center">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span className="break-words font-bold text-slate-900">{row.catalogName}</span>
-                        {row.systemBuiltIn ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
-                      </div>
-                      {row.description ? (
-                        <Tooltip asChild content={row.description}><span className="break-words text-xs text-slate-400 font-medium mt-0.5">
-                          {row.description}
-                        </span></Tooltip>
-                      ) : null}
-                    </div>
+                    <ResourceNameCell
+                      name={row.catalogName}
+                      description={row.description}
+                      badge={row.systemBuiltIn ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
+                    />
                     <span className="min-w-0 break-words text-slate-600">{row.metastoreType}</span>
                     <span className="min-w-0 break-all text-slate-600">{getPaimonEndpoint(row.options) ?? '-'}</span>
                     <span className="min-w-0 break-all text-slate-600">{row.warehouse}</span>

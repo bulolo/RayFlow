@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { formatJsonObject, validateJsonObject, normalizeFlinkRuntimeForm, formFromFlinkRuntime } from '@/features/resource-center/lib/resource-center-forms';
+import { formatJsonObject, validateJsonObject, normalizeFlinkRuntimeForm, formFromFlinkRuntime, normalizeStarRocksForm } from '@/features/resource-center/lib/resource-center-forms';
+
+it('submits valid StarRocks enablement even when editing legacy connection status', () => {
+  for (const status of ['UNTESTED', 'UNREACHABLE', 'ACTIVE', 'INACTIVE', undefined]) {
+    const saved = normalizeStarRocksForm({
+      connectionName: 'starrocks4.1', feAddress: '192.168.103.170', username: 'root',
+      defaultDatabase: 'new_database', description: 'keep description', status,
+    });
+    expect(saved.status).toBe(status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE');
+    expect(saved.defaultDatabase).toBe('new_database');
+    expect(saved.description).toBe('keep description');
+    expect(saved.password).toBeUndefined();
+  }
+});
 
 it('round trips Session capacity, explicitly clears it, and omits it for Application', () => {
   const form = formFromFlinkRuntime({ clusterName: 'session', clusterType: 'kubernetes', deploymentMode: 'session', maxTaskManagers: 3 });
