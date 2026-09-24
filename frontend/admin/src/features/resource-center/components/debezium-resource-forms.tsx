@@ -266,6 +266,9 @@ export function DeployCdcJobModal({
           required
           options={connectors
             .filter((connector): connector is DebeziumConnector & { id: number } => Boolean(connector.id))
+            .filter((connector) => String(connector.id) === selectedConnectorId ||
+              `${connector.connectorName ?? ''} ${connector.connectUrl ?? ''}`
+                .toLowerCase().includes(connectorKeyword.trim().toLowerCase()))
             .map((connector) => ({
               label: `${connector.connectorName} · ${connector.connectUrl}`,
               value: String(connector.id),

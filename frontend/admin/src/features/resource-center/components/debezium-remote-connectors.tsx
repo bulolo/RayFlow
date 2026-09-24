@@ -1,121 +1,38 @@
 'use client';
 import { RemoteStateBadge } from './debezium-display';
 
-import { type SortOrder } from '@/components/data-display/table-column-controls';
 import { Button, Modal, Tooltip } from '@/components/ui';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import type {
-  DebeziumCdcJob,
   DebeziumConnector,
   DebeziumRemoteConnector,
   DebeziumRemoteConnectorTask,
 } from '@/features/resource-center/types/debezium-connectors';
 import { getErrorMessage } from '@/lib/error-message';
-import { ListTree, Pause, Play, RefreshCw, Rocket, RotateCcw, Trash2 } from 'lucide-react';
-import { DebeziumDeploymentJobsPanel } from './debezium-deployment-details';
+import { Pause, Play, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import {
   AssociatedJobBadge,
   connectorClassDisplayName,
-  DebeziumCompactTabButton,
-  DebeziumDeploymentStatusFilter,
-  DebeziumJobSortField,
-  DebeziumJobStatusFilter,
 } from './debezium-display';
 
 export function RemoteConnectorsModal({
-  actionDisabled,
-  connector,
-  connectorRows,
-  data,
-  detailTab,
-  error,
-  failedDeploymentCount,
-  jobKeyword,
-  jobPage,
-  jobPageCount,
-  jobPageSize,
-  jobStatusFilter,
-  jobRows,
-  jobsLoading,
-  jobSortField,
-  jobSortOrder,
-  jobTotal,
-  deploymentStatusFilter,
-  loading,
-  onAction,
-  onClose,
-  onCreateJob,
-  onDeleteJob,
-  onDeployJob,
-  onDetailTabChange,
-  onEditJob,
-  onJobCdcCheck,
-  onJobKeywordChange,
-  onJobPageChange,
-  onJobPageSizeChange,
-  onJobStatusFilterChange,
-  onJobSortChange,
-  onDeploymentStatusFilterChange,
-  onJobStatusSync,
-  onRefresh,
-  onRefreshJobs,
-  onRestartTask,
-  onSyncAllJobs,
-  onSyncAllJobSourceCdc,
-  onUninstallJob,
-  onViewCdcDetail,
-  onViewDeploymentJob,
-  saving,
+  actionDisabled, connector, data, error, loading, onAction, onClose, onRefresh, onRestartTask,
 }: {
   actionDisabled?: boolean;
   connector: DebeziumConnector | null;
-  connectorRows: DebeziumConnector[];
   data: DebeziumRemoteConnector[];
-  detailTab: 'remote' | 'jobs';
   error: unknown;
-  failedDeploymentCount: number;
-  jobKeyword: string;
-  jobPage: number;
-  jobPageCount: number;
-  jobPageSize: number;
-  jobStatusFilter: DebeziumJobStatusFilter;
-  jobRows: DebeziumCdcJob[];
-  jobsLoading?: boolean;
-  jobSortField: DebeziumJobSortField;
-  jobSortOrder: SortOrder;
-  jobTotal: number;
-  deploymentStatusFilter: DebeziumDeploymentStatusFilter;
   loading?: boolean;
   onAction: (action: 'pause' | 'resume' | 'restart' | 'delete', name?: string) => void;
   onClose: () => void;
-  onCreateJob: () => void;
-  onDeleteJob: (job: DebeziumCdcJob) => void;
-  onDeployJob: (job: DebeziumCdcJob) => void;
-  onDetailTabChange: (tab: 'remote' | 'jobs') => void;
-  onEditJob: (job: DebeziumCdcJob) => void;
-  onJobCdcCheck: (job: DebeziumCdcJob) => void;
-  onJobKeywordChange: (value: string) => void;
-  onJobPageChange: (page: number) => void;
-  onJobPageSizeChange: (size: number) => void;
-  onJobStatusFilterChange: (value: DebeziumJobStatusFilter) => void;
-  onJobSortChange: (field: DebeziumJobSortField) => void;
-  onDeploymentStatusFilterChange: (value: DebeziumDeploymentStatusFilter) => void;
-  onJobStatusSync: (job: DebeziumCdcJob) => void;
   onRefresh: () => void;
-  onRefreshJobs: () => void;
   onRestartTask: (name: string | undefined, taskId: number | undefined) => void;
-  onSyncAllJobs: () => void;
-  onSyncAllJobSourceCdc: () => void;
-  onUninstallJob: (job: DebeziumCdcJob) => void;
-  onViewCdcDetail: (job: DebeziumCdcJob) => void;
-  onViewDeploymentJob: (job: DebeziumCdcJob) => void;
-  saving: boolean;
 }) {
   const runningCount = data.filter((item) => item.state === 'RUNNING').length;
   const failedCount = data.filter(
     (item) => item.state === 'FAILED' || (item.tasks ?? []).some((task) => task.state === 'FAILED'),
   ).length;
-  const refreshing = loading || jobsLoading;
+  const refreshing = loading;
 
   return (
     <Modal
@@ -137,27 +54,11 @@ export function RemoteConnectorsModal({
             </div>
           </Tooltip>
           <div className="flex shrink-0 items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5">
-              <DebeziumCompactTabButton
-                active={detailTab === 'remote'}
-                icon={<ListTree className="h-3.5 w-3.5" />}
-                label={`远端任务 ${runningCount}/${data.length}`}
-                onClick={() => onDetailTabChange('remote')}
-              />
-              <DebeziumCompactTabButton
-                active={detailTab === 'jobs'}
-                icon={<Rocket className="h-3.5 w-3.5" />}
-                label={`部署作业 ${jobTotal}`}
-                onClick={() => onDetailTabChange('jobs')}
-              />
-            </div>
+            <span className="text-xs font-semibold">远端任务 {runningCount}/{data.length}</span>
             <Button
               size="sm"
               className="h-7"
-              onClick={() => {
-                onRefresh();
-                onRefreshJobs();
-              }}
+              onClick={onRefresh}
               disabled={Boolean(refreshing)}
             >
               <RefreshCw className={`mr-1 h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
@@ -166,42 +67,7 @@ export function RemoteConnectorsModal({
           </div>
         </div>
         <div className="min-h-0 overflow-auto p-3">
-          {detailTab === 'jobs' ? (
-            <DebeziumDeploymentJobsPanel
-              connector={connector}
-              connectorRows={connectorRows}
-              failedDeploymentCount={failedDeploymentCount}
-              jobKeyword={jobKeyword}
-              jobPage={jobPage}
-              jobPageCount={jobPageCount}
-              jobPageSize={jobPageSize}
-              jobStatusFilter={jobStatusFilter}
-              jobSortField={jobSortField}
-              jobSortOrder={jobSortOrder}
-              jobTotal={jobTotal}
-              deploymentStatusFilter={deploymentStatusFilter}
-              jobs={jobRows}
-              onCreateJob={onCreateJob}
-              onDeleteJob={onDeleteJob}
-              onDeployJob={onDeployJob}
-              onEditJob={onEditJob}
-              onJobCdcCheck={onJobCdcCheck}
-              onJobKeywordChange={onJobKeywordChange}
-              onJobPageChange={onJobPageChange}
-              onJobPageSizeChange={onJobPageSizeChange}
-              onJobStatusFilterChange={onJobStatusFilterChange}
-              onJobSortChange={onJobSortChange}
-              onDeploymentStatusFilterChange={onDeploymentStatusFilterChange}
-              onJobStatusSync={onJobStatusSync}
-              onSyncAllJobs={onSyncAllJobs}
-              onSyncAllJobSourceCdc={onSyncAllJobSourceCdc}
-              onUninstallJob={onUninstallJob}
-              onViewCdcDetail={onViewCdcDetail}
-              onViewDeploymentJob={onViewDeploymentJob}
-              saving={saving}
-            />
-          ) : (
-            <>
+          <>
               {!loading && !error ? (
                 <div className="mb-3 flex flex-wrap gap-2 text-xs font-bold">
                   <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-slate-600">
@@ -248,8 +114,7 @@ export function RemoteConnectorsModal({
                   })}
                 </div>
               ) : null}
-            </>
-          )}
+          </>
         </div>
       </div>
     </Modal>

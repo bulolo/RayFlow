@@ -1,7 +1,7 @@
 'use client';
 
 import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Columns3, Database, DatabaseZap, Eye, FileClock, FileText, Layers3, MoreHorizontal, Play, RefreshCw, Rocket, Search, Table2, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Columns3, Database, DatabaseZap, Eye, FileClock, FileText, Layers3, MoreHorizontal, Play, RefreshCw, Search, Table2, X } from 'lucide-react';
 import {
   type StarRocksConnectionResponse,
   useExecuteStarRocksQuery,
@@ -21,7 +21,6 @@ import { StarRocksSqlCommandPanel } from '@/features/resource-center/components/
 import { StarRocksObjectOperationsPanel } from '@/features/resource-center/components/starrocks-object-operations';
 import { buildStarRocksExternalTableRefreshSql, buildStarRocksMaterializedViewCancelSql, buildStarRocksMaterializedViewRefreshSql, buildStarRocksQuickCommands, buildStarRocksRefreshHistorySql, buildStarRocksRefreshTaskNameSql, extractStarRocksTaskNames, formatStarRocksBrowserError, formatStarRocksColumnExtra, matchesStarRocksTreeKeyword, objectTypeLabel, sortStarRocksPartitionRows } from '@/features/resource-center/lib/starrocks-browser-utils';
 import { getErrorMessage } from '@/lib/error-message';
-import { StarRocksDeploymentJobsPanel } from '@/features/resource-center/components/starrocks-deployment-jobs-content';
 import { cn } from '@/lib/utils';
 import { StarRocksDefinitionPanel, StarRocksRefreshHistoryPanel } from '@/features/resource-center/components/starrocks-object-detail-panels';
 import { toast } from 'sonner';
@@ -59,8 +58,8 @@ export function StarRocksBrowserSection({
   onModeChange,
 }: {
   connection?: StarRocksConnectionResponse;
-  mode: 'browser' | 'jobs' | 'sql';
-  onModeChange: (mode: 'browser' | 'jobs' | 'sql') => void;
+  mode: 'browser' | 'sql';
+  onModeChange: (mode: 'browser' | 'sql') => void;
 }) {
   const connectionId = connection?.id ?? 0;
   const [selectedCatalog, setSelectedCatalog] = useState<string | null>(null);
@@ -676,12 +675,6 @@ export function StarRocksBrowserSection({
                 label="SQL 命令"
                 onClick={() => onModeChange('sql')}
               />
-              <StarRocksCompactTabButton
-                active={mode === 'jobs'}
-                icon={<Rocket className="h-3.5 w-3.5" />}
-                label="部署作业"
-                onClick={() => onModeChange('jobs')}
-              />
             </div>
           </div>
 
@@ -696,13 +689,6 @@ export function StarRocksBrowserSection({
                 queried={Boolean(queryResult)}
                 rows={queryRows as Array<Record<string, unknown>>}
                 sql={querySql}
-              />
-            </div>
-          ) : mode === 'jobs' ? (
-            <div className="min-h-0 overflow-auto bg-white">
-              <StarRocksDeploymentJobsPanel
-                connections={connection ? [connection] : []}
-                selectedConnection={connection}
               />
             </div>
           ) : (

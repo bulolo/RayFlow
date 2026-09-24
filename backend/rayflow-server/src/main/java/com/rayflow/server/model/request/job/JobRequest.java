@@ -15,6 +15,8 @@ import lombok.Data;
 @Data
 @io.swagger.v3.oas.annotations.media.Schema(name = "JobRequest")
 public class JobRequest {
+    /** Additional validation for manual job creation; existing drafts remain editable. */
+    public interface Create extends jakarta.validation.groups.Default {}
 
     @NotBlank(message = "作业名称不能为空")
     @Size(max = 256, message = "作业名称不能超过 256 字符")
@@ -73,9 +75,13 @@ public class JobRequest {
     @Max(value = 1024, message = "Task Slot 不能超过 1024")
     private Integer taskSlots;
 
+    @NotBlank(message = "作业描述不能为空", groups = Create.class)
     private String description;
 
     @Size(max = 512, message = "作业标签不能超过 512 字符")
+    @NotBlank(message = "作业标签不能为空", groups = Create.class)
+    @Pattern(regexp = ".*[^\\s,，].*", message = "请至少填写一个有效标签", groups = Create.class,
+            flags = Pattern.Flag.DOTALL)
     private String jobTags;
 
     @Size(max = 1024, message = "文档链接不能超过 1024 字符")

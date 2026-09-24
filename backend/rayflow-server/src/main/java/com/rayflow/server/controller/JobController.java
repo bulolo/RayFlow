@@ -126,7 +126,7 @@ public class JobController {
 
     @Operation(summary = "创建作业", operationId = "createJob")
     @PostMapping("/jobs")
-    public R<JobResponse> submit(@Valid @RequestBody JobRequest request) {
+    public R<JobResponse> submit(@org.springframework.validation.annotation.Validated(JobRequest.Create.class) @RequestBody JobRequest request) {
         return R.ok(JobResponse.from(jobService.createJob(JobConverter.toEntity(request))));
     }
 

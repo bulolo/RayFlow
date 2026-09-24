@@ -215,6 +215,14 @@ export function useDevelopmentJobActions({
       toast.error(newJobNameError);
       return;
     }
+    if (!newJob.description?.trim()) {
+      toast.error('作业描述不能为空');
+      return;
+    }
+    if (!newJob.jobTags?.split(/[,，]/).some((tag) => tag.trim())) {
+      toast.error('请至少填写一个有效标签');
+      return;
+    }
     if (newJob.jobType !== 'SHELL' && !newJob.clusterId) {
       toast.error('请选择 Flink 运行时');
       return;

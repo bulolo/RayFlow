@@ -27,7 +27,10 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { StarRocksBrowserSection } from '@/features/resource-center/components/starrocks-connections-content';
 
+import { StarRocksDeploymentJobsPanel } from '@/features/resource-center/components/starrocks-deployment-jobs-content';
+
 export function StarRocksConnectionsPanel() {
+  const [activeTab, setActiveTab] = useState<'connections' | 'jobs'>('connections');
   const starrocks = useListStarRocksConnections();
   const createConnection = useCreateStarRocksConnection();
   const updateConnection = useUpdateStarRocksConnection();
@@ -37,7 +40,7 @@ export function StarRocksConnectionsPanel() {
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [detailTab, setDetailTab] = useState<'browser' | 'jobs' | 'sql'>('browser');
+  const [detailTab, setDetailTab] = useState<'browser' | 'sql'>('browser');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingConnection, setEditingConnection] = useState<StarRocksConnectionResponse | null>(null);
@@ -158,6 +161,11 @@ export function StarRocksConnectionsPanel() {
   return (
     initialLoading ? <ResourcePanelSkeleton /> :
     <div className="grid gap-5">
+      <div className="flex gap-2" aria-label="管理视图">
+        <Button size="sm" variant={activeTab === 'connections' ? 'primary' : 'secondary'} aria-pressed={activeTab === 'connections'} onClick={() => setActiveTab('connections')}>连接</Button>
+        <Button size="sm" variant={activeTab === 'jobs' ? 'primary' : 'secondary'} aria-pressed={activeTab === 'jobs'} onClick={() => setActiveTab('jobs')}>部署作业</Button>
+      </div>
+      {activeTab === 'connections' ? (
       <div className="overflow-hidden border border-border-subtle bg-white">
         <div className="flex flex-col gap-3 border-b border-border-subtle bg-gradient-to-br from-slate-50 to-white px-5 py-5 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0">
@@ -166,7 +174,7 @@ export function StarRocksConnectionsPanel() {
               <h3 className="text-lg font-bold text-foreground">StarRocks 管理</h3>
             </div>
             <p className="mt-1 max-w-3xl text-sm font-medium leading-6 text-muted-foreground">
-              管理 StarRocks 连接与部署作业，进入连接详情后浏览数据并部署作业。
+              管理 StarRocks 连接；部署作业在独立列表中管理，可部署到多个实例。
             </p>
           </div>
           <Button size="sm" variant="primary" className="shrink-0" onClick={openCreate}>添加 StarRocks 连接</Button>
@@ -296,6 +304,8 @@ export function StarRocksConnectionsPanel() {
           />
         </div>
       </div>
+
+      ) : <StarRocksDeploymentJobsPanel connections={rows} />}
 
       <Modal
         bodyClassName="flex min-h-0 flex-col p-0"

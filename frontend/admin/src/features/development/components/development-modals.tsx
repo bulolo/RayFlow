@@ -196,6 +196,8 @@ export function DevelopmentModals({
   const newJobNameError = createOpen ? jobNameError(newJob.jobName) : undefined;
   const newJobClusterError = createOpen && newJob.jobType !== 'SHELL' && !newJob.clusterId ? '请选择 Flink 运行时' : undefined;
   const canCreateJob = Boolean(!jobNameError(newJob.jobName)
+    && newJob.description?.trim()
+    && newJob.jobTags?.split(/[,，]/).some((tag) => tag.trim())
     && (newJob.jobType === 'SHELL' ? newJob.serverConnectionId && newJob.content?.trim() : newJob.clusterId));
   const canEditGroup = Boolean(editGroupName.trim());
   const canCreateGroup = Boolean(newGroupName.trim());
@@ -268,8 +270,8 @@ export function DevelopmentModals({
             onValueChange={(value) => onNewJobChange({ ...newJob, jobGroup: value })}
             options={[{ label: '未分组', value: '' }, ...groupOptions.map((group) => ({ label: group, value: group }))]}
           />
-          <Field label="描述" placeholder="说明这个 Flink 作业的用途" value={newJob.description ?? ''} onChange={(event) => onNewJobChange({ ...newJob, description: event.target.value })} />
-          <Field label="标签" placeholder="例如：demo,batch,paimon" value={newJob.jobTags ?? ''} onChange={(event) => onNewJobChange({ ...newJob, jobTags: event.target.value })} />
+          <Field label="描述" required error={createOpen && !newJob.description?.trim() ? '请输入作业描述' : undefined} placeholder="说明这个作业的用途" value={newJob.description ?? ''} onChange={(event) => onNewJobChange({ ...newJob, description: event.target.value })} />
+          <Field label="标签" required error={createOpen && !newJob.jobTags?.split(/[,，]/).some((tag) => tag.trim()) ? '请至少填写一个有效标签' : undefined} placeholder="例如：demo,batch,paimon" value={newJob.jobTags ?? ''} onChange={(event) => onNewJobChange({ ...newJob, jobTags: event.target.value })} />
           <div className="md:col-span-2">
             <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={newJob.docUrl ?? ''} onChange={(event) => onNewJobChange({ ...newJob, docUrl: event.target.value })} />
           </div>
