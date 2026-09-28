@@ -77,7 +77,7 @@ export function Select({
         disabled={disabled}
         aria-expanded={open}
         aria-haspopup="listbox"
-        aria-controls={listboxId}
+        aria-controls={open ? listboxId : undefined}
         onClick={() => !disabled && setOpen((prev) => !prev)}
         className={cn(
           'flex h-9 w-full items-center justify-between rounded-lg border border-border bg-white px-3 text-left text-sm outline-none transition duration-200',
