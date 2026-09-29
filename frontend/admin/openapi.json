@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.3.6"
+    "version": "1.3.7"
   },
   "servers": [
     {
@@ -21207,7 +21207,9 @@
       },
       "JobRequest": {
         "required": [
-          "jobName"
+          "description",
+          "jobName",
+          "jobTags"
         ],
         "type": "object",
         "properties": {
@@ -21307,6 +21309,7 @@
           "jobTags": {
             "maxLength": 512,
             "minLength": 0,
+            "pattern": ".*[^\\s,，].*",
             "type": "string"
           },
           "docUrl": {

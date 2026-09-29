@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.3.6
+ * OpenAPI spec version: 1.3.7
  */
 export interface VariableRequest {
   /**
@@ -671,12 +671,13 @@ export interface JobRequest {
      * @maximum 1024
      */
   taskSlots?: number;
-  description?: string;
+  description: string;
   /**
      * @minLength 0
      * @maxLength 512
+     * @pattern .*[^\s,，].*
      */
-  jobTags?: string;
+  jobTags: string;
   /**
      * @minLength 0
      * @maxLength 1024

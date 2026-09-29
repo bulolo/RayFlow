@@ -9,6 +9,7 @@ export * from './flink-job-comparison-source-controller';
 export * from './flink-runtime-management';
 export * from './flink-sql-debugging';
 export * from './flink-sql-template-management';
+export * from './flink-version-support';
 export * from './fluss-cluster-management';
 export * from './fluss-management';
 export * from './image-registry-management';
