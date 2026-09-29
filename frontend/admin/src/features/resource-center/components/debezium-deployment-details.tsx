@@ -59,6 +59,8 @@ export const debeziumDeploymentStatusFilterOptions: Array<
 ];
 
 export function DebeziumDeploymentJobsPanel({
+  refreshing,
+  onRefresh,
   connector,
   connectorRows,
   failedDeploymentCount,
@@ -91,6 +93,8 @@ export function DebeziumDeploymentJobsPanel({
   onViewDeploymentJob,
   saving,
 }: {
+  refreshing: boolean;
+  onRefresh: () => void;
   connector: DebeziumConnector | null;
   connectorRows: DebeziumConnector[];
   failedDeploymentCount: number;
@@ -136,6 +140,10 @@ export function DebeziumDeploymentJobsPanel({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-slate-400">本页异常 {failedDeploymentCount}</span>
+          <Button size="sm" disabled={refreshing} onClick={onRefresh}>
+            <RefreshCw className={`mr-1 h-3.5 w-3.5${refreshing ? ' animate-spin' : ''}`} />
+            {refreshing ? '加载中…' : '刷新作业'}
+          </Button>
           <Button
             size="sm"
             disabled={saving || !connectorRows.length || !jobs.length}

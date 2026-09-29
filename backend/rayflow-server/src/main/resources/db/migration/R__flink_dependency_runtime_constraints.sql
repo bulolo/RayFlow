@@ -1,5 +1,9 @@
 -- Runtime publication updates a platform-wide S3 manifest, unlike ordinary
 -- workspace tasks. Keep that operation globally serialized across tenants.
+-- Match the editable catalog and component configuration limits without
+-- rewriting an already applied versioned migration.
+ALTER TABLE rf_flink_dependency_artifact ALTER COLUMN component_id TYPE VARCHAR(128);
+
 CREATE UNIQUE INDEX IF NOT EXISTS uk_dependency_task_active_runtime_publish
     ON rf_flink_dependency_task(action)
     WHERE action = 'PUBLISH_RUNTIME' AND status IN ('QUEUED', 'RUNNING');

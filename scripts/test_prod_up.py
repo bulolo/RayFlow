@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 class ProdUpTest(unittest.TestCase):
-    def run_update(self, existing=True, stopped='', fail=''):
+    def run_update(self, existing=True, stopped='', fail='', tag='1.3.8'):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
             fake = path / 'fake compose'
@@ -18,15 +18,17 @@ class ProdUpTest(unittest.TestCase):
 import json, os, sys
 args=sys.argv[1:]
 with open(os.environ['CALLS'], 'a') as out: out.write(json.dumps(args)+'\\n')
-if args == ['ps','-a','-q']:
+if args[0] == os.environ['FAIL']: sys.exit(1)
+if args == ['config','--images']:
+    for service in ['backend','admin','worker']: print('registry/rayflow-'+service+':'+os.environ['TAG'])
+elif args == ['ps','-a','-q']:
     if os.environ['EXISTING'] == '1': print('existing-container')
 elif args[:2] == ['ps','--status']:
     if args[-1] != os.environ['STOPPED']: print('running-container')
-elif args[0] == os.environ['FAIL']: sys.exit(1)
 ''')
             fake.chmod(0o755)
             result = subprocess.run(['bash', str(ROOT / 'scripts/prod-up.sh'), str(fake)],
-                env=dict(os.environ, CALLS=str(log), EXISTING=str(int(existing)), STOPPED=stopped, FAIL=fail),
+                env=dict(os.environ, CALLS=str(log), EXISTING=str(int(existing)), STOPPED=stopped, FAIL=fail, TAG=tag),
                 capture_output=True, text=True)
             return result, [json.loads(line) for line in log.read_text().splitlines()]
 
@@ -36,6 +38,18 @@ elif args[0] == os.environ['FAIL']: sys.exit(1)
         updates = [call for call in calls if call[0] == 'up']
         self.assertEqual([['up','-d','--no-deps','--wait','backend','admin','worker'],
                          ['up','-d','--no-deps','--force-recreate','--wait','nginx']], updates)
+
+    def test_old_image_override_blocks_before_mutations(self):
+        result, calls = self.run_update(tag='1.3.6')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('RAYFLOW_IMAGE_TAG', result.stderr)
+        self.assertFalse(any(call[0] in ['up','pull'] for call in calls))
+
+    def test_compose_inspection_errors_never_trigger_first_install(self):
+        for command in ['config', 'ps']:
+            result, calls = self.run_update(fail=command)
+            self.assertNotEqual(0, result.returncode)
+            self.assertFalse(any(call[0] in ['up','pull'] for call in calls))
 
     def test_first_install_starts_full_stack(self):
         result, calls = self.run_update(existing=False)

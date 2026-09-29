@@ -33,6 +33,12 @@ function displayPlatformJarName(storageUri?: string, fallback?: string) {
   return filename ? decodeURIComponent(filename) : fallback;
 }
 
+const flinkVersionFilterOptions: Array<ColumnFilterOption> = [
+  { key: 'all', label: '全部' },
+  { key: '2.2.x', label: 'Flink 2.2.x' },
+  { key: '2.3.x', label: 'Flink 2.3.x' },
+];
+
 const scopeFilterOptions: Array<ColumnFilterOption> = [
   { key: 'all', label: '全部' },
   { key: 'PLATFORM', label: '系统' },
@@ -67,17 +73,6 @@ export function FlinkJarResourcesPanel() {
   const deleteResource = useDeleteFlinkJarResource();
   const uploadResource = useUploadFlinkJarResource();
   const rows = useMemo(() => resources.data?.list ?? [], [resources.data?.list]);
-  const flinkVersionFilterOptions = useMemo<Array<ColumnFilterOption>>(() => {
-    const versions = new Set(['2.2.x', '2.3.x', '2.x']);
-    for (const row of rows) {
-      const version = row.compatibleFlinkVersion?.trim();
-      if (!version) continue;
-      const line = version.match(/^([0-9]+\.[0-9]+)(?:\.(?:[0-9]+|x))?$/);
-      versions.add(line ? `${line[1]}.x` : version);
-    }
-    if (compatibleFlinkVersion) versions.add(compatibleFlinkVersion);
-    return [{ key: 'all', label: '全部' }, ...Array.from(versions).map((version) => ({ key: version, label: `Flink ${version}` }))];
-  }, [rows, compatibleFlinkVersion]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);

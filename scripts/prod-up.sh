@@ -4,6 +4,21 @@ set -euo pipefail
 # Receive the complete Compose command as arguments; preserve quoting of paths.
 [[ $# -gt 0 ]] || { echo 'Compose command is required' >&2; exit 1; }
 compose=("$@")
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+expected_version="$(sed -n 's/^[[:space:]]*"version": "\([^"]*\)".*/\1/p' "$repo_dir/frontend/admin/package.json")"
+[[ -n "$expected_version" ]] || { echo '无法读取当前代码版本，未更新容器。' >&2; exit 1; }
+# Compose resolves shell overrides as well as .env; do not parse .env ourselves.
+images="$("${compose[@]}" config --images)"
+while IFS= read -r image; do
+  case "$image" in
+    */rayflow-backend:*|rayflow-backend:*|*/rayflow-admin:*|rayflow-admin:*|*/rayflow-worker:*|rayflow-worker:*)
+      [[ "${image##*:}" == "$expected_version" ]] || {
+        echo "镜像 $image 与代码版本 $expected_version 不一致。请检查 deploy/.env 和 shell 的 RAYFLOW_IMAGE_TAG；本次未更新容器。" >&2
+        exit 1
+      }
+      ;;
+  esac
+done <<< "$images"
 existing="$("${compose[@]}" ps -a -q)"
 if [[ -n "$existing" ]]; then
   # Never recreate infrastructure as a side effect of a platform update.

@@ -81,8 +81,10 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
             String filter = compatibleFlinkVersion.trim();
             if (filter.matches("[0-9]+\\.[0-9]+(?:\\.x)?")) {
                 String line = filter.endsWith(".x") ? filter.substring(0, filter.length() - 2) : filter;
+                String majorWildcard = line.substring(0, line.indexOf('.')) + ".x";
                 query.and(versions -> versions.eq(FlinkJarResource::getCompatibleFlinkVersion, line)
-                        .or().likeRight(FlinkJarResource::getCompatibleFlinkVersion, line + "."));
+                        .or().likeRight(FlinkJarResource::getCompatibleFlinkVersion, line + ".")
+                        .or().eq(FlinkJarResource::getCompatibleFlinkVersion, majorWildcard));
             } else {
                 query.eq(FlinkJarResource::getCompatibleFlinkVersion, filter);
             }

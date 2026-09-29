@@ -611,8 +611,9 @@ export function DebeziumConnectorsPanel() {
       ) : (
         <div className="grid gap-3">
           {jobs.error ? <div role="alert" className="text-sm text-red-600">{getErrorMessage(jobs.error, '读取部署作业失败')}</div> : null}
-          <div><Button size="sm" disabled={jobs.isFetching} onClick={() => void jobs.refetch()}>{jobs.isFetching ? '加载中…' : '刷新作业'}</Button></div>
       <DebeziumDeploymentJobsPanel
+        refreshing={jobs.isFetching}
+        onRefresh={() => void jobs.refetch()}
         connector={null}
         connectorRows={connectorOptionRows}
         failedDeploymentCount={failedDeploymentCount}
