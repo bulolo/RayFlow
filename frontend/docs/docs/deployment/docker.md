@@ -50,7 +50,7 @@ make run-website
 1. 平台管理员点击“准备并发布”，系统复用有效 S3 文件，缺失时下载并校验。
 3. 等待中的内置 Flink 自动从 S3 下载、校验并启动。
 
-Compose 不挂载本地依赖目录，后端也不依赖 Flink 启动。内置 Flink 通过 `RAYFLOW_FLINK_DEPENDENCY_PROFILE` 选择清单，默认 `flink-2.2.1`，必须与镜像版本一致。
+新安装从 S3 获取依赖；从 1.3.6 升级时保留原目录挂载，在首次发布前沿用旧 JAR。后端不依赖 Flink 启动。内置 Flink 通过 `RAYFLOW_FLINK_DEPENDENCY_PROFILE` 选择依赖版本线，默认 `flink-2.2.x`，运行时需满足该线最低支持版本（当前为 2.2.1）。
 
 发布不会重启已运行实例；需要立即应用时，在“平台设置 → 内置运行时”执行“重启内置 Flink”。业务 UDF 在资源中心上传并由作业选择。
 

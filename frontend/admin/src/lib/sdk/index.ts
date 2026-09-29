@@ -4,6 +4,7 @@ export * from './auth';
 export * from './builtin-plugin-controller';
 export * from './debezium-cdc-job-management';
 export * from './debezium-connector-management';
+export * from './flink-dependency-management';
 export * from './flink-jar-resource-management';
 export * from './flink-job-comparison-source-controller';
 export * from './flink-runtime-management';

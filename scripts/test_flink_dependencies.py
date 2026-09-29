@@ -79,7 +79,7 @@ pathlib.Path(output).write_bytes(source.read_bytes())
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn('Installed 1 verified dependencies', result.stdout)
         self.assertFalse((self.flink / 'lib/rayflow/stale.jar').exists())
-        self.assertEqual(2, self.curl_log.read_text().splitlines().count(self.key))
+        self.assertEqual(1, self.curl_log.read_text().splitlines().count(self.key))
 
     def test_rejects_corruption_without_replacing_installed_bundle(self):
         (self.s3 / self.key).write_bytes(b'corrupt')
@@ -104,12 +104,56 @@ pathlib.Path(output).write_bytes(source.read_bytes())
         self.assertNotEqual(0, self.run_installer().returncode)
         self.assertTrue((self.flink / 'lib/rayflow/old.jar').exists())
 
-    def test_compose_and_helm_share_installer_and_no_local_jar_mounts(self):
+    def test_incremental_manifest_reuses_unchanged_jar_and_adds_only_new_jar(self):
+        self.assertEqual(0, self.run_installer().returncode)
+        content = b'new component'
+        digest = hashlib.sha256(content).hexdigest()
+        key = f'flink-runtime/flink-2.2.x/{digest}/new-1.0.jar'
+        target = self.s3 / key
+        target.parent.mkdir(parents=True)
+        target.write_bytes(content)
+        current = self.s3 / 'flink-runtime/flink-2.2.x/manifest.tsv'
+        current.write_text('rayflow-flink-runtime-v1\t2.2.x\t2\t2.2.1\n' + self.entry + f'{digest}\tnew-1.0.jar\t{key}\n')
+        result = self.run_installer()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(1, self.curl_log.read_text().splitlines().count(self.key))
+        self.assertEqual(content, (self.flink / 'lib/rayflow/new-1.0.jar').read_bytes())
+
+    def test_enforces_manifest_minimum_runtime_version(self):
+        self.manifest('rayflow-flink-runtime-v1\t2.2.x\t1\t2.2.2\n' + self.entry)
+        self.assertNotEqual(0, self.run_installer().returncode)
+        self.assertTrue((self.flink / 'lib/rayflow/old.jar').exists())
+
+    def test_136_legacy_jars_start_without_first_s3_publication(self):
+        (self.profile / 'manifest.tsv').unlink()
+        source = self.path / 'legacy'
+        (source / 'rayflow').mkdir(parents=True)
+        for name in ['paimon-flink-2.2-1.4.0.jar', 'paimon-s3-1.4.0.jar',
+                     'paimon-flink-action-1.4.0.jar', 'paimon-flink-cdc-1.4.0.jar',
+                     'flink-shaded-hadoop-2-uber-2.8.3.jar', 'flink-sql-connector-mysql-cdc-3.6.0.jar',
+                     'mysql-connector-java-8.0.27.jar', 'flink-sql-connector-kafka-5.0.0-2.2.jar']:
+            (source / 'rayflow' / name).write_bytes(b'legacy jar')
+        (source / 'custom').mkdir()
+        (source / 'custom/business-1.0.jar').write_bytes(b'business jar')
+        self.env['RAYFLOW_FLINK_LIB_SOURCE'] = str(source)
+        result = self.run_installer()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('Using existing 1.3.6-compatible Flink JARs', result.stdout)
+        self.assertTrue((self.flink / 'lib/rayflow/business-1.0.jar').is_symlink())
+
+    def test_s3_outage_reuses_last_verified_bundle(self):
+        self.assertEqual(0, self.run_installer().returncode)
+        (self.profile / 'manifest.tsv').unlink()
+        result = self.run_installer()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('Reusing 1 verified dependencies', result.stdout)
+        self.assertEqual(1, self.curl_log.read_text().splitlines().count(self.key))
+
+    def test_compose_and_helm_share_installer_and_legacy_upgrade_mounts(self):
         self.assertEqual(SCRIPT.read_text(), (ROOT / 'deploy/helm/rayflow/files/start-rayflow-standalone.sh').read_text())
         for name in ['docker-compose.dev.yml', 'deploy/docker-compose.yml']:
             content = (ROOT / name).read_text()
-            self.assertNotIn('custom-lib', content)
-            self.assertNotIn('/opt/rayflow/flink-lib', content)
+            self.assertIn('/opt/rayflow/flink-lib', content)
             backend = content.split('  backend:', 1)[1].split('\n  worker:', 1)[0]
             self.assertNotIn('      flink:', backend)
         production_backend = (ROOT / 'deploy/docker-compose.yml').read_text().split('  backend:', 1)[1].split('\n  worker:', 1)[0]

@@ -537,10 +537,9 @@ export function StarRocksBrowserSection({
                                                   <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectTypeLabel(object.objectType)}</span>
                                                 </button>
                                                 <div className="relative shrink-0 pr-1" data-starrocks-object-menu>
-                                                  <button
+                                                  <Tooltip asChild content="更多操作"><button
                                                     type="button"
                                                     aria-label={`打开 ${objectName} 操作菜单`}
-                                                    title="更多操作"
                                                     onClick={(event) => {
                                                       event.stopPropagation();
                                                       setOpenObjectMenu(openObjectMenu === objectName ? '' : objectName);
@@ -548,7 +547,7 @@ export function StarRocksBrowserSection({
                                                     className={`flex h-6 w-6 items-center justify-center rounded-md ${openObjectMenu === objectName ? 'bg-white text-primary shadow-sm' : 'text-slate-400 hover:bg-white hover:text-slate-700'}`}
                                                   >
                                                     <MoreHorizontal className="h-3.5 w-3.5" />
-                                                  </button>
+                                                  </button></Tooltip>
                                                   {openObjectMenu === objectName ? (
                                                     <div className="absolute right-1 top-7 z-30 w-52 rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl">
                                                       {canRefreshPaimonMetadata ? (

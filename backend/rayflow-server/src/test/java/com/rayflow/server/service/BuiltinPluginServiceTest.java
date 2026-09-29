@@ -33,7 +33,7 @@ class BuiltinPluginServiceTest {
 
         assertThat(plugins).extracting("pluginKey")
                 .containsExactly(BuiltinPluginService.JOB_DIFFERENCE_COMPARISON,
-                        BuiltinPluginService.STREAMPARK_MIGRATION);
+                        BuiltinPluginService.STREAMPARK_MIGRATION, BuiltinPluginService.RAYFLOW_MIGRATION);
         assertThat(plugins.get(0).isInstalled()).isTrue();
         assertThat(plugins.get(1).isInstalled()).isFalse();
     }

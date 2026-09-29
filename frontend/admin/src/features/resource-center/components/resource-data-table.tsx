@@ -1,3 +1,5 @@
+'use client';
+
 import { useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Tooltip } from '@/components/ui';
 export function SimpleTable({ columns, empty, rows }: { columns: string[]; empty: string; rows: Array<Array<string>> }) {
@@ -76,7 +78,7 @@ export function ObjectTable({
           <tr>{resolvedColumns.map((column) => {
             const label = columnLabels?.[column]?.trim();
             return (
-              <th key={column} className="relative px-3 py-2 font-bold" style={{ width: columnWidths[column] ?? 160 }} title={label ? `${label}（${column}）` : column}>
+              <Tooltip key={column} asChild content={label ? `${label}（${column}）` : column}><th className="relative px-3 py-2 font-bold" style={{ width: columnWidths[column] ?? 160 }}>
                 <div className="min-w-0 pr-2">
                   {label ? <><div className="truncate text-slate-700">{column}</div><div className="truncate text-[10px] font-medium text-slate-400">{label}</div></> : <div className="truncate">{column}</div>}
                 </div>
@@ -85,7 +87,7 @@ export function ObjectTable({
                   className="absolute inset-y-0 right-0 w-1 cursor-col-resize touch-none hover:bg-primary/50"
                   onMouseDown={(event) => startResize(event, column)}
                 />
-              </th>
+              </th></Tooltip>
             );
           })}</tr>
         </thead>

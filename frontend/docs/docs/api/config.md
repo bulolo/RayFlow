@@ -78,7 +78,7 @@ K8s Application 会在运行时的 checkpoint/savepoint 根目录后追加 `<规
 | `RAYFLOW_MYSQL_DRIVER_VERSION` | runtime manifest | 从统一 manifest 写入的 MySQL JDBC 驱动版本。 |
 | `RAYFLOW_FLINK_HADOOP_SHADED_VERSION` | runtime manifest | 从统一 manifest 写入的 Flink shaded Hadoop filesystem 依赖版本。 |
 | `RAYFLOW_FLINK_IMAGE` | runtime manifest 对应官方镜像 | 生产 Compose 使用的 Flink 镜像，由初始化命令写入。 |
-| `RAYFLOW_FLINK_DEPENDENCY_PROFILE` | `flink-2.2.1` | 内置 Flink 从 S3 安装的已发布清单，精确版本须与镜像匹配；无需本地 JAR 目录。 |
+| `RAYFLOW_FLINK_DEPENDENCY_PROFILE` | `flink-2.2.x` | 内置 Flink 从 S3 安装的已发布清单；按主次版本线选择，运行时需满足该线的最低支持版本。无需本地 JAR 目录。 |
 | `RAYFLOW_FLINK_REST_PORT` | `8081` | 生产 Compose 暴露 Flink REST 端口。 |
 | `RAYFLOW_FLINK_SQL_GATEWAY_PORT` | `8083` | 生产 Compose 暴露 SQL Gateway 端口。 |
 | `RAYFLOW_FLINK_REST_BIND` | `127.0.0.1` | 生产 Compose 暴露 Flink REST 的监听地址；需要外部访问时设为 `0.0.0.0` 或内网 IP。 |

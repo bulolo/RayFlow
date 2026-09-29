@@ -3,6 +3,7 @@
 import { DebeziumDeploymentJobsPanel } from '@/features/resource-center/components/debezium-deployment-details';
 
 import { Tooltip } from '@/components/ui';
+import { collectAllPages } from '@/shared/api/pagination';
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { Activity, Cable, ListTree, Pencil, Trash2 } from 'lucide-react';
@@ -91,8 +92,8 @@ export function DebeziumConnectorsPanel() {
     placeholderData: keepPreviousData,
   });
   const connectorOptionsQuery = useQuery({
-    queryKey: debeziumConnectorQueryKey({ isPager: 0 }),
-    queryFn: () => listDebeziumConnectors({ isPager: 0 }),
+    queryKey: [...debeziumConnectorQueryKey({}), 'options'],
+    queryFn: () => collectAllPages((page, size) => listDebeziumConnectors({ isPager: 1, page, size }), (row) => row.id),
   });
   const createConnector = useMutation({ mutationFn: createDebeziumConnector });
   const updateConnector = useMutation({ mutationFn: updateDebeziumConnector });
@@ -111,7 +112,7 @@ export function DebeziumConnectorsPanel() {
   const remoteConnectorAction = useMutation({ mutationFn: operateDebeziumRemoteConnector });
   const remoteTaskRestart = useMutation({ mutationFn: restartDebeziumRemoteConnectorTask });
   const connectorRows = useMemo(() => connectors.data?.list ?? [], [connectors.data?.list]);
-  const connectorOptions = useMemo(() => connectorOptionsQuery.data?.list ?? [], [connectorOptionsQuery.data?.list]);
+  const connectorOptions = useMemo(() => connectorOptionsQuery.data ?? [], [connectorOptionsQuery.data]);
   const [jobKeyword, setJobKeyword] = useState('');
   const [jobPage, setJobPage] = useState(1);
   const [jobPageSize, setJobPageSize] = useState(10);

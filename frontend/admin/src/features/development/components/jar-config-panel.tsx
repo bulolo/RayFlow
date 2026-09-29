@@ -11,12 +11,14 @@ import { jobArgsPlaceholder } from '@/features/development/lib/job-command-previ
 import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
 import { useDevelopmentEditorShortcuts } from '@/features/development/hooks/use-development-editor-shortcuts';
 import { isFlinkJobMainJarUsage } from '@/shared/domain/flink-jar-usage';
+import { isFlinkJarCompatible } from '@/shared/domain/flink-jar-compatibility';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
 import { ACTION_TOOLTIP_CLASS_NAME, type PublishAttentionTone } from '@/features/development/lib/publish-status';
 
 interface JarConfigPanelProps {
   cancelDisabled: boolean;
   clusterName?: string;
+  flinkVersion?: string;
   draft: JobRequest;
   docUrl?: string;
   flinkJobId?: string;
@@ -42,6 +44,7 @@ interface JarConfigPanelProps {
 export function JarConfigPanel({
   cancelDisabled,
   clusterName,
+  flinkVersion,
   draft,
   docUrl,
   flinkJobId,
@@ -72,18 +75,19 @@ export function JarConfigPanel({
     [jarResources.data?.list],
   );
   const mainJarResources = useMemo(
-    () => activeJarResources.filter((resource) => isFlinkJobMainJarUsage(resource.loadTarget)),
-    [activeJarResources],
+    () => activeJarResources.filter((resource) => isFlinkJobMainJarUsage(resource.loadTarget)
+      && (isFlinkJarCompatible(resource.compatibleFlinkVersion, flinkVersion) || resource.storageUri === draft.jarUri)),
+    [activeJarResources, draft.jarUri, flinkVersion],
   );
   const jarResourceOptions = useMemo(
     () => [
       { label: '手动填写 JAR URI', value: '' },
       ...mainJarResources.map((resource) => ({
-        label: `${resource.resourceName ?? '-'}:${resource.resourceVersion ?? '1.0.0'}`,
+        label: `${resource.resourceName ?? '-'}:${resource.resourceVersion ?? '1.0.0'}${isFlinkJarCompatible(resource.compatibleFlinkVersion, flinkVersion) ? '' : ` · 当前作业引用不兼容（${resource.compatibleFlinkVersion}）`}`,
         value: resource.storageUri ?? '',
       })).filter((option) => option.value),
     ],
-    [mainJarResources],
+    [flinkVersion, mainJarResources],
   );
   const selectedJarResourceUri = useMemo(
     () => jarResourceOptions.some((option) => option.value && option.value === draft.jarUri) ? draft.jarUri ?? '' : '',
@@ -241,6 +245,9 @@ export function JarConfigPanel({
                     </Button>
                   </div>
                 </div>
+              ) : null}
+              {draft.jarUri && mainJarResources.some((resource) => resource.storageUri === draft.jarUri && !isFlinkJarCompatible(resource.compatibleFlinkVersion, flinkVersion)) ? (
+                <p className="text-xs text-amber-700">当前主 JAR 标记为 Flink {mainJarResources.find((resource) => resource.storageUri === draft.jarUri)?.compatibleFlinkVersion}，与所选 Flink {flinkVersion ?? '版本'} 不兼容。</p>
               ) : null}
               <label className="block">
                 <span className="mb-1.5 block text-xs font-bold text-muted-foreground">JAR URI</span>

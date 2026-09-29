@@ -1,4 +1,4 @@
-import { getFlinkVersionSupport as getGeneratedFlinkVersionSupport } from '@/lib/sdk';
+import { apiClient } from './client';
 
 // Read-only endpoint contract. Kept outside generated SDK files.
 export interface FlinkComponentVersion {
@@ -24,5 +24,5 @@ export interface FlinkVersionSupport {
 }
 
 export function fetchFlinkVersionSupport(signal?: AbortSignal) {
-  return getGeneratedFlinkVersionSupport({ signal }) as Promise<FlinkVersionSupport>;
+  return apiClient<FlinkVersionSupport>('/api/flink/version-support', { signal });
 }

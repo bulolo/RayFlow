@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.3.7
+ * OpenAPI spec version: 1.3.8
  */
 export interface VariableRequest {
   /**
@@ -481,6 +481,25 @@ export interface PlatformSettingsResponse {
   hideOpenSourceInfo?: boolean;
   buildkitImage?: string;
   updatedAt?: string;
+}
+
+export interface Artifact {
+  id?: string;
+  name?: string;
+  groupId?: string;
+  version?: string;
+  loadTarget?: string;
+  purpose?: string;
+}
+
+export interface Profile {
+  id?: string;
+  flinkVersion?: string;
+  minimumFlinkVersion?: string;
+  label?: string;
+  available?: boolean;
+  reason?: string;
+  components?: Artifact[];
 }
 
 export interface PaimonCatalogRequest {
@@ -1018,8 +1037,11 @@ export interface FlinkJarResourceRequest {
   checksum?: string;
   /** @pattern ACTIVE|INACTIVE */
   status?: string;
-  /** @maxLength 256 */
-  purpose?: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  purpose: string;
   /** @pattern USER_LIB|FLINK_LIB|PLUGIN */
   loadTarget?: string;
   /**
@@ -1251,6 +1273,32 @@ export interface StreamParkMigrationRequest {
 export interface StreamParkMigrationResultResponse {
   migratedCount?: number;
   jobNames?: string[];
+}
+
+export type RequestComponentVersions = {[key: string]: string};
+
+export interface Request {
+  profileId?: string;
+  action?: string;
+  componentIds?: string[];
+  artifactIds?: number[];
+  componentVersions?: RequestComponentVersions;
+}
+
+export interface Progress {
+  id?: string;
+  name?: string;
+  status?: string;
+  bytes?: number;
+  message?: string;
+}
+
+export interface FlinkDependencyTask {
+  id?: string;
+  profileId?: string;
+  action?: string;
+  status?: string;
+  items?: Progress[];
 }
 
 export interface JobResponse {
@@ -2055,6 +2103,46 @@ export interface PlatformBuiltinPluginResponse {
   description?: string;
   pluginType?: string;
   version?: string;
+}
+
+export interface Stored {
+  id?: number;
+  profileId?: string;
+  componentId?: string;
+  version?: string;
+  storageUri?: string;
+  checksum?: string;
+  byteSize?: number;
+  status?: string;
+  createdAt?: string;
+}
+
+export interface ExistingResource {
+  id?: number;
+  scope?: string;
+  storageUri?: string;
+  checksum?: string;
+  status?: string;
+  byteSize?: number;
+}
+
+export interface ComponentState {
+  component?: Artifact;
+  stored?: Stored;
+  existing?: ExistingResource;
+  published?: boolean;
+  publishedVersion?: string;
+  publishedUri?: string;
+}
+
+export interface Overview {
+  profiles?: Profile[];
+  components?: ComponentState[];
+  latestTask?: FlinkDependencyTask;
+  cleanupCandidates?: Stored[];
+  canManage?: boolean;
+  canPublishRuntime?: boolean;
+  runtimeStatus?: string;
 }
 
 export interface PaimonCatalogResponse {
@@ -2987,6 +3075,14 @@ export type UpdatePlatformSettings405 = { [key: string]: unknown };
 
 export type UpdatePlatformSettings500 = { [key: string]: unknown };
 
+export type UpdateFlinkDependencyProfile400 = { [key: string]: unknown };
+
+export type UpdateFlinkDependencyProfile404 = { [key: string]: unknown };
+
+export type UpdateFlinkDependencyProfile405 = { [key: string]: unknown };
+
+export type UpdateFlinkDependencyProfile500 = { [key: string]: unknown };
+
 export type GetPaimonCatalog400 = { [key: string]: unknown };
 
 export type GetPaimonCatalog404 = { [key: string]: unknown };
@@ -3766,6 +3862,22 @@ export type DeletePlatformLicense404 = { [key: string]: unknown };
 export type DeletePlatformLicense405 = { [key: string]: unknown };
 
 export type DeletePlatformLicense500 = { [key: string]: unknown };
+
+export type StartFlinkDependencyTask400 = { [key: string]: unknown };
+
+export type StartFlinkDependencyTask404 = { [key: string]: unknown };
+
+export type StartFlinkDependencyTask405 = { [key: string]: unknown };
+
+export type StartFlinkDependencyTask500 = { [key: string]: unknown };
+
+export type CreateFlinkDependencyProfile400 = { [key: string]: unknown };
+
+export type CreateFlinkDependencyProfile404 = { [key: string]: unknown };
+
+export type CreateFlinkDependencyProfile405 = { [key: string]: unknown };
+
+export type CreateFlinkDependencyProfile500 = { [key: string]: unknown };
 
 export type ListPaimonCatalogsParams = {
 isPager?: number;
@@ -4857,6 +4969,18 @@ export type ListPlatformObjectStorageBuckets404 = { [key: string]: unknown };
 export type ListPlatformObjectStorageBuckets405 = { [key: string]: unknown };
 
 export type ListPlatformObjectStorageBuckets500 = { [key: string]: unknown };
+
+export type GetFlinkDependenciesParams = {
+profileId?: string;
+};
+
+export type GetFlinkDependencies400 = { [key: string]: unknown };
+
+export type GetFlinkDependencies404 = { [key: string]: unknown };
+
+export type GetFlinkDependencies405 = { [key: string]: unknown };
+
+export type GetFlinkDependencies500 = { [key: string]: unknown };
 
 export type ListPaimonDatabasesParams = {
 refresh?: boolean;

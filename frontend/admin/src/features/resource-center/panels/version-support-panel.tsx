@@ -83,7 +83,7 @@ export function VersionSupportPanel({ embedded = false, onNavigate }: { embedded
         </div>
       </section>
       <p className="text-sm text-muted-foreground">平台接入要求：RayFlow SQL Runner 按目标 Flink 版本构建与测试，不计入外部组件支持状态。</p>
-      {plannedActive ? <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">Flink 2.3.x 配套尚不完整，平台暂不支持完整运行组合。</div> : <div className="rounded-lg border border-border p-4"><p className="text-sm text-muted-foreground">运行时依赖由平台管理员在“平台设置 · 依赖管理”统一维护。</p></div>}
+      {plannedActive ? <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">默认配套尚未完成验收。管理员可配置自定义依赖，实际作业仍需验证兼容性。</div> : <div className="rounded-lg border border-border p-4"><p className="text-sm text-muted-foreground">运行时依赖由平台管理员在“平台设置 · 依赖管理”统一维护。</p></div>}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4 text-sm">
         <span className="flex items-center gap-2 text-slate-500"><BookOpen className="h-4 w-4" />官方资料</span>
         <a href="https://flink.apache.org/downloads/" target="_blank" rel="noreferrer" className="text-primary hover:underline">Flink 发行版本 ↗</a>

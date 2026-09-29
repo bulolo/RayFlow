@@ -23,9 +23,25 @@ import {
   removeK8sRuntimeStorageConfig,
 } from '@/features/development/lib/flink-resource-config';
 import { flinkJarUsageLabel } from '@/shared/domain/flink-jar-usage';
+import { isFlinkJarCompatible } from '@/shared/domain/flink-jar-compatibility';
 import { jobNameError } from '@/features/development/lib/job-name';
 import { useAuthStore } from '@/stores/auth-store';
 import { FieldLabelWithHelp, standaloneDependencyModeMeta } from './shared';
+
+function isDuplicatePublishedProfileCopy(
+  resource: { resourceName?: string; resourceVersion?: string; checksum?: string; id?: number; compatibleFlinkVersion?: string },
+  resources: Array<{ resourceName?: string; resourceVersion?: string; checksum?: string; id?: number; compatibleFlinkVersion?: string }>,
+  flinkVersion?: string,
+) {
+  const suffix = `-flink-${flinkVersion}`;
+  if (!flinkVersion || !resource.resourceName?.endsWith(suffix) || !resource.checksum) return false;
+  const originalName = resource.resourceName.slice(0, -suffix.length);
+  return resources.some((candidate) => candidate.id !== resource.id
+    && candidate.resourceName === originalName
+    && candidate.resourceVersion === resource.resourceVersion
+    && candidate.checksum === resource.checksum
+    && isFlinkJarCompatible(candidate.compatibleFlinkVersion, flinkVersion));
+}
 
 function OptionalPositiveNumberField({
   label,
@@ -125,10 +141,6 @@ function FlinkSettingsPanel({
     () => (jarResources.data?.list ?? []).filter((resource) => resource.status === 'ACTIVE' && resource.id),
     [jarResources.data?.list],
   );
-  const dependencyJarResources = useMemo(
-    () => activeJarResources.filter((resource) => !draft.jarUri || resource.storageUri !== draft.jarUri),
-    [activeJarResources, draft.jarUri],
-  );
   const selectedDependencyIds = useMemo(
     () => new Set((draft.dependencyRefs ?? '').split(',').map((value) => value.trim()).filter(Boolean)),
     [draft.dependencyRefs],
@@ -136,6 +148,15 @@ function FlinkSettingsPanel({
   const selectedCluster = useMemo(
     () => clusterList.find((cluster) => cluster.id === draft.clusterId),
     [clusterList, draft.clusterId],
+  );
+  const dependencyJarResources = useMemo(
+    () => activeJarResources.filter((resource) =>
+      (!draft.jarUri || resource.storageUri !== draft.jarUri)
+      && (!isDuplicatePublishedProfileCopy(resource, activeJarResources, selectedCluster?.flinkVersion)
+        || selectedDependencyIds.has(String(resource.id)))
+      && (isFlinkJarCompatible(resource.compatibleFlinkVersion, selectedCluster?.flinkVersion)
+        || selectedDependencyIds.has(String(resource.id)))),
+    [activeJarResources, draft.jarUri, selectedCluster?.flinkVersion, selectedDependencyIds],
   );
   const runtimeModeWarning = useMemo(
     () => draft.jobType === 'SQL' ? getSqlRuntimeModeWarning(draft.content, draft.runtimeMode) : undefined,
@@ -683,6 +704,7 @@ function FlinkSettingsPanel({
                         type="checkbox"
                         className="h-3.5 w-3.5 rounded border-border text-primary focus:ring-primary/20"
                         checked={checked}
+                        disabled={!checked && !isFlinkJarCompatible(resource.compatibleFlinkVersion, selectedCluster?.flinkVersion)}
                         onChange={() => resource.id && toggleDependency(resource.id)}
                       />
                       <span className="min-w-0 flex-1 truncate">{resource.resourceName}</span>
@@ -690,6 +712,7 @@ function FlinkSettingsPanel({
                         {flinkJarUsageLabel(resource.loadTarget)}
                       </span>
                       <span className="shrink-0 text-slate-400">{resource.resourceVersion ?? '1.0.0'}</span>
+                      {!isFlinkJarCompatible(resource.compatibleFlinkVersion, selectedCluster?.flinkVersion) ? <span className="shrink-0 text-amber-700">旧引用不兼容：{resource.compatibleFlinkVersion}</span> : null}
                     </label>
                   );
                 })

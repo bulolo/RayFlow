@@ -770,6 +770,7 @@ export function DevelopmentMainContent({
                   flinkJobId={selectedJob?.flinkJobId}
                   flinkUiUrl={flinkUiUrl}
                   clusterName={draft.clusterId ? clusterNameById.get(draft.clusterId) : undefined}
+                  flinkVersion={clusterList.find((cluster) => cluster.id === draft.clusterId)?.flinkVersion}
                   status={status}
                   docUrl={draft.docUrl}
                 />

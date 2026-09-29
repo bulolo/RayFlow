@@ -77,7 +77,16 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
                     .or().like(FlinkJarResource::getLoadTarget, normalized));
         }
         if (StringUtils.hasText(resourceScope)) query.eq(FlinkJarResource::getResourceScope, resourceScope.trim());
-        if (StringUtils.hasText(compatibleFlinkVersion)) query.eq(FlinkJarResource::getCompatibleFlinkVersion, compatibleFlinkVersion.trim());
+        if (StringUtils.hasText(compatibleFlinkVersion)) {
+            String filter = compatibleFlinkVersion.trim();
+            if (filter.matches("[0-9]+\\.[0-9]+(?:\\.x)?")) {
+                String line = filter.endsWith(".x") ? filter.substring(0, filter.length() - 2) : filter;
+                query.and(versions -> versions.eq(FlinkJarResource::getCompatibleFlinkVersion, line)
+                        .or().likeRight(FlinkJarResource::getCompatibleFlinkVersion, line + "."));
+            } else {
+                query.eq(FlinkJarResource::getCompatibleFlinkVersion, filter);
+            }
+        }
         if (StringUtils.hasText(purpose)) query.like(FlinkJarResource::getPurpose, purpose.trim());
         if (StringUtils.hasText(status)) query.eq(FlinkJarResource::getStatus, status.trim());
         return query.page(page);

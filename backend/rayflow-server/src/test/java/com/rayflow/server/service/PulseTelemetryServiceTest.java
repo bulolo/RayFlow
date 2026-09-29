@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
@@ -24,7 +25,7 @@ import static org.mockito.Mockito.when;
 class PulseTelemetryServiceTest {
 
     @Test
-    void submitsTelemetryForUnlicensedEnterpriseEdition() throws Exception {
+    void submitsTelemetryForLicensedEnterpriseEdition() throws Exception {
         InstallationIdentityService identity = mock(InstallationIdentityService.class);
         when(identity.getInstallationId()).thenReturn("3f1a4be5-8284-4b22-8099-ee2ab067e167");
         RayflowCoreProperties properties = new RayflowCoreProperties(
@@ -34,8 +35,8 @@ class PulseTelemetryServiceTest {
                 "development",
                 new RayflowCoreProperties.Pulse(240, 10));
         EditionService editionService = mock(EditionService.class);
-        when(editionService.isEnterprise()).thenReturn(true);
-        when(editionService.isLicensed()).thenReturn(false);
+        when(editionService.licenseInfo()).thenReturn(new EditionService.LicenseInfo("Test", java.util.List.of(), null));
+        when(editionService.isLicensed()).thenReturn(true);
         PulseAgentClient agent = mock(PulseAgentClient.class);
         when(agent.submitTelemetry(any(), eq(Duration.ofSeconds(10))))
                 .thenReturn(new PulseAgentClient.TelemetryResult("accepted", "", "0.1.0"));
@@ -61,7 +62,7 @@ class PulseTelemetryServiceTest {
         Map<String, Object> telemetry = (Map<String, Object>) request.getValue().get("telemetry");
         @SuppressWarnings("unchecked")
         Map<String, Object> health = (Map<String, Object>) telemetry.get("health");
-        assertFalse((Boolean) health.get("license_valid"));
+        assertTrue((Boolean) health.get("license_valid"));
     }
 
     @Test

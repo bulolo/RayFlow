@@ -22,9 +22,22 @@ public class FlinkDependencyController {
         return R.ok(service.overview(profileId == null ? catalog.profiles().get(0).id() : profileId));
     }
 
+    @PostMapping("/profiles")
+    @Operation(summary = "新增 Flink 依赖版本线", operationId = "createFlinkDependencyProfile")
+    public R<FlinkDependencyCatalog.Profile> createProfile(@RequestBody FlinkDependencyCatalog.Profile profile) {
+        return R.ok(service.saveProfile(profile, true));
+    }
+
+    @PutMapping("/profiles/{profileId}")
+    @Operation(summary = "维护 Flink 依赖版本线和组件", operationId = "updateFlinkDependencyProfile")
+    public R<FlinkDependencyCatalog.Profile> updateProfile(@PathVariable String profileId, @RequestBody FlinkDependencyCatalog.Profile profile) {
+        if (!profileId.equals(profile.id())) throw new com.rayflow.common.exception.BusinessException(400, "版本线标识不一致");
+        return R.ok(service.saveProfile(profile, false));
+    }
+
     @PostMapping("/tasks")
     @Operation(summary = "创建依赖准备、检查、重下、清理、发布或内置运行时重启任务", operationId = "startFlinkDependencyTask")
-    public R<FlinkDependencyService.Task> start(@RequestBody FlinkDependencyService.Request request) {
+    public R<FlinkDependencyService.FlinkDependencyTask> start(@RequestBody FlinkDependencyService.Request request) {
         return R.ok(service.start(request));
     }
 }

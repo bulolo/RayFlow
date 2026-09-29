@@ -6,10 +6,12 @@ export interface DependencyArtifact {
   groupId: string;
   version: string;
   loadTarget: string;
+  purpose?: string;
 }
 export interface DependencyProfile {
   id: string;
   flinkVersion: string;
+  minimumFlinkVersion: string;
   label: string;
   available: boolean;
   reason: string;
@@ -32,6 +34,7 @@ export interface DependencyTaskRequest {
   action: DependencyAction;
   componentIds?: string[];
   artifactIds?: number[];
+  componentVersions?: Record<string, string>;
 }
 export interface DependencyTask {
   id: string;
@@ -42,7 +45,7 @@ export interface DependencyTask {
 }
 export interface DependencyOverview {
   profiles: DependencyProfile[];
-  components: Array<{ component: DependencyArtifact; stored: PreparedDependency | null; existing?: { id: number; scope: string; storageUri: string; checksum: string; status: string; byteSize: number } | null }>;
+  components: Array<{ component: DependencyArtifact; published?: boolean; publishedVersion?: string | null; publishedUri?: string | null; stored: PreparedDependency | null; existing?: { id: number; scope: string; storageUri: string; checksum: string; status: string; byteSize: number } | null }>;
   latestTask: DependencyTask | null;
   cleanupCandidates: PreparedDependency[];
   canManage: boolean;
@@ -54,4 +57,8 @@ export function getFlinkDependencies(profileId?: string, signal?: AbortSignal) {
 }
 export function startFlinkDependencyTask(request: DependencyTaskRequest) {
   return apiClient<DependencyTask>('/api/platform/flink/dependencies/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) });
+}
+
+export function saveFlinkDependencyProfile(profile: DependencyProfile, create: boolean) {
+  return apiClient<DependencyProfile>(`/api/platform/flink/dependencies/profiles${create ? '' : `/${encodeURIComponent(profile.id)}`}`, { method: create ? 'POST' : 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(profile) });
 }

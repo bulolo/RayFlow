@@ -50,7 +50,8 @@ it('uses server versions and separates configured versions from planned support 
   expect(document.querySelector('table')?.textContent).not.toContain('未记录');
   expect(document.querySelector('table')?.textContent).not.toContain('已验证');
   expect(document.querySelector('a[href="?tab=flink"]')).not.toBeNull();
-  expect(document.querySelector('a[href="?tab=flink-jars&dependencies=1"]')).not.toBeNull();
+  expect(document.querySelector('a[href="?tab=flink-jars"]')).not.toBeNull();
+  expect(document.body.textContent).toContain('平台设置 · 依赖管理');
 });
 
 it('shows an error without fabricated version data and retries on request', async () => {
@@ -84,5 +85,6 @@ it('switches version lines without leaking baseline dependencies or download com
   const currentButton = document.querySelector<HTMLButtonElement>('button[aria-label="查看 Flink 2.2.x 配套清单"]');
   await act(async () => currentButton?.click());
   expect(document.querySelector('table')?.textContent).toContain('9.8.7');
-  expect(document.querySelector('a[href="?tab=flink-jars&dependencies=1"]')).not.toBeNull();
+  expect(document.querySelector('a[href="?tab=flink-jars"]')).not.toBeNull();
+  expect(document.body.textContent).toContain('平台设置 · 依赖管理');
 });

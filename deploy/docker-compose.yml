@@ -11,7 +11,7 @@ services:
     build:
       context: ..
       dockerfile: backend/Dockerfile.prod
-    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-backend:${RAYFLOW_IMAGE_TAG:-1.3.7}
+    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-backend:${RAYFLOW_IMAGE_TAG:-1.3.8}
     container_name: rayflow_backend
     env_file:
       - .env
@@ -58,7 +58,7 @@ services:
     build:
       context: ../worker
       dockerfile: Dockerfile
-    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-worker:${RAYFLOW_IMAGE_TAG:-1.3.7}
+    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-worker:${RAYFLOW_IMAGE_TAG:-1.3.8}
     container_name: rayflow_worker
     privileged: true
     environment:
@@ -91,7 +91,7 @@ services:
     build:
       context: ../frontend/admin
       dockerfile: Dockerfile.prod
-    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-admin:${RAYFLOW_IMAGE_TAG:-1.3.7}
+    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-admin:${RAYFLOW_IMAGE_TAG:-1.3.8}
     container_name: rayflow_admin
     environment:
       CI: "true"
@@ -219,7 +219,7 @@ services:
       - "${RAYFLOW_FLINK_REST_BIND:-127.0.0.1}:${RAYFLOW_FLINK_REST_PORT:-8081}:8081"
       - "${RAYFLOW_FLINK_SQL_GATEWAY_BIND:-127.0.0.1}:${RAYFLOW_FLINK_SQL_GATEWAY_PORT:-8083}:8083"
     environment:
-      RAYFLOW_FLINK_DEPENDENCY_PROFILE: ${RAYFLOW_FLINK_DEPENDENCY_PROFILE:-flink-2.2.1}
+      RAYFLOW_FLINK_DEPENDENCY_PROFILE: ${RAYFLOW_FLINK_DEPENDENCY_PROFILE:-flink-2.2.x}
       RAYFLOW_ARTIFACT_S3_ENDPOINT: ${RAYFLOW_ARTIFACT_S3_ENDPOINT:-http://rustfs:9000}
       RAYFLOW_ARTIFACT_S3_BUCKET: ${RAYFLOW_ARTIFACT_S3_BUCKET:-rayflow-artifacts}
       RAYFLOW_ARTIFACT_S3_REGION: ${RAYFLOW_ARTIFACT_S3_REGION:-us-east-1}
@@ -238,6 +238,9 @@ services:
         s3.path.style.access: true
         s3.region: ${RAYFLOW_ARTIFACT_S3_REGION:-us-east-1}
     volumes:
+      # Upgrade bridge: older installations keep their managed JARs here until
+      # the matching S3 runtime profile has been published from Platform Settings.
+      - ${RAYFLOW_FLINK_LIB_DIR:-./docker/flink/custom-lib}:/opt/rayflow/flink-lib:ro
       - ./docker/flink/start-rayflow-standalone.sh:/opt/flink/bin/rayflow-standalone.sh:ro
     command: ["bash", "/opt/flink/bin/rayflow-standalone.sh"]
     healthcheck:

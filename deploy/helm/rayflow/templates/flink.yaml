@@ -30,6 +30,8 @@ spec:
       {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "flink") | nindent 6 }}
   template:
     metadata:
+      annotations:
+        checksum/flink-start: {{ .Files.Get "files/start-rayflow-standalone.sh" | sha256sum }}
       labels:
         {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "flink") | nindent 8 }}
     spec:
@@ -47,6 +49,10 @@ spec:
             - name: sql-gateway
               containerPort: 8083
           env:
+            {{- if .Values.flink.flinkLib.enabled }}
+            - name: RAYFLOW_FLINK_LIB_SOURCE
+              value: {{ .Values.flink.flinkLib.mountPath | quote }}
+            {{- end }}
             - name: RAYFLOW_FLINK_DEPENDENCY_PROFILE
               value: {{ .Values.flink.dependencyProfile | quote }}
             - name: RAYFLOW_ARTIFACT_S3_ENDPOINT
@@ -96,9 +102,27 @@ spec:
               mountPath: /opt/flink/bin/rayflow-standalone.sh
               subPath: start-rayflow-standalone.sh
               readOnly: true
+            {{- if .Values.flink.flinkLib.enabled }}
+            - name: flink-lib
+              mountPath: {{ .Values.flink.flinkLib.mountPath }}
+              readOnly: true
+            {{- end }}
       volumes:
         - name: flink-start
           configMap:
             name: {{ include "rayflow.fullname" . }}-flink
             defaultMode: 0755
+        {{- if .Values.flink.flinkLib.enabled }}
+        - name: flink-lib
+          {{- if .Values.flink.flinkLib.existingClaim }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.flink.flinkLib.existingClaim }}
+          {{- else if .Values.flink.flinkLib.hostPath }}
+          hostPath:
+            path: {{ .Values.flink.flinkLib.hostPath }}
+            type: Directory
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- end }}
 {{- end }}

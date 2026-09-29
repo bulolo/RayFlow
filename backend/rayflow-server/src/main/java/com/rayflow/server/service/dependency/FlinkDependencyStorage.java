@@ -87,7 +87,7 @@ public class FlinkDependencyStorage {
     }
 
     public String stageRuntime(String profile, String filename, String checksum, String sourceUri) throws Exception {
-        if (!profile.matches("flink-[0-9]+\\.[0-9]+\\.[0-9]+") || !filename.matches("[a-zA-Z0-9._-]+\\.jar")
+        if (!profile.matches("flink-[0-9]+\\.[0-9]+\\.x") || !filename.matches("[a-zA-Z0-9._+-]+\\.jar")
                 || !checksum.matches("sha256:[a-f0-9]{64}")) throw new IllegalArgumentException("运行时依赖清单不合法");
         String target = "flink-runtime/" + profile + "/" + checksum.substring(7) + "/" + filename;
         String temporary = "flink-runtime-staging/" + java.util.UUID.randomUUID() + ".jar";
@@ -118,8 +118,23 @@ public class FlinkDependencyStorage {
         }
     }
 
+    public String readRuntimeManifest(String profile) throws Exception {
+        String key = "flink-runtime/" + profile + "/manifest.tsv";
+        // One-time compatibility bridge for previously published 1.3.7/1.3.8 patch profiles.
+        if (resourceSize(resourceUri(key)) < 0) {
+            if (!"flink-2.2.x".equals(profile)) return null;
+            key = "flink-runtime/flink-2.2.1/manifest.tsv";
+            if (resourceSize(resourceUri(key)) < 0) return null;
+        }
+        try (InputStream input = readResource(resourceUri(key))) {
+            byte[] bytes = input.readNBytes(65537);
+            if (bytes.length > 65536) throw new IllegalStateException("已发布清单过大");
+            return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
     public String runtimeStatus(String profile) {
-        try { return resourceSize(resourceUri("flink-runtime/" + profile + "/manifest.tsv")) >= 0 ? "PUBLISHED" : "UNPUBLISHED"; }
+        try { return readRuntimeManifest(profile) != null ? "PUBLISHED" : "UNPUBLISHED"; }
         catch (Exception e) { return "UNAVAILABLE"; }
     }
 

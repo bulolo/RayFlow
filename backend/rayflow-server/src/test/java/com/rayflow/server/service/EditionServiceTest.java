@@ -35,6 +35,12 @@ class EditionServiceTest {
         jdbcTemplate = mock(JdbcTemplate.class);
         secretCipher = mock(SecretCipher.class);
         when(identity.getInstallationId()).thenReturn(INSTALLATION_ID);
+        // Simulate a missing database license row so the configured key fallback is exercised.
+        org.mockito.Mockito.doAnswer(invocation -> {
+            org.springframework.jdbc.core.ResultSetExtractor<String> extractor = invocation.getArgument(1);
+            return extractor.extractData(mock(java.sql.ResultSet.class));
+        }).when(jdbcTemplate).query(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.<org.springframework.jdbc.core.ResultSetExtractor<String>>any());
     }
 
     @Test

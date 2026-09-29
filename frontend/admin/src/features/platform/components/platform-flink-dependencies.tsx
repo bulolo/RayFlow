@@ -1,6 +1,6 @@
 'use client';
 
-import { DependencyManagerContent } from '@/features/resource-center/components/flink-dependency-manager';
+import { DependencyManagerContent } from './flink-dependency-manager';
 
 export function PlatformFlinkDependencies() {
   return <section className="space-y-2">

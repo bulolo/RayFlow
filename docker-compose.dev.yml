@@ -285,7 +285,7 @@ services:
       - "127.0.0.1:${RAYFLOW_FLINK_REST_PORT:-8081}:8081"
       - "127.0.0.1:${RAYFLOW_FLINK_SQL_GATEWAY_PORT:-8083}:8083"
     environment:
-      RAYFLOW_FLINK_DEPENDENCY_PROFILE: ${RAYFLOW_FLINK_DEPENDENCY_PROFILE:-flink-2.2.1}
+      RAYFLOW_FLINK_DEPENDENCY_PROFILE: ${RAYFLOW_FLINK_DEPENDENCY_PROFILE:-flink-2.2.x}
       RAYFLOW_ARTIFACT_S3_ENDPOINT: ${RAYFLOW_ARTIFACT_S3_ENDPOINT:-http://rustfs:9000}
       RAYFLOW_ARTIFACT_S3_BUCKET: ${RAYFLOW_ARTIFACT_S3_BUCKET:-rayflow-artifacts}
       RAYFLOW_ARTIFACT_S3_REGION: ${RAYFLOW_ARTIFACT_S3_REGION:-us-east-1}
@@ -304,6 +304,8 @@ services:
         s3.path.style.access: true
         s3.region: ${RAYFLOW_ARTIFACT_S3_REGION:-us-east-1}
     volumes:
+      # Upgrade bridge for existing local Flink runtime JARs before S3 publication.
+      - ${RAYFLOW_FLINK_LIB_DIR:-./deploy/docker/flink/custom-lib}:/opt/rayflow/flink-lib:ro
       - ./deploy/docker/flink/start-rayflow-standalone.sh:/opt/flink/bin/rayflow-standalone.sh:ro
     deploy:
       resources:

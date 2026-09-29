@@ -75,7 +75,7 @@ public class FlinkDependencyDownloader {
         connection.setInstanceFollowRedirects(false);
         connection.setConnectTimeout(15_000);
         connection.setReadTimeout(30_000);
-        connection.setRequestProperty("User-Agent", "RayFlow-Dependency-Manager/1.3.7");
+        connection.setRequestProperty("User-Agent", "RayFlow-Dependency-Manager");
         return connection;
     }
 
