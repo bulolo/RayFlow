@@ -6,7 +6,6 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.Job;
 import org.springframework.util.StringUtils;
 
-import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -57,37 +56,11 @@ public final class K8sOperatorJobPolicy {
             Map<String, Object> configuration,
             Job job,
             FlinkCluster cluster) {
-        putJobStorageDirectory(
-                configuration,
-                "execution.checkpointing.dir",
-                cluster == null ? null : cluster.getCheckpointDir(),
-                job);
-        putJobStorageDirectory(
-                configuration,
-                "execution.checkpointing.savepoint-dir",
-                cluster == null ? null : cluster.getSavepointDir(),
-                job);
+        FlinkJobStoragePolicy.appendJobStorageDirectories(configuration, job, cluster);
     }
 
     public static String jobStorageDirectory(String baseDirectory, Job job) {
-        if (!StringUtils.hasText(baseDirectory) || job == null) {
-            return null;
-        }
-        String normalizedName = Normalizer.normalize(
-                        StringUtils.hasText(job.getJobName()) ? job.getJobName() : "rayflow-job",
-                        Normalizer.Form.NFKC)
-                .toLowerCase(Locale.ROOT)
-                .replaceAll("[^\\p{L}\\p{N}._-]+", "-")
-                .replaceAll("-+", "-")
-                .replaceAll("^[.-]+|[.-]+$", "");
-        if (!StringUtils.hasText(normalizedName)) {
-            normalizedName = "rayflow-job";
-        }
-        if (normalizedName.length() > 80) {
-            normalizedName = normalizedName.substring(0, 80).replaceAll("[.-]+$", "");
-        }
-        String jobDirectory = normalizedName + "-j" + (job.getId() == null ? "unknown" : job.getId());
-        return baseDirectory.trim().replaceAll("/+$", "") + "/" + jobDirectory;
+        return FlinkJobStoragePolicy.jobStorageDirectory(baseDirectory, job);
     }
 
     public static String mapStatus(String jobState, String lifecycleState, String jobManagerDeploymentStatus, String error) {
@@ -119,20 +92,6 @@ public final class K8sOperatorJobPolicy {
             case "SUSPENDED" -> "SUSPENDED";
             default -> "RUNNING";
         };
-    }
-
-    private static void putJobStorageDirectory(
-            Map<String, Object> configuration,
-            String currentKey,
-            String baseDirectory,
-            Job job) {
-        if (configuration.containsKey(currentKey)) {
-            return;
-        }
-        String directory = jobStorageDirectory(baseDirectory, job);
-        if (StringUtils.hasText(directory)) {
-            configuration.put(currentKey, directory);
-        }
     }
 
     private static boolean isFailedState(String state) {

@@ -779,10 +779,20 @@ Checkpoint: file:///mnt/points/checkpoints/k8s-session
 Savepoint:  file:///mnt/points/savepoints/k8s-session
 ```
 
-Session 不采用第 10.5 节 Application 的 `<作业名>-j<ID>` 自动追加逻辑；Flink 默认会按
-Job ID 创建 checkpoint 子目录，不要关闭 `execution.checkpointing.create-subdir` 后让多个
-作业写同一目录。配置目录不等于启用周期 checkpoint，流作业还需在高级 Flink 配置或 SQL
-中设置 `execution.checkpointing.interval`。下面仅为轻量流式验收示例，非所有任务的调优值：
+Session 作业（REST 或 SQL Gateway）与第 10.5 节 Application 一样，会在运行时配置的
+checkpoint/savepoint 根目录下自动追加 `<规范化作业名>-j<RayFlow作业ID>`，Flink 再按 Flink Job ID
+创建 checkpoint 子目录：
+
+```text
+<checkpoint根目录>/<作业名>-j<ID>/<Flink Job ID>/chk-N
+<savepoint根目录>/<作业名>-j<ID>/savepoint-...
+```
+
+集群或作业配置中显式设置 `execution.checkpointing.dir` 或
+`execution.checkpointing.savepoint-dir` 时，该值优先并保留原值，不自动追加作业名目录；SQL 中显式的
+`SET` 语句也可覆盖自动目录。不要关闭 `execution.checkpointing.create-subdir` 后让多个作业写同一目录。
+配置目录不等于启用周期 checkpoint，流作业还需在高级 Flink 配置或 SQL 中设置
+`execution.checkpointing.interval`。下面仅为轻量流式验收示例，非所有任务的调优值：
 
 ```json
 {

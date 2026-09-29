@@ -131,6 +131,14 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
 
     private Map<String, String> buildFlinkConfiguration(Job job, FlinkCluster cluster) {
         Map<String, String> configuration = new LinkedHashMap<>(parseFlinkConfiguration(job));
+        Map<String, Object> jobConfiguration = new LinkedHashMap<>();
+        configuration.forEach(jobConfiguration::put);
+        FlinkJobStoragePolicy.appendK8sSessionStorageDirectories(jobConfiguration, job, cluster);
+        jobConfiguration.forEach((key, value) -> {
+            if (value != null) {
+                configuration.putIfAbsent(key, String.valueOf(value));
+            }
+        });
         List<FlinkJarResource> resources = dependencyValidator.validateStandaloneJobResources(job, cluster);
         if (resources.isEmpty()) {
             return configuration;

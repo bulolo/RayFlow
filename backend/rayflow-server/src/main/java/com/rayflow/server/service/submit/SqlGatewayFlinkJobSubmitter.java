@@ -63,7 +63,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         String sessionHandle = client.openSession("rayflow-submit-session-" + job.getId());
         try {
             executeDependencyJars(client, sessionHandle, job, cluster);
-            executeFlinkConfigSets(client, sessionHandle, job.getFlinkConfig());
+            executeFlinkConfigSets(client, sessionHandle, job, cluster);
             executePipelineNameSet(client, sessionHandle, job.getJobName());
             executeParallelismSet(client, sessionHandle, job.getParallelism());
             List<String> ddlOrSetStatements = new ArrayList<>();
@@ -315,30 +315,50 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         waitOperationFinished(client, sessionHandle, opHandle, sqlGatewayProperties().ddlWaitTimeoutMs());
     }
 
-    private void executeFlinkConfigSets(FlinkSqlGatewayClient client, String sessionHandle, String flinkConfig) {
-        for (String statement : flinkConfigSetStatements(flinkConfig, objectMapper)) {
+    private void executeFlinkConfigSets(
+            FlinkSqlGatewayClient client,
+            String sessionHandle,
+            Job job,
+            FlinkCluster cluster) {
+        for (String statement : flinkConfigSetStatements(job, cluster, objectMapper)) {
             String opHandle = client.executeStatement(sessionHandle, statement);
             waitOperationFinished(client, sessionHandle, opHandle, sqlGatewayProperties().ddlWaitTimeoutMs());
         }
     }
 
     static List<String> flinkConfigSetStatements(String flinkConfig, ObjectMapper objectMapper) {
+        return flinkConfigSetStatements(parseFlinkConfig(flinkConfig, objectMapper));
+    }
+
+    static List<String> flinkConfigSetStatements(Job job, FlinkCluster cluster, ObjectMapper objectMapper) {
+        Map<String, Object> jobConfig = parseFlinkConfig(job == null ? null : job.getFlinkConfig(), objectMapper);
+        FlinkJobStoragePolicy.appendK8sSessionStorageDirectories(jobConfig, job, cluster);
+        return flinkConfigSetStatements(jobConfig);
+    }
+
+    private static Map<String, Object> parseFlinkConfig(String flinkConfig, ObjectMapper objectMapper) {
         if (flinkConfig == null || flinkConfig.isBlank() || "{}".equals(flinkConfig.trim())) {
-            return List.of();
+            return new LinkedHashMap<>();
         }
         try {
-            Map<String, Object> config = objectMapper.readValue(flinkConfig, new TypeReference<LinkedHashMap<String, Object>>() {});
-            List<String> statements = new ArrayList<>();
-            config.forEach((key, value) -> {
-                if (key != null && !key.isBlank() && value != null) {
-                    statements.add("SET '" + escapeSqlLiteral(key) + "' = '"
-                            + escapeSqlLiteral(String.valueOf(value)) + "'");
-                }
-            });
-            return statements;
+            Map<String, Object> config = objectMapper.readValue(
+                    flinkConfig, new TypeReference<LinkedHashMap<String, Object>>() {});
+            config.values().removeIf(value -> value == null);
+            return config;
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 配置必须是 JSON 对象: " + e.getMessage());
         }
+    }
+
+    private static List<String> flinkConfigSetStatements(Map<String, Object> config) {
+        List<String> statements = new ArrayList<>();
+        config.forEach((key, value) -> {
+            if (key != null && !key.isBlank() && value != null) {
+                statements.add("SET '" + escapeSqlLiteral(key) + "' = '"
+                        + escapeSqlLiteral(String.valueOf(value)) + "'");
+            }
+        });
+        return statements;
     }
 
     private void executeParallelismSet(FlinkSqlGatewayClient client, String sessionHandle, Integer parallelism) {
