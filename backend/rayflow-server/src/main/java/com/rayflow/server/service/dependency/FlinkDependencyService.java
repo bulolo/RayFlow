@@ -272,7 +272,12 @@ public class FlinkDependencyService {
                                 List<FlinkDependencyCatalog.Artifact> components, List<Progress> progress) {
         int index = 0;
         try {
-            var manifest = FlinkRuntimeManifest.parse(storage.readRuntimeManifest(profile.id()), profile);
+            String previousManifest = storage.readRuntimeManifest(profile.id());
+            var manifest = FlinkRuntimeManifest.parse(previousManifest, profile);
+            if (previousManifest == null && !new HashSet<>(components.stream().map(FlinkDependencyCatalog.Artifact::id).toList())
+                    .containsAll(profile.components().stream().map(FlinkDependencyCatalog.Artifact::id).toList())) {
+                throw bad("首次发布必须勾选当前版本线全部组件，建立完整清单；后续可按需增量发布。已有有效文件会复用。");
+            }
             for (var a : components) {
                 final int i = index;
                 progress.set(i, new Progress(a.id(), a.name(), "RUNNING", 0, "校验并准备发布副本"));

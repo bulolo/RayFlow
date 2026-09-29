@@ -140,6 +140,14 @@ pathlib.Path(output).write_bytes(source.read_bytes())
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn('Using existing 1.3.6-compatible Flink JARs', result.stdout)
         self.assertTrue((self.flink / 'lib/rayflow/business-1.0.jar').is_symlink())
+        # A retained 1.3.6 container has no new artifact environment variables.
+        for key in list(self.env):
+            if key.startswith('RAYFLOW_ARTIFACT_S3_'):
+                del self.env[key]
+        result = self.run_installer()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('Using existing 1.3.6-compatible Flink JARs', result.stdout)
+        self.assertTrue((self.flink / 'lib/rayflow/business-1.0.jar').is_symlink())
 
     def test_s3_outage_reuses_last_verified_bundle(self):
         self.assertEqual(0, self.run_installer().returncode)

@@ -94,8 +94,8 @@ help:
 	@echo ""
 	@echo " 🚀 [生产环境]"
 	@echo "  make prod-init           初始化生产环境配置"
-	@echo "  make prod-up             启动生产集群 (拉取远端镜像)"
-	@echo "  make prod-upgrade        拉取锁定版本、滚动更新并等待健康"
+	@echo "  make prod-up             首次部署全量启动；已有部署仅更新平台"
+	@echo "  make prod-upgrade        更新平台并等待健康，保留 Flink 和存储容器"
 	@echo "  make prod-up-build       本地构建并启动生产集群"
 	@echo "  make prod-rebuild        无缓存重新构建并启动生产环境"
 	@echo "  make prod-down           停止生产集群"
@@ -273,11 +273,7 @@ dev-purge:
 # 生产环境 (Docker Compose)
 # ------------------------------------------------------------------------------
 prod-up prod-upgrade: check-prod-env
-	@echo "🚀 [PROD] 正在启动或升级 RayFlow 生产集群..."
-	$(PROD_COMPOSE) pull backend admin worker
-	$(PROD_COMPOSE) up -d --remove-orphans
-	$(PROD_COMPOSE) up -d --wait backend admin worker nginx
-	@echo "✅ RayFlow 生产集群已更新，平台服务已就绪；内置 Flink 等待已发布的 S3 依赖清单"
+	bash scripts/prod-up.sh $(PROD_COMPOSE)
 
 prod-up-build: check-prod-env
 	@echo "🚀 [PROD] 本地构建并启动 RayFlow 生产集群..."
@@ -417,6 +413,7 @@ check-scripts:
 	@for script in scripts/*.mjs; do node --check "$$script"; done
 	python3 scripts/test_version.py
 	python3 scripts/test_flink_dependencies.py
+	python3 scripts/test_prod_up.py
 
 check-all:
 	@echo "[RayFlow] Running full checks..."

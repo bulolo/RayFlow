@@ -10,14 +10,12 @@ PROFILE="${RAYFLOW_FLINK_DEPENDENCY_PROFILE:-flink-2.2.x}"
 [[ "$PROFILE" != "flink-2.2.1" ]] || PROFILE=flink-2.2.x
 PROFILE_VERSION="${PROFILE#flink-}"
 FLINK_RUNTIME_VERSION="${RAYFLOW_FLINK_VERSION:-}"
-ENDPOINT="${RAYFLOW_ARTIFACT_S3_ENDPOINT:?Artifact S3 endpoint is required}"
-BUCKET="${RAYFLOW_ARTIFACT_S3_BUCKET:?Artifact bucket is required}"
+ENDPOINT="${RAYFLOW_ARTIFACT_S3_ENDPOINT:-}"
+BUCKET="${RAYFLOW_ARTIFACT_S3_BUCKET:-}"
 REGION="${RAYFLOW_ARTIFACT_S3_REGION:-us-east-1}"
-ACCESS="${RAYFLOW_ARTIFACT_S3_ACCESS_KEY:?Artifact S3 access key is required}"
-SECRET="${RAYFLOW_ARTIFACT_S3_SECRET_KEY:?Artifact S3 secret key is required}"
-[[ "$PROFILE" =~ ^flink-[0-9]+\.[0-9]+\.x$ && "$BUCKET" =~ ^[a-zA-Z0-9._-]+$ && "$REGION" =~ ^[a-z0-9-]+$ ]] || { echo 'Invalid runtime profile or S3 configuration' >&2; exit 1; }
-[[ "$ENDPOINT" == http://* || "$ENDPOINT" == https://* ]] || { echo 'Invalid S3 endpoint' >&2; exit 1; }
-[[ "$ACCESS$SECRET" != *$'\n'* && "$ACCESS$SECRET" != *$'\r'* ]] || exit 1
+ACCESS="${RAYFLOW_ARTIFACT_S3_ACCESS_KEY:-}"
+SECRET="${RAYFLOW_ARTIFACT_S3_SECRET_KEY:-}"
+[[ "$PROFILE" =~ ^flink-[0-9]+\.[0-9]+\.x$ ]] || { echo "Invalid runtime profile" >&2; exit 1; }
 if [[ -z "$FLINK_RUNTIME_VERSION" ]]; then
   for dist in "$FLINK_HOME"/lib/flink-dist-*.jar; do
     [[ -e "$dist" ]] || continue
@@ -41,12 +39,6 @@ cleanup() { rm -rf "$WORK"; [[ -z "$STAGE" ]] || rm -rf "$STAGE"; }
 trap cleanup EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
-# Credentials stay out of the command line and logs.
-AUTH="${ACCESS}:${SECRET}"
-AUTH="${AUTH//\\/\\\\}"
-AUTH="${AUTH//\"/\\\"}"
-printf 'user = "%s"\n' "$AUTH" > "$WORK/curl.conf"
-unset AUTH ACCESS SECRET
 
 fetch() {
   local key="$1" target="$2" max_size="$3"
@@ -152,6 +144,26 @@ fetch_manifest() {
   fetch "flink-runtime/$PROFILE/manifest.tsv" "$WORK/manifest.tsv" 65536 && return 0
   [[ "$PROFILE" == flink-2.2.x ]] && fetch "flink-runtime/flink-2.2.1/manifest.tsv" "$WORK/manifest.tsv" 65536
 }
+
+# Existing 1.3.6 containers see this bind-mounted script after a code update,
+# but do not acquire the new Compose environment until explicitly recreated.
+if [[ -z "$ENDPOINT" || -z "$BUCKET" || -z "$ACCESS" || -z "$SECRET" ]]; then
+  if prepare_legacy_runtime; then
+    [[ "${RAYFLOW_VALIDATE_ONLY:-0}" != "1" ]] || exit 0
+    start_flink_processes
+  fi
+  echo 'Artifact S3 configuration is incomplete and no complete legacy JAR set is mounted.' >&2
+  exit 1
+fi
+[[ "$PROFILE" =~ ^flink-[0-9]+\.[0-9]+\.x$ && "$BUCKET" =~ ^[a-zA-Z0-9._-]+$ && "$REGION" =~ ^[a-z0-9-]+$ ]] || { echo 'Invalid runtime profile or S3 configuration' >&2; exit 1; }
+[[ "$ENDPOINT" == http://* || "$ENDPOINT" == https://* ]] || { echo 'Invalid S3 endpoint' >&2; exit 1; }
+[[ "$ACCESS$SECRET" != *$'\n'* && "$ACCESS$SECRET" != *$'\r'* ]] || exit 1
+# Credentials stay out of the command line and logs.
+AUTH="${ACCESS}:${SECRET}"
+AUTH="${AUTH//\\/\\\\}"
+AUTH="${AUTH//\"/\\\"}"
+printf 'user = "%s"\n' "$AUTH" > "$WORK/curl.conf"
+unset AUTH ACCESS SECRET
 
 echo "Loading published S3 dependency profile: $PROFILE"
 cached_manifest=0

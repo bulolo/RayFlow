@@ -147,6 +147,17 @@ class FlinkDependencyServiceTest {
         verifyNoInteractions(storage);
     }
 
+    @Test void firstPublicationRequiresCompleteConfiguredBundle() throws Exception {
+        var profile = catalog.profiles().get(0);
+        var selected = profile.components().get(0);
+        var progress = new java.util.ArrayList<>(List.of(new FlinkDependencyService.Progress(selected.id(), selected.name(), "QUEUED", 0, "")));
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "publishRuntime", "task", profile, List.of(selected), progress);
+        verify(storage, never()).stageRuntime(anyString(), anyString(), anyString(), anyString());
+        verify(storage, never()).publishRuntime(anyString(), anyString());
+        assertEquals("FAILED", progress.get(0).status());
+        assertTrue(progress.get(0).message().contains("首次发布必须"));
+    }
+
     @Test void reusesPublishedSelectionWithoutReadingUnselectedJars() throws Exception {
         var profile = catalog.profiles().get(0);
         var selected = profile.components().get(0);
