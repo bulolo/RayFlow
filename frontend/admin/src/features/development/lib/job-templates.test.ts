@@ -9,7 +9,7 @@ describe('job templates', () => {
     expect(templateMatchesJobType({ jobType: 'SQL' }, 'JAR')).toBe(false);
   });
   it('only changes content, preserving server and job configuration', () => {
-    const job = { jobName: 'demo', jobType: 'SHELL', serverConnectionId: 7, jobGroup: 'learning', content: 'old' };
+    const job = { jobName: 'demo', description: '', jobTags: '', jobType: 'SHELL', serverConnectionId: 7, jobGroup: 'learning', content: 'old' };
     expect(applyTemplateContent(job, { jobType: 'SHELL', content: 'hostname' })).toEqual({ ...job, content: 'hostname' });
     expect(applyTemplateContent(job, { jobType: 'SQL', content: 'select 1' })).toBe(job);
   });

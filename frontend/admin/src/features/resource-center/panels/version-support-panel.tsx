@@ -6,7 +6,7 @@ import { BookOpen, Copy, Info, Layers, RefreshCw, Terminal } from 'lucide-react'
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Badge, Button } from '@/components/ui';
-import { getFlinkVersionSupport } from '@/shared/api';
+import { fetchFlinkVersionSupport } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { ResourcePanelSkeleton } from '../components/resource-panel-skeleton';
 
@@ -45,7 +45,7 @@ export function VersionSupportPanel({ embedded = false, onNavigate }: { embedded
   const [showPlanned, setShowPlanned] = useState(false);
   const query = useQuery({
     queryKey: ['flink-version-support'],
-    queryFn: ({ signal }) => getFlinkVersionSupport(signal),
+    queryFn: ({ signal }) => fetchFlinkVersionSupport(signal),
     staleTime: 60_000,
   });
   if (query.isPending) return <ResourcePanelSkeleton />;

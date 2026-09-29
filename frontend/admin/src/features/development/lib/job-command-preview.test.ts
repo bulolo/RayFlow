@@ -5,6 +5,8 @@ describe('job command preview', () => {
   it('renders SQL variable placeholders as variable fragments', () => {
     const command = buildSqlGatewayCommand({
       jobName: 'ads-crm-company',
+      description: '',
+      jobTags: '',
       jobType: 'SQL',
       submitType: 'SQL_GATEWAY',
       content: "SET 'execution.runtime-mode' = 'streaming';\n${PAIMON-CATALOG}\nCREATE TABLE sink (id BIGINT) WITH ('connector' = 'paimon');\nINSERT INTO sink SELECT * FROM src;",

@@ -27,6 +27,8 @@ describe('K8s resource Flink config', () => {
   it('moves resource values to structured fields and removes duplicate config', () => {
     const result = migrateK8sResourceFlinkConfig({
       jobName: 'demo',
+      description: '',
+      jobTags: '',
       jobManagerMemory: '',
       parallelism: 33,
       flinkConfig: JSON.stringify({
@@ -60,6 +62,8 @@ describe('K8s resource Flink config', () => {
   it('keeps invalid resource values in advanced config for correction', () => {
     const result = migrateK8sResourceFlinkConfig({
       jobName: 'demo',
+      description: '',
+      jobTags: '',
       flinkConfig: JSON.stringify({ 'taskmanager.numberOfTaskSlots': 'many' }),
     });
 
@@ -73,6 +77,8 @@ describe('K8s resource Flink config', () => {
   it('removes K8s storage directories so the runtime can generate per-job paths', () => {
     const draft = {
       jobName: 'demo',
+      description: '',
+      jobTags: '',
       flinkConfig: JSON.stringify({
         'execution.checkpointing.dir': 'file:///custom/checkpoints',
         'execution.checkpointing.savepoint-dir': 'file:///custom/savepoints',
@@ -91,6 +97,8 @@ describe('Standalone controlled Flink config', () => {
   it('moves parallelism to the structured field and removes cluster-level slots', () => {
     const draft = {
       jobName: 'demo',
+      description: '',
+      jobTags: '',
       parallelism: 1,
       flinkConfig: JSON.stringify({
         'pipeline.name': 'legacy-name',
@@ -113,6 +121,8 @@ describe('Standalone controlled Flink config', () => {
   it('keeps an invalid parallelism value for correction', () => {
     const result = migrateStandaloneControlledFlinkConfig({
       jobName: 'demo',
+      description: '',
+      jobTags: '',
       parallelism: 1,
       flinkConfig: JSON.stringify({ 'parallelism.default': 'many' }),
     });
