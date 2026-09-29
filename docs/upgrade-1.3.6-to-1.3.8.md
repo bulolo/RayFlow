@@ -13,6 +13,8 @@
 
 平台服务更新有短暂中断；worker 更新会影响正在执行的镜像构建任务，应先等待这些任务结束。保留 Flink 容器不等于已验证所有业务作业兼容。
 
+**补充：运行中的调度工作流存在作业取消风险。** 后端启动的 `SchedulerWorkflowExecutionService.recoverInterruptedExecutions` 会处理归属当前实例的未完成工作流，并经 `failActiveNodes` → `SchedulerWorkflowRunner.cancelNodeRuntimeJobQuietly` 取消运行/重试节点关联的 Flink 作业；超时恢复也可能进入该路径。此行为在 1.3.6 已存在。Shell 执行也会在启动恢复时被标记失败。升级前须暂停新调度、等待在途工作流、Shell 和提交/部署操作结束，并确认没有工作流仍管理需持续运行的 Flink 作业。不能将“保留 Flink 容器”解释为“全部任务无中断”。
+
 ## 上线前备份与验收
 
 1. 在隔离环境恢复生产数据库副本，使用相同部署配置与依赖文件演练。记录已有作业 ID、状态、附加 JAR ID/S3 URI、checkpoint/savepoint 路径。

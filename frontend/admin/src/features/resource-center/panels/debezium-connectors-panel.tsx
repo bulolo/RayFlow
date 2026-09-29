@@ -1,6 +1,7 @@
 'use client';
 
 import { DebeziumDeploymentJobsPanel } from '@/features/resource-center/components/debezium-deployment-details';
+import { exportDebeziumJob, importDebeziumJob } from '@/features/resource-center/lib/deployment-job-transfer';
 
 import { Tooltip } from '@/components/ui';
 import { collectAllPages } from '@/shared/api/pagination';
@@ -612,6 +613,15 @@ export function DebeziumConnectorsPanel() {
         <div className="grid gap-3">
           {jobs.error ? <div role="alert" className="text-sm text-red-600">{getErrorMessage(jobs.error, '读取部署作业失败')}</div> : null}
       <DebeziumDeploymentJobsPanel
+        onImportJob={(contents) => {
+          setJobForm(importDebeziumJob(contents));
+          setJobCreateOpen(true);
+          toast.info('已读取配置，请确认作业名称和连接配置后添加');
+        }}
+        onExportJob={(job) => {
+          try { exportDebeziumJob(job); }
+          catch (error) { toast.error(getErrorMessage(error, '导出部署作业失败')); }
+        }}
         refreshing={jobs.isFetching}
         onRefresh={() => void jobs.refetch()}
         connector={null}

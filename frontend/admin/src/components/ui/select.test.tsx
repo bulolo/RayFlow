@@ -41,3 +41,20 @@ it('does not open when disabled', async () => {
   await act(async () => trigger.click());
   expect(document.querySelector('[role="listbox"]')).toBeNull();
 });
+
+it('keeps optional search inside the popup and forwards edits without changing selection', async () => {
+  const onSearchChange = vi.fn();
+  const onValueChange = vi.fn();
+  await act(async () => root.render(<SelectField label="目标 Debezium 连接器" value="1" onValueChange={onValueChange}
+    searchValue="" searchPlaceholder="搜索连接器名称或地址" onSearchChange={onSearchChange}
+    options={[{ value: '1', label: 'Connect · http://connect:8083' }]} />));
+  expect(document.querySelector('input')).toBeNull();
+  await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="目标 Debezium 连接器"]')!.click());
+  const input = document.querySelector<HTMLInputElement>('input[placeholder="搜索连接器名称或地址"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'connect');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(onSearchChange).toHaveBeenCalledWith('connect');
+  expect(onValueChange).not.toHaveBeenCalled();
+});

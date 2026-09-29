@@ -1,8 +1,11 @@
 'use client';
 
 import { Tooltip } from '@/components/ui';
-import { useMemo, useState } from 'react';
-import { ListTree, Pencil, RefreshCw, Rocket, Search, Trash2, Unplug } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Download, ListTree, MoreHorizontal, Pencil, RefreshCw, Rocket, Search, Trash2, Unplug } from 'lucide-react';
+import { FloatingMenu } from '@/components/ui/floating-menu';
+import { DeploymentJobImportButton } from './deployment-job-import-button';
+import { exportStarRocksJob, importStarRocksJob } from '../lib/deployment-job-transfer';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type StarRocksConnectionResponse } from '@/shared/api';
 import { Badge, Button, ConfirmModal, Field, Modal, SelectField, Textarea } from '@/components/ui';
@@ -51,6 +54,8 @@ export function StarRocksDeploymentJobsPanel({
   const syncJob = useMutation({ mutationFn: syncStarRocksDeploymentJobStatus });
   const syncAllJobs = useMutation({ mutationFn: syncAllStarRocksDeploymentJobStatus });
   const dropJob = useMutation({ mutationFn: dropStarRocksDeploymentJob });
+  const [actionMenuKey, setActionMenuKey] = useState<string | null>(null);
+  const actionMenuTriggerRef = useRef<HTMLElement | null>(null);
   const [keyword, setKeyword] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
   const [page, setPage] = useState(1);
@@ -264,12 +269,17 @@ export function StarRocksDeploymentJobsPanel({
             <RefreshCw className={`h-3.5 w-3.5 ${syncAllJobs.isPending || jobsFetching ? 'animate-spin' : ''}`} />
             一键同步状态
           </Button>
+          <DeploymentJobImportButton disabled={saving} onImport={(contents) => {
+            setForm(importStarRocksJob(contents));
+            setCreateOpen(true);
+            toast.info('已读取配置，请确认作业名称、目标数据库和 SQL 后添加');
+          }} />
           <Button size="sm" variant="primary" onClick={openCreate}>添加部署作业</Button>
         </div>
       </div>
       <div className="min-h-0 overflow-x-auto">
         <div className="min-w-[1120px]">
-          <div className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_14rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
+          <div className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_7.5rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
             <span>作业</span>
             <ColumnFilterHeader
               activeValue={groupFilter}
@@ -301,7 +311,7 @@ export function StarRocksDeploymentJobsPanel({
             return (
               <div
                 key={row.id ?? row.jobName}
-                className="grid cursor-pointer grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_14rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50"
+                className="grid cursor-pointer grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_7.5rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50"
                 onClick={() => openEdit(row)}
               >
                 <div className="min-w-0">
@@ -314,14 +324,34 @@ export function StarRocksDeploymentJobsPanel({
                 <span><StarRocksJobStatusBadge status={row.status} /></span>
                 <span><StarRocksDeploymentSummary deployments={deployments} /></span>
                 <Tooltip asChild content={formatDateTime(row.updatedAt)}><span className="break-words text-xs font-medium text-slate-500">{formatDateTime(row.updatedAt)}</span></Tooltip>
-                <span className="flex justify-end gap-2" onClick={(event) => event.stopPropagation()}>
+                <div className="flex justify-end gap-2" onClick={(event) => event.stopPropagation()}>
                   <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnection} label={hasDeployableConnection ? '部署' : '已部署到全部连接'} onClick={() => openDeploy(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
-                  <ResourceActionButton disabled={saving || !hasActiveDeployment || row.objectType === 'DDL'} label={row.objectType === 'DDL' ? 'DDL 不支持卸载' : '卸载'} onClick={() => openDrop(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
-                  <ResourceActionButton disabled={saving || !deployments.length} label="同步状态" onClick={() => void handleSyncJobDeploymentStatus(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>
-                  <ResourceActionButton disabled={!deployments.length} label="部署详情" onClick={() => setViewingJob(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving} label="编辑" onClick={() => openEdit(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
-                  <ResourceActionButton disabled={saving || hasActiveDeployment} tone="danger" label={hasActiveDeployment ? '已部署不能删除' : '删除'} onClick={() => setPendingDeleteJob(row)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
-                </span>
+                  <ResourceActionButton label="更多操作" aria-haspopup="menu" aria-expanded={actionMenuKey === String(row.id ?? row.jobName)} onClick={(event) => {
+                    actionMenuTriggerRef.current = event.currentTarget;
+                    const key = String(row.id ?? row.jobName);
+                    setActionMenuKey(actionMenuKey === key ? null : key);
+                  }}><MoreHorizontal className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <FloatingMenu align="end" role="menu" aria-label="部署作业操作" width={192} className="overflow-hidden py-1"
+                    triggerRef={actionMenuTriggerRef} open={actionMenuKey === String(row.id ?? row.jobName)} onClose={() => setActionMenuKey(null)}>
+                    {[
+                      { label: row.objectType === 'DDL' ? 'DDL 不支持卸载' : '卸载', icon: Unplug, disabled: saving || !hasActiveDeployment || row.objectType === 'DDL', run: () => openDrop(row) },
+                      { label: '同步状态', icon: RefreshCw, disabled: saving || !deployments.length, run: () => { void handleSyncJobDeploymentStatus(row); } },
+                      { label: '部署详情', icon: ListTree, disabled: !deployments.length, run: () => setViewingJob(row) },
+                      { label: '导出作业', icon: Download, disabled: false, run: () => {
+                        try { exportStarRocksJob(row); }
+                        catch (error) { toast.error(getErrorMessage(error, '导出部署作业失败')); }
+                      } },
+                      { label: hasActiveDeployment ? '已部署不能删除' : '删除', icon: Trash2, disabled: saving || hasActiveDeployment, danger: true, run: () => setPendingDeleteJob(row) },
+                    ].map((action) => (
+                      <button key={action.label} type="button" role="menuitem" disabled={action.disabled}
+                        className={`flex h-8 w-full items-center gap-2 px-3 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${action.danger ? 'text-rose-600 hover:bg-rose-50' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
+                        onClick={() => { setActionMenuKey(null); action.run(); }}>
+                        <action.icon className="h-3.5 w-3.5" />{action.label}
+                      </button>
+                    ))}
+                  </FloatingMenu>
+                </div>
               </div>
             );
           }) : (

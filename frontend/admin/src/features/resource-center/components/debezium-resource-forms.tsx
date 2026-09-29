@@ -253,14 +253,11 @@ export function DeployCdcJobModal({
       title={`部署作业${job?.jobName ? `：${job.jobName}` : ''}`}
     >
       <div className="grid gap-4">
-        <Field
-          label="搜索 Debezium 连接器"
-          value={connectorKeyword}
-          onChange={(event) => onConnectorKeywordChange(event.target.value)}
-          placeholder="输入连接器名称或地址"
-        />
         <SelectField
           label="目标 Debezium 连接器"
+          searchValue={connectorKeyword}
+          onSearchChange={onConnectorKeywordChange}
+          searchPlaceholder="搜索连接器名称或地址"
           value={selectedConnectorId}
           onValueChange={onConnectorChange}
           required

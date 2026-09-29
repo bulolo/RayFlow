@@ -10,6 +10,7 @@ import { TablePagination } from '@/components/data-display/table-shell';
 import { Button, Modal, Tooltip } from '@/components/ui';
 import { FloatingMenu } from '@/components/ui/floating-menu';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
+import { DeploymentJobImportButton } from './deployment-job-import-button';
 import {
   deployableConnectors,
   deploymentsForConnector,
@@ -21,7 +22,7 @@ import type {
   DebeziumConnector,
 } from '@/features/resource-center/types/debezium-connectors';
 import { formatDateTime } from '@/shared/domain/resource-format';
-import { Activity, ListTree, MoreHorizontal, Pencil, RefreshCw, Rocket, Search, Trash2, Unplug } from 'lucide-react';
+import { Activity, Download, ListTree, MoreHorizontal, Pencil, RefreshCw, Rocket, Search, Trash2, Unplug } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   CdcStatusBadge,
@@ -59,6 +60,8 @@ export const debeziumDeploymentStatusFilterOptions: Array<
 ];
 
 export function DebeziumDeploymentJobsPanel({
+  onImportJob,
+  onExportJob,
   refreshing,
   onRefresh,
   connector,
@@ -93,6 +96,8 @@ export function DebeziumDeploymentJobsPanel({
   onViewDeploymentJob,
   saving,
 }: {
+  onImportJob: (contents: string) => void;
+  onExportJob: (job: DebeziumCdcJob) => void;
   refreshing: boolean;
   onRefresh: () => void;
   connector: DebeziumConnector | null;
@@ -156,6 +161,7 @@ export function DebeziumDeploymentJobsPanel({
             <Activity className="mr-1 h-3.5 w-3.5" />
             源表 CDC 检测
           </Button>
+          <DeploymentJobImportButton disabled={saving} onImport={onImportJob} />
           <Button size="sm" variant="primary" onClick={onCreateJob}>
             添加部署作业
           </Button>
@@ -263,19 +269,8 @@ export function DebeziumDeploymentJobsPanel({
                     >
                       <Rocket className="h-3.5 w-3.5" />
                     </ResourceActionButton>
-                    <ResourceActionButton
-                      disabled={saving || !hasUninstallableDeployment}
-                      label="从当前连接器卸载"
-                      onClick={() => onUninstallJob(row)}
-                    >
-                      <Unplug className="h-3.5 w-3.5" />
-                    </ResourceActionButton>
-                    <ResourceActionButton
-                      disabled={!row.deployments?.length}
-                      label="部署详情"
-                      onClick={() => onViewDeploymentJob(row)}
-                    >
-                      <ListTree className="h-3.5 w-3.5" />
+                    <ResourceActionButton disabled={saving} label="编辑" onClick={() => onEditJob(row)}>
+                      <Pencil className="h-3.5 w-3.5" />
                     </ResourceActionButton>
                     <div className="relative">
                       <ResourceActionButton
@@ -296,6 +291,26 @@ export function DebeziumDeploymentJobsPanel({
                         width={176}
                       >
                         <DebeziumJobMenuButton
+                          disabled={saving || !hasUninstallableDeployment}
+                          icon={<Unplug className="h-3.5 w-3.5" />}
+                          label="从当前连接器卸载"
+                          onClick={() => { setActionMenuJobId(null); onUninstallJob(row); }}
+                        />
+                        <DebeziumJobMenuButton
+                          disabled={!row.deployments?.length}
+                          icon={<ListTree className="h-3.5 w-3.5" />}
+                          label="部署详情"
+                          onClick={() => { setActionMenuJobId(null); onViewDeploymentJob(row); }}
+                        />
+                        <DebeziumJobMenuButton
+                          icon={<Download className="h-3.5 w-3.5" />}
+                          label="导出作业"
+                          onClick={() => {
+                            setActionMenuJobId(null);
+                            onExportJob(row);
+                          }}
+                        />
+                        <DebeziumJobMenuButton
                           disabled={saving || !row.id}
                           icon={<Activity className="h-3.5 w-3.5" />}
                           label="源表 CDC 检测"
@@ -311,14 +326,6 @@ export function DebeziumDeploymentJobsPanel({
                           onClick={() => {
                             setActionMenuJobId(null);
                             onJobStatusSync(row);
-                          }}
-                        />
-                        <DebeziumJobMenuButton
-                          icon={<Pencil className="h-3.5 w-3.5" />}
-                          label="编辑"
-                          onClick={() => {
-                            setActionMenuJobId(null);
-                            onEditJob(row);
                           }}
                         />
                         <DebeziumJobMenuButton

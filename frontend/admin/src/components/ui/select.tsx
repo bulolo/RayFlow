@@ -33,6 +33,9 @@ interface SelectProps {
 }
 
 export interface SelectFieldProps extends Omit<ComponentPropsWithoutRef<'button'>, 'onChange' | 'value'> {
+  onSearchChange?: SelectProps['onSearchChange'];
+  searchPlaceholder?: SelectProps['searchPlaceholder'];
+  searchValue?: SelectProps['searchValue'];
   disabled?: boolean;
   error?: string;
   hint?: string;
@@ -154,6 +157,9 @@ export function Select({
 }
 
 export function SelectField({
+  onSearchChange,
+  searchPlaceholder,
+  searchValue,
   disabled,
   error,
   hint,
@@ -172,6 +178,9 @@ export function SelectField({
         {required ? <span className="text-rose-500">*</span> : null}
       </span>
       <Select
+        onSearchChange={onSearchChange}
+        searchPlaceholder={searchPlaceholder}
+        searchValue={searchValue}
         aria-label={label}
         className={props.className}
         disabled={disabled}
