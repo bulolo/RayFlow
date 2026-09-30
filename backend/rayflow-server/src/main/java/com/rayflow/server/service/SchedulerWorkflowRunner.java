@@ -61,6 +61,7 @@ public class SchedulerWorkflowRunner {
     private final SchedulerWorkflowAlertService workflowAlertService;
     private final RemoteShellExecutionService remoteShellExecutionService;
     private final SchedulerStarRocksSqlService schedulerStarRocksSqlService;
+    private final VariableService variableService;
     private final Set<Long> trackedExecutionIds = ConcurrentHashMap.newKeySet();
 
     public void execute(
@@ -269,7 +270,7 @@ public class SchedulerWorkflowRunner {
             return;
         }
         if (NODE_TYPE_STARROCKS_SQL.equals(node.getNodeType())) {
-            executeSingleStarRocksSqlNode(execution, node, nodeExecution);
+            executeSingleStarRocksSqlNode(execution, node, nodeExecution, workflowVariables);
             return;
         }
         executeSingleFlinkNode(execution, node, nodeExecution, workflowVariables);
@@ -278,26 +279,36 @@ public class SchedulerWorkflowRunner {
     private void executeSingleStarRocksSqlNode(
             SchedulerExecution execution,
             SchedulerWorkflowNode node,
-            SchedulerNodeExecution nodeExecution) {
-        int maxRetries = Math.max(defaultInt(node.getMaxRetries(), 0), 0);
+            SchedulerNodeExecution nodeExecution,
+            Map<String, String> workflowVariables) {
+        String executionMode = node.getExecutionMode() == null ? "CHECK" : node.getExecutionMode();
+        int maxRetries = "COMMAND".equals(executionMode) ? 0 : Math.max(defaultInt(node.getMaxRetries(), 0), 0);
         RuntimeException lastError = null;
+        if ("COMMAND".equals(executionMode) && defaultInt(node.getMaxRetries(), 0) > 0) {
+            executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_RETRY_DISABLED",
+                    "StarRocks 数据变更命令不自动重试，以免数据库已提交但客户端超时后重复写入");
+        }
         for (int attempt = 0; attempt <= maxRetries; attempt++) {
             assertExecutionRunning(execution.getId());
             nodeExecution.setRetryIndex(attempt);
             nodeExecution.setStatus(EXECUTION_STATUS_RUNNING);
-            nodeExecution.setMessage(attempt == 0 ? "开始执行 StarRocks 只读 SQL" : "开始第 " + attempt + " 次重试执行 StarRocks SQL");
+            String startMessage = "COMMAND".equals(executionMode)
+                    ? "开始执行 StarRocks 数据变更 SQL"
+                    : "CHECK".equals(executionMode) ? "开始执行 StarRocks SQL 结果校验" : "开始执行 StarRocks SQL 查询";
+            nodeExecution.setMessage(attempt == 0 ? startMessage : "开始第 " + attempt + " 次重试：" + startMessage);
             nodeExecution.setStartedAt(LocalDateTime.now());
             nodeExecutionMapper.updateById(nodeExecution);
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, attempt == 0 ? "INFO" : "WARN",
                     attempt == 0 ? "NODE_STARROCKS_SQL_STARTED" : "NODE_RETRYING", nodeExecution.getMessage());
             try {
                 SchedulerStarRocksSqlService.QuerySummary result = schedulerStarRocksSqlService.execute(
-                        starRocksNodeExecutionKey(nodeExecution.getId()), node.getStarRocksConnectionId(), execution.getTenantId(), node.getSql(),
-                        node.getExecutionMode() == null ? "CHECK" : node.getExecutionMode(), defaultInt(node.getTimeoutMinutes(), 0));
+                        starRocksNodeExecutionKey(nodeExecution.getId()), node.getStarRocksConnectionId(), execution.getTenantId(),
+                        variableService.renderText(node.getSql(), execution.getTenantId(), workflowVariables, true),
+                        executionMode, defaultInt(node.getTimeoutMinutes(), 0));
                 assertExecutionRunning(execution.getId());
                 SchedulerResultAssertionEvaluator.Evaluation evaluation = result.command()
                         ? new SchedulerResultAssertionEvaluator.Evaluation(true, "写入成功")
-                        : "CHECK".equals(node.getExecutionMode() == null ? "CHECK" : node.getExecutionMode())
+                        : "CHECK".equals(executionMode)
                         ? SchedulerResultAssertionEvaluator.evaluate(result, node.getResultAssertions(), node.getAssertionLogic())
                         : new SchedulerResultAssertionEvaluator.Evaluation(true, "查询成功");
                 boolean failed = !evaluation.passed();

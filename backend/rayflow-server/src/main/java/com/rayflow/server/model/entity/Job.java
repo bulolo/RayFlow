@@ -28,7 +28,7 @@ public class Job {
     /** Flink 运行模式: BATCH / STREAMING；Shell 作业为空 */
     private String runtimeMode;
 
-    /** 提交方式: REST / SQL_GATEWAY / K8S_APPLICATION / SSH */
+    /** 提交方式或执行器: REST / SQL_GATEWAY / K8S_APPLICATION / SSH / JDBC */
     private String submitType;
 
     /** 执行模式: standalone / k8s-session / k8s-application / remote-shell / starrocks-sql */

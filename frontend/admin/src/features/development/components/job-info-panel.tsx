@@ -25,8 +25,17 @@ export function JobInfoPanel({ job, clusterAddress }: { job: JobResponse | null;
         ) : null}
         <InfoRow label="作业名称" value={job?.jobName || '-'} />
         <InfoRow label="作业类型" value={job?.jobType === 'SQL' ? 'Flink SQL' : job?.jobType === 'JAR' ? 'Flink JAR' : job?.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : job?.jobType || '-'} />
-        <InfoRow label="提交通道" value={submitTypeLabel(job?.submitType)} />
-        {job?.jobType !== 'STARROCKS_SQL' ? <InfoRow label={job?.jobType === 'SHELL' ? '执行模式' : '部署模式'} value={executionModeLabel(job?.executionMode)} /> : null}
+        {job?.jobType === 'STARROCKS_SQL' ? (
+          <>
+            <InfoRow label="执行引擎" value="StarRocks JDBC" />
+            <InfoRow label="执行方式" value={job.starrocksExecutionMode === 'COMMAND' ? '数据变更' : job.starrocksExecutionMode === 'CHECK' ? '结果校验' : '查询'} />
+          </>
+        ) : (
+          <>
+            <InfoRow label="提交通道" value={submitTypeLabel(job?.submitType)} />
+            <InfoRow label={job?.jobType === 'SHELL' ? '执行模式' : '部署模式'} value={executionModeLabel(job?.executionMode)} />
+          </>
+        )}
         <InfoRow label="创建时间" value={job?.createdAt || '-'} />
         <InfoRow label="更新时间" value={job?.updatedAt || '-'} />
       </div>

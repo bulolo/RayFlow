@@ -12,14 +12,12 @@ import { getErrorMessage } from '@/lib/error-message';
 
 export function useDevelopmentSqlValidation({
   draft,
-  isSql,
   previewHeight,
   setDraft,
   setPreviewHeight,
   setPreviewTab,
 }: {
   draft: JobRequest;
-  isSql: boolean;
   previewHeight: number;
   setDraft: (draft: JobRequest | ((current: JobRequest) => JobRequest)) => void;
   setPreviewHeight: (height: number) => void;
@@ -36,7 +34,6 @@ export function useDevelopmentSqlValidation({
   }, []);
 
   async function handleFormatSql() {
-    if (!isSql) return;
     const content = draft.content?.trim();
     if (!content) {
       toast.error('请输入 SQL 内容');

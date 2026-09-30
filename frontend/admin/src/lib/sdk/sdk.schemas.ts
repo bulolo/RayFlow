@@ -683,7 +683,7 @@ export interface JobRequest {
   jobType?: string;
   /** @pattern BATCH|STREAMING */
   runtimeMode?: string;
-  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH */
+  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH|JDBC */
   submitType?: string;
   /** @pattern standalone|k8s-session|k8s-application|remote-shell|starrocks-sql */
   executionMode?: string;
@@ -1563,7 +1563,7 @@ export interface JobDefinition {
   jobType?: string;
   /** @pattern BATCH|STREAMING */
   runtimeMode?: string;
-  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH */
+  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH|JDBC */
   submitType?: string;
   /** @pattern standalone|k8s-session|k8s-application|remote-shell|starrocks-sql */
   executionMode?: string;

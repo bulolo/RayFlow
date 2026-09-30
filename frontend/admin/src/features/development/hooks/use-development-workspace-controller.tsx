@@ -651,7 +651,6 @@ export function useDevelopmentWorkspaceController({
     validatingSql,
   } = useDevelopmentSqlValidation({
     draft,
-    isSql,
     previewHeight,
     setDraft: setDraftAndCache,
     setPreviewHeight,
@@ -987,6 +986,7 @@ export function useDevelopmentWorkspaceController({
     previewTimeoutSeconds,
     batchSavepointJobs,
     confirmDialog,
+    setConfirmDialog,
     createGroupOpen,
     createOpen,
     deleteJob,

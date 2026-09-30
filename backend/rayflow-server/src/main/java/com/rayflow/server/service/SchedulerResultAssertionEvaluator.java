@@ -65,7 +65,9 @@ public final class SchedulerResultAssertionEvaluator {
         } else {
             if (assertion.getExpectedValue() == null) throw invalid("该断言需要填写期望值");
             if (actual == null) {
-                passed = "NE".equals(operator);
+                // SQL comparisons with NULL are UNKNOWN. Require an explicit IS_NULL
+                // assertion instead of treating NULL as unequal to every value.
+                passed = false;
             } else {
                 if (!List.of("EQ", "NE", "GT", "GTE", "LT", "LTE").contains(operator)) {
                     throw invalid("结果断言比较方式无效");

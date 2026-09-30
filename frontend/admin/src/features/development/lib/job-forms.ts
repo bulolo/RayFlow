@@ -91,16 +91,21 @@ export function extractSqlSchema(sql: string): SqlSchemaMap {
 
 export function formFromJob(job: JobResponse | null, firstClusterId?: number): JobRequest {
   if (!job) return emptyJobForm(firstClusterId);
+  const isFlinkJob = job.jobType === 'SQL' || job.jobType === 'JAR';
 
   return {
     jobName: job.jobName ?? '',
     jobGroup: (job as JobResponse & { jobGroup?: string }).jobGroup ?? '',
     jobType: job.jobType ?? 'SQL',
-    runtimeMode: job.runtimeMode ?? 'STREAMING',
-    submitType: job.submitType ?? 'REST',
-    executionMode: job.executionMode ?? 'standalone',
-    clusterId: job.clusterId ?? firstClusterId,
+    runtimeMode: isFlinkJob ? job.runtimeMode ?? 'STREAMING' : job.runtimeMode,
+    submitType: isFlinkJob ? job.submitType ?? 'REST' : job.submitType,
+    executionMode: job.executionMode ?? (job.jobType === 'SHELL' ? 'remote-shell' : job.jobType === 'STARROCKS_SQL' ? 'starrocks-sql' : 'standalone'),
+    clusterId: isFlinkJob ? job.clusterId ?? firstClusterId : undefined,
     serverConnectionId: job.serverConnectionId,
+    starrocksConnectionId: job.starrocksConnectionId,
+    starrocksExecutionMode: job.starrocksExecutionMode ?? (job.jobType === 'STARROCKS_SQL' ? 'QUERY' : undefined),
+    starrocksResultAssertions: job.starrocksResultAssertions,
+    starrocksAssertionLogic: job.starrocksAssertionLogic ?? (job.jobType === 'STARROCKS_SQL' ? 'AND' : undefined),
     content: job.content ?? '',
     shellWorkingDirectory: job.shellWorkingDirectory ?? '',
     mainClass: job.mainClass ?? '',

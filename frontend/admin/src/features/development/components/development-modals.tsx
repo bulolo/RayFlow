@@ -245,6 +245,9 @@ export function DevelopmentModals({
     }
   }
 
+  const stopSupportsSavepoint = stopJobs.length > 0
+    && stopJobs.every((job) => job.jobType === 'SQL' || job.jobType === 'JAR');
+
   return (
     <>
       <Modal
@@ -424,7 +427,7 @@ export function DevelopmentModals({
                 ))}
               </div>
               <p className="mt-2 text-xs font-medium leading-relaxed text-muted-foreground">
-                告警配置会随 Flink 作业发布版本固化；后续修改需重新发布版本后生效。
+                告警配置会随作业发布版本固化；后续修改需重新发布版本后生效。
               </p>
             </div>
           ) : null}
@@ -588,34 +591,40 @@ export function DevelopmentModals({
         open={stopJobs.length > 0}
         onOpenChange={onStopJobOpenChange}
         submitLabel="停止作业"
-        title={stopJobs.length > 1 ? `批量停止 Flink 作业 · ${stopJobs.length} 个` : `停止 Flink 作业 · ${stopJobs[0]?.jobName ?? ''}`}
+        title={stopJobs.length > 1
+          ? `批量停止作业 · ${stopJobs.length} 个`
+          : `${stopJobs[0]?.jobType === 'STARROCKS_SQL' ? '停止 StarRocks SQL 作业' : stopJobs[0]?.jobType === 'SHELL' ? '停止 Shell 作业' : '停止 Flink 作业'} · ${stopJobs[0]?.jobName ?? ''}`}
         onSubmit={onStopJobSubmit}
         disabled={cancelDeletePending || triggerSavepointPending}
         size="sm"
       >
         <div className="space-y-4">
-          <p className="text-sm font-medium leading-6 text-muted-foreground">确认停止当前运行实例？</p>
-          <label className="flex cursor-pointer select-none items-start gap-2 rounded-lg border border-border bg-slate-50 p-3">
-            <input
-              type="checkbox"
-              className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-primary focus:ring-primary/20"
-              checked={stopWithSavepoint}
-              onChange={(event) => onStopWithSavepointChange(event.target.checked)}
-            />
-            <span>
-              <span className="block text-xs font-bold text-slate-700">停止前触发 Savepoint</span>
-              <span className="mt-1 block text-[11px] font-medium leading-5 text-muted-foreground">需要保留作业状态并在之后恢复时，请勾选此项。Savepoint 成功后作业将自动停止。</span>
-            </span>
-          </label>
+          <p className="text-sm font-medium leading-6 text-muted-foreground">
+            {stopJobs.length > 1 ? '确认停止所选运行实例？' : '确认停止当前运行实例？'}
+          </p>
+          {stopSupportsSavepoint ? (
+            <label className="flex cursor-pointer select-none items-start gap-2 rounded-lg border border-border bg-slate-50 p-3">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-primary focus:ring-primary/20"
+                checked={stopWithSavepoint}
+                onChange={(event) => onStopWithSavepointChange(event.target.checked)}
+              />
+              <span>
+                <span className="block text-xs font-bold text-slate-700">停止前触发 Savepoint</span>
+                <span className="mt-1 block text-[11px] font-medium leading-5 text-muted-foreground">需要保留作业状态并在之后恢复时，请勾选此项。Savepoint 成功后作业将自动停止。</span>
+              </span>
+            </label>
+          ) : null}
         </div>
       </Modal>
 
       <Modal
         open={Boolean(runJob)}
         onOpenChange={onRunJobOpenChange}
-        submitLabel={runSubmitting ? '正在启动…' : '启动作业'}
+        submitLabel={runSubmitting ? '正在启动…' : runJob?.jobType === 'STARROCKS_SQL' && runJob.starrocksExecutionMode === 'COMMAND' ? '确认执行变更' : '启动作业'}
         submitLoading={runSubmitting}
-        title={`启动 Flink 作业 · ${runJob?.jobName ?? ''}`}
+        title={`${runJob?.jobType === 'STARROCKS_SQL' ? '运行 StarRocks SQL 作业' : '启动 Flink 作业'} · ${runJob?.jobName ?? ''}`}
         onSubmit={onRunJobSubmit}
         disabled={runSavepointsLoading || runSubmitting}
         size="narrow"
@@ -630,21 +639,31 @@ export function DevelopmentModals({
                 : '本次运行使用该发布版本的固定快照。'}
             </div>
           </div>
-          <SelectField
-            label="从 Savepoint 恢复"
-            value={runSavepointPath}
-            onValueChange={onRunSavepointPathChange}
-            options={[
-              { label: '不使用 Savepoint（空状态启动）', value: '' },
-              ...runSavepoints.map((row) => ({
-                label: `${row.createdAt ?? '未知时间'} · ${row.location}`,
-                value: row.location ?? '',
-              })),
-            ]}
-          />
-          {runSavepointsLoading ? <p className="text-xs font-medium text-muted-foreground">正在加载 Savepoint……</p> : null}
-          {!runSavepointsLoading && !runSavepoints.length ? <p className="text-xs font-medium text-muted-foreground">当前没有可用的已完成 Savepoint，默认从空状态启动。</p> : null}
-          {!runSavepointPath ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium leading-5 text-amber-800">作业将从空状态启动，不恢复之前的计算状态。</p> : null}
+          {runJob?.jobType === 'SQL' || runJob?.jobType === 'JAR' ? (
+            <>
+              <SelectField
+                label="从 Savepoint 恢复"
+                value={runSavepointPath}
+                onValueChange={onRunSavepointPathChange}
+                options={[
+                  { label: '不使用 Savepoint（空状态启动）', value: '' },
+                  ...runSavepoints.map((row) => ({
+                    label: `${row.createdAt ?? '未知时间'} · ${row.location}`,
+                    value: row.location ?? '',
+                  })),
+                ]}
+              />
+              {runSavepointsLoading ? <p className="text-xs font-medium text-muted-foreground">正在加载 Savepoint……</p> : null}
+              {!runSavepointsLoading && !runSavepoints.length ? <p className="text-xs font-medium text-muted-foreground">当前没有可用的已完成 Savepoint，默认从空状态启动。</p> : null}
+              {!runSavepointPath ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium leading-5 text-amber-800">作业将从空状态启动，不恢复之前的计算状态。</p> : null}
+            </>
+          ) : runJob?.jobType === 'STARROCKS_SQL' ? (
+            <div className={`rounded-lg px-3 py-2.5 text-xs leading-5 ${runJob.starrocksExecutionMode === 'COMMAND' ? 'border border-amber-200 bg-amber-50 text-amber-900' : 'border border-slate-200 bg-slate-50 text-slate-600'}`}>
+              {runJob.starrocksExecutionMode === 'COMMAND'
+                ? '此发布版本会直接执行 INSERT、UPDATE 或 DELETE，确认后将真实修改数据。'
+                : 'StarRocks SQL 直接连接数据库运行；当前没有配置自动超时，运行中可使用停止操作取消。'}
+            </div>
+          ) : null}
         </div>
       </Modal>
 

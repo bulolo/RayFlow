@@ -51,7 +51,15 @@ export function ActionStatusDot({ tone }: { tone?: PublishAttentionTone }) {
 }
 
 export function getJobStatusMeta(status?: string) {
-  if (!status || status === 'CREATED') return null;
+  if (!status) return null;
+
+  if (status === 'CREATED') {
+    return {
+      label: '未启动',
+      dotClass: 'bg-zinc-400',
+      badgeClass: 'border-zinc-200 bg-zinc-50 text-muted-foreground',
+    };
+  }
 
   if (status === 'SUBMITTING') {
     return {

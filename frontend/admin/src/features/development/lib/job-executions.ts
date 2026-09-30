@@ -139,6 +139,15 @@ function buildFlinkSubmitParameters(job?: JobResponse | null) {
   ];
 }
 
+function buildStarRocksExecutionParameters(job?: JobResponse | null) {
+  if (!job) return ['[StarRocks SQL] jobContext=-'];
+  return [
+    `[StarRocks SQL] executor=JDBC`,
+    `[StarRocks SQL] connectionId=${job.starrocksConnectionId ?? '-'}`,
+    `[StarRocks SQL] executionMode=${normalizeText(job.starrocksExecutionMode)}`,
+  ];
+}
+
 export function buildRayFlowExecutionInfo(row?: JobExecutionResponse | null, job?: JobResponse | null) {
   if (!row) return '';
   const lines = [
@@ -151,7 +160,7 @@ export function buildRayFlowExecutionInfo(row?: JobExecutionResponse | null, job
     `[RayFlow] status=${row.status ?? '-'}`,
     `[RayFlow] version=${row.versionName ?? '草稿'}`,
     `[RayFlow] versionId=${row.versionId ?? '-'}`,
-    `[RayFlow] flinkJobId=${row.flinkJobId || '-'}`,
+    ...(job?.jobType === 'STARROCKS_SQL' ? [] : [`[RayFlow] flinkJobId=${row.flinkJobId || '-'}`]),
     `[RayFlow] k8sDeploymentName=${row.k8sDeploymentName || '-'}`,
     `[RayFlow] startTime=${formatExecutionTime(row.startTime)}`,
     `[RayFlow] endTime=${formatExecutionTime(row.endTime)}`,
@@ -163,6 +172,8 @@ export function buildRayFlowExecutionInfo(row?: JobExecutionResponse | null, job
   ];
   if (row.submitPayload?.trim()) {
     lines.push(row.submitPayload.trim());
+  } else if (job?.jobType === 'STARROCKS_SQL') {
+    lines.push(...buildStarRocksExecutionParameters(job));
   } else {
     lines.push(...buildFlinkSubmitParameters(job));
   }
@@ -183,17 +194,19 @@ export function buildExecutionOutputText(row?: JobExecutionResponse | null, job?
 }
 
 export function buildFallbackExecutionOutputText(errorMessage: string, job?: JobResponse | null) {
-  return [
+  const lines = [
     '==== RayFlow 信息 ====',
     '[RayFlow] execution=-',
     `[RayFlow] jobId=${job?.id ?? '-'}`,
     `[RayFlow] jobName=${job?.jobName || '-'}`,
     `[RayFlow] jobType=${job?.jobType || '-'}`,
-    `[RayFlow] runtimeMode=${job?.runtimeMode || '-'}`,
-    `[RayFlow] submitType=${job?.submitType || '-'}`,
-    `[RayFlow] executionMode=${job?.executionMode || '-'}`,
-    `[RayFlow] clusterId=${job?.clusterId ?? '-'}`,
-    `[RayFlow] parallelism=${job?.parallelism ?? '-'}`,
+    ...(job?.jobType === 'STARROCKS_SQL' ? buildStarRocksExecutionParameters(job) : [
+      `[RayFlow] runtimeMode=${job?.runtimeMode || '-'}`,
+      `[RayFlow] submitType=${job?.submitType || '-'}`,
+      `[RayFlow] executionMode=${job?.executionMode || '-'}`,
+      `[RayFlow] clusterId=${job?.clusterId ?? '-'}`,
+      `[RayFlow] parallelism=${job?.parallelism ?? '-'}`,
+    ]),
     `[RayFlow] publishStatus=${job?.publishStatus || '-'}`,
     '[RayFlow] stage=提交阶段失败',
     '[RayFlow] status=FAILED',
@@ -209,5 +222,6 @@ export function buildFallbackExecutionOutputText(errorMessage: string, job?: Job
     '',
     '==== RayFlow 提交错误 ====',
     errorMessage,
-  ].join('\n');
+  ];
+  return lines.join('\n');
 }

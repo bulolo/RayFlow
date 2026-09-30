@@ -360,7 +360,7 @@ export function WorkflowConfigModal({
             </div>
 
             {workflow.variables.length === 0 ? (
-              <div className="py-2 text-center text-xs italic text-muted-foreground">未定义全局参数；被调度 SQL 和 JAR 参数可通过 {'${变量名}'} 引用。</div>
+              <div className="py-2 text-center text-xs italic text-muted-foreground">未定义全局参数；Flink SQL、StarRocks SQL 和 JAR 参数可通过 {'${变量名}'} 引用。</div>
             ) : (
               <div className="max-h-[120px] space-y-2 overflow-y-auto pr-1">
                 {workflow.variables.map((variable, index) => (
@@ -548,7 +548,11 @@ export function NodeConfigModal({
                 latestVersionImagePublishStatus={selectedJob?.latestVersionImagePublishStatus ?? node.jobLatestVersionImagePublishStatus}
               />
             </div>
-            {node.nodeType === 'STARROCKS_SQL' && <p className="mt-2 text-xs leading-5 text-muted-foreground">连接、SQL 内容和结果断言由 StarRocks SQL 作业的已发布版本提供；在运维开发修改并重新发布后，再保存工作流以切换版本。</p>}
+            {node.nodeType === 'STARROCKS_SQL' && <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              连接、SQL 内容和结果断言由 StarRocks SQL 作业的已发布版本提供
+              {node.starrocksExecutionMode ? `；当前快照执行方式：${node.starrocksExecutionMode === 'COMMAND' ? '数据变更' : node.starrocksExecutionMode === 'CHECK' ? '结果校验' : '查询'}` : ''}。
+              在运维开发修改并重新发布后，再保存工作流以切换版本。
+            </p>}
           </div>
         )}
           <div>
@@ -581,7 +585,11 @@ export function NodeConfigModal({
 
           <div className="grid grid-cols-2 gap-4">
             <Field label="超时判定时间 (分钟)" type="number" value={node.timeoutMinutes} onChange={(event) => onNodeChange({ ...node, timeoutMinutes: Number(event.target.value) })} placeholder="0 代表不限" min={0} />
-            <div>
+            {node.nodeType === 'STARROCKS_SQL' ? (
+              <p className="self-center rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900">
+                到达超时时间后，JDBC 驱动会尝试取消当前 SQL；此策略不适用于 Flink 作业。
+              </p>
+            ) : <div>
               <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">超时处理策略</span>
               <Select
                 value={node.onTimeout}
@@ -593,8 +601,11 @@ export function NodeConfigModal({
                   { label: '超时后取消 Flink 作业', value: 'KILL_AND_ALARM' },
                 ]}
               />
-            </div>
+            </div>}
           </div>
+          {node.nodeType === 'STARROCKS_SQL' ? (
+            <p className="-mt-2 text-[11px] leading-5 text-muted-foreground">StarRocks 数据变更命令不会自动重试，避免超时或连接中断后重复写入；查询和结果校验仍按配置重试。</p>
+          ) : null}
       </div>
     </Modal>
   );

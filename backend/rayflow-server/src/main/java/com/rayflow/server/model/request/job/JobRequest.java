@@ -32,7 +32,7 @@ public class JobRequest {
     @Pattern(regexp = "BATCH|STREAMING", message = "运行模式不合法")
     private String runtimeMode = "STREAMING";
 
-    @Pattern(regexp = "REST|SQL_GATEWAY|K8S_APPLICATION|SSH", message = "提交方式不合法")
+    @Pattern(regexp = "REST|SQL_GATEWAY|K8S_APPLICATION|SSH|JDBC", message = "提交方式不合法")
     private String submitType = "REST";
 
     @Pattern(regexp = "standalone|k8s-session|k8s-application|remote-shell|starrocks-sql", message = "执行模式不合法")

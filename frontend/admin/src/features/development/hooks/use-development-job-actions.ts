@@ -352,7 +352,9 @@ export function useDevelopmentJobActions({
     setRunJob(job);
     setRunSavepointPath('');
     setRunSavepoints([]);
-    setRunSavepointsLoading(true);
+    const supportsSavepoints = job.jobType === 'SQL' || job.jobType === 'JAR';
+    setRunSavepointsLoading(supportsSavepoints);
+    if (!supportsSavepoints) return;
     try {
       const rows = await listFlinkSavepoints(job.id);
       setRunSavepoints(rows.filter((row) => row.status?.toUpperCase() === 'COMPLETED' && Boolean(row.location)));
@@ -498,10 +500,13 @@ export function useDevelopmentJobActions({
       toast.info('没有可运行的已发布作业');
       return;
     }
+    const commandJobs = runnable.filter((job) => job.jobType === 'STARROCKS_SQL' && job.starrocksExecutionMode === 'COMMAND');
     setConfirmDialog({
-      title: '批量启动 Flink 作业',
-      description: `确认启动 ${runnable.length} 个作业？批量启动将全部从空状态启动，不使用 Savepoint；如需恢复状态，请单独启动对应作业。`,
-      submitLabel: '确认启动',
+      title: '批量运行作业',
+      description: `确认运行 ${runnable.length} 个已发布作业？${commandJobs.length
+        ? `其中 ${commandJobs.length} 个 StarRocks SQL 作业会直接执行数据变更：${commandJobs.map((job) => job.jobName ?? job.id).join('、')}。`
+        : 'Flink 作业将从空状态启动，不使用 Savepoint。'}`,
+      submitLabel: commandJobs.length ? '确认运行并变更数据' : '确认运行',
       onConfirm: async () => executeBatchRunJobs(runnable),
     });
   }

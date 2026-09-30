@@ -189,6 +189,7 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
     previewTimeoutSeconds,
     batchSavepointJobs,
     confirmDialog,
+    setConfirmDialog,
     createGroupOpen,
     createOpen,
     deleteJob,
@@ -429,12 +430,27 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
           }}
           onPreviewResizeStart={startVerticalResize}
           onRun={async () => {
-            setSqlCheckOutputText('');
-            if (!(await stopPreview())) return;
-            setPreviewData(null);
-            setPreviewTab('output');
-            if (previewHeight < 140) setPreviewHeight(224);
-            await runWithOutput(handleRun);
+            const runDraft = async () => {
+              setSqlCheckOutputText('');
+              if (!(await stopPreview())) return;
+              setPreviewData(null);
+              setPreviewTab('output');
+              if (previewHeight < 140) setPreviewHeight(224);
+              await runWithOutput(handleRun);
+            };
+            if (draft.jobType === 'STARROCKS_SQL' && draft.starrocksExecutionMode === 'COMMAND') {
+              setConfirmDialog({
+                title: '确认执行 StarRocks 数据变更',
+                description: '当前 SQL 会直接连接 StarRocks 并执行真实的数据变更。请确认目标连接、SQL 和影响范围后继续。',
+                submitLabel: '确认执行变更',
+                onConfirm: async () => {
+                  setConfirmDialog(null);
+                  await runDraft();
+                },
+              });
+              return;
+            }
+            await runDraft();
           }}
           onRunJob={handleRunJob}
           onPublish={handlePublish}

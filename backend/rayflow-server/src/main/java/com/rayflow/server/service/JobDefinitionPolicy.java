@@ -95,7 +95,8 @@ final class JobDefinitionPolicy {
             }
             job.setJobType(jobType);
             job.setRuntimeMode(null);
-            job.setSubmitType(null);
+            // The schema requires a submit_type value; identify the actual direct JDBC executor.
+            job.setSubmitType("JDBC");
             job.setExecutionMode("starrocks-sql");
             job.setClusterId(null);
             job.setShellWorkingDirectory(null);

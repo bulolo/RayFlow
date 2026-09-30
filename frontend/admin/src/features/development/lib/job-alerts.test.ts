@@ -3,11 +3,11 @@ import { flinkJobAlertRuleLabel, formatFlinkJobAlertRules } from '@/features/dev
 
 describe('Flink job alert labels', () => {
   it('describes failed rules as runtime errors including automatic restarts', () => {
-    expect(flinkJobAlertRuleLabel('FAILED')).toBe('运行异常（含自动重启）');
+    expect(flinkJobAlertRuleLabel('FAILED')).toBe('运行失败');
   });
 
   it('formats configured rules consistently', () => {
-    expect(formatFlinkJobAlertRules(['FAILED', 'FINISHED'])).toBe('运行异常（含自动重启）、运行完成');
+    expect(formatFlinkJobAlertRules(['FAILED', 'FINISHED'])).toBe('运行失败、运行完成');
     expect(formatFlinkJobAlertRules([])).toBe('未选择');
   });
 });

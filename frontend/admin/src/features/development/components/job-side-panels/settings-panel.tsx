@@ -132,7 +132,7 @@ function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: SettingsPa
           hint="连接在资源中心 → StarRocks 中维护。"
         />
         <SelectField
-          label="SQL 用途"
+          label="执行方式"
           value={draft.starrocksExecutionMode ?? 'QUERY'}
           onValueChange={(value) => onChange({ ...draft, starrocksExecutionMode: value })}
           options={[

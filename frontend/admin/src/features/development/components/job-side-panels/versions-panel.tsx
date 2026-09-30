@@ -66,7 +66,7 @@ function pickFields(draft: JobRequest, fields: Array<keyof JobRequest>) {
 }
 
 function formatMainComparable(draft: JobRequest) {
-  if ((draft.jobType ?? 'SQL') === 'SQL') {
+  if (!draft.jobType || draft.jobType === 'SQL' || draft.jobType === 'STARROCKS_SQL') {
     return draft.content ?? '';
   }
   return stableStringify(pickFields(draft, ['jarUri', 'mainClass', 'args', 'content']));
@@ -81,6 +81,10 @@ function formatComparable(draft: JobRequest, tab: CompareTab) {
       'submitType',
       'executionMode',
       'clusterId',
+      'starrocksConnectionId',
+      'starrocksExecutionMode',
+      'starrocksResultAssertions',
+      'starrocksAssertionLogic',
       'parallelism',
       'flinkConfig',
       'dependencyRefs',
@@ -209,7 +213,7 @@ export function VersionsPanel({
   const compareRightText = compareRight ? formatComparable(compareRight, compareTab) : '';
   const compareLanguageKind = (
     compareTab === 'main'
-      && [compareLeft?.jobType, compareRight?.jobType, draft.jobType].some((jobType) => (jobType ?? 'SQL') === 'SQL')
+      && [compareLeft?.jobType, compareRight?.jobType, draft.jobType].some((jobType) => (jobType ?? 'SQL') === 'SQL' || jobType === 'STARROCKS_SQL')
       ? 'sql'
       : 'json'
   );
@@ -326,7 +330,9 @@ export function VersionsPanel({
     setPendingStartVersion(version);
     setStartSavepointPath('');
     setStartSavepoints([]);
-    setStartSavepointsLoading(true);
+    const supportsSavepoints = job.jobType === 'SQL' || job.jobType === 'JAR';
+    setStartSavepointsLoading(supportsSavepoints);
+    if (!supportsSavepoints) return;
     try {
       const rows = await listFlinkSavepoints(job.id);
       setStartSavepoints(rows.filter((row) => row.status?.toUpperCase() === 'COMPLETED' && Boolean(row.location)));
@@ -389,31 +395,41 @@ export function VersionsPanel({
       open={Boolean(pendingStartVersion)}
       onOpenChange={(open) => { if (!open) setPendingStartVersion(null); }}
       title={`启动历史版本 · ${pendingStartVersion?.versionName ?? ''}`}
-      submitLabel="启动作业"
+      submitLabel={job?.jobType === 'STARROCKS_SQL' ? '确认运行历史版本' : '启动作业'}
       onSubmit={() => pendingStartVersion ? submitStartVersion(pendingStartVersion, startSavepointPath) : undefined}
       disabled={startSavepointsLoading || startVersionSubmitting}
       size="narrow"
     >
       <div className="space-y-3">
-        <SelectField
-          label="从 Savepoint 恢复"
-          value={startSavepointPath}
-          onValueChange={setStartSavepointPath}
-          options={[
-            { label: '不使用 Savepoint（空状态启动）', value: '' },
-            ...startSavepoints.map((row) => ({ label: `${formatDateTime(row.createdAt)} · ${row.location}`, value: row.location ?? '' })),
-          ]}
-        />
-        {startSavepointsLoading ? <p className="text-xs font-medium text-muted-foreground">正在加载 Savepoint……</p> : null}
-        {!startSavepointsLoading && !startSavepoints.length ? <p className="text-xs font-medium text-muted-foreground">当前没有可用的已完成 Savepoint，默认从空状态启动。</p> : null}
-        {!startSavepointPath ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">历史版本将从空状态启动。</p> : null}
+        {job?.jobType === 'SQL' || job?.jobType === 'JAR' ? (
+          <>
+            <SelectField
+              label="从 Savepoint 恢复"
+              value={startSavepointPath}
+              onValueChange={setStartSavepointPath}
+              options={[
+                { label: '不使用 Savepoint（空状态启动）', value: '' },
+                ...startSavepoints.map((row) => ({ label: `${formatDateTime(row.createdAt)} · ${row.location}`, value: row.location ?? '' })),
+              ]}
+            />
+            {startSavepointsLoading ? <p className="text-xs font-medium text-muted-foreground">正在加载 Savepoint……</p> : null}
+            {!startSavepointsLoading && !startSavepoints.length ? <p className="text-xs font-medium text-muted-foreground">当前没有可用的已完成 Savepoint，默认从空状态启动。</p> : null}
+            {!startSavepointPath ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">历史版本将从空状态启动。</p> : null}
+          </>
+        ) : (
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium leading-5 text-muted-foreground">
+            {job?.jobType === 'STARROCKS_SQL'
+              ? '将使用该历史版本中的 SQL 和连接直接执行。若该版本为数据变更方式，会真实修改 StarRocks 数据。'
+              : 'Shell 历史版本将运行该版本的脚本。'}
+          </p>
+        )}
       </div>
     </Modal>
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
       <div className="flex items-start justify-between gap-3 border-b border-border-subtle pb-3">
         <div>
           <div className="text-xs font-bold text-muted-foreground">历史版本</div>
-          <div className="mt-1 text-[11px] font-medium text-slate-400">发布快照、镜像构建结果与版本日志集中在这里。</div>
+          <div className="mt-1 text-[11px] font-medium text-slate-400">发布快照、运行信息与版本日志集中在这里。</div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Button
@@ -484,7 +500,7 @@ export function VersionsPanel({
         <div className="mt-4 flex items-center justify-between gap-3">
           <div>
             <div className="text-xs font-bold text-slate-700">版本列表</div>
-            <div className="mt-1 text-[11px] font-medium text-slate-400">查看最近发布快照与镜像构建结果。</div>
+            <div className="mt-1 text-[11px] font-medium text-slate-400">查看最近发布快照与运行信息。</div>
           </div>
           <Button
             type="button"

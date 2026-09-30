@@ -1,5 +1,5 @@
 export const FLINK_JOB_ALERT_RULE_OPTIONS = [
-  { compactLabel: '异常/重启', label: '运行异常（含自动重启）', value: 'FAILED' },
+  { compactLabel: '运行失败', label: '运行失败', value: 'FAILED' },
   { compactLabel: '取消', label: '作业取消', value: 'CANCELED' },
   { compactLabel: '完成', label: '运行完成', value: 'FINISHED' },
 ] as const;

@@ -96,6 +96,10 @@ public class JobRuntimeSnapshotBuilder {
         runtime.setExecutionMode(source.getExecutionMode());
         runtime.setClusterId(source.getClusterId());
         runtime.setServerConnectionId(source.getServerConnectionId());
+        runtime.setStarrocksConnectionId(source.getStarrocksConnectionId());
+        runtime.setStarrocksExecutionMode(source.getStarrocksExecutionMode());
+        runtime.setStarrocksResultAssertions(source.getStarrocksResultAssertions());
+        runtime.setStarrocksAssertionLogic(source.getStarrocksAssertionLogic());
         runtime.setAlertChannelId(source.getAlertChannelId());
         runtime.setAlertRule(source.getAlertRule());
         runtime.setFlinkJobId(source.getFlinkJobId());
