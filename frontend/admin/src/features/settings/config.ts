@@ -19,6 +19,6 @@ export const settingsTabs: Array<SettingsTab<SettingsTabKey>> = [
   { key: 'model-providers', label: '模型提供商', description: 'OpenAI 兼容接口与默认模型', group: '配置', icon: Bot },
   { key: 'open-api', label: '开放 API', description: '第三方接口与访问密钥', group: '访问控制', icon: Unplug },
   { key: 'users', label: '成员管理', description: '成员账号、状态与登录信息', group: '访问控制', icon: Users },
-  { key: 'permissions', label: '权限管理', description: '角色与操作权限', group: '访问控制', icon: ShieldCheck },
+  { key: 'permissions', label: '角色与权限', description: '角色与操作权限', group: '访问控制', icon: ShieldCheck },
   { key: 'alerts', label: '告警渠道', description: '通知方式与告警路由', group: '通知', icon: Bell },
 ];

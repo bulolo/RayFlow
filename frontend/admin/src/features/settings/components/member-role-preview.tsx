@@ -33,7 +33,7 @@ function RolePicker({ userId, username, store }: { userId: number; username: str
           <input type="checkbox" className="mt-1 accent-primary" checked={selection.includes(role.id)} onChange={(event) => setSelection((current) => event.target.checked ? [...current, role.id] : current.filter((id) => id !== role.id))} />
           <span><span className="text-sm font-semibold">{role.name}</span><span className="mt-1 block text-xs text-muted-foreground">{role.description || '暂无描述'} · {role.grants.length} 项权限</span></span>
         </label>)}</div>
-        {!store.plan.roles.length && <p className="text-sm text-muted-foreground">请先在权限管理创建角色。</p>}
+        {!store.plan.roles.length && <p className="text-sm text-muted-foreground">请先在角色与权限页面创建角色。</p>}
         <p className="rounded-lg bg-slate-50 p-3 text-xs text-muted-foreground">已选 {selection.filter((id) => store.plan.roles.some((role) => role.id === id)).length} 个角色，合并后 {effectiveGrants(preview, String(userId)).length} 项权限。不选择角色表示清除演示分配，不影响当前成员身份。</p>
       </div>
     </Modal>
