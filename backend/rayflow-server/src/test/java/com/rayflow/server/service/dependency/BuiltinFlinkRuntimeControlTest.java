@@ -107,4 +107,13 @@ class BuiltinFlinkRuntimeControlTest {
         assertTrue(assertThrows(IllegalStateException.class, () -> control.restart("flink-2.2.x", HASH, "2.2.2", ignored -> {})).getMessage().contains("低于"));
         assertEquals(2, control.commands.size());
     }
+    @Test
+    void failsImmediatelyWhenHealthyRuntimeHasNoInstalledS3Manifest() {
+        var control = new FakeControl().reply(0, INSPECT).reply(0, "flink-2.2.x\n2.2.1")
+                .reply(0, ID).reply(42, "RAYFLOW_RUNTIME_MANIFEST_MISSING");
+        var error = assertThrows(IllegalStateException.class,
+                () -> control.restart("flink-2.2.x", HASH, "2.2.1", ignored -> {}));
+        assertTrue(error.getMessage().contains("没有安装 S3 启动清单"));
+        assertEquals(1, control.commands.stream().filter(c -> c.get(1).equals("restart")).count());
+    }
 }

@@ -43,7 +43,13 @@ public class BuiltinFlinkRuntimeControl {
             set -eu
             curl --silent --fail --max-time 5 http://localhost:8081/overview >/dev/null
             curl --silent --fail --max-time 5 http://localhost:8083/v1/info >/dev/null
-            sha256sum "${RAYFLOW_RUNTIME_LIB_DIR:-${FLINK_HOME:-/opt/flink}/lib/rayflow}/.manifest.tsv" | cut -d ' ' -f 1
+            manifest="${RAYFLOW_RUNTIME_LIB_DIR:-${FLINK_HOME:-/opt/flink}/lib/rayflow}/.manifest.tsv"
+            if [ ! -s "$manifest" ]; then
+              printf '%s' RAYFLOW_RUNTIME_MANIFEST_MISSING
+              exit 42
+            fi
+            checksum="$(sha256sum "$manifest")"
+            printf '%s' "${checksum%% *}"
             """;
     private final String mode;
     private final String dockerContainer;
@@ -101,6 +107,7 @@ public class BuiltinFlinkRuntimeControl {
             progress.accept(waiting);
             var probe = command(List.of("docker", "exec", containerId, "sh", "-c", PROBE), 15);
             if (probe.exitCode() == 0 && manifestHash.equals(probe.output().trim())) return success();
+            if (isMissingRuntimeManifest(probe)) throw missingRuntimeManifest();
             waiting = probe.exitCode() == 0 ? "运行时已响应，但安装的清单与本次目标不一致，继续等待" : "等待 Flink REST、SQL Gateway 与依赖安装完成";
             pause();
         }
@@ -138,6 +145,7 @@ public class BuiltinFlinkRuntimeControl {
                     try {
                         var probe = exec(client, replacements.get(0), PROBE);
                         if (probe.exitCode() == 0 && manifestHash.equals(probe.output().trim())) return success();
+                        if (isMissingRuntimeManifest(probe)) throw missingRuntimeManifest();
                     } catch (InterruptedException e) {
                         throw e;
                     } catch (Exception e) {
@@ -191,6 +199,14 @@ public class BuiltinFlinkRuntimeControl {
     private boolean containsScript(JsonNode cmd) {
         for (JsonNode value : cmd) if (START_SCRIPT.equals(value.asText())) return true;
         return false;
+    }
+
+    private static boolean isMissingRuntimeManifest(CommandResult result) {
+        return result.exitCode() == 42 && "RAYFLOW_RUNTIME_MANIFEST_MISSING".equals(result.output().trim());
+    }
+
+    private static IllegalStateException missingRuntimeManifest() {
+        return new IllegalStateException("内置 Flink 与 SQL Gateway 已恢复，但容器没有安装 S3 启动清单，仍在使用本地依赖；需升级或重建容器并配置 S3 加载后才能生效");
     }
 
     private static String success() {
