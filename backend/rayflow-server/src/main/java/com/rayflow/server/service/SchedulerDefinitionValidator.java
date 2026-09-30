@@ -32,6 +32,15 @@ public class SchedulerDefinitionValidator {
     }
 
     public SchedulerValidationResponse validate(SchedulerDefinitionRequest request, Long tenantId) {
+        return validate(request, tenantId, true);
+    }
+
+    /** Validate a portable definition before workspace job references are mapped. */
+    public SchedulerValidationResponse validateStructure(SchedulerDefinitionRequest request) {
+        return validate(request, null, false);
+    }
+
+    private SchedulerValidationResponse validate(SchedulerDefinitionRequest request, Long tenantId, boolean validateJobs) {
         List<String> errors = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
         List<SchedulerNodeRequest> nodes = safeNodes(request);
@@ -42,7 +51,7 @@ public class SchedulerDefinitionValidator {
             warnings.add("当前工作流没有节点，保存草稿可通过，但不能发布或运行");
         }
 
-        Set<String> nodeKeys = validateNodes(nodes, tenantId, errors);
+        Set<String> nodeKeys = validateNodes(nodes, tenantId, validateJobs, errors);
         validateEdges(edges, nodeKeys, errors);
         validateVariables(variables, errors);
 
@@ -53,7 +62,7 @@ public class SchedulerDefinitionValidator {
                 .build();
     }
 
-    private Set<String> validateNodes(List<SchedulerNodeRequest> nodes, Long tenantId, List<String> errors) {
+    private Set<String> validateNodes(List<SchedulerNodeRequest> nodes, Long tenantId, boolean validateJobs, List<String> errors) {
         Set<String> nodeKeys = new LinkedHashSet<>();
         Set<String> duplicateNodes = new LinkedHashSet<>();
         for (SchedulerNodeRequest node : nodes) {
@@ -65,6 +74,7 @@ public class SchedulerDefinitionValidator {
             if (!nodeKeys.add(nodeKey)) {
                 duplicateNodes.add(nodeKey);
             }
+            if (!validateJobs) continue;
             if (com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_SHELL.equals(node.getNodeType())) {
                 validateShellNode(node, nodeKey, tenantId, errors);
             } else if (node.getJobId() == null) {

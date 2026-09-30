@@ -42,6 +42,10 @@ import type {
   DeleteSchedulerWorkflow404,
   DeleteSchedulerWorkflow405,
   DeleteSchedulerWorkflow500,
+  ExportSchedulerWorkflow400,
+  ExportSchedulerWorkflow404,
+  ExportSchedulerWorkflow405,
+  ExportSchedulerWorkflow500,
   GetSchedulerWorkflow400,
   GetSchedulerWorkflow404,
   GetSchedulerWorkflow405,
@@ -50,6 +54,10 @@ import type {
   GetSchedulerWorkflowDefinition404,
   GetSchedulerWorkflowDefinition405,
   GetSchedulerWorkflowDefinition500,
+  ImportSchedulerWorkflow400,
+  ImportSchedulerWorkflow404,
+  ImportSchedulerWorkflow405,
+  ImportSchedulerWorkflow500,
   ListSchedulerExecutionLogs400,
   ListSchedulerExecutionLogs404,
   ListSchedulerExecutionLogs405,
@@ -74,6 +82,10 @@ import type {
   ListSchedulerWorkflowsParams,
   PageResponseSchedulerExecutionResponse,
   PageResponseSchedulerWorkflowResponse,
+  PreviewSchedulerWorkflowImport400,
+  PreviewSchedulerWorkflowImport404,
+  PreviewSchedulerWorkflowImport405,
+  PreviewSchedulerWorkflowImport500,
   PublishSchedulerWorkflow400,
   PublishSchedulerWorkflow404,
   PublishSchedulerWorkflow405,
@@ -95,7 +107,10 @@ import type {
   SchedulerValidationResponse,
   SchedulerVersionRequest,
   SchedulerVersionResponse,
+  SchedulerWorkflowBundle,
   SchedulerWorkflowCopyRequest,
+  SchedulerWorkflowImportPreview,
+  SchedulerWorkflowImportRequest,
   SchedulerWorkflowRequest,
   SchedulerWorkflowResponse,
   UpdateSchedulerWorkflow400,
@@ -1079,6 +1094,146 @@ export const useCopySchedulerWorkflow = <TError = CopySchedulerWorkflow400 | Cop
       > => {
       return useMutation(getCopySchedulerWorkflowMutationOptions(options), queryClient);
     }
+    export const getImportSchedulerWorkflowUrl = () => {
+
+
+
+
+  return `/api/scheduler/workflows/import`
+}
+
+/**
+ * @summary 导入为暂停且未发布的调度工作流
+ */
+export const importSchedulerWorkflow = async (schedulerWorkflowImportRequest: SchedulerWorkflowImportRequest, options?: RequestInit): Promise<SchedulerWorkflowResponse> => {
+
+  return customFetch<SchedulerWorkflowResponse>(getImportSchedulerWorkflowUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(schedulerWorkflowImportRequest)
+  }
+);}
+
+
+
+
+
+export const getImportSchedulerWorkflowMutationOptions = <TError = ImportSchedulerWorkflow400 | ImportSchedulerWorkflow404 | ImportSchedulerWorkflow405 | ImportSchedulerWorkflow500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importSchedulerWorkflow>>, TError,{data: SchedulerWorkflowImportRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importSchedulerWorkflow>>, TError,{data: SchedulerWorkflowImportRequest}, TContext> => {
+
+const mutationKey = ['importSchedulerWorkflow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importSchedulerWorkflow>>, {data: SchedulerWorkflowImportRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importSchedulerWorkflow(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportSchedulerWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof importSchedulerWorkflow>>>
+    export type ImportSchedulerWorkflowMutationBody = SchedulerWorkflowImportRequest
+    export type ImportSchedulerWorkflowMutationError = ImportSchedulerWorkflow400 | ImportSchedulerWorkflow404 | ImportSchedulerWorkflow405 | ImportSchedulerWorkflow500
+
+    /**
+ * @summary 导入为暂停且未发布的调度工作流
+ */
+export const useImportSchedulerWorkflow = <TError = ImportSchedulerWorkflow400 | ImportSchedulerWorkflow404 | ImportSchedulerWorkflow405 | ImportSchedulerWorkflow500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importSchedulerWorkflow>>, TError,{data: SchedulerWorkflowImportRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importSchedulerWorkflow>>,
+        TError,
+        {data: SchedulerWorkflowImportRequest},
+        TContext
+      > => {
+      return useMutation(getImportSchedulerWorkflowMutationOptions(options), queryClient);
+    }
+    export const getPreviewSchedulerWorkflowImportUrl = () => {
+
+
+
+
+  return `/api/scheduler/workflows/import-preview`
+}
+
+/**
+ * @summary 预览调度工作流导入
+ */
+export const previewSchedulerWorkflowImport = async (schedulerWorkflowBundle: SchedulerWorkflowBundle, options?: RequestInit): Promise<SchedulerWorkflowImportPreview> => {
+
+  return customFetch<SchedulerWorkflowImportPreview>(getPreviewSchedulerWorkflowImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(schedulerWorkflowBundle)
+  }
+);}
+
+
+
+
+
+export const getPreviewSchedulerWorkflowImportMutationOptions = <TError = PreviewSchedulerWorkflowImport400 | PreviewSchedulerWorkflowImport404 | PreviewSchedulerWorkflowImport405 | PreviewSchedulerWorkflowImport500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewSchedulerWorkflowImport>>, TError,{data: SchedulerWorkflowBundle}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewSchedulerWorkflowImport>>, TError,{data: SchedulerWorkflowBundle}, TContext> => {
+
+const mutationKey = ['previewSchedulerWorkflowImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewSchedulerWorkflowImport>>, {data: SchedulerWorkflowBundle}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewSchedulerWorkflowImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewSchedulerWorkflowImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewSchedulerWorkflowImport>>>
+    export type PreviewSchedulerWorkflowImportMutationBody = SchedulerWorkflowBundle
+    export type PreviewSchedulerWorkflowImportMutationError = PreviewSchedulerWorkflowImport400 | PreviewSchedulerWorkflowImport404 | PreviewSchedulerWorkflowImport405 | PreviewSchedulerWorkflowImport500
+
+    /**
+ * @summary 预览调度工作流导入
+ */
+export const usePreviewSchedulerWorkflowImport = <TError = PreviewSchedulerWorkflowImport400 | PreviewSchedulerWorkflowImport404 | PreviewSchedulerWorkflowImport405 | PreviewSchedulerWorkflowImport500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewSchedulerWorkflowImport>>, TError,{data: SchedulerWorkflowBundle}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewSchedulerWorkflowImport>>,
+        TError,
+        {data: SchedulerWorkflowBundle},
+        TContext
+      > => {
+      return useMutation(getPreviewSchedulerWorkflowImportMutationOptions(options), queryClient);
+    }
     export const getCancelSchedulerExecutionUrl = (id: number,) => {
 
 
@@ -1238,6 +1393,106 @@ export function useListSchedulerWorkflowVersions<TData = Awaited<ReturnType<type
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListSchedulerWorkflowVersionsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getExportSchedulerWorkflowUrl = (id: number,) => {
+
+
+
+
+  return `/api/scheduler/workflows/${id}/export`
+}
+
+/**
+ * @summary 导出调度工作流
+ */
+export const exportSchedulerWorkflow = async (id: number, options?: RequestInit): Promise<SchedulerWorkflowBundle> => {
+
+  return customFetch<SchedulerWorkflowBundle>(getExportSchedulerWorkflowUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportSchedulerWorkflowQueryKey = (id: number,) => {
+    return [
+    `/api/scheduler/workflows/${id}/export`
+    ] as const;
+    }
+
+
+export const getExportSchedulerWorkflowQueryOptions = <TData = Awaited<ReturnType<typeof exportSchedulerWorkflow>>, TError = ExportSchedulerWorkflow400 | ExportSchedulerWorkflow404 | ExportSchedulerWorkflow405 | ExportSchedulerWorkflow500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedulerWorkflow>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportSchedulerWorkflowQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportSchedulerWorkflow>>> = ({ signal }) => exportSchedulerWorkflow(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportSchedulerWorkflow>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportSchedulerWorkflowQueryResult = NonNullable<Awaited<ReturnType<typeof exportSchedulerWorkflow>>>
+export type ExportSchedulerWorkflowQueryError = ExportSchedulerWorkflow400 | ExportSchedulerWorkflow404 | ExportSchedulerWorkflow405 | ExportSchedulerWorkflow500
+
+
+export function useExportSchedulerWorkflow<TData = Awaited<ReturnType<typeof exportSchedulerWorkflow>>, TError = ExportSchedulerWorkflow400 | ExportSchedulerWorkflow404 | ExportSchedulerWorkflow405 | ExportSchedulerWorkflow500>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedulerWorkflow>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportSchedulerWorkflow>>,
+          TError,
+          Awaited<ReturnType<typeof exportSchedulerWorkflow>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportSchedulerWorkflow<TData = Awaited<ReturnType<typeof exportSchedulerWorkflow>>, TError = ExportSchedulerWorkflow400 | ExportSchedulerWorkflow404 | ExportSchedulerWorkflow405 | ExportSchedulerWorkflow500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedulerWorkflow>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportSchedulerWorkflow>>,
+          TError,
+          Awaited<ReturnType<typeof exportSchedulerWorkflow>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportSchedulerWorkflow<TData = Awaited<ReturnType<typeof exportSchedulerWorkflow>>, TError = ExportSchedulerWorkflow400 | ExportSchedulerWorkflow404 | ExportSchedulerWorkflow405 | ExportSchedulerWorkflow500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedulerWorkflow>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 导出调度工作流
+ */
+
+export function useExportSchedulerWorkflow<TData = Awaited<ReturnType<typeof exportSchedulerWorkflow>>, TError = ExportSchedulerWorkflow400 | ExportSchedulerWorkflow404 | ExportSchedulerWorkflow405 | ExportSchedulerWorkflow500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedulerWorkflow>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportSchedulerWorkflowQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

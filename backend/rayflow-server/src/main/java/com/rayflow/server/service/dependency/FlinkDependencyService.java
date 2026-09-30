@@ -35,6 +35,16 @@ public class FlinkDependencyService {
     public record Overview(List<FlinkDependencyCatalog.Profile> profiles, List<ComponentState> components,
                            FlinkDependencyTask latestTask, List<Stored> cleanupCandidates, boolean canManage, boolean canPublishRuntime, String runtimeStatus) { }
     private static final Set<String> ACTIONS = Set.of("PUBLISH", "PREPARE", "CHECK", "REDOWNLOAD", "CLEANUP", "PUBLISH_RUNTIME", "RESTART_RUNTIME");
+    private static final String INTERRUPT_TASK_SQL = """
+            UPDATE rf_flink_dependency_task SET status='INTERRUPTED',
+                progress_json=(SELECT COALESCE(jsonb_agg(
+                    CASE WHEN action='PUBLISH_RUNTIME' OR item->>'status' IN ('QUEUED','RUNNING')
+                    THEN item || jsonb_build_object('status','INTERRUPTED','message',CAST(? AS text))
+                    ELSE item END), '[]'::jsonb)::text
+                    FROM jsonb_array_elements(progress_json::jsonb) item),
+                updated_at=CURRENT_TIMESTAMP WHERE status='RUNNING'
+            """;
+    private final Set<String> activeTaskIds = ConcurrentHashMap.newKeySet();
     private final JdbcTemplate db;
     private final FlinkDependencyResourceRegistry resources;
     private final ObjectMapper json;
@@ -224,17 +234,24 @@ public class FlinkDependencyService {
     }
 
     @Scheduled(fixedDelay = 3000)
-    public void dispatch() {
+    public synchronized void dispatch() {
+        if (workers.isShutdown()) return;
         // A crashed process cannot leave the platform task lock forever. Live workers heartbeat while streaming.
-        db.update("UPDATE rf_flink_dependency_task SET status='INTERRUPTED',updated_at=CURRENT_TIMESTAMP WHERE status='RUNNING' AND updated_at < CURRENT_TIMESTAMP - INTERVAL '10 minutes'");
-        if (workers.isShutdown() || workers.getActiveCount() >= 2) return;
+        db.update(INTERRUPT_TASK_SQL + " AND updated_at < CURRENT_TIMESTAMP - INTERVAL '10 minutes'",
+                "任务心跳超时，可能因服务中断而停止，请重新发起");
+        if (workers.getActiveCount() >= 2) return;
         List<Map<String,Object>> queued = db.queryForList("SELECT id,request_json,progress_json FROM rf_flink_dependency_task WHERE tenant_id IS NULL AND status='QUEUED' ORDER BY created_at LIMIT 2");
         for (var row : queued) {
             String id = (String) row.get("id");
             if (db.update("UPDATE rf_flink_dependency_task SET status='RUNNING',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='QUEUED'", id) != 1) continue;
             try {
-                workers.execute(() -> run(id, (String) row.get("request_json"), (String) row.get("progress_json")));
+                activeTaskIds.add(id);
+                workers.execute(() -> {
+                    try { run(id, (String) row.get("request_json"), (String) row.get("progress_json")); }
+                    finally { activeTaskIds.remove(id); }
+                });
             } catch (RejectedExecutionException e) {
+                activeTaskIds.remove(id);
                 db.update("UPDATE rf_flink_dependency_task SET status='QUEUED' WHERE id=? AND status='RUNNING'", id);
             }
         }
@@ -294,7 +311,7 @@ public class FlinkDependencyService {
             db.update("UPDATE rf_flink_dependency_task SET status=?,progress_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='RUNNING'",
                     failed ? "FAILED" : "SUCCEEDED", write(progress), id);
         } catch (Exception e) {
-            db.update("UPDATE rf_flink_dependency_task SET status='INTERRUPTED',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='RUNNING'", id);
+            db.update(INTERRUPT_TASK_SQL + " AND id=?", "任务执行中断：" + message(e), id);
         }
     }
 
@@ -573,5 +590,13 @@ public class FlinkDependencyService {
         String text = e.getMessage();
         return text == null ? "操作失败，请重试" : text.substring(0, Math.min(text.length(), 300));
     }
-    @PreDestroy public void stop() { workers.shutdownNow(); }
+    @PreDestroy
+    public synchronized void stop() {
+        // Only finish tasks claimed by this process; other replicas may still be working.
+        var owned = List.copyOf(activeTaskIds);
+        workers.shutdownNow();
+        for (String id : owned) {
+            db.update(INTERRUPT_TASK_SQL + " AND id=?", "服务停止，任务已中断；已有文件保留，请重新发起", id);
+        }
+    }
 }

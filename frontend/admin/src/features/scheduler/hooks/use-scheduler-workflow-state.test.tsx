@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+'use client';
 import { act, createElement, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

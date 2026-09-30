@@ -1,6 +1,10 @@
 package com.rayflow.server.controller;
 
 import com.rayflow.common.result.R;
+import com.rayflow.server.model.request.scheduler.SchedulerWorkflowBundle;
+import com.rayflow.server.model.request.scheduler.SchedulerWorkflowImportRequest;
+import com.rayflow.server.model.response.scheduler.SchedulerWorkflowImportPreview;
+import com.rayflow.server.service.SchedulerWorkflowTransferService;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerRunRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerVersionRequest;
@@ -40,6 +44,28 @@ import java.util.List;
 @RequireLicenseFeature("advanced_scheduler")
 @RequiredArgsConstructor
 public class SchedulerWorkflowController {
+
+    private final SchedulerWorkflowTransferService transferService;
+
+    @Operation(summary = "导出调度工作流", operationId = "exportSchedulerWorkflow")
+    @GetMapping("/workflows/{id}/export")
+    public R<SchedulerWorkflowBundle> exportWorkflow(@PathVariable Long id) {
+        return R.ok(transferService.exportWorkflow(id));
+    }
+
+    @Operation(summary = "预览调度工作流导入", operationId = "previewSchedulerWorkflowImport")
+    @PostMapping("/workflows/import-preview")
+    public R<SchedulerWorkflowImportPreview> previewImport(
+            @Valid @RequestBody SchedulerWorkflowBundle bundle) {
+        return R.ok(transferService.preview(bundle));
+    }
+
+    @Operation(summary = "导入为暂停且未发布的调度工作流", operationId = "importSchedulerWorkflow")
+    @PostMapping("/workflows/import")
+    public R<SchedulerWorkflowResponse> importWorkflow(
+            @Valid @RequestBody SchedulerWorkflowImportRequest request) {
+        return R.ok(transferService.importWorkflow(request));
+    }
 
     private final SchedulerWorkflowService schedulerWorkflowService;
     private final SchedulerWorkflowExecutionService schedulerWorkflowExecutionService;

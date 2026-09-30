@@ -74,8 +74,8 @@ export function DependencyManagerContent() {
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{actionLabel[task.action]} · {task.profileId.replace('flink-', 'Flink ')}</h3><Badge tone={task.status === 'FAILED' ? 'danger' : task.status === 'SUCCEEDED' ? 'success' : 'info'}>{statusLabel[task.status] ?? task.status} · 已处理 {completed}/{task.items.length}{failedCount ? ` · ${failedCount} 项失败` : ''}</Badge>{!active(task.status) ? <Button size="sm" variant="ghost" title="关闭任务结果" onClick={() => setHiddenTaskId(task.id)}>关闭</Button> : null}</div>
       {active(task.status) ? <progress aria-label="任务完成进度" className="mt-3 h-1.5 w-full accent-primary" value={completed} max={Math.max(1, task.items.length)} /> : null}
       {task.status === 'INTERRUPTED' ? <p className="mt-2 text-sm text-amber-700">任务因服务中断而停止，请重新发起。已准备文件会保留。</p> : null}
-      <details className="mt-2 text-xs" open={active(task.status) || failedCount > 0}><summary className="cursor-pointer text-muted-foreground">查看 {task.items.length} 项执行明细</summary><ul className="mt-3 max-h-40 space-y-2 overflow-y-auto text-xs">{task.items.map((item) => <li key={item.id} className="flex flex-wrap justify-between gap-2"><span>{item.name}</span><span className={item.status === 'FAILED' ? 'text-rose-600' : 'text-muted-foreground'}>{statusLabel[item.status] ?? item.status}{item.status === 'RUNNING' && item.bytes > 0 ? ` · ${sizeLabel(item.bytes)}` : ''}{item.message ? ` · ${item.message}` : ''}</span></li>)}</ul></details>
-      {!busy && task.status === 'FAILED' && task.profileId === profile?.id && task.action !== 'CLEANUP' ? <Button className="mt-3" size="sm" disabled={!data.canManage} onClick={() => propose(task.action, task.items.filter((i) => i.status === 'FAILED').map((i) => i.id))}>重试失败项</Button> : null}
+      <details className="mt-2 text-xs" open={active(task.status) || failedCount > 0}><summary className="cursor-pointer text-muted-foreground">查看 {task.items.length} 项执行明细</summary><ul className="mt-3 max-h-40 space-y-2 overflow-y-auto text-xs">{task.items.map((item) => <li key={item.id} className="flex flex-wrap justify-between gap-2"><span>{item.name}</span><span className={item.status === 'FAILED' ? 'text-rose-600' : 'text-muted-foreground'}>{statusLabel[task.status === 'INTERRUPTED' && active(item.status) ? 'INTERRUPTED' : item.status] ?? item.status}{item.status === 'RUNNING' && item.bytes > 0 ? ` · ${sizeLabel(item.bytes)}` : ''}{item.message ? ` · ${item.message}` : ''}</span></li>)}</ul></details>
+      {!busy && (task.status === 'FAILED' || task.status === 'INTERRUPTED') && task.profileId === profile?.id && task.action !== 'CLEANUP' ? <Button className="mt-3" size="sm" disabled={!data.canManage} onClick={() => propose(task.action, task.items.filter((i) => task.action === 'PUBLISH_RUNTIME' || i.status !== 'SUCCEEDED').map((i) => i.id))}>{task.status === 'INTERRUPTED' ? '重试未完成项' : '重试失败项'}</Button> : null}
     </section> : null;
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-slate-50/60 p-4">
@@ -99,7 +99,7 @@ export function DependencyManagerContent() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="ghost" disabled={disabled || !selected.length} onClick={() => propose('CHECK')}>检查依赖</Button>
-          {data.canPublishRuntime ? <Button size="sm" variant="secondary" disabled={disabled || !selected.length} onClick={() => propose('PUBLISH_RUNTIME')}>发布内置运行时清单</Button> : null}
+          {data.canPublishRuntime ? <Button size="sm" variant="secondary" disabled={disabled || !selected.length} onClick={() => propose('PUBLISH_RUNTIME')}>发布内置运行时启动清单</Button> : null}
           {data.canManage ? <Button size="sm" variant="primary" disabled={disabled || !selected.length} onClick={() => propose('PUBLISH')}>发布到资源中心</Button> : null}
         </div>
       </div>
@@ -110,7 +110,7 @@ export function DependencyManagerContent() {
           <colgroup><col className="w-10" /><col /><col className="w-24" /><col className="w-36" /><col className="w-28" /><col className="w-24" /></colgroup>
           <thead className="bg-slate-50 text-xs text-muted-foreground"><tr>
             <th className="p-3"><input type="checkbox" className="accent-primary" aria-label="选择全部依赖" checked={selected.length === data.components.length && selected.length > 0} onChange={(e) => setSelection(e.target.checked ? data.components.map((r) => r.component.id) : [])} /></th>
-            <th className="px-3 py-3 font-medium">组件 / 配置版本</th><th className="px-3 py-3 font-medium">文件状态</th><th className="px-3 py-3 font-medium">资源中心</th><th className="px-3 py-3 font-medium">运行时清单</th><th className="px-3 py-3 font-medium">文件操作</th>
+            <th className="px-3 py-3 font-medium">组件 / 配置版本</th><th className="px-3 py-3 font-medium">文件状态</th><th className="px-3 py-3 font-medium">资源中心</th><th className="px-3 py-3 font-medium">内置运行时启动清单</th><th className="px-3 py-3 font-medium">文件操作</th>
           </tr></thead>
           <tbody className="divide-y divide-border-subtle">{data.components.map((row) => {
             const uri = row.resourceUri ?? row.stored?.storageUri ?? row.existing?.storageUri ?? row.publishedUri;
@@ -130,7 +130,7 @@ export function DependencyManagerContent() {
           })}</tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-foreground">已就绪表示文件准备完成；“已在资源中心”仅表示已有资源记录，文件完整性需检查；内置运行时清单状态不代表实例已加载。发布不会自动替换依赖；升级组件时由你主动调整作业引用。</p>
+      <p className="text-xs text-muted-foreground">已就绪表示文件准备完成；“已在资源中心”仅表示已有资源记录，文件完整性需检查；内置运行时启动清单供内置 Flink 启动时加载依赖，已发布不代表当前实例已加载。发布不会自动替换依赖；升级组件时由你主动调整作业引用。</p>
       <details className="rounded-lg border border-border p-3 text-sm">
         <summary className="cursor-pointer font-medium">下载文件维护</summary>
         <p className="mt-2 text-xs leading-5 text-muted-foreground">只清理本页面下载、且已不再需要并无引用的旧文件。资源中心 JAR、服务器原本地 JAR 和已发布副本都会保留。</p>

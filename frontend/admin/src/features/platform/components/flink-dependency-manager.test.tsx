@@ -93,7 +93,7 @@ it('requires confirmation for selected resource publication', async () => {
 });
 it('does not expose runtime publication without platform privilege', async () => {
   await render();
-  expect(button('发布内置运行时清单')).toBeUndefined();
+  expect(button('发布内置运行时启动清单')).toBeUndefined();
 });
 
 it('publishes only selected pending components and excludes previously published entries', async () => {
@@ -185,12 +185,12 @@ it('keeps first runtime publication complete while resource publication is indep
   vi.mocked(getFlinkDependencies).mockResolvedValue(data);
   await render();
   await act(async () => (document.querySelector('[aria-label="选择 MySQL JDBC Driver"]') as HTMLInputElement).click());
-  await act(async () => button('发布内置运行时清单').click());
+  await act(async () => button('发布内置运行时启动清单').click());
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(startFlinkDependencyTask).not.toHaveBeenCalled();
   await act(async () => (document.querySelector('[aria-label="选择 Other"]') as HTMLInputElement).click());
   expect(document.querySelector('[aria-label="内置运行时使用说明"]')).toBeNull();
-  await act(async () => button('发布内置运行时清单').click());
+  await act(async () => button('发布内置运行时启动清单').click());
   expect(document.querySelector('[role="dialog"] [aria-label="内置运行时使用说明"]')?.textContent).toContain('内置运行时启动清单：未发布');
   await act(async () => button('开始执行').click());
   expect(vi.mocked(startFlinkDependencyTask).mock.calls[0][0]).toMatchObject({ action: 'PUBLISH_RUNTIME', componentIds: [artifact.id, 'other'] });
@@ -207,7 +207,7 @@ it('shows existing resource ID before publishing and explains reuse in the confi
   expect(document.querySelector('tbody')?.textContent).toContain('s3://artifacts/original.jar');
   const toolbar = document.querySelector('[role="toolbar"][aria-label="所选依赖操作"]');
   expect(toolbar?.contains(button('发布到资源中心'))).toBe(true);
-  expect(toolbar?.contains(button('发布内置运行时清单'))).toBe(true);
+  expect(toolbar?.contains(button('发布内置运行时启动清单'))).toBe(true);
   expect(button('发布到资源中心').disabled).toBe(true);
   await act(async () => (document.querySelector('[aria-label="选择 MySQL JDBC Driver"]') as HTMLInputElement).click());
   await act(async () => button('发布到资源中心').click());
@@ -269,4 +269,64 @@ it('requires confirmation before deleting an unused custom line', async () => {
   expect(document.body.textContent).toContain('已有历史记录时会拒绝删除');
   await act(async () => button('确认删除').click());
   expect(deleteFlinkDependencyProfile).toHaveBeenCalledWith('flink-2.4.x');
+});
+
+it('shows interrupted items as stopped and retries only unfinished components', async () => {
+  vi.mocked(getFlinkDependencies).mockResolvedValue({ ...fixture(), latestTask: {
+    id: 'interrupted-task', profileId: 'flink-2.2.x', action: 'PUBLISH', status: 'INTERRUPTED', items: [
+      { id: artifact.id, name: artifact.name, status: 'RUNNING', bytes: 0, message: '' },
+      { id: 'finished-component', name: '已完成组件', status: 'SUCCEEDED', bytes: 0, message: '' },
+    ],
+  } });
+  await render();
+  const progress = document.querySelector('[aria-label="依赖任务进度"]')!;
+  expect(progress.textContent).not.toContain('处理中');
+  expect(progress.textContent).toContain('任务中断');
+  await act(async () => button('重试未完成项').click());
+  await act(async () => button('开始执行').click());
+  expect(vi.mocked(startFlinkDependencyTask).mock.calls[0][0].componentIds).toEqual([artifact.id]);
+});
+
+it('previews published versions and S3 paths, with unselected entries explicitly retained', async () => {
+  const data = fixture(); data.runtimeStatus = 'PUBLISHED'; data.canPublishRuntime = true;
+  data.components[0] = { component: artifact, stored: null, published: true, publishedVersion: artifact.version, publishedUri: 's3://artifacts/runtime/mysql.jar' };
+  for (const [id, publishedVersion] of [['changed', '1.0'], ['new', undefined], ['retained', '3.0']]) {
+    const component = { ...artifact, id: id!, name: id!, version: '2.0' };
+    data.components.push({ component, stored: null, published: false, publishedVersion, publishedUri: publishedVersion ? `s3://artifacts/runtime/${id}.jar` : undefined });
+  }
+  vi.mocked(getFlinkDependencies).mockResolvedValue(data);
+  await render();
+  for (const name of [artifact.name, 'changed', 'new']) {
+    await act(async () => (document.querySelector(`[aria-label="选择 ${name}"]`) as HTMLInputElement).click());
+  }
+  await act(async () => button('发布内置运行时启动清单').click());
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.textContent).toContain('当前版本已发布');
+  expect(dialog.textContent).toContain('已发布其他版本');
+  expect(dialog.textContent).toContain('尚未发布');
+  expect(dialog.textContent).toContain('s3://artifacts/runtime/mysql.jar');
+  expect(dialog.textContent).toContain('s3://artifacts/runtime/changed.jar');
+  const retained = dialog.querySelector('[aria-label="本次保留的已发布组件"]')!;
+  expect(retained.textContent).toContain('retained');
+  expect(retained.textContent).toContain('3.0');
+  expect(retained.querySelector('thead')?.textContent).toContain('用途');
+  expect(retained.querySelector('details')?.hasAttribute('open')).toBe(false);
+  expect(retained.textContent).toContain('保留，不更新');
+  expect(retained.textContent).toContain('本次保留 1 项');
+  expect(startFlinkDependencyTask).not.toHaveBeenCalled();
+});
+
+it('retries every originally selected runtime component after interrupted manifest publication', async () => {
+  const data = fixture(); data.runtimeStatus = 'PUBLISHED'; data.canPublishRuntime = true;
+  const other = { ...artifact, id: 'other', name: 'Other' };
+  data.components.push({ component: other, stored: null });
+  data.latestTask = { id: 'interrupted-runtime', profileId: 'flink-2.2.x', action: 'PUBLISH_RUNTIME', status: 'INTERRUPTED', items: [
+    { id: artifact.id, name: artifact.name, status: 'SUCCEEDED', bytes: 0, message: '' },
+    { id: other.id, name: other.name, status: 'RUNNING', bytes: 0, message: '' },
+  ] };
+  vi.mocked(getFlinkDependencies).mockResolvedValue(data);
+  await render();
+  await act(async () => button('重试未完成项').click());
+  await act(async () => button('开始执行').click());
+  expect(vi.mocked(startFlinkDependencyTask).mock.calls[0][0].componentIds).toEqual([artifact.id, other.id]);
 });

@@ -354,6 +354,24 @@ class FlinkDependencyServiceTest {
         verify(db, never()).update(startsWith("DELETE"), any(Object[].class));
     }
 
+    @Test void shutdownOnlyInterruptsTasksClaimedByThisProcessAndFinishesTheirItems() {
+        @SuppressWarnings("unchecked")
+        var owned = (java.util.Set<String>) org.springframework.test.util.ReflectionTestUtils.getField(service, "activeTaskIds");
+        owned.add("owned-task");
+        service.stop();
+        verify(db).update(contains("jsonb_array_elements"), contains("服务停止"), eq("owned-task"));
+        clearInvocations(db);
+        service.dispatch();
+        verifyNoInteractions(db);
+        owned.clear();
+    }
+
+    @Test void staleTaskRecoveryFinishesItemStatusesAsWellAsTheParentTask() {
+        when(db.queryForList(anyString())).thenReturn(List.of());
+        service.dispatch();
+        verify(db).update(contains("INTERVAL '10 minutes'"), contains("任务心跳超时"));
+    }
+
     private void customDeletionService() {
         service.stop();
         catalog = mock(FlinkDependencyCatalog.class);

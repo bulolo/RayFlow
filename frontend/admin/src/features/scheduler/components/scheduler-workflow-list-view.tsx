@@ -2,7 +2,7 @@
 
 import { Tooltip } from '@/components/ui';
 import { useMemo } from 'react';
-import { AlertCircle, Copy, CalendarClock, GitBranch, LockKeyhole, Play, Plus, RefreshCw, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
+import { AlertCircle, Download, Upload, Copy, CalendarClock, GitBranch, LockKeyhole, Play, Plus, RefreshCw, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
 import { Button, Badge } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
@@ -40,6 +40,8 @@ export function WorkflowListView({
   executionFilter,
   onCreate,
   onCopy,
+  onImport,
+  onExport,
   onDelete,
   onDesignerOpen,
   onLogsOpen,
@@ -77,6 +79,8 @@ export function WorkflowListView({
   executionFilter: WorkflowExecutionFilter;
   onCreate: () => void;
   onCopy: (workflow: Workflow) => void;
+  onImport: () => void;
+  onExport: (workflow: Workflow) => void;
   onDelete: (workflow: Workflow) => void;
   onDesignerOpen: (workflow: Workflow) => void;
   onLogsOpen: (workflow: Workflow) => void;
@@ -164,6 +168,7 @@ export function WorkflowListView({
               <Sliders className="h-3.5 w-3.5" />
               清除筛选
             </Button> : null}
+            <Button onClick={onImport} variant="secondary" className="h-9 px-3 text-xs font-bold"><Upload className="h-3.5 w-3.5" />导入工作流</Button>
             <Button onClick={onCreate} variant="primary" className="h-9 px-4 text-xs font-bold shadow-sm">
               <Plus className="h-3.5 w-3.5" />
               新建工作流
@@ -380,6 +385,7 @@ export function WorkflowListView({
                         <Terminal className="h-3.5 w-3.5" />
                         日志
                       </Button>
+                      <Button onClick={() => onExport(workflow)} variant="ghost" className="h-7 w-7 p-0" title="导出工作流" aria-label="导出工作流"><Download className="h-3.5 w-3.5" /></Button>
                       <Button onClick={() => onCopy(workflow)} variant="ghost" className="h-7 w-7 p-0" title="复制工作流" aria-label="复制工作流">
                         <Copy className="h-3.5 w-3.5" />
                       </Button>

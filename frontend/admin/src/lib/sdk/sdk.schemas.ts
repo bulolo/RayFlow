@@ -1257,6 +1257,70 @@ export interface SchedulerWorkflowCopyRequest {
   description?: string;
 }
 
+export interface Binding {
+  nodeKey: string;
+  jobName: string;
+  /** @pattern SQL|JAR|SHELL */
+  jobType: string;
+  runtimeMode?: string;
+}
+
+export interface ChannelReference {
+  name: string;
+  type: string;
+}
+
+export interface SchedulerWorkflowBundle {
+  /** @pattern rayflow-scheduler-workflow */
+  format: string;
+  /**
+     * @minimum 1
+     * @maximum 1
+     */
+  formatVersion: number;
+  workflow: SchedulerWorkflowRequest;
+  definition: SchedulerDefinitionRequest;
+  /**
+     * @minItems 0
+     * @maxItems 500
+     */
+  bindings: Binding[];
+  alertChannel?: ChannelReference;
+}
+
+export type SchedulerWorkflowImportRequestJobMappings = {[key: string]: number};
+
+export interface SchedulerWorkflowImportRequest {
+  bundle: SchedulerWorkflowBundle;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  workflowName: string;
+  jobMappings: SchedulerWorkflowImportRequestJobMappings;
+  alertChannelId?: number;
+  omitAlertChannel?: boolean;
+}
+
+export interface ChannelOption {
+  id?: number;
+  name?: string;
+  type?: string;
+}
+
+export interface JobOption {
+  id?: number;
+  name?: string;
+  type?: string;
+  runtimeMode?: string;
+}
+
+export interface SchedulerWorkflowImportPreview {
+  jobs?: JobOption[];
+  channels?: ChannelOption[];
+  nameConflict?: boolean;
+}
+
 export interface BuiltinPluginResponse {
   pluginKey?: string;
   name?: string;
@@ -3794,6 +3858,22 @@ export type CopySchedulerWorkflow405 = { [key: string]: unknown };
 
 export type CopySchedulerWorkflow500 = { [key: string]: unknown };
 
+export type ImportSchedulerWorkflow400 = { [key: string]: unknown };
+
+export type ImportSchedulerWorkflow404 = { [key: string]: unknown };
+
+export type ImportSchedulerWorkflow405 = { [key: string]: unknown };
+
+export type ImportSchedulerWorkflow500 = { [key: string]: unknown };
+
+export type PreviewSchedulerWorkflowImport400 = { [key: string]: unknown };
+
+export type PreviewSchedulerWorkflowImport404 = { [key: string]: unknown };
+
+export type PreviewSchedulerWorkflowImport405 = { [key: string]: unknown };
+
+export type PreviewSchedulerWorkflowImport500 = { [key: string]: unknown };
+
 export type CancelSchedulerExecution400 = { [key: string]: unknown };
 
 export type CancelSchedulerExecution404 = { [key: string]: unknown };
@@ -4837,6 +4917,14 @@ export type ListSchedulerWorkflowVersions404 = { [key: string]: unknown };
 export type ListSchedulerWorkflowVersions405 = { [key: string]: unknown };
 
 export type ListSchedulerWorkflowVersions500 = { [key: string]: unknown };
+
+export type ExportSchedulerWorkflow400 = { [key: string]: unknown };
+
+export type ExportSchedulerWorkflow404 = { [key: string]: unknown };
+
+export type ExportSchedulerWorkflow405 = { [key: string]: unknown };
+
+export type ExportSchedulerWorkflow500 = { [key: string]: unknown };
 
 export type ListSchedulerExecutionsParams = {
 isPager?: number;

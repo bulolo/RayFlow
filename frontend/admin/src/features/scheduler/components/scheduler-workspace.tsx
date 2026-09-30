@@ -14,6 +14,7 @@ import {
   SaveVersionModal,
 } from '@/features/scheduler/components/scheduler-history-modals';
 import { WorkflowDesignerView } from '@/features/scheduler/components/scheduler-workflow-designer-view';
+import { useSchedulerWorkflowTransfer } from './scheduler-workflow-transfer';
 import { WorkflowListView } from '@/features/scheduler/components/scheduler-workflow-list-view';
 import type { WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import {
@@ -171,6 +172,11 @@ export function SchedulerWorkspace() {
     closeExecutionLogs,
     loadExecutionDetails,
   } = useSchedulerWorkspaceController();
+  const transfer = useSchedulerWorkflowTransfer(showToast, (name) => {
+    handleClearWorkflowFilters();
+    handleWorkflowSearchChange(name);
+  });
+
   return (
     <main
       className={`${viewMode === 'designer' ? 'flex h-[calc(100vh-4rem)] min-h-0 flex-col overflow-hidden' : 'min-h-0 overflow-y-auto'} px-6 py-5 lg:px-8 animate-in fade-in-50 duration-200`}
@@ -380,6 +386,8 @@ export function SchedulerWorkspace() {
           onClearFilters={handleClearWorkflowFilters}
           onCreate={handleOpenCreateModal}
           onCopy={handleOpenCopyModal}
+          onImport={transfer.openImport}
+          onExport={transfer.exportWorkflow}
           onDelete={handleRequestDelete}
           onDesignerOpen={(workflow) => {
             void openWorkflowDesignerById(workflow.id, workflow);
@@ -603,6 +611,7 @@ export function SchedulerWorkspace() {
         onSave={() => void saveWorkflowConfig()}
       />
 
+      {transfer.importModal}
       <CreateWorkflowModal
         open={createModalOpen}
         submitting={creatingWorkflow}

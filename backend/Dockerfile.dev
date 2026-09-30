@@ -14,4 +14,4 @@ RUN cd /tmp/pulse-agent \
     && rm -rf /tmp/pulse-agent
 COPY . .
 EXPOSE 3000
-CMD ["sh", "-ec", "sh scripts/clean-build-output.sh && mvn -pl rayflow-flink-sql-runner,rayflow-server -am install -DskipTests && RUNNER_JAR=$(find rayflow-flink-sql-runner/target -maxdepth 1 -type f -name 'rayflow-flink-sql-runner-*.jar' ! -name '*.original' | sort | tail -n 1) && test -n \"$RUNNER_JAR\" && cp \"$RUNNER_JAR\" /app/rayflow-flink-sql-runner.jar && mvn -pl rayflow-server spring-boot:run"]
+CMD ["sh", "-ec", "sh scripts/clean-build-output.sh && mvn -pl rayflow-flink-sql-runner,rayflow-server -am install -DskipTests && RUNNER_JAR=$(find rayflow-flink-sql-runner/target -maxdepth 1 -type f -name 'rayflow-flink-sql-runner-*.jar' ! -name '*.original' | sort | tail -n 1) && test -n \"$RUNNER_JAR\" && cp \"$RUNNER_JAR\" /app/rayflow-flink-sql-runner.jar && exec java -jar rayflow-server/target/rayflow-server-*.jar"]

@@ -7445,6 +7445,148 @@
         }
       }
     },
+    "/api/scheduler/workflows/import": {
+      "post": {
+        "tags": [
+          "Scheduler Workflow Management"
+        ],
+        "summary": "导入为暂停且未发布的调度工作流",
+        "operationId": "importSchedulerWorkflow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulerWorkflowImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulerWorkflowResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scheduler/workflows/import-preview": {
+      "post": {
+        "tags": [
+          "Scheduler Workflow Management"
+        ],
+        "summary": "预览调度工作流导入",
+        "operationId": "previewSchedulerWorkflowImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulerWorkflowBundle"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulerWorkflowImportPreview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/scheduler/executions/{id}:cancel": {
       "post": {
         "tags": [
@@ -15521,6 +15663,78 @@
         }
       }
     },
+    "/api/scheduler/workflows/{id}/export": {
+      "get": {
+        "tags": [
+          "Scheduler Workflow Management"
+        ],
+        "summary": "导出调度工作流",
+        "operationId": "exportSchedulerWorkflow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulerWorkflowBundle"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/scheduler/executions": {
       "get": {
         "tags": [
@@ -22855,6 +23069,168 @@
           },
           "description": {
             "type": "string"
+          }
+        }
+      },
+      "Binding": {
+        "required": [
+          "jobName",
+          "jobType",
+          "nodeKey"
+        ],
+        "type": "object",
+        "properties": {
+          "nodeKey": {
+            "type": "string"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "jobType": {
+            "pattern": "SQL|JAR|SHELL",
+            "type": "string"
+          },
+          "runtimeMode": {
+            "type": "string"
+          }
+        }
+      },
+      "ChannelReference": {
+        "required": [
+          "name",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "SchedulerWorkflowBundle": {
+        "required": [
+          "bindings",
+          "definition",
+          "format",
+          "formatVersion",
+          "workflow"
+        ],
+        "type": "object",
+        "properties": {
+          "format": {
+            "pattern": "rayflow-scheduler-workflow",
+            "type": "string"
+          },
+          "formatVersion": {
+            "maximum": 1,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "workflow": {
+            "$ref": "#/components/schemas/SchedulerWorkflowRequest"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/SchedulerDefinitionRequest"
+          },
+          "bindings": {
+            "maxItems": 500,
+            "minItems": 0,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Binding"
+            }
+          },
+          "alertChannel": {
+            "$ref": "#/components/schemas/ChannelReference"
+          }
+        }
+      },
+      "SchedulerWorkflowImportRequest": {
+        "required": [
+          "bundle",
+          "jobMappings",
+          "workflowName"
+        ],
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "$ref": "#/components/schemas/SchedulerWorkflowBundle"
+          },
+          "workflowName": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobMappings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "alertChannelId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "omitAlertChannel": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ChannelOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "JobOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "runtimeMode": {
+            "type": "string"
+          }
+        }
+      },
+      "SchedulerWorkflowImportPreview": {
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobOption"
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelOption"
+            }
+          },
+          "nameConflict": {
+            "type": "boolean"
           }
         }
       },

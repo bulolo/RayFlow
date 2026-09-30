@@ -37,7 +37,7 @@ export function SchedulerRunVersionBadge({
         )}
         <span
           aria-label={badge.statusLabel}
-          className={`absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full ring-2 ring-white ${statusDotClasses[badge.tone]}`}
+          className={`absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full ring-1 ring-white ${statusDotClasses[badge.tone]}`}
         />
       </span>
     </Tooltip>
