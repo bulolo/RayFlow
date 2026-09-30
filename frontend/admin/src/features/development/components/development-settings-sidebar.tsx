@@ -79,8 +79,8 @@ export function DevelopmentSettingsSidebar({
   publishStatusDot,
   publishTooltip,
 }: DevelopmentSettingsSidebarProps) {
-  const shellJob = draft.jobType === 'SHELL';
-  const allowedTabs: RightPanelTab[] = shellJob
+  const nonFlinkJob = draft.jobType === 'SHELL' || draft.jobType === 'STARROCKS_SQL';
+  const allowedTabs: RightPanelTab[] = nonFlinkJob
     ? ['config', 'alerts', 'versions', 'history', 'info']
     : ['config', 'alerts', 'command', 'versions', 'savepoints', 'history', 'info'];
   const visibleTab = allowedTabs.includes(rightPanelTab) ? rightPanelTab : 'config';

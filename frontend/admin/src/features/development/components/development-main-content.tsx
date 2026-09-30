@@ -334,7 +334,9 @@ export function DevelopmentMainContent({
     onRunJob(selectedJob);
   };
   const isShell = draft.jobType === 'SHELL';
-  const showBottomPanel = previewHeight >= 36 && (isSql || isShell || previewTab === 'output');
+  const isStarRocksSql = draft.jobType === 'STARROCKS_SQL';
+  const isSqlEditor = isSql || isStarRocksSql;
+  const showBottomPanel = previewHeight >= 36 && ((isSql && !isStarRocksSql) || isShell || previewTab === 'output');
   const tabContextJob = tabContextMenu ? openJobs.find((job) => job.id === tabContextMenu.jobId) : undefined;
   const tabContextJobId = tabContextJob?.id;
   const tabContextJobIndex = tabContextJobId ? openJobs.findIndex((job) => job.id === tabContextJobId) : -1;
@@ -601,7 +603,7 @@ export function DevelopmentMainContent({
                         className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left"
                       >
                         <span className={`shrink-0 rounded px-1 py-0.5 text-[10px] ${job.jobType === 'SHELL' ? 'bg-emerald-50 text-emerald-700' : job.jobType === 'JAR' ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700'}`}>
-                          {job.jobType === 'SHELL' ? 'Shell' : job.jobType === 'JAR' ? 'JAR' : 'SQL'}
+                          {job.jobType === 'SHELL' ? 'Shell' : job.jobType === 'JAR' ? 'Flink JAR' : job.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : 'Flink SQL'}
                         </span>
                         <span className="truncate">{job.jobName ?? `作业 ${jobId}`}</span>
                         {activePreviewJobIds.includes(jobId) ? (
@@ -680,7 +682,7 @@ export function DevelopmentMainContent({
                 </div>
               ) : null}
               <div className="min-h-0 min-w-0 flex-1">
-              {isSql ? (
+              {isSqlEditor ? (
                 <SqlEditor
                   content={draft.content ?? ''}
                   placeholders={sqlPlaceholders}
@@ -688,7 +690,7 @@ export function DevelopmentMainContent({
                   sqlSchema={sqlSchema}
                   onChange={(content: string) => onChangeDraft({ ...draft, content })}
                   onFormat={onFormatSql}
-                  onQuery={onPreview}
+                  onQuery={isStarRocksSql ? () => undefined : onPreview}
                   onPublish={() => {
                     setRightPanelTab('versions');
                     onPublish();
@@ -698,22 +700,22 @@ export function DevelopmentMainContent({
                   onSave={onSave}
                   onValidate={onValidateSql}
                   onCancel={onCancel}
-                  queryDisabled={!selectedJob || previewLoading || previewRunning}
+                  queryDisabled={isStarRocksSql || !selectedJob || previewLoading || previewRunning}
                   publishDisabled={publishDisabled}
                   publishStatusDot={publishStatusDot}
                   publishTooltip={publishTooltip}
                   runDisabled={runDebugDisabled}
-                  runTooltip="运行草稿"
+                  runTooltip={isStarRocksSql ? '运行 StarRocks SQL 草稿' : '运行草稿'}
                   runVersionDisabled={runVersionDisabled}
                   runVersionTooltip={runVersionTooltip}
                   saveDisabled={!selectedJob || saveDisabled}
                   showRunDebug={!k8sApplicationDraft}
-                  validateDisabled={!selectedJob || validatingSql}
-                  validating={validatingSql}
-                  validationDiagnostic={sqlValidationDiagnostic}
+                  validateDisabled={isStarRocksSql || !selectedJob || validatingSql}
+                  validating={isStarRocksSql ? false : validatingSql}
+                  validationDiagnostic={isStarRocksSql ? undefined : sqlValidationDiagnostic}
                   cancelDisabled={cancelDisabled}
-                  flinkJobId={selectedJob?.flinkJobId}
-                  flinkUiUrl={flinkUiUrl}
+                  flinkJobId={isStarRocksSql ? undefined : selectedJob?.flinkJobId}
+                  flinkUiUrl={isStarRocksSql ? undefined : flinkUiUrl}
                   jobName={draft.jobName || '未命名作业'}
                   jobDescription={jobDescription || ''}
                   status={status}
@@ -787,7 +789,7 @@ export function DevelopmentMainContent({
                 outputText={previewOutputText}
                 activeTab={previewTab}
                 onActiveTabChange={setPreviewTab}
-                showResultTab={isSql}
+                  showResultTab={isSql && !isStarRocksSql}
                 onClear={onClearPreview}
                 onResizeStart={onPreviewResizeStart}
                 onCollapse={onCollapsePreview}

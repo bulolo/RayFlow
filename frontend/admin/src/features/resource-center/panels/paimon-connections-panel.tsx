@@ -32,7 +32,7 @@ import {
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { PaimonBrowserSection } from '@/features/resource-center/components/paimon-browser-section';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 export function PaimonConnectionsPanel() {
   const paimon = useListPaimonCatalogs();

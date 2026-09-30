@@ -16,7 +16,7 @@ import { formatBackendUtcDateTime } from '@/lib/date';
 export type AtomicSchedulerJob = {
   id: number;
   name: string;
-  type: 'SQL' | 'JAR' | 'SHELL';
+  type: 'SQL' | 'JAR' | 'SHELL' | 'STARROCKS_SQL';
   runtimeMode?: string;
   publishStatus: string;
   latestVersion: string;
@@ -101,8 +101,8 @@ export function toAtomicJob(job: JobResponse | JobSummaryResponse): AtomicSchedu
   return {
     id: job.id,
     name: job.jobName,
-    type: job.jobType === 'SHELL' ? 'SHELL' : job.jobType === 'JAR' ? 'JAR' : 'SQL',
-    runtimeMode: job.jobType === 'SHELL' ? undefined : job.runtimeMode,
+    type: job.jobType === 'SHELL' ? 'SHELL' : job.jobType === 'STARROCKS_SQL' ? 'STARROCKS_SQL' : job.jobType === 'JAR' ? 'JAR' : 'SQL',
+    runtimeMode: job.jobType === 'SHELL' || job.jobType === 'STARROCKS_SQL' ? undefined : job.runtimeMode,
     publishStatus: job.publishStatus ?? '',
     latestVersion: job.latestVersionName ?? '',
     latestVersionImagePublishStatus: job.latestVersionImagePublishStatus ?? '',
@@ -122,21 +122,22 @@ export function toNode(response: SchedulerNodeResponse): WorkflowNode {
     shellWorkingDirectory?: string;
   };
   const shell = shellResponse.nodeType === 'SHELL';
+  const starRocksSql = shellResponse.nodeType === 'STARROCKS_SQL';
   return {
     id: response.nodeKey ?? String(response.id ?? Date.now()),
     recordId: response.id,
-    nodeType: shell ? 'SHELL' : 'FLINK',
+    nodeType: shell ? 'SHELL' : starRocksSql ? 'STARROCKS_SQL' : 'FLINK',
     jobId: response.jobId,
     serverConnectionId: shellResponse.serverConnectionId,
     serverConnectionName: shellResponse.serverConnectionName,
     shellScript: shellResponse.shellScript,
     shellWorkingDirectory: shellResponse.shellWorkingDirectory,
-    jobRuntimeMode: shell ? undefined : response.jobRuntimeMode,
+    jobRuntimeMode: shell || starRocksSql ? undefined : response.jobRuntimeMode,
     jobPublishStatus: response.jobPublishStatus,
     jobLatestVersion: response.jobLatestVersion,
     jobLatestVersionImagePublishStatus: response.jobLatestVersionImagePublishStatus,
     jobName: response.jobName ?? '',
-    type: shell ? 'SHELL' : response.jobType === 'JAR' ? 'JAR' : 'SQL',
+    type: shell ? 'SHELL' : starRocksSql ? 'STARROCKS_SQL' : response.jobType === 'JAR' ? 'JAR' : 'SQL',
     status: 'IDLE',
     duration: '-',
     x: response.positionX ?? 40,

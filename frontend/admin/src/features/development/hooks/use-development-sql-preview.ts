@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import type { ColumnInfo, JobRequest, FlinkSqlPreviewRequest } from '@/shared/api';
 import type { PreviewData } from '@/features/development/components/job-editor-panels';
 import { getSqlRuntimeModeWarning } from '@/features/development/lib/job-command-preview';

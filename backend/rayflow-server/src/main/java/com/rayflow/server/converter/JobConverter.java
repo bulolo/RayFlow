@@ -19,6 +19,10 @@ public final class JobConverter {
         job.setExecutionMode(request.getExecutionMode());
         job.setClusterId(request.getClusterId());
         job.setServerConnectionId(request.getServerConnectionId());
+        job.setStarrocksConnectionId(request.getStarrocksConnectionId());
+        job.setStarrocksExecutionMode(request.getStarrocksExecutionMode());
+        job.setStarrocksResultAssertions(request.getStarrocksResultAssertions());
+        job.setStarrocksAssertionLogic(request.getStarrocksAssertionLogic());
         job.setContent(request.getContent());
         job.setShellWorkingDirectory(request.getShellWorkingDirectory());
         job.setMainClass(request.getMainClass());

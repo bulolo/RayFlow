@@ -20,7 +20,7 @@ import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 
 type ExecutionLogTab = 'overview' | 'flink' | 'rayflow';
 
-function executionOverviewMeta(row: JobExecutionResponse | null, isShell: boolean) {
+function executionOverviewMeta(row: JobExecutionResponse | null, isNonFlinkJob: boolean, isStarRocksSql = false) {
   if (row?.status === 'FINISHED') {
     return {
       icon: CheckCircle2,
@@ -31,11 +31,11 @@ function executionOverviewMeta(row: JobExecutionResponse | null, isShell: boolea
     };
   }
   if (row?.status === 'FAILED' || row?.status === 'ERROR') {
-    if (isShell) {
+    if (isNonFlinkJob) {
       return {
         icon: XCircle,
-        title: 'Shell 执行失败',
-        description: '远程 Shell 命令执行失败，请查看终端输出和 RayFlow 信息。',
+        title: isStarRocksSql ? 'StarRocks SQL 执行失败' : 'Shell 执行失败',
+        description: isStarRocksSql ? 'StarRocks 查询、写入或结果断言失败，请查看执行输出。' : '远程 Shell 命令执行失败，请查看终端输出和 RayFlow 信息。',
         className: 'border-rose-200 bg-rose-50 text-rose-700',
         iconClassName: 'text-rose-600',
       };
@@ -87,9 +87,11 @@ export function ExecutionLogModal({
   const rayFlowInfo = buildRayFlowExecutionInfo(row, job);
   const runtimeSummary = parseExecutionRuntimeSummary(row);
   const isShell = job?.jobType === 'SHELL';
-  const overviewMeta = executionOverviewMeta(row, isShell);
+  const isStarRocksSql = job?.jobType === 'STARROCKS_SQL';
+  const isNonFlinkJob = isShell || isStarRocksSql;
+  const overviewMeta = executionOverviewMeta(row, isNonFlinkJob, isStarRocksSql);
   const OverviewIcon = overviewMeta.icon;
-  const logLabel = executionLogLabel(row);
+  const logLabel = isStarRocksSql ? (row?.status === 'FAILED' || row?.status === 'ERROR' ? 'StarRocks SQL 错误' : 'StarRocks SQL 输出') : executionLogLabel(row);
 
   const tabs: Array<{ key: ExecutionLogTab; label: string }> = [
     { key: 'overview', label: '概览' },
@@ -126,10 +128,10 @@ export function ExecutionLogModal({
             <div className="mt-1 font-semibold text-slate-700">{formatExecutionDuration(row?.duration)}</div>
           </div>
           <div className="min-w-0 rounded-md bg-white px-3 py-2">
-            <div className="text-[10px] font-bold uppercase text-muted-foreground">{isShell ? '目标服务器' : 'Flink Job ID'}</div>
-            {isShell ? (
+          <div className="text-[10px] font-bold uppercase text-muted-foreground">{isShell ? '目标服务器' : isStarRocksSql ? 'StarRocks 连接' : 'Flink Job ID'}</div>
+            {isNonFlinkJob ? (
               <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700">
-                {runtimeSummary.serverConnectionId ? `服务器连接 #${runtimeSummary.serverConnectionId}` : '-'}
+                {isShell ? (runtimeSummary.serverConnectionId ? `服务器连接 #${runtimeSummary.serverConnectionId}` : '-') : (runtimeSummary.starrocksConnectionId ? `StarRocks 连接 #${runtimeSummary.starrocksConnectionId}` : '-')}
               </div>
             ) : (
               <Tooltip asChild content={row?.flinkJobId || '-'}><div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700">
@@ -145,11 +147,11 @@ export function ExecutionLogModal({
               </div></Tooltip>
             </div>
           ) : null}
-          {isShell ? (
+          {isNonFlinkJob ? (
             <div className="min-w-0 rounded-md bg-white px-3 py-2 sm:col-span-4">
               <div className="text-[10px] font-bold uppercase text-muted-foreground">运行版本</div>
               <div className="mt-1 truncate text-[11px] font-semibold text-slate-700">
-                {runtimeSummary.versionName || row?.versionName || '草稿'} · SSH 远程执行
+                {runtimeSummary.versionName || row?.versionName || '草稿'} · {isShell ? 'SSH 远程执行' : 'JDBC 执行'}
               </div>
             </div>
           ) : (
@@ -200,7 +202,7 @@ export function ExecutionLogModal({
                 </div>
                 <div className="mt-2 text-base font-bold text-slate-900">{executionStageLabel(row)}</div>
                 <div className="mt-2 text-sm font-medium leading-6 text-muted-foreground">
-                  {isShell ? '当前 Shell 作业的执行生命周期阶段。' : '当前执行的生命周期阶段，用来区分提交失败、Flink 运行失败、成功完成和执行中。'}
+                  {isShell ? '当前 Shell 作业的执行生命周期阶段。' : isStarRocksSql ? '当前 StarRocks SQL 作业的执行生命周期阶段。' : '当前执行的生命周期阶段，用来区分提交失败、Flink 运行失败、成功完成和执行中。'}
                 </div>
               </div>
               <div className="rounded-lg border border-border bg-slate-50 p-4">

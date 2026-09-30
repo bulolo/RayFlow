@@ -9,7 +9,7 @@ import lombok.Data;
 @Data
 public class JobTemplateRequest {
 
-    @Pattern(regexp = "SQL|SHELL", message = "模板类型仅支持 SQL 或 SHELL")
+    @Pattern(regexp = "SQL|SHELL|STARROCKS_SQL", message = "模板类型不合法")
     private String jobType;
 
     @NotBlank(message = "模板名称不能为空")

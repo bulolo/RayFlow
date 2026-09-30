@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Button, ConfirmModal, Field, Modal, SectionHeader } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { usePermissionPlan } from '../hooks/use-permission-plan';

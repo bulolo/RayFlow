@@ -72,6 +72,7 @@ class JobRuntimeServiceTest {
             new ObjectMapper(),
             flinkProperties(),
             remoteShellExecutionService,
+            mock(SchedulerStarRocksSqlService.class),
             mock(FlinkSavepointService.class));
 
     @BeforeEach
@@ -113,8 +114,8 @@ class JobRuntimeServiceTest {
         when(runtimeSnapshotBuilder.copyJobForRuntime(runtimeJob, Map.of())).thenReturn(runtimeJob);
         when(jobExecutionService.createSubmitting(21L, 31L, "V1", 2L, 7L, null)).thenReturn(execution);
         when(jobExecutionService.listPrunableByJob(any(), any(), any(Integer.class))).thenReturn(List.of());
-        when(jobExecutionService.markShellRunningIfSubmitting(execution)).thenReturn(true);
-        when(jobExecutionService.markShellTerminalIfActive(
+        when(jobExecutionService.markLocalRunningIfSubmitting(execution)).thenReturn(true);
+        when(jobExecutionService.markLocalTerminalIfActive(
                 execution, JobStatus.FINISHED.value(), "worker\n[exit-code] 0")).thenReturn(true);
         when(remoteShellExecutionService.executeScript("job:41", 9L, 2L, "hostname", null, Map.of(), 0))
                 .thenReturn(new RemoteShellExecutionService.ShellResult(0, "worker\n", "", false, false));
@@ -124,7 +125,7 @@ class JobRuntimeServiceTest {
         assertEquals(JobStatus.SUBMITTING.value(), started.getStatus());
         assertEquals(41L, started.getCurrentExecutionId());
         verify(remoteShellExecutionService).executeScript("job:41", 9L, 2L, "hostname", null, Map.of(), 0);
-        verify(jobExecutionService).markShellTerminalIfActive(
+        verify(jobExecutionService).markLocalTerminalIfActive(
                 execution, JobStatus.FINISHED.value(), "worker\n[exit-code] 0");
         verify(flinkClusterService, never()).getRequiredForTenant(any(), any());
     }
@@ -136,7 +137,7 @@ class JobRuntimeServiceTest {
         Job runtimeJob = new Job();
         runtimeJob.setServerConnectionId(9L);
         runtimeJob.setContent("hostname");
-        when(jobExecutionService.markShellRunningIfSubmitting(execution)).thenReturn(false);
+        when(jobExecutionService.markLocalRunningIfSubmitting(execution)).thenReturn(false);
 
         ReflectionTestUtils.invokeMethod(service, "executeShellJob", 21L, 2L, execution, runtimeJob);
 
@@ -154,7 +155,7 @@ class JobRuntimeServiceTest {
         ReflectionTestUtils.setField(service, "shellJobExecutor", (Executor) task -> {
             throw new RejectedExecutionException("queue full");
         });
-        when(jobExecutionService.markShellTerminalIfActive(
+        when(jobExecutionService.markLocalTerminalIfActive(
                 execution,
                 JobStatus.FAILED.value(),
                 "Shell 执行器繁忙，任务未能进入运行队列，请稍后重试")).thenReturn(true);
@@ -164,7 +165,7 @@ class JobRuntimeServiceTest {
         ReflectionTestUtils.invokeMethod(service, "dispatchShellExecution", 21L, execution, (Runnable) () -> { });
 
         assertEquals(JobStatus.FAILED.value(), job.getStatus());
-        verify(jobExecutionService).markShellTerminalIfActive(
+        verify(jobExecutionService).markLocalTerminalIfActive(
                 execution,
                 JobStatus.FAILED.value(),
                 "Shell 执行器繁忙，任务未能进入运行队列，请稍后重试");
@@ -180,10 +181,10 @@ class JobRuntimeServiceTest {
         execution.setId(41L);
         execution.setJobId(21L);
         execution.setStatus(JobStatus.RUNNING.value());
-        when(jobExecutionService.listInterruptedShellExecutions()).thenReturn(List.of(execution));
+        when(jobExecutionService.listInterruptedLocalExecutions()).thenReturn(List.of(execution));
         when(jobMapper.selectById(21L)).thenReturn(job);
 
-        service.recoverInterruptedShellJobs();
+        service.recoverInterruptedLocalJobs();
 
         assertEquals(JobStatus.FAILED.value(), job.getStatus());
         verify(jobExecutionService).markFailed(

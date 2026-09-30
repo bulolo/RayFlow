@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, FileCode2, Pencil, Plus, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   type FlinkJobTemplateRequest,
   type FlinkJobTemplateResponse,
@@ -57,7 +57,7 @@ function statusLabel(status?: string) {
 
 export function PlatformJobTemplates() {
   const queryClient = useQueryClient();
-  const [jobType, setJobType] = useState('SQL');
+  const [jobType, setJobType] = useState('ALL');
   const [keyword, setKeyword] = useState('');
   const [category, setCategory] = useState('');
   const [page, setPage] = useState(1);
@@ -100,7 +100,7 @@ export function PlatformJobTemplates() {
 
   function openCreate() {
     setEditing(null);
-    setForm({ ...emptyTemplateForm, jobType });
+    setForm({ ...emptyTemplateForm, jobType: jobType === 'ALL' ? 'SQL' : jobType });
     setFormOpen(true);
   }
 
@@ -162,7 +162,7 @@ export function PlatformJobTemplates() {
     <div className="max-w-6xl space-y-6">
       <SectionHeader
         title={formOpen ? (editing ? '编辑作业模板' : '新增作业模板') : '作业模板'}
-        description={formOpen ? '维护作业模板分类和内容。' : '按分类维护新建 SQL / Shell 作业时可套用的作业模板。'}
+        description={formOpen ? '维护作业模板分类和内容。' : '按分类维护 Flink SQL、StarRocks SQL 和 Shell 作业模板。'}
         action={
           formOpen ? (
             <Button onClick={closeForm} className="h-9 px-4 text-xs font-bold">
@@ -184,7 +184,7 @@ export function PlatformJobTemplates() {
             <SectionCard title="基础信息">
               <div className="grid gap-4 p-5 md:grid-cols-2">
                 <Field label="模板名称" value={form.templateName} required error={templateNameError} onChange={(event) => setForm((current) => ({ ...current, templateName: event.target.value }))} />
-                <SelectField label="模板类型" value={form.jobType ?? 'SQL'} required onValueChange={(value) => setForm((current) => ({ ...current, jobType: value }))} options={[{ label: 'SQL', value: 'SQL' }, { label: 'Shell', value: 'SHELL' }]} />
+                <SelectField label="模板类型" value={form.jobType ?? 'SQL'} required onValueChange={(value) => setForm((current) => ({ ...current, jobType: value }))} options={[{ label: 'Flink SQL', value: 'SQL' }, { label: 'StarRocks SQL', value: 'STARROCKS_SQL' }, { label: 'Shell', value: 'SHELL' }]} />
                 <Field label="模板分类" placeholder="例如：Paimon 批式" value={form.templateCategory} required error={categoryError} onChange={(event) => setForm((current) => ({ ...current, templateCategory: event.target.value }))} />
                 <Field label="标签" placeholder="batch,paimon,quickstart" value={form.jobTags ?? ''} onChange={(event) => setForm((current) => ({ ...current, jobTags: event.target.value }))} />
                 <Field label="排序" type="number" value={String(form.sortOrder ?? 100)} onChange={(event) => setForm((current) => ({ ...current, sortOrder: Number(event.target.value) || 100 }))} />
@@ -226,7 +226,7 @@ export function PlatformJobTemplates() {
               <div>
                 <div className="text-sm font-bold text-slate-900">作业模板分类建议</div>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
-                  SQL 可按 Paimon 入湖、Kafka Source、维表 Join 分类；Shell 可按入门、巡检、运维分类。模板类型决定适用作业，运行时和目标服务器仍在创建作业时选择。
+                  Flink SQL 可按 Paimon 入湖、Kafka Source 分类；StarRocks SQL 可按查询示例、维表巡检分类；Shell 可按入门、巡检、运维分类。模板只填充代码，连接和运行配置仍在作业中维护。
                 </p>
               </div>
             </div>
@@ -251,7 +251,7 @@ export function PlatformJobTemplates() {
               label="模板类型"
               value={jobType}
               onValueChange={(value) => { setJobType(value); setCategory(''); setPage(1); }}
-              options={[{ label: 'SQL', value: 'SQL' }, { label: 'Shell', value: 'SHELL' }]}
+              options={[{ label: '全部类型', value: 'ALL' }, { label: 'Flink SQL', value: 'SQL' }, { label: 'StarRocks SQL', value: 'STARROCKS_SQL' }, { label: 'Shell', value: 'SHELL' }]}
             />
             <SelectField
               label="分类筛选"
@@ -298,7 +298,7 @@ export function PlatformJobTemplates() {
                       </tr>
                     ))
                   ) : (
-                    <TableEmpty colSpan={4} message="暂无作业模板，新增后会在新建 SQL / Shell 作业弹窗中按分类展示。" />
+                    <TableEmpty colSpan={4} message="暂无作业模板，新增后会在对应类型的新建作业弹窗中按分类展示。" />
                   )}
                 </tbody>
               </table>

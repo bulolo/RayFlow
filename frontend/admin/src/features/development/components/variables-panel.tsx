@@ -7,7 +7,7 @@ import { FloatingMenu } from '@/components/ui/floating-menu';
 import { normalizeVariableName } from '@/features/development/lib/variables';
 import type { VariableDraft } from '@/features/development/types';
 import type { VariableResponse } from '@/shared/api';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 const EMPTY_DRAFT: VariableDraft = {
   name: '',

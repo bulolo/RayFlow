@@ -2,7 +2,7 @@
 
 import { Loader2, Play, RefreshCw, Search, Unplug } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   getStreamParkMigrationSource,
   listStreamParkSourceJobs,

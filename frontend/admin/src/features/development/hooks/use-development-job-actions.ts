@@ -2,7 +2,7 @@
 
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   getListJobVersionsQueryKey,
   getListFlinkSavepointsQueryKey,
@@ -223,8 +223,12 @@ export function useDevelopmentJobActions({
       toast.error('请至少填写一个有效标签');
       return;
     }
-    if (newJob.jobType !== 'SHELL' && !newJob.clusterId) {
+    if ((newJob.jobType === 'SQL' || newJob.jobType === 'JAR') && !newJob.clusterId) {
       toast.error('请选择 Flink 运行时');
+      return;
+    }
+    if (newJob.jobType === 'STARROCKS_SQL' && !newJob.starrocksConnectionId) {
+      toast.error('请选择 StarRocks 连接');
       return;
     }
     if (newJob.jobType === 'SHELL' && !newJob.serverConnectionId) {
@@ -233,6 +237,10 @@ export function useDevelopmentJobActions({
     }
     if (newJob.jobType === 'SHELL' && !newJob.content?.trim()) {
       toast.error('Shell 脚本不能为空');
+      return;
+    }
+    if (newJob.jobType === 'STARROCKS_SQL' && !newJob.content?.trim()) {
+      toast.error('StarRocks SQL 不能为空');
       return;
     }
     const runtimeModeWarning = newJob.jobType === 'SQL'

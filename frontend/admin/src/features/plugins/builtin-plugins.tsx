@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Boxes, DatabaseZap, GitCompare, Loader2, PlugZap, Settings2, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   installBuiltinPlugin,
   uninstallBuiltinPlugin,

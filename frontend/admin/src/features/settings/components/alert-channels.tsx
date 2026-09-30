@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Bell, ClipboardList, Loader2, Pencil, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Badge, Button, ConfirmModal, Field, Modal, Toggle, SectionHeader, Tooltip } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { ColumnFilterHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';

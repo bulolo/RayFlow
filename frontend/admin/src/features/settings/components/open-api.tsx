@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Copy, KeyRound, Power, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Button, ConfirmModal, SectionCard, SectionHeader, SectionRow } from '@/components/ui';
 import { LicenseFeatureNotice } from '@/components/license-feature-notice';
 import {

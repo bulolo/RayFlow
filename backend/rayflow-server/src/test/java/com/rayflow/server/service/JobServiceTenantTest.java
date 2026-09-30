@@ -47,6 +47,7 @@ class JobServiceTenantTest {
                 mock(UserService.class),
                 dependencyValidator,
                 mock(ServerConnectionService.class),
+                mock(StarRocksConnectionService.class),
                 mock(SchedulerWorkflowMapper.class),
                 mock(SchedulerWorkflowNodeMapper.class),
                 new ObjectMapper());
@@ -100,6 +101,7 @@ class JobServiceTenantTest {
                 mock(UserService.class),
                 mock(JobDependencyValidator.class),
                 mock(ServerConnectionService.class),
+                mock(StarRocksConnectionService.class),
                 mock(SchedulerWorkflowMapper.class),
                 mock(SchedulerWorkflowNodeMapper.class),
                 new ObjectMapper());

@@ -7,6 +7,7 @@ import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.NotificationChannel;
 import com.rayflow.server.model.entity.ServerConnection;
+import com.rayflow.server.model.entity.StarRocksConnection;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.enums.FlinkJarLoadTarget;
 import com.rayflow.server.model.enums.ResourceStatus;
@@ -39,6 +40,7 @@ public class JobTransferService {
     private final FlinkJarResourceService flinkJarResourceService;
     private final NotificationChannelService notificationChannelService;
     private final ServerConnectionService serverConnectionService;
+    private final StarRocksConnectionService starRocksConnectionService;
     private final TenantAccessService tenantAccessService;
 
     @Transactional
@@ -71,9 +73,10 @@ public class JobTransferService {
         List<FlinkJarResource> resources = flinkJarResourceService.listCurrentTenantResources();
         List<NotificationChannel> channels = notificationChannelService.listCurrentTenantChannelEntities();
         List<ServerConnection> servers = serverConnectionService.listCurrentTenantConnections();
+        List<StarRocksConnection> starRocksConnections = starRocksConnectionService.listCurrentTenantConnections();
         List<JobExportDocument.JobDefinition> definitions = new ArrayList<>();
         for (Job job : jobs) {
-            definitions.add(toExportDefinition(job, clusters, resources, channels, servers));
+            definitions.add(toExportDefinition(job, clusters, resources, channels, servers, starRocksConnections));
         }
         return JobExportDocument.builder()
                 .schemaVersion(SCHEMA_VERSION)
@@ -90,7 +93,8 @@ public class JobTransferService {
         List<FlinkJarResource> resources = flinkJarResourceService.listCurrentTenantResources();
         List<NotificationChannel> channels = notificationChannelService.listCurrentTenantChannelEntities();
         List<ServerConnection> servers = serverConnectionService.listCurrentTenantConnections();
-        return validateImport(document, clusters, resources, channels, servers);
+        List<StarRocksConnection> starRocksConnections = starRocksConnectionService.listCurrentTenantConnections();
+        return validateImport(document, clusters, resources, channels, servers, starRocksConnections);
     }
 
     private JobImportValidationResponse validateImport(
@@ -98,7 +102,8 @@ public class JobTransferService {
             List<FlinkCluster> clusters,
             List<FlinkJarResource> resources,
             List<NotificationChannel> channels,
-            List<ServerConnection> servers) {
+            List<ServerConnection> servers,
+            List<StarRocksConnection> starRocksConnections) {
         Set<String> reservedNames = new LinkedHashSet<>();
         Set<String> existingNames = jobService.listCurrentTenantJobNames();
         List<JobImportValidationResponse.Item> items = new ArrayList<>();
@@ -125,12 +130,19 @@ public class JobTransferService {
             if (definition.getAlertChannel() != null) {
                 validateSupportedFields("作业 " + (index + 1) + " 的告警渠道", definition.getAlertChannel().getUnsupportedFields(), errors);
             }
+            if (definition.getStarRocks() != null) {
+                validateSupportedFields("作业 " + (index + 1) + " 的 StarRocks 连接", definition.getStarRocks().getUnsupportedFields(), errors);
+            }
             boolean shellJob = "SHELL".equalsIgnoreCase(definition.getJobType());
-            FlinkCluster cluster = shellJob ? null : resolveCluster(definition.getRuntime(), clusters);
+            boolean starRocksSqlJob = "STARROCKS_SQL".equalsIgnoreCase(definition.getJobType());
+            FlinkCluster cluster = shellJob || starRocksSqlJob ? null : resolveCluster(definition.getRuntime(), clusters);
             ServerConnection server = shellJob ? resolveServer(definition.getServer(), servers) : null;
+            StarRocksConnection starRocks = starRocksSqlJob ? resolveStarRocks(definition.getStarRocks(), starRocksConnections) : null;
             if (shellJob && server == null) {
                 errors.add("未找到匹配的服务器连接: " + serverName(definition));
-            } else if (!shellJob && cluster == null) {
+            } else if (starRocksSqlJob && starRocks == null) {
+                errors.add("未找到匹配的 StarRocks 连接: " + starRocksName(definition));
+            } else if (!shellJob && !starRocksSqlJob && cluster == null) {
                 errors.add("未找到匹配的 Flink 运行时: " + runtimeName(definition));
             }
             for (JobExportDocument.ResourceReference dependency : safeList(definition.getDependencies())) {
@@ -163,9 +175,10 @@ public class JobTransferService {
                 warnings.add("名称已存在，导入后将重命名为 " + resolvedName);
             }
 
-            if (cluster != null || server != null) {
+            if (cluster != null || server != null || starRocks != null) {
                 try {
-                    Job candidate = fromImportDefinition(definition, cluster, server, resources, channels);
+                    Job candidate = fromImportDefinition(definition, cluster, server, starRocks, resources, channels);
+                    candidate.setTenantId(tenantAccessService.requireCurrentTenantId());
                     jobService.validateAndNormalizeDefinition(candidate, cluster);
                 } catch (BusinessException exception) {
                     errors.add(exception.getMessage());
@@ -178,6 +191,7 @@ public class JobTransferService {
                     .clusterId(cluster == null ? null : cluster.getId())
                     .clusterName(shellJob
                             ? server == null ? serverName(definition) : server.getConnectionName()
+                            : starRocksSqlJob ? starRocks == null ? starRocksName(definition) : starRocks.getConnectionName()
                             : cluster == null ? runtimeName(definition) : cluster.getClusterName())
                     .errors(errors)
                     .warnings(warnings)
@@ -196,7 +210,8 @@ public class JobTransferService {
         List<FlinkJarResource> resources = flinkJarResourceService.listCurrentTenantResources();
         List<NotificationChannel> channels = notificationChannelService.listCurrentTenantChannelEntities();
         List<ServerConnection> servers = serverConnectionService.listCurrentTenantConnections();
-        JobImportValidationResponse validation = validateImport(document, clusters, resources, channels, servers);
+        List<StarRocksConnection> starRocksConnections = starRocksConnectionService.listCurrentTenantConnections();
+        JobImportValidationResponse validation = validateImport(document, clusters, resources, channels, servers, starRocksConnections);
         if (!validation.isValid()) {
             String firstError = validation.getItems().stream()
                     .flatMap(item -> item.getErrors().stream())
@@ -209,7 +224,8 @@ public class JobTransferService {
             JobExportDocument.JobDefinition definition = document.getJobs().get(item.getIndex());
             FlinkCluster cluster = resolveCluster(definition.getRuntime(), clusters);
             ServerConnection server = resolveServer(definition.getServer(), servers);
-            Job job = fromImportDefinition(definition, cluster, server, resources, channels);
+            StarRocksConnection starRocks = resolveStarRocks(definition.getStarRocks(), starRocksConnections);
+            Job job = fromImportDefinition(definition, cluster, server, starRocks, resources, channels);
             job.setJobName(item.getResolvedJobName());
             imported.add(JobResponse.from(jobService.createJob(job)));
         }
@@ -224,12 +240,17 @@ public class JobTransferService {
             List<FlinkCluster> clusters,
             List<FlinkJarResource> resources,
             List<NotificationChannel> channels,
-            List<ServerConnection> servers) {
+            List<ServerConnection> servers,
+            List<StarRocksConnection> starRocksConnections) {
         boolean shellJob = "SHELL".equalsIgnoreCase(job.getJobType());
-        FlinkCluster cluster = shellJob ? null
+        boolean starRocksSqlJob = "STARROCKS_SQL".equalsIgnoreCase(job.getJobType());
+        FlinkCluster cluster = shellJob || starRocksSqlJob ? null
                 : findById(clusters, job.getClusterId(), FlinkCluster::getId, "Flink 运行时不存在");
         ServerConnection server = shellJob
                 ? findById(servers, job.getServerConnectionId(), ServerConnection::getId, "服务器连接不存在")
+                : null;
+        StarRocksConnection starRocks = starRocksSqlJob
+                ? findById(starRocksConnections, job.getStarrocksConnectionId(), StarRocksConnection::getId, "StarRocks 连接不存在")
                 : null;
         List<JobExportDocument.ResourceReference> dependencies = parseDependencyIds(job.getDependencyRefs()).stream()
                 .map(id -> findById(resources, id, FlinkJarResource::getId, "依赖资源不存在"))
@@ -266,6 +287,9 @@ public class JobTransferService {
                 .runtimeMode(job.getRuntimeMode())
                 .submitType(job.getSubmitType())
                 .executionMode(job.getExecutionMode())
+                .starrocksExecutionMode(job.getStarrocksExecutionMode())
+                .starrocksResultAssertions(job.getStarrocksResultAssertions())
+                .starrocksAssertionLogic(job.getStarrocksAssertionLogic())
                 .content(job.getContent())
                 .shellWorkingDirectory(shellJob ? job.getShellWorkingDirectory() : null)
                 .mainClass(sqlJob ? null : job.getMainClass())
@@ -283,7 +307,7 @@ public class JobTransferService {
                 .jobTags(job.getJobTags())
                 .docUrl(job.getDocUrl())
                 .alertRule(job.getAlertRule())
-                .runtime(shellJob ? null : JobExportDocument.RuntimeReference.builder()
+                .runtime(shellJob || starRocksSqlJob ? null : JobExportDocument.RuntimeReference.builder()
                         .name(cluster.getClusterName())
                         .clusterType(cluster.getClusterType())
                         .deploymentMode(cluster.getDeploymentMode())
@@ -291,6 +315,7 @@ public class JobTransferService {
                 .server(shellJob ? JobExportDocument.ServerReference.builder()
                         .name(server.getConnectionName())
                         .build() : null)
+                .starRocks(starRocksSqlJob ? JobExportDocument.StarRocksReference.builder().name(starRocks.getConnectionName()).build() : null)
                 .dependencies(dependencies)
                 .alertChannel(alert)
                 .build();
@@ -300,6 +325,7 @@ public class JobTransferService {
             JobExportDocument.JobDefinition definition,
             FlinkCluster cluster,
             ServerConnection server,
+            StarRocksConnection starRocks,
             List<FlinkJarResource> resources,
             List<NotificationChannel> channels) {
         Job job = new Job();
@@ -311,6 +337,10 @@ public class JobTransferService {
         job.setExecutionMode(definition.getExecutionMode());
         job.setClusterId(cluster == null ? null : cluster.getId());
         job.setServerConnectionId(server == null ? null : server.getId());
+        job.setStarrocksConnectionId(starRocks == null ? null : starRocks.getId());
+        job.setStarrocksExecutionMode(definition.getStarrocksExecutionMode());
+        job.setStarrocksResultAssertions(definition.getStarrocksResultAssertions());
+        job.setStarrocksAssertionLogic(definition.getStarrocksAssertionLogic());
         job.setContent(definition.getContent());
         job.setShellWorkingDirectory(definition.getShellWorkingDirectory());
         boolean sqlJob = "SQL".equalsIgnoreCase(definition.getJobType());
@@ -353,6 +383,10 @@ public class JobTransferService {
         copy.setExecutionMode(source.getExecutionMode());
         copy.setClusterId(source.getClusterId());
         copy.setServerConnectionId(source.getServerConnectionId());
+        copy.setStarrocksConnectionId(source.getStarrocksConnectionId());
+        copy.setStarrocksExecutionMode(source.getStarrocksExecutionMode());
+        copy.setStarrocksResultAssertions(source.getStarrocksResultAssertions());
+        copy.setStarrocksAssertionLogic(source.getStarrocksAssertionLogic());
         copy.setAlertChannelId(source.getAlertChannelId());
         copy.setAlertRule(source.getAlertRule());
         copy.setJobTags(source.getJobTags());
@@ -396,6 +430,16 @@ public class JobTransferService {
         }
         return servers.stream()
                 .filter(server -> reference.getName().trim().equals(server.getConnectionName()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static StarRocksConnection resolveStarRocks(
+            JobExportDocument.StarRocksReference reference,
+            List<StarRocksConnection> connections) {
+        if (reference == null || !StringUtils.hasText(reference.getName())) return null;
+        return connections.stream()
+                .filter(connection -> reference.getName().trim().equals(connection.getConnectionName()))
                 .findFirst()
                 .orElse(null);
     }
@@ -547,6 +591,10 @@ public class JobTransferService {
 
     private static String serverName(JobExportDocument.JobDefinition definition) {
         return definition.getServer() == null ? "-" : definition.getServer().getName();
+    }
+
+    private static String starRocksName(JobExportDocument.JobDefinition definition) {
+        return definition.getStarRocks() == null ? "-" : definition.getStarRocks().getName();
     }
 
     private static String resourceLabel(JobExportDocument.ResourceReference reference) {

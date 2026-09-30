@@ -19,14 +19,14 @@ export function JobInfoPanel({ job, clusterAddress }: { job: JobResponse | null;
       </div>
       <div className="mt-3 space-y-1 text-xs font-medium text-muted-foreground">
         <InfoRow label="作业 ID" value={job?.id ? String(job.id) : '-'} />
-        {job?.jobType !== 'SHELL' ? <InfoRow label="Flink Job ID" value={flinkJobIdNode} /> : null}
+        {job?.jobType !== 'SHELL' && job?.jobType !== 'STARROCKS_SQL' ? <InfoRow label="Flink Job ID" value={flinkJobIdNode} /> : null}
         {(job?.executionMode || '').toLowerCase().includes('k8s') ? (
           <InfoRow label="K8s Application" value={job?.k8sDeploymentName || '-'} />
         ) : null}
         <InfoRow label="作业名称" value={job?.jobName || '-'} />
-        <InfoRow label="作业类型" value={job?.jobType || '-'} />
+        <InfoRow label="作业类型" value={job?.jobType === 'SQL' ? 'Flink SQL' : job?.jobType === 'JAR' ? 'Flink JAR' : job?.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : job?.jobType || '-'} />
         <InfoRow label="提交通道" value={submitTypeLabel(job?.submitType)} />
-        <InfoRow label={job?.jobType === 'SHELL' ? '执行模式' : '部署模式'} value={executionModeLabel(job?.executionMode)} />
+        {job?.jobType !== 'STARROCKS_SQL' ? <InfoRow label={job?.jobType === 'SHELL' ? '执行模式' : '部署模式'} value={executionModeLabel(job?.executionMode)} /> : null}
         <InfoRow label="创建时间" value={job?.createdAt || '-'} />
         <InfoRow label="更新时间" value={job?.updatedAt || '-'} />
       </div>

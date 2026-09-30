@@ -27,7 +27,7 @@ public class JobTemplateService extends ServiceImpl<JobTemplateMapper, JobTempla
 
     public List<String> listCategories(String jobType) {
         return baseMapper.selectObjs(new LambdaQueryWrapper<JobTemplate>()
-                .eq(JobTemplate::getJobType, normalizeJobType(jobType))
+                .eq(!isAllJobTypes(jobType), JobTemplate::getJobType, isAllJobTypes(jobType) ? null : normalizeJobType(jobType))
                 .select(JobTemplate::getTemplateCategory)
                 .isNotNull(JobTemplate::getTemplateCategory)
                 .ne(JobTemplate::getTemplateCategory, "")
@@ -51,7 +51,7 @@ public class JobTemplateService extends ServiceImpl<JobTemplateMapper, JobTempla
         boolean ascending = sorting.isAscending();
         String normalizedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
         return lambdaQuery()
-                .eq(JobTemplate::getJobType, normalizeJobType(jobType))
+                .eq(!isAllJobTypes(jobType), JobTemplate::getJobType, isAllJobTypes(jobType) ? null : normalizeJobType(jobType))
                 .eq(StringUtils.hasText(category), JobTemplate::getTemplateCategory, category == null ? null : category.trim())
                 .eq(Boolean.TRUE.equals(activeOnly), JobTemplate::getStatus, ResourceStatus.ACTIVE.value())
                 .and(StringUtils.hasText(normalizedKeyword), wrapper -> wrapper
@@ -151,9 +151,13 @@ public class JobTemplateService extends ServiceImpl<JobTemplateMapper, JobTempla
 
     static String normalizeJobType(String value) {
         if (value == null) return "SQL";
-        if (!"SQL".equals(value) && !"SHELL".equals(value)) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "模板类型仅支持 SQL 或 SHELL");
+        if (!"SQL".equals(value) && !"SHELL".equals(value) && !"STARROCKS_SQL".equals(value)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "模板类型不合法");
         }
         return value;
+    }
+
+    private static boolean isAllJobTypes(String value) {
+        return "ALL".equalsIgnoreCase(value);
     }
 }

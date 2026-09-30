@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui';
 import { useLogin } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';

@@ -26,7 +26,7 @@ import {
 } from '@/features/resource-center/lib/resource-center-forms';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { StarRocksBrowserSection } from '@/features/resource-center/components/starrocks-connections-content';
 
 import { StarRocksDeploymentJobsPanel } from '@/features/resource-center/components/starrocks-deployment-jobs-content';

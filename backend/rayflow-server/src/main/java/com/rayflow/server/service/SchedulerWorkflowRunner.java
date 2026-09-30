@@ -43,6 +43,7 @@ import static com.rayflow.server.model.enums.SchedulerConstants.FLINK_STATUS_FIN
 import static com.rayflow.server.model.enums.SchedulerConstants.FLINK_STATUS_SUSPENDED;
 import static com.rayflow.server.model.enums.SchedulerConstants.NODE_EXECUTION_ENABLED_DEFAULT;
 import static com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_SHELL;
+import static com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_STARROCKS_SQL;
 import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_KILL_AND_ALARM;
 
 @Slf4j
@@ -59,6 +60,7 @@ public class SchedulerWorkflowRunner {
     private final SchedulerWorkflowGraphPolicy graphPolicy;
     private final SchedulerWorkflowAlertService workflowAlertService;
     private final RemoteShellExecutionService remoteShellExecutionService;
+    private final SchedulerStarRocksSqlService schedulerStarRocksSqlService;
     private final Set<Long> trackedExecutionIds = ConcurrentHashMap.newKeySet();
 
     public void execute(
@@ -184,6 +186,10 @@ public class SchedulerWorkflowRunner {
                     RemoteShellExecutionService.schedulerNodeExecutionKey(nodeExecution.getId()));
             return;
         }
+        if (NODE_TYPE_STARROCKS_SQL.equals(nodeExecution.getNodeType())) {
+            schedulerStarRocksSqlService.cancelExecution(starRocksNodeExecutionKey(nodeExecution.getId()));
+            return;
+        }
         try {
             jobRuntimeService.cancelJobForTenant(nodeExecution.getJobId(), nodeExecution.getTenantId());
         } catch (Exception e) {
@@ -262,7 +268,84 @@ public class SchedulerWorkflowRunner {
             executeSingleShellNode(execution, node, nodeExecution, workflowVariables);
             return;
         }
+        if (NODE_TYPE_STARROCKS_SQL.equals(node.getNodeType())) {
+            executeSingleStarRocksSqlNode(execution, node, nodeExecution);
+            return;
+        }
         executeSingleFlinkNode(execution, node, nodeExecution, workflowVariables);
+    }
+
+    private void executeSingleStarRocksSqlNode(
+            SchedulerExecution execution,
+            SchedulerWorkflowNode node,
+            SchedulerNodeExecution nodeExecution) {
+        int maxRetries = Math.max(defaultInt(node.getMaxRetries(), 0), 0);
+        RuntimeException lastError = null;
+        for (int attempt = 0; attempt <= maxRetries; attempt++) {
+            assertExecutionRunning(execution.getId());
+            nodeExecution.setRetryIndex(attempt);
+            nodeExecution.setStatus(EXECUTION_STATUS_RUNNING);
+            nodeExecution.setMessage(attempt == 0 ? "开始执行 StarRocks 只读 SQL" : "开始第 " + attempt + " 次重试执行 StarRocks SQL");
+            nodeExecution.setStartedAt(LocalDateTime.now());
+            nodeExecutionMapper.updateById(nodeExecution);
+            executionLogService.appendNodeExecutionLog(execution, nodeExecution, attempt == 0 ? "INFO" : "WARN",
+                    attempt == 0 ? "NODE_STARROCKS_SQL_STARTED" : "NODE_RETRYING", nodeExecution.getMessage());
+            try {
+                SchedulerStarRocksSqlService.QuerySummary result = schedulerStarRocksSqlService.execute(
+                        starRocksNodeExecutionKey(nodeExecution.getId()), node.getStarRocksConnectionId(), execution.getTenantId(), node.getSql(),
+                        node.getExecutionMode() == null ? "CHECK" : node.getExecutionMode(), defaultInt(node.getTimeoutMinutes(), 0));
+                assertExecutionRunning(execution.getId());
+                SchedulerResultAssertionEvaluator.Evaluation evaluation = result.command()
+                        ? new SchedulerResultAssertionEvaluator.Evaluation(true, "写入成功")
+                        : "CHECK".equals(node.getExecutionMode() == null ? "CHECK" : node.getExecutionMode())
+                        ? SchedulerResultAssertionEvaluator.evaluate(result, node.getResultAssertions(), node.getAssertionLogic())
+                        : new SchedulerResultAssertionEvaluator.Evaluation(true, "查询成功");
+                boolean failed = !evaluation.passed();
+                String countMessage = result.command()
+                        ? "StarRocks 写入语句执行完成，影响 " + result.affectedRows() + " 行"
+                        : "StarRocks SQL 查询完成，返回 " + (result.truncated() ? "至少 " : "") + result.rowCount() + " 行";
+                if (!result.sampleRows().isEmpty()) {
+                    executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_STARROCKS_SQL_RESULT",
+                            countMessage + (result.truncated() ? "（仅展示前 20 行）" : "") + "\n" + String.join("\n", result.sampleRows()));
+                } else {
+                    executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_STARROCKS_SQL_RESULT", countMessage);
+                }
+                if (failed) {
+                    lastError = new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 结果不符合断言：" + evaluation.message());
+                    break;
+                }
+                nodeExecution.setStatus(EXECUTION_STATUS_SUCCESS);
+                nodeExecution.setMessage(countMessage + "，" + evaluation.message());
+                nodeExecution.setFinishedAt(LocalDateTime.now());
+                nodeExecutionMapper.updateById(nodeExecution);
+                executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_SUCCESS", nodeExecution.getMessage());
+                return;
+            } catch (RuntimeException e) {
+                lastError = e;
+            }
+            String currentStatus = executionStatus(execution.getId());
+            if (!EXECUTION_STATUS_RUNNING.equals(currentStatus)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        EXECUTION_STATUS_CANCELED.equals(currentStatus) ? "工作流运行已取消" : "工作流运行状态已结束");
+            }
+            boolean willRetry = attempt < maxRetries;
+            nodeExecution.setStatus(willRetry ? EXECUTION_STATUS_RETRYING : EXECUTION_STATUS_FAILED);
+            nodeExecution.setMessage(lastError == null ? "StarRocks SQL 节点运行失败" : lastError.getMessage());
+            nodeExecution.setFinishedAt(LocalDateTime.now());
+            nodeExecutionMapper.updateById(nodeExecution);
+            executionLogService.appendNodeExecutionLog(execution, nodeExecution, willRetry ? "WARN" : "ERROR",
+                    willRetry ? "NODE_RETRY_WAIT" : "NODE_FAILED", nodeExecution.getMessage());
+            if (willRetry) {
+                int retryInterval = Math.max(defaultInt(node.getRetryInterval(), 60), 0);
+                ThreadSleeper.sleepOrThrow(retryInterval * 1000L, "调度运行被中断");
+            }
+        }
+        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                lastError == null ? "StarRocks SQL 节点运行失败" : lastError.getMessage());
+    }
+
+    private static String starRocksNodeExecutionKey(Long nodeExecutionId) {
+        return nodeExecutionId == null ? null : "scheduler-node:" + nodeExecutionId;
     }
 
     private void executeSingleFlinkNode(

@@ -34,7 +34,7 @@ import {
 } from '@/shared/api';
 import { Activity, Eye, Pencil, RadioTower, Search, Trash2 } from 'lucide-react';
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { KafkaManageModal } from '@/features/resource-center/components/kafka-manage-modal';
 import {

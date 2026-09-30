@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Button, Modal } from '@/components/ui';
 import { usePermissionPlan } from '../hooks/use-permission-plan';
 import { effectiveGrants } from '../lib/permission-model';

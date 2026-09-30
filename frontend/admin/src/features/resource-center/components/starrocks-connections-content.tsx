@@ -23,7 +23,7 @@ import { buildStarRocksExternalTableRefreshSql, buildStarRocksMaterializedViewCa
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { StarRocksDefinitionPanel, StarRocksRefreshHistoryPanel } from '@/features/resource-center/components/starrocks-object-detail-panels';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 const STARROCKS_PREVIEW_LIMIT = 100;
 

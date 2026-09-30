@@ -1,7 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useTenantStore } from '@/stores/tenant-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { createPermissionPlan, type PermissionPlan } from '../lib/permission-model';

@@ -8,6 +8,7 @@ import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import { DEFAULT_WORKFLOW_ALERT_RULE, WORKFLOW_ALERT_EVENTS } from '@/features/scheduler/types';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
 import { SchedulerRunVersionBadge } from '@/features/scheduler/components/scheduler-run-version-badge';
+import { jobTypeLabel } from '@/shared/domain/job-labels';
 
 const CRON_PRESETS = [
   { cron: '', label: '手动运行', period: '' },
@@ -431,17 +432,21 @@ export function NodeConfigModal({
 }) {
   if (!open || !node) return null;
 
-  const compatibleJobs = atomicJobs.filter((job) => node.nodeType === 'SHELL' ? job.type === 'SHELL' : job.type !== 'SHELL');
+  const compatibleJobs = atomicJobs.filter((job) => node.nodeType === 'SHELL'
+    ? job.type === 'SHELL'
+    : node.nodeType === 'STARROCKS_SQL'
+      ? job.type === 'STARROCKS_SQL'
+      : job.type === 'SQL' || job.type === 'JAR');
   const selectedJob = compatibleJobs.find((job) => job.id === node.jobId);
   const jobOptions = [
     ...(selectedJob
       ? []
       : [{
-          label: `${node.jobName} (${node.type})`,
+          label: `${node.jobName} (${jobTypeLabel(node.type)})`,
           value: String(node.jobId),
         }]),
     ...compatibleJobs.map((job) => ({
-      label: `${job.name} (${job.type})`,
+      label: `${job.name} (${jobTypeLabel(job.type)})`,
       value: String(job.id),
     })),
   ];
@@ -455,7 +460,7 @@ export function NodeConfigModal({
       title="节点运行策略配置"
       titleExtra={(
         <Tooltip asChild content={`节点标识: ${node.id}`}>
-          <Badge tone="info" className="shrink-0 text-xs font-bold">{node.nodeType === 'SHELL' ? `服务器 ID: ${node.serverConnectionId ?? '-'}` : `作业 ID: ${node.jobId || '-'}`}</Badge>
+          <Badge tone="info" className="shrink-0 text-xs font-bold">{node.nodeType === 'SHELL' ? 'Shell 作业' : node.nodeType === 'STARROCKS_SQL' ? 'StarRocks SQL 作业' : `作业 ID: ${node.jobId || '-'}`}</Badge>
         </Tooltip>
       )}
       submitLabel={saving ? '保存中' : '保存配置'}
@@ -503,7 +508,7 @@ export function NodeConfigModal({
           </>
         ) : (
           <div>
-            <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">绑定原子作业</span>
+            <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">{node.nodeType === 'STARROCKS_SQL' ? '绑定 StarRocks SQL 作业' : '绑定 Flink SQL 或 Flink JAR 作业'}</span>
             <Select
               value={String(node.jobId)}
               onValueChange={(value) => {
@@ -522,13 +527,13 @@ export function NodeConfigModal({
                 });
               }}
               options={jobOptions}
-              placeholder={jobsLoading ? '正在搜索原子作业...' : '请选择原子作业'}
+              placeholder={jobsLoading ? '正在搜索作业...' : node.nodeType === 'STARROCKS_SQL' ? '请选择已发布 StarRocks SQL 作业' : '请选择已发布 Flink SQL 或 Flink JAR 作业'}
               searchValue={jobKeyword}
               onSearchChange={onJobSearchChange}
-              searchPlaceholder="搜索作业名称、描述或 ID"
+              searchPlaceholder={node.nodeType === 'STARROCKS_SQL' ? '搜索 StarRocks SQL 作业名称、描述或 ID' : '搜索 Flink SQL 或 Flink JAR 作业名称、描述或 ID'}
               loading={jobsLoading}
               loadingText="正在搜索原子作业..."
-              emptyText={jobKeyword.trim() ? '未找到匹配的原子作业' : '暂无可绑定的原子作业'}
+              emptyText={jobKeyword.trim() ? '未找到匹配的作业' : node.nodeType === 'STARROCKS_SQL' ? '暂无已发布 StarRocks SQL 作业，请先到运维开发创建并发布' : '暂无已发布的 Flink SQL 或 Flink JAR 作业'}
             />
             {(selectedJob?.desc || node.jobDescription) ? (
               <Tooltip asChild content={selectedJob?.desc ?? node.jobDescription ?? ''}><div className="mt-1.5 line-clamp-2 break-words text-xs font-medium leading-5 text-muted-foreground">
@@ -543,6 +548,7 @@ export function NodeConfigModal({
                 latestVersionImagePublishStatus={selectedJob?.latestVersionImagePublishStatus ?? node.jobLatestVersionImagePublishStatus}
               />
             </div>
+            {node.nodeType === 'STARROCKS_SQL' && <p className="mt-2 text-xs leading-5 text-muted-foreground">连接、SQL 内容和结果断言由 StarRocks SQL 作业的已发布版本提供；在运维开发修改并重新发布后，再保存工作流以切换版本。</p>}
           </div>
         )}
           <div>
@@ -622,7 +628,7 @@ export function CreateWorkflowModal({
       <fieldset disabled={submitting} className="space-y-4">
         {copySourceName ? <p className="break-all text-sm text-muted-foreground">来源：{copySourceName}</p> : null}
         <Field maxLength={256} label="工作流名称" placeholder="例如：user_log_analysis_workflow" value={name} onChange={(event) => onNameChange(event.target.value)} required error={!name.trim() ? '请输入工作流名称' : undefined} />
-        <p className="text-xs text-muted-foreground">{copySourceName ? '复制已保存的节点、连线、变量及调度和告警配置，仍引用原作业。副本保持暂停且未发布，不复制发布版本和运行记录。' : '创建后从左侧拖入已在开发运维定义并发布的 Flink 或 Shell 作业。'}</p>
+        <p className="text-xs text-muted-foreground">{copySourceName ? '复制已保存的节点、连线、变量及调度和告警配置，仍引用原作业。副本保持暂停且未发布，不复制发布版本和运行记录。' : '创建后从左侧拖入已发布的 Flink SQL、Flink JAR、StarRocks SQL 或 Shell 作业。'}</p>
         <Textarea label="描述说明" placeholder="请输入此数据调度工作流的具体业务背景和上下游职责..." value={description} onChange={(event) => onDescriptionChange(event.target.value)} />
       </fieldset>
     </Modal>

@@ -192,7 +192,7 @@ export function SchedulerWorkspace() {
             <h1 className="text-2xl font-bold tracking-tight text-foreground">任务调度</h1>
           </div>
           <p className={`${viewMode === 'designer' ? 'hidden' : 'mt-1.5'} text-sm text-muted-foreground`}>
-            以开发与运维视图中的 Flink 作业为原子节点，管理工作流编排、依赖关系、调度策略和运行观测。
+            以开发与运维视图中已发布的作业为节点，支持 Flink SQL、Flink JAR、StarRocks SQL 和 Shell 作业编排。
           </p>
         </div>
 
@@ -378,7 +378,7 @@ export function SchedulerWorkspace() {
 
       {viewMode === 'workflows' ? (
         <WorkflowListView
-          channelsList={channelsList}
+            channelsList={channelsList}
           alertFilter={workflowAlertFilter}
           executionFilter={workflowExecutionFilter}
           loading={workflowsLoading}

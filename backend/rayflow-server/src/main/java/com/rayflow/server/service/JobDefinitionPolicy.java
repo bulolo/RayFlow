@@ -73,6 +73,33 @@ final class JobDefinitionPolicy {
             job.setSubmitType("SSH");
             job.setExecutionMode("remote-shell");
             job.setClusterId(null);
+            clearStarRocksDefinition(job);
+            job.setMainClass(null);
+            job.setArgs(null);
+            job.setFlinkConfig(null);
+            job.setParallelism(null);
+            job.setJobManagerMemory(null);
+            job.setJobManagerCpu(null);
+            job.setTaskManagerMemory(null);
+            job.setTaskManagerCpu(null);
+            job.setTaskSlots(null);
+            job.setSavepointPath(null);
+            job.setApplicationImage(null);
+            job.setJarUri(null);
+            job.setDependencyRefs(null);
+            return;
+        }
+        if ("STARROCKS_SQL".equals(jobType)) {
+            if (!StringUtils.hasText(job.getContent())) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 不能为空");
+            }
+            job.setJobType(jobType);
+            job.setRuntimeMode(null);
+            job.setSubmitType(null);
+            job.setExecutionMode("starrocks-sql");
+            job.setClusterId(null);
+            job.setShellWorkingDirectory(null);
+            job.setServerConnectionId(null);
             job.setMainClass(null);
             job.setArgs(null);
             job.setFlinkConfig(null);
@@ -99,6 +126,7 @@ final class JobDefinitionPolicy {
         if (!"SQL".equals(jobType) && !"JAR".equals(jobType)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持的作业类型: " + jobType);
         }
+        clearStarRocksDefinition(job);
         if (!"standalone".equals(executionMode) && !"k8s-application".equals(executionMode) && !"k8s-session".equals(executionMode)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持的部署模式: " + executionMode);
         }
@@ -131,6 +159,13 @@ final class JobDefinitionPolicy {
         job.setSubmitType(submitType);
         job.setServerConnectionId(null);
         job.setShellWorkingDirectory(null);
+    }
+
+    private static void clearStarRocksDefinition(Job job) {
+        job.setStarrocksConnectionId(null);
+        job.setStarrocksExecutionMode(null);
+        job.setStarrocksResultAssertions(null);
+        job.setStarrocksAssertionLogic(null);
     }
 
     private static void normalizeK8sMemoryQuantity(Job job) {

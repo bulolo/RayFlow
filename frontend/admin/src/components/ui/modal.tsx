@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useEffectEvent, useId, useState } from 'reac
 import { manageModalFocus } from './modal-focus';
 import { ModalPortalContext } from './modal-portal-context';
 import { createPortal } from 'react-dom';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Button } from './button';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';

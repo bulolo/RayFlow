@@ -4,7 +4,7 @@ import { Select } from '@/components/ui/select';
 
 import { FileSearch, GitCompare, Loader2, Play, RefreshCw, Rocket, RotateCcw, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   type JobRequest,
   type JobResponse,

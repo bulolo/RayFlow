@@ -2,8 +2,8 @@ apiVersion: v2
 name: rayflow
 description: RayFlow data platform deployment chart
 type: application
-version: 1.3.8
-appVersion: "1.3.8"
+version: 1.3.9
+appVersion: "1.3.9"
 keywords:
   - rayflow
   - flink

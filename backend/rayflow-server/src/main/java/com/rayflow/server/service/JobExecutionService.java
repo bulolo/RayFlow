@@ -51,8 +51,8 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
         return execution;
     }
 
-    public List<JobExecution> listInterruptedShellExecutions() {
-        return baseMapper.selectInterruptedShellExecutions();
+    public List<JobExecution> listInterruptedLocalExecutions() {
+        return baseMapper.selectInterruptedLocalExecutions();
     }
 
     public void markRunning(JobExecution execution, String flinkJobId) {
@@ -71,22 +71,22 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
         this.updateById(execution);
     }
 
-    public boolean markShellRunningIfSubmitting(JobExecution execution) {
+    public boolean markLocalRunningIfSubmitting(JobExecution execution) {
         if (execution == null || execution.getId() == null) {
             return false;
         }
-        boolean updated = baseMapper.markShellRunningIfSubmitting(execution.getId()) == 1;
+        boolean updated = baseMapper.markLocalRunningIfSubmitting(execution.getId()) == 1;
         if (updated) {
             execution.setStatus(FlinkExecutionStatus.RUNNING.value());
         }
         return updated;
     }
 
-    public boolean markShellTerminalIfActive(JobExecution execution, String status, String output) {
+    public boolean markLocalTerminalIfActive(JobExecution execution, String status, String output) {
         if (execution == null || execution.getId() == null) {
             return false;
         }
-        boolean updated = baseMapper.markShellTerminalIfActive(execution.getId(), status, output) == 1;
+        boolean updated = baseMapper.markLocalTerminalIfActive(execution.getId(), status, output) == 1;
         if (updated) {
             execution.setStatus(status);
             execution.setErrorLog(output);

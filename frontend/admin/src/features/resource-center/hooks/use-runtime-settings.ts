@@ -8,7 +8,7 @@ import {
   useListFlinkRuntimes,
 } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 const emptyRuntimeForm: FlinkRuntimeResponse = {
   clusterName: '',

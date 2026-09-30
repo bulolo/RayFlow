@@ -58,7 +58,7 @@ import type {
   DebeziumRemoteConnectorAction,
 } from '@/features/resource-center/types/debezium-connectors';
 import { getErrorMessage } from '@/lib/error-message';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   DebeziumCdcJobFormModal,
   DebeziumConnectorFormModal,

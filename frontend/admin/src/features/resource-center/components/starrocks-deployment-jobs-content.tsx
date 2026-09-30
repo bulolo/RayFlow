@@ -38,7 +38,7 @@ import type {
 } from '@/features/resource-center/types/starrocks-deployment-jobs';
 import { formatDateTime } from '@/shared/domain/resource-format';
 import { getErrorMessage } from '@/lib/error-message';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 export function StarRocksDeploymentJobsPanel({
   connections,

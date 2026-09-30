@@ -41,7 +41,7 @@ import { useUIStore } from '@/stores/ui-store';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 const MODE_PARAM = 'mode';
 const WORKFLOW_ID_PARAM = 'workflowId';
 const RUN_MODE_DRAFT: SchedulerRunRequest['mode'] = 'DRAFT';

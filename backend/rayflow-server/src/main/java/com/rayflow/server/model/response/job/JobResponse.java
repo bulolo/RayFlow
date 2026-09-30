@@ -24,6 +24,10 @@ public class JobResponse {
     private String executionMode;
     private Long clusterId;
     private Long serverConnectionId;
+    private Long starrocksConnectionId;
+    private String starrocksExecutionMode;
+    private String starrocksResultAssertions;
+    private String starrocksAssertionLogic;
     private Long currentExecutionId;
     private String flinkJobId;
     private String k8sDeploymentName;
@@ -70,6 +74,10 @@ public class JobResponse {
                 .executionMode(job.getExecutionMode())
                 .clusterId(job.getClusterId())
                 .serverConnectionId(job.getServerConnectionId())
+                .starrocksConnectionId(job.getStarrocksConnectionId())
+                .starrocksExecutionMode(job.getStarrocksExecutionMode())
+                .starrocksResultAssertions(job.getStarrocksResultAssertions())
+                .starrocksAssertionLogic(job.getStarrocksAssertionLogic())
                 .currentExecutionId(job.getCurrentExecutionId())
                 .flinkJobId(job.getFlinkJobId())
                 .k8sDeploymentName(job.getK8sDeploymentName())

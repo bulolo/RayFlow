@@ -3,7 +3,7 @@
 import { Copy } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   type FlinkRuntimeResponse,
   type JobResponse,
@@ -22,6 +22,7 @@ import { buildSubmitTypeOptions, isK8sApplicationJob, isRuntimeAvailableForExecu
 import { FLINK_JOB_ALERT_RULE_OPTIONS } from '@/features/development/lib/job-alerts';
 import { jobNameError } from '@/features/development/lib/job-name';
 import { cn } from '@/lib/utils';
+import { listStarRocksConnections } from '@/lib/sdk/starrocks-connection-management';
 
 function getTemplateKey(template: FlinkJobTemplateResponse) {
   return String(template.id ?? `${template.templateCategory ?? ''}-${template.templateName ?? ''}`);
@@ -148,6 +149,11 @@ export function DevelopmentModals({
     queryFn: listServerConnections,
     enabled: hasToken && createOpen,
   });
+  const starRocksConnections = useQuery({
+    queryKey: ['starrocks-connections-for-create-job'],
+    queryFn: () => listStarRocksConnections({ page: 1, size: 500 }),
+    enabled: hasToken && createOpen,
+  });
   const channelOptions = useMemo(
     () => [
       { label: '不启用告警渠道', value: '' },
@@ -194,11 +200,14 @@ export function DevelopmentModals({
   const previewLines = useMemo(() => previewContent.split(/\r?\n/), [previewContent]);
   const previewLineCount = previewContent ? previewLines.length : 0;
   const newJobNameError = createOpen ? jobNameError(newJob.jobName) : undefined;
-  const newJobClusterError = createOpen && newJob.jobType !== 'SHELL' && !newJob.clusterId ? '请选择 Flink 运行时' : undefined;
+  const isFlinkJobType = newJob.jobType === 'SQL' || newJob.jobType === 'JAR';
+  const newJobClusterError = createOpen && isFlinkJobType && !newJob.clusterId ? '请选择 Flink 运行时' : undefined;
   const canCreateJob = Boolean(!jobNameError(newJob.jobName)
     && newJob.description?.trim()
     && newJob.jobTags?.split(/[,，]/).some((tag) => tag.trim())
-    && (newJob.jobType === 'SHELL' ? newJob.serverConnectionId && newJob.content?.trim() : newJob.clusterId));
+    && (newJob.jobType === 'SHELL' ? newJob.serverConnectionId && newJob.content?.trim()
+      : newJob.jobType === 'STARROCKS_SQL' ? newJob.starrocksConnectionId && newJob.content?.trim()
+        : newJob.clusterId));
   const canEditGroup = Boolean(editGroupName.trim());
   const canCreateGroup = Boolean(newGroupName.trim());
 
@@ -286,17 +295,20 @@ export function DevelopmentModals({
               setSelectedTemplateCategory('');
               onNewJobChange({
                 ...newJob,
-                content: value === 'SHELL' ? '#!/usr/bin/env bash\nset -euo pipefail\n\n' : (newJob.jobType === 'SHELL' ? '' : newJob.content),
+                content: value === 'SHELL' ? '#!/usr/bin/env bash\nset -euo pipefail\n\n' : value === 'STARROCKS_SQL' ? 'SELECT 1;' : (newJob.jobType === 'SHELL' || newJob.jobType === 'STARROCKS_SQL' ? '' : newJob.content),
                 executionMode: value === 'SHELL' ? 'remote-shell' : (newJob.executionMode === 'remote-shell' ? 'standalone' : (newJob.executionMode ?? 'standalone')),
                 jobType: value,
                 runtimeMode: value === 'SQL' || value === 'JAR' ? (newJob.runtimeMode || 'STREAMING') : undefined,
+                starrocksExecutionMode: value === 'STARROCKS_SQL' ? (newJob.starrocksExecutionMode ?? 'QUERY') : undefined,
+                starrocksAssertionLogic: value === 'STARROCKS_SQL' ? (newJob.starrocksAssertionLogic ?? 'AND') : undefined,
                 submitType: value === 'SHELL' ? 'SSH' : normalizeSubmitType(value, newJob.executionMode ?? 'standalone', newJob.submitType),
-                clusterId: value === 'SHELL' ? undefined : newJob.clusterId,
+                clusterId: value === 'SQL' || value === 'JAR' ? newJob.clusterId : undefined,
               });
             }}
             options={[
-              { label: 'SQL', value: 'SQL' },
-              { label: 'JAR', value: 'JAR' },
+              { label: 'Flink SQL', value: 'SQL' },
+              { label: 'Flink JAR', value: 'JAR' },
+              { label: 'StarRocks SQL', value: 'STARROCKS_SQL' },
               { label: 'Shell', value: 'SHELL' },
             ]}
           />
@@ -312,7 +324,7 @@ export function DevelopmentModals({
               ]}
             />
           ) : null}
-          {newJob.jobType !== 'SHELL' ? <SelectField
+          {isFlinkJobType ? <SelectField
             label="部署模式"
             value={newJob.executionMode ?? 'standalone'}
             required
@@ -334,7 +346,7 @@ export function DevelopmentModals({
           /> : null}
           </div>
           <div className="grid gap-3 md:grid-cols-3">
-          {newJob.jobType !== 'SHELL' ? <SelectField
+          {isFlinkJobType ? <SelectField
             label="提交通道"
             value={normalizeSubmitType(newJob.jobType ?? 'SQL', newJob.executionMode ?? 'standalone', newJob.submitType)}
             disabled={submitTypeOptions.length === 1}
@@ -342,14 +354,24 @@ export function DevelopmentModals({
             onValueChange={(value) => onNewJobChange({ ...newJob, submitType: value })}
             options={submitTypeOptions}
           /> : null}
-          {newJob.jobType !== 'SHELL' ? <SelectField
+          {isFlinkJobType ? <SelectField
             label="Flink 运行时"
             value={String(newJob.clusterId ?? '')}
             onValueChange={(value) => onNewJobChange({ ...newJob, clusterId: Number(value) || undefined })}
             options={[{ label: '选择 Flink 运行时', value: '' }, ...availableClusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') }))]}
             required
             error={newJobClusterError}
-          /> : (
+          /> : newJob.jobType === 'STARROCKS_SQL' ? (
+            <SelectField
+              label="StarRocks 连接"
+              value={String(newJob.starrocksConnectionId ?? '')}
+              onValueChange={(value) => onNewJobChange({ ...newJob, starrocksConnectionId: Number(value) || undefined })}
+              options={[{ label: '选择 StarRocks 连接', value: '' }, ...(starRocksConnections.data?.list ?? []).map((connection) => ({ label: `${connection.connectionName} · ${connection.feAddress}:${connection.queryPort}`, value: String(connection.id) }))]}
+              required
+              error={createOpen && !newJob.starrocksConnectionId ? '请选择 StarRocks 连接' : undefined}
+              hint="连接在资源中心 → StarRocks 中维护。"
+            />
+          ) : (
             <SelectField
               label="目标服务器"
               value={String(newJob.serverConnectionId ?? '')}
@@ -380,6 +402,11 @@ export function DevelopmentModals({
             options={channelOptions}
           />
           </div>
+          {newJob.jobType === 'STARROCKS_SQL' ? (
+            <p className="-mt-2 text-xs leading-relaxed text-muted-foreground">
+              创建后会进入 SQL 编辑器。默认的 SELECT 1 可在编辑器中替换，保存后按正常流程发布作业版本。
+            </p>
+          ) : null}
           {newJob.alertChannelId ? (
             <div>
               <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">告警策略</div>
@@ -401,14 +428,14 @@ export function DevelopmentModals({
               </p>
             </div>
           ) : null}
-          {newJob.jobType === 'SQL' || newJob.jobType === 'SHELL' ? <div className="border-t border-border-subtle pt-3">
+          {newJob.jobType === 'SQL' || newJob.jobType === 'STARROCKS_SQL' || newJob.jobType === 'SHELL' ? <div className="border-t border-border-subtle pt-3">
             <div className="mb-2 flex items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                   <span>作业模板</span>
                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">可选</span>
                 </div>
-                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">当前类型：{newJob.jobType === 'SHELL' ? 'Shell' : 'SQL'}。套用模板只填充代码，不改变作业名称、目录、运行时或目标服务器。</div>
+                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">当前类型：{newJob.jobType === 'SHELL' ? 'Shell' : newJob.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : 'Flink SQL'}。套用模板只填充代码，不改变作业名称、目录或连接配置。</div>
               </div>
             </div>
             {templatesByCategory.length ? (

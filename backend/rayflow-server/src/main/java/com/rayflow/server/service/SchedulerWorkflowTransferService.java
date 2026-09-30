@@ -85,10 +85,11 @@ public class SchedulerWorkflowTransferService {
         var bundle = request.getBundle();
         validateBundle(bundle);
         Long tenant = access.requireCurrentTenantId();
-        var keys = bundle.getBindings().stream().map(SchedulerWorkflowBundle.Binding::getNodeKey).collect(Collectors.toSet());
-        if (!request.getJobMappings().keySet().equals(keys)) throw new BusinessException("请为每个节点选择目标作业");
+        var jobKeys = bundle.getBindings().stream().map(SchedulerWorkflowBundle.Binding::getNodeKey).collect(Collectors.toSet());
+        var jobMappings = request.getJobMappings() == null ? Map.<String, Long>of() : request.getJobMappings();
+        if (!jobMappings.keySet().equals(jobKeys)) throw new BusinessException("请为每个作业节点选择目标作业");
         var bindings = bundle.getBindings().stream().collect(Collectors.toMap(SchedulerWorkflowBundle.Binding::getNodeKey, b -> b));
-        var targetIds = request.getJobMappings().values();
+        var targetIds = jobMappings.values();
         if (targetIds.stream().anyMatch(id -> id == null || id <= 0)) throw new BusinessException("请选择有效的目标作业");
         Map<Long, Job> targetJobs = targetIds.isEmpty() ? Map.of() : jobs.selectList(Wrappers.<Job>lambdaQuery()
                 .select(Job::getId, Job::getJobType, Job::getRuntimeMode)
@@ -97,7 +98,7 @@ public class SchedulerWorkflowTransferService {
         var definition = bundle.getDefinition();
         for (var node : definition.getNodes()) {
             var binding = bindings.get(node.getNodeKey());
-            var target = targetJobs.get(request.getJobMappings().get(node.getNodeKey()));
+            var target = targetJobs.get(jobMappings.get(node.getNodeKey()));
             if (target == null) throw new BusinessException("目标作业不存在或不属于当前工作空间");
             if (!Objects.equals(target.getJobType(), binding.getJobType()) ||
                     (binding.getRuntimeMode() != null && !Objects.equals(target.getRuntimeMode(), binding.getRuntimeMode()))) {
@@ -137,7 +138,9 @@ public class SchedulerWorkflowTransferService {
         for (var node : definition.getNodes()) {
             var binding = bindings.get(node.getNodeKey());
             if (!keys.add(node.getNodeKey()) || binding == null ||
-                    ("SHELL".equals(node.getNodeType()) != "SHELL".equals(binding.getJobType()))) {
+                    ("STARROCKS_SQL".equals(node.getNodeType()) != "STARROCKS_SQL".equals(binding.getJobType())) ||
+                    ("SHELL".equals(node.getNodeType()) != "SHELL".equals(binding.getJobType())) ||
+                    ("FLINK".equals(node.getNodeType()) && "STARROCKS_SQL".equals(binding.getJobType()))) {
                 throw new BusinessException("节点与作业绑定不一致");
             }
         }

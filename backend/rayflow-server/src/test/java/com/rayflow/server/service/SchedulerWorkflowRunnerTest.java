@@ -44,7 +44,8 @@ class SchedulerWorkflowRunnerTest {
         SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
                 mock(JobRuntimeService.class), mock(JobStatusSyncService.class), executionMapper,
                 nodeExecutionMapper, mock(SchedulerWorkflowVariableMapper.class), mock(SchedulerExecutionLogService.class),
-                new SchedulerWorkflowGraphPolicy(), mock(SchedulerWorkflowAlertService.class), shellService);
+                new SchedulerWorkflowGraphPolicy(), mock(SchedulerWorkflowAlertService.class), shellService,
+                mock(SchedulerStarRocksSqlService.class));
         SchedulerWorkflow workflow = new SchedulerWorkflow();
         workflow.setId(1L);
         workflow.setTenantId(2L);
@@ -88,7 +89,8 @@ class SchedulerWorkflowRunnerTest {
                 mock(SchedulerExecutionLogService.class),
                 new SchedulerWorkflowGraphPolicy(),
                 mock(SchedulerWorkflowAlertService.class),
-                mock(RemoteShellExecutionService.class));
+                mock(RemoteShellExecutionService.class),
+                mock(SchedulerStarRocksSqlService.class));
 
         SchedulerWorkflow workflow = new SchedulerWorkflow();
         workflow.setId(1L);
@@ -146,7 +148,8 @@ class SchedulerWorkflowRunnerTest {
                 mock(SchedulerExecutionLogService.class),
                 new SchedulerWorkflowGraphPolicy(),
                 mock(SchedulerWorkflowAlertService.class),
-                mock(RemoteShellExecutionService.class));
+                mock(RemoteShellExecutionService.class),
+                mock(SchedulerStarRocksSqlService.class));
         runner.trackExecution(10L);
 
         runner.heartbeatTrackedExecutions();
@@ -174,7 +177,8 @@ class SchedulerWorkflowRunnerTest {
                 mock(SchedulerExecutionLogService.class),
                 new SchedulerWorkflowGraphPolicy(),
                 workflowAlertService,
-                mock(RemoteShellExecutionService.class));
+                mock(RemoteShellExecutionService.class),
+                mock(SchedulerStarRocksSqlService.class));
         SchedulerWorkflow workflow = new SchedulerWorkflow();
         workflow.setId(1L);
         workflow.setTenantId(2L);
@@ -226,7 +230,8 @@ class SchedulerWorkflowRunnerTest {
                 executionLogService,
                 new SchedulerWorkflowGraphPolicy(),
                 workflowAlertService,
-                mock(RemoteShellExecutionService.class));
+                mock(RemoteShellExecutionService.class),
+                mock(SchedulerStarRocksSqlService.class));
 
         SchedulerWorkflow workflow = new SchedulerWorkflow();
         workflow.setId(1L);

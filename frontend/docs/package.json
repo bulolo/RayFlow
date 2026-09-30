@@ -1,7 +1,7 @@
 {
   "name": "rayflow-docs",
   "private": true,
-  "version": "1.3.8",
+  "version": "1.3.9",
   "packageManager": "pnpm@10.25.0",
   "scripts": {
     "dev": "vitepress dev",

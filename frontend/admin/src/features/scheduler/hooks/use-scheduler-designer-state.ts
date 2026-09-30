@@ -89,7 +89,7 @@ export function useSchedulerDesignerState({
 
       const newNode: WorkflowNode = {
         id: String(Date.now()),
-        nodeType: job.type === 'SHELL' ? 'SHELL' : 'FLINK',
+        nodeType: job.type === 'SHELL' ? 'SHELL' : job.type === 'STARROCKS_SQL' ? 'STARROCKS_SQL' : 'FLINK',
         jobId: job.id,
         jobRuntimeMode: job.runtimeMode,
         jobPublishStatus: job.publishStatus,
@@ -104,7 +104,7 @@ export function useSchedulerDesignerState({
         y,
         maxRetries: 0,
         retryInterval: 60,
-        timeoutMinutes: job.type === 'SHELL' ? 30 : 0,
+        timeoutMinutes: job.type === 'SHELL' ? 30 : job.type === 'STARROCKS_SQL' ? 10 : 0,
         onTimeout: job.type === 'SHELL' ? 'KILL_AND_ALARM' : 'ALARM_ONLY',
         executionEnabled: true,
       };

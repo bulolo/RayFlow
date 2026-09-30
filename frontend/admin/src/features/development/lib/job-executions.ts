@@ -10,6 +10,7 @@ export type ExecutionRuntimeSummary = {
   jobManagerMemory?: string;
   parallelism?: number | string;
   serverConnectionId?: number | string;
+  starrocksConnectionId?: number | string;
   submitter?: string;
   taskManagerCpu?: number | string;
   taskManagerMemory?: string;
@@ -106,6 +107,7 @@ export function parseExecutionRuntimeSummary(row?: JobExecutionResponse | null):
       jobManagerMemory: typeof payload.jobManagerMemory === 'string' ? payload.jobManagerMemory : undefined,
       parallelism: typeof payload.parallelism === 'number' || typeof payload.parallelism === 'string' ? payload.parallelism : undefined,
       serverConnectionId: typeof payload.serverConnectionId === 'number' || typeof payload.serverConnectionId === 'string' ? payload.serverConnectionId : undefined,
+      starrocksConnectionId: typeof payload.starrocksConnectionId === 'number' || typeof payload.starrocksConnectionId === 'string' ? payload.starrocksConnectionId : undefined,
       submitter: typeof payload.submitter === 'string' ? payload.submitter : undefined,
       taskManagerCpu: typeof payload.taskManagerCpu === 'number' || typeof payload.taskManagerCpu === 'string' ? payload.taskManagerCpu : undefined,
       taskManagerMemory: typeof payload.taskManagerMemory === 'string' ? payload.taskManagerMemory : undefined,
@@ -157,7 +159,7 @@ export function buildRayFlowExecutionInfo(row?: JobExecutionResponse | null, job
     `[RayFlow] createdAt=${formatExecutionTime(row.createdAt)}`,
     `[RayFlow] updatedAt=${formatExecutionTime(row.updatedAt)}`,
     '',
-    job?.jobType === 'SHELL' ? '==== Shell 执行参数 ====' : '==== Flink 提交参数 ====',
+    job?.jobType === 'SHELL' ? '==== Shell 执行参数 ====' : job?.jobType === 'STARROCKS_SQL' ? '==== StarRocks SQL 执行参数 ====' : '==== Flink 提交参数 ====',
   ];
   if (row.submitPayload?.trim()) {
     lines.push(row.submitPayload.trim());
@@ -173,9 +175,9 @@ export function buildExecutionOutputText(row?: JobExecutionResponse | null, job?
     '==== RayFlow 信息 ====',
     buildRayFlowExecutionInfo(row, job),
     '',
-    `==== ${job?.jobType === 'SHELL' ? 'Shell 终端输出' : executionLogLabel(row)} ====`,
+    `==== ${job?.jobType === 'SHELL' ? 'Shell 终端输出' : job?.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL 输出' : executionLogLabel(row)} ====`,
     row.errorLog?.trim() || (row.status === 'RUNNING'
-      ? job?.jobType === 'SHELL' ? 'Shell 作业正在远程服务器运行，等待命令结束。' : '作业正在运行，等待 Flink 返回运行日志。'
+      ? job?.jobType === 'SHELL' ? 'Shell 作业正在远程服务器运行，等待命令结束。' : job?.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL 正在执行，等待数据库返回结果。' : '作业正在运行，等待 Flink 返回运行日志。'
       : '本次执行暂无日志。'),
   ].join('\n');
 }

@@ -59,6 +59,7 @@ class JobTransferServiceTest {
                 flinkJarResourceService,
                 notificationChannelService,
                 serverConnectionService,
+                mock(StarRocksConnectionService.class),
                 tenantAccessService);
     }
 

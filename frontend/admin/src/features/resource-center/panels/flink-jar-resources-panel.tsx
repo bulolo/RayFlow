@@ -26,7 +26,7 @@ import {
 import { FLINK_JAR_USAGE_OPTIONS } from '@/shared/domain/flink-jar-usage';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 function displayPlatformJarName(storageUri?: string, fallback?: string) {
   const filename = storageUri?.split('/').pop();

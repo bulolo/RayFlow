@@ -9,7 +9,7 @@ import { JobTransferModals } from '@/features/development/components/job-transfe
 import { LeftPanelTabs } from '@/features/development/components/panel-rails';
 import { VariablesPanel } from '@/features/development/components/variables-panel';
 import { PlayCircle } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 import { useDevelopmentWorkspaceController } from '../hooks/use-development-workspace-controller';
 

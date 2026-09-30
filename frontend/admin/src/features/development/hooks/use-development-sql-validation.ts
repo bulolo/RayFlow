@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import type { JobRequest } from '@/shared/api';
 import { useValidateFlinkSql } from '@/shared/api';
 import { formatSql } from '@/features/development/lib/job-forms';

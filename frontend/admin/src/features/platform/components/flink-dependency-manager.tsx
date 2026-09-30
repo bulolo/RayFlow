@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, RefreshCw } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Badge, Button, SelectField, Tooltip } from '@/components/ui';
 import { type DependencyAction, type DependencyProfile, type DependencyTaskRequest, getFlinkDependencies, startFlinkDependencyTask } from '@/shared/api/flink-dependencies';
 import { FlinkDependencyProfileEditor } from './flink-dependency-profile-editor';

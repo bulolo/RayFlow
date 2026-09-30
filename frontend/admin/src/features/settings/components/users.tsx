@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { KeyRound, Pencil, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   type TenantUserResponse,
   type UserCreateRequest,

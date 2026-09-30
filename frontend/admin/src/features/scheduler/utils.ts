@@ -18,7 +18,7 @@ export function flinkJobSchedulePublishBadge(
     return {
       label: '无运行版本',
       statusLabel: '未发布',
-      title: '关联 Flink 作业还没有发布版本，调度运行会被阻断',
+      title: '关联作业还没有发布版本，调度运行会被阻断',
       tone: 'neutral',
     };
   }
@@ -27,14 +27,14 @@ export function flinkJobSchedulePublishBadge(
       return {
         label: `运行版本 ${version}`,
         statusLabel: '镜像构建中',
-        title: `关联 Flink 作业最新发布版本 ${version} 正在构建镜像，调度运行会被阻断`,
+        title: `关联作业最新发布版本 ${version} 正在构建镜像，调度运行会被阻断`,
         tone: 'info',
       };
     }
     return {
       label: `运行版本 ${version}`,
       statusLabel: '镜像异常',
-      title: `关联 Flink 作业最新发布版本 ${version} 镜像状态为 ${imageStatus}，调度运行会被阻断`,
+      title: `关联作业最新发布版本 ${version} 镜像状态为 ${imageStatus}，调度运行会被阻断`,
       tone: 'danger',
     };
   }
@@ -49,7 +49,7 @@ export function flinkJobSchedulePublishBadge(
   return {
     label: `运行版本 ${version}`,
     statusLabel: '已同步',
-    title: `调度运行会提交关联 Flink 作业的最新发布版本 ${version}`,
+    title: `调度运行会执行关联作业的最新发布版本 ${version}`,
     tone: 'success',
   };
 }

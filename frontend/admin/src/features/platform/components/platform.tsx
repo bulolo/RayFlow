@@ -67,7 +67,7 @@ const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
   {
     key: 'jobTemplates',
     label: '作业模板',
-    description: '新建 SQL / Shell 作业时可套用的作业模板',
+    description: '新建 Flink SQL、StarRocks SQL 或 Shell 作业时可套用',
     group: '资源',
     icon: FileCode2,
   },

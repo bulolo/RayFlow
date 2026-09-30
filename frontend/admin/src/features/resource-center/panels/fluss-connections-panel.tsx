@@ -35,7 +35,7 @@ import {
 } from '@/features/resource-center/lib/resource-center-forms';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 export function FlussConnectionsPanel() {
   const [managingCluster, setManagingCluster] = useState<FlussClusterResponse | null>(null);

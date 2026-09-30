@@ -40,7 +40,7 @@ export type WorkflowSortOrder = 'asc' | 'desc';
 export interface WorkflowNode {
   id: string;
   recordId?: number;
-  nodeType: 'FLINK' | 'SHELL';
+  nodeType: 'FLINK' | 'SHELL' | 'STARROCKS_SQL';
   jobId?: number;
   /** Runtime Flink job id assigned for the current workflow execution. */
   flinkRuntimeJobId?: string;
@@ -54,7 +54,7 @@ export interface WorkflowNode {
   jobLatestVersionImagePublishStatus?: string;
   jobName: string;
   jobDescription?: string;
-  type: 'SQL' | 'JAR' | 'SHELL';
+  type: 'SQL' | 'JAR' | 'SHELL' | 'STARROCKS_SQL';
   status: 'SUCCESS' | 'RUNNING' | 'PENDING' | 'RETRYING' | 'FAILED' | 'SKIPPED' | 'CANCELED' | 'IDLE';
   duration?: string;
   x: number;

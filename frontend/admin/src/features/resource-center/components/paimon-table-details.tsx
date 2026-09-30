@@ -14,7 +14,7 @@ import {
 import { formatBytes, formatDateTime } from '@/shared/domain/resource-format';
 import { ChevronLeft, Eye, File, Folder } from 'lucide-react';
 import { type ReactNode } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 export function SnapshotTable({
   rows,

@@ -58,6 +58,18 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
         return connection;
     }
 
+    public StarRocksConnection getRequiredForTenant(Long id, Long tenantId) {
+        StarRocksConnection connection = lambdaQuery()
+                .eq(StarRocksConnection::getId, id)
+                .eq(StarRocksConnection::getTenantId, tenantId)
+                .last("LIMIT 1")
+                .one();
+        if (connection == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        return connection;
+    }
+
     public void createConnection(StarRocksConnection connection) {
         validateConnection(connection, null);
         connection.setPassword(secretCipher.encrypt(connection.getPassword()));

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2, Save, Send } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Button, Field, Textarea, Toggle, SectionCard, SectionHeader } from '@/components/ui';
 import {
   getGetModelProviderConfigQueryKey,

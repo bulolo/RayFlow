@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2, Save, Send } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Button, Field, SectionCard, SectionHeader, Toggle } from '@/components/ui';
 import {
   getGetImageRegistryConfigQueryKey,

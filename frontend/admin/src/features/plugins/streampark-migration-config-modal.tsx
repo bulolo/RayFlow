@@ -2,7 +2,7 @@
 
 import { Database, Loader2, Save, Unplug } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   deleteStreamParkMigrationSource,
   getStreamParkMigrationSource,

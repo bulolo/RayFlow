@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Badge, Button, ConfirmModal, Modal } from '@/components/ui';
 import { type DependencyArtifact, type DependencyProfile, deleteFlinkDependencyProfile, saveFlinkDependencyProfile } from '@/shared/api/flink-dependencies';
 import { getErrorMessage } from '@/lib/error-message';

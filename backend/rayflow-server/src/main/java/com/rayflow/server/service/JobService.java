@@ -59,6 +59,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
     private final UserService userService;
     private final JobDependencyValidator dependencyValidator;
     private final ServerConnectionService serverConnectionService;
+    private final StarRocksConnectionService starRocksConnectionService;
     private final SchedulerWorkflowMapper schedulerWorkflowMapper;
     private final SchedulerWorkflowNodeMapper schedulerWorkflowNodeMapper;
     private final ObjectMapper objectMapper;
@@ -430,7 +431,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
 
     public Job createJob(Job job) {
         job.setTenantId(tenantAccessService.requireCurrentTenantId());
-        FlinkCluster cluster = "SHELL".equalsIgnoreCase(job.getJobType())
+        FlinkCluster cluster = isNonFlinkJob(job)
                 ? null
                 : flinkClusterService.getRequired(job.getClusterId());
         validateAndNormalizeDefinition(job, cluster);
@@ -544,7 +545,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         nextJob.setCurrentExecutionId(existing.getCurrentExecutionId());
         nextJob.setStatus(existing.getStatus());
         nextJob.setApplicationImage(existing.getApplicationImage());
-        FlinkCluster cluster = "SHELL".equalsIgnoreCase(nextJob.getJobType())
+        FlinkCluster cluster = isNonFlinkJob(nextJob)
                 ? null
                 : flinkClusterService.getRequiredForTenant(nextJob.getClusterId(), existing.getTenantId());
         validateAndNormalizeDefinition(nextJob, cluster);
@@ -562,11 +563,67 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             validateAlertChannel(job);
             return;
         }
+        if ("STARROCKS_SQL".equalsIgnoreCase(job.getJobType())) {
+            if (job.getStarrocksConnectionId() == null) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 作业必须绑定 StarRocks 连接");
+            }
+            starRocksConnectionService.getRequiredForTenant(job.getStarrocksConnectionId(), job.getTenantId());
+            String mode = StringUtils.hasText(job.getStarrocksExecutionMode()) ? job.getStarrocksExecutionMode().trim().toUpperCase() : "QUERY";
+            if (!Set.of("QUERY", "CHECK", "COMMAND").contains(mode)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 执行模式不合法");
+            }
+            job.setStarrocksExecutionMode(mode);
+            job.setStarrocksAssertionLogic("OR".equalsIgnoreCase(job.getStarrocksAssertionLogic()) ? "OR" : "AND");
+            StarRocksSchedulerSql.validate(job.getContent(), mode);
+            if ("CHECK".equals(mode)) {
+                validateStarRocksAssertions(job);
+            } else {
+                job.setStarrocksResultAssertions(null);
+            }
+            validateAlertChannel(job);
+            return;
+        }
         JobDefinitionPolicy.validateResourceConfigOwnership(job, objectMapper);
         JobDefinitionPolicy.validateSqlRuntimeModeConsistency(job);
         JobDefinitionPolicy.validateRuntimeCompatibility(job, cluster);
         validateAlertChannel(job);
         dependencyValidator.validate(job, cluster.getFlinkVersion());
+    }
+
+    private boolean isNonFlinkJob(Job job) {
+        return "SHELL".equalsIgnoreCase(job.getJobType()) || "STARROCKS_SQL".equalsIgnoreCase(job.getJobType());
+    }
+
+    private void validateStarRocksAssertions(Job job) {
+        try {
+            List<com.rayflow.server.model.request.scheduler.SchedulerResultAssertionRequest> assertions =
+                    StringUtils.hasText(job.getStarrocksResultAssertions())
+                            ? objectMapper.readValue(job.getStarrocksResultAssertions(), new com.fasterxml.jackson.core.type.TypeReference<>() {})
+                            : List.of();
+            if (assertions.isEmpty()) {
+                assertions = List.of(defaultStarRocksAssertion());
+                job.setStarrocksResultAssertions(objectMapper.writeValueAsString(assertions));
+            }
+            if (assertions.size() > 20) throw new IllegalArgumentException("最多配置 20 条结果断言");
+            for (var assertion : assertions) {
+                if (assertion == null || !Set.of("ROW_COUNT", "COLUMN").contains(assertion.getTarget())
+                        || !Set.of("EQ", "NE", "GT", "GTE", "LT", "LTE", "IS_NULL", "IS_NOT_NULL").contains(assertion.getOperator())
+                        || ("COLUMN".equals(assertion.getTarget()) && !StringUtils.hasText(assertion.getColumn()))
+                        || (!Set.of("IS_NULL", "IS_NOT_NULL").contains(assertion.getOperator()) && !StringUtils.hasText(assertion.getExpectedValue()))) {
+                    throw new IllegalArgumentException("断言字段不完整或不合法");
+                }
+            }
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 结果断言无效: " + e.getMessage());
+        }
+    }
+
+    private com.rayflow.server.model.request.scheduler.SchedulerResultAssertionRequest defaultStarRocksAssertion() {
+        var assertion = new com.rayflow.server.model.request.scheduler.SchedulerResultAssertionRequest();
+        assertion.setTarget("ROW_COUNT");
+        assertion.setOperator("EQ");
+        assertion.setExpectedValue("0");
+        return assertion;
     }
 
     public void updateJobGroup(Long id, String jobGroup) {

@@ -31,7 +31,7 @@ public class Job {
     /** 提交方式: REST / SQL_GATEWAY / K8S_APPLICATION / SSH */
     private String submitType;
 
-    /** 执行模式: standalone / k8s-session / k8s-application / remote-shell */
+    /** 执行模式: standalone / k8s-session / k8s-application / remote-shell / starrocks-sql */
     private String executionMode;
 
     /** Flink 运行时 ID */
@@ -39,6 +39,18 @@ public class Job {
 
     /** Shell 作业目标服务器连接 ID */
     private Long serverConnectionId;
+
+    /** StarRocks SQL 作业连接 ID */
+    private Long starrocksConnectionId;
+
+    /** StarRocks SQL 执行模式: QUERY / CHECK / COMMAND */
+    private String starrocksExecutionMode;
+
+    /** StarRocks SQL 结果断言 JSON */
+    private String starrocksResultAssertions;
+
+    /** StarRocks SQL 断言逻辑: AND / OR */
+    private String starrocksAssertionLogic;
 
     /** 告警通知渠道 ID */
     private Long alertChannelId;

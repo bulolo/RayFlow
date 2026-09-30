@@ -44,7 +44,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
 import { Activity, ExternalLink, MoreHorizontal, Pencil, Search, Waypoints } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { FlinkRuntimeFormModal } from '../components/flink-runtime-form-modal';
 import { FlinkRuntimeLogsModal } from '../components/flink-runtime-logs-modal';
 import { RuntimeReferencesModal } from '../components/runtime-references-modal';

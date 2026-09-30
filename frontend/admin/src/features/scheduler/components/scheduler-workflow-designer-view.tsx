@@ -12,6 +12,7 @@ import { useSchedulerDesignerLayout } from '@/features/scheduler/hooks/use-sched
 import { SchedulerJobLink } from './scheduler-job-link';
 import { SchedulerJobModeBadge } from './scheduler-job-mode-badge';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
+import { jobTypeLabel } from '@/shared/domain/job-labels';
 
 const workflowNodeWidth = 256;
 const workflowNodeHeight = 164;
@@ -319,7 +320,7 @@ export function WorkflowDesignerView({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <span className="block text-xs font-bold text-foreground">创建任务节点</span>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">拖入一个已在开发运维定义的 Flink 或 Shell 作业。</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">拖入已发布的 Flink SQL、Flink JAR、StarRocks SQL 或 Shell 作业。</p>
                 </div>
                 <Tooltip asChild content="收起可编排作业"><button
                   type="button"
@@ -353,7 +354,7 @@ export function WorkflowDesignerView({
                     className={`group flex min-w-0 w-full flex-col gap-1 rounded-lg border border-border bg-zinc-50/50 p-3 transition-all ${isRunning ? 'cursor-not-allowed opacity-50' : 'cursor-grab shadow-sm hover:-translate-y-0.5 hover:border-primary/20 hover:bg-white hover:shadow-md active:cursor-grabbing'}`}
                   >
                     <div className="flex min-w-0 w-full items-center gap-2">
-                      <span className={`w-10 shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-bold leading-none ${job.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{job.type}</span>
+                      <span className={`flex w-[88px] shrink-0 items-center justify-center whitespace-nowrap rounded px-1 py-1 text-[9px] font-bold leading-none ${job.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : job.type === 'JAR' ? 'border border-amber-100 bg-amber-50 text-amber-600' : job.type === 'STARROCKS_SQL' ? 'border border-sky-100 bg-sky-50 text-sky-700' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{jobTypeLabel(job.type)}</span>
                       <Tooltip asChild content={job.name}><span className="flex-1 truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary">{job.name}</span></Tooltip>
                       <SchedulerRunVersionBadge
                         className="px-1.5 py-0.5"
@@ -363,12 +364,12 @@ export function WorkflowDesignerView({
                       />
                     </div>
                     {job.desc ? (
-                      <Tooltip asChild content={job.desc}><span className="block w-full truncate pl-12 text-xs text-muted-foreground">{job.desc}</span></Tooltip>
+                      <Tooltip asChild content={job.desc}><span className="block w-full truncate pl-24 text-xs text-muted-foreground">{job.desc}</span></Tooltip>
                     ) : null}
                   </div>
                 )) : (
                   <div className="rounded-lg border border-dashed border-border bg-slate-50/70 p-4 text-center text-xs font-medium text-muted-foreground">
-                    {atomicJobs.length ? '未找到匹配的作业。' : '暂无可编排的 Flink 作业，请先在开发运维中新建作业。'}
+                    {atomicJobs.length ? '未找到匹配的作业。' : '暂无已发布作业，请先到运维开发创建并发布 Flink SQL、Flink JAR、StarRocks SQL 或 Shell 作业。'}
                   </div>
                 )}
               </div>
@@ -473,6 +474,8 @@ export function WorkflowDesignerView({
                 const outputAnchorTitle = hasOutgoingEdge ? '输出端已连接，需先删除现有连线' : '拉出连接线 (输出端)';
                 const jobDescription = node.nodeType === 'SHELL'
                   ? `服务器：${node.serverConnectionName ?? '待配置'}`
+                  : node.nodeType === 'STARROCKS_SQL'
+                    ? (node.jobId ? 'StarRocks SQL 作业 · 使用已发布版本' : '双击选择已发布作业')
                   : node.jobDescription ?? (node.jobId ? jobDescriptionById.get(node.jobId) : '') ?? '';
                 const runtimeBadges = nodeRuntimeBadges(node);
                 const flinkUiUrl = node.nodeType === 'FLINK' && node.status === 'RUNNING' && node.jobId && node.flinkRuntimeJobId
@@ -501,16 +504,16 @@ export function WorkflowDesignerView({
                   </div>
                   <div className="flex min-h-0 flex-1 flex-col gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Tooltip asChild content={node.nodeType === 'SHELL' ? `服务器连接 ID: ${node.serverConnectionId ?? '-'}` : `绑定作业 ID: ${node.jobId || '-'}`}><span className="shrink-0 whitespace-nowrap rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-600 ring-1 ring-blue-100">
-                        {node.nodeType === 'SHELL' ? `服务器 ${node.serverConnectionId ?? '-'}` : `作业 ID ${node.jobId || '-'}`}
+                      <Tooltip asChild content={node.nodeType === 'SHELL' ? `绑定作业 ID: ${node.jobId ?? '-'}` : `绑定作业 ID: ${node.jobId || '-'}`}><span className="shrink-0 whitespace-nowrap rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-600 ring-1 ring-blue-100">
+                        作业 ID {node.jobId || '-'}
                       </span></Tooltip>
-                      <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
+                      <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' || node.type === 'STARROCKS_SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type === 'SQL' ? 'Flink SQL' : node.type === 'JAR' ? 'Flink JAR' : node.type === 'STARROCKS_SQL' ? 'StarRocks SQL' : 'Shell'}</span>
                       {node.nodeType === 'FLINK' ? <SchedulerJobModeBadge mode={node.jobRuntimeMode} /> : null}
                     </div>
                     <div className={jobDescription ? 'min-h-[58px]' : 'min-h-10'}>
                       <div className="flex min-w-0 items-center gap-2">
                         <Tooltip asChild content={node.jobName}><div className="min-w-0 flex-1 truncate text-sm font-bold leading-5 text-foreground">{node.jobName}</div></Tooltip>
-                        {node.nodeType === 'FLINK' ? <SchedulerRunVersionBadge
+                        {node.nodeType !== 'SHELL' ? <SchedulerRunVersionBadge
                           className="px-1.5 py-0.5"
                           publishStatus={node.jobPublishStatus}
                           latestVersion={node.jobLatestVersion}
@@ -749,7 +752,7 @@ export function WorkflowDesignerView({
           <div className="mb-2 flex shrink-0 items-center justify-between border-b border-slate-800 pb-2 select-none">
             <div className="flex items-center gap-2">
               <Terminal className="h-4 w-4 shrink-0 text-amber-500" />
-              <span className="font-bold text-zinc-400">Flink 作业流运行日志</span>
+              <span className="font-bold text-zinc-400">工作流运行日志</span>
               {isRunning ? (
                 <span className="inline-flex items-center gap-1 rounded border border-amber-800 bg-amber-950/80 px-1.5 py-0.2 text-xs font-bold text-amber-400 animate-pulse">运行中</span>
               ) : (

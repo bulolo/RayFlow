@@ -58,7 +58,7 @@ import {
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 function normalizeDraftForCompare(draft: JobRequest) {
   return {
     ...draft,

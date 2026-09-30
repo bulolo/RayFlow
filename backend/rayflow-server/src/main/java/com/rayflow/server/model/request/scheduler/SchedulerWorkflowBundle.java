@@ -24,7 +24,7 @@ public class SchedulerWorkflowBundle {
     public static class Binding {
         @NotBlank private String nodeKey;
         @NotBlank private String jobName;
-        @NotBlank @Pattern(regexp = "SQL|JAR|SHELL") private String jobType;
+        @NotBlank @Pattern(regexp = "SQL|JAR|SHELL|STARROCKS_SQL") private String jobType;
         private String runtimeMode;
     }
     @Data

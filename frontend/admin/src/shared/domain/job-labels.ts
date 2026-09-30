@@ -32,15 +32,15 @@ export function isActiveJobStatus(status?: string) {
 export function jobTypeLabel(type?: string, variant: 'short' | 'long' = 'short') {
   const labels: Record<string, string> = variant === 'long'
     ? {
-        SQL: 'SQL 作业',
-        JAR: 'JAR 作业',
-        PYTHON: 'Python 作业',
+        SQL: 'Flink SQL 作业',
+        JAR: 'Flink JAR 作业',
+        STARROCKS_SQL: 'StarRocks SQL 作业',
         SHELL: 'Shell 作业',
       }
     : {
-        SQL: 'SQL',
-        JAR: 'JAR',
-        PYTHON: 'Python',
+        SQL: 'Flink SQL',
+        JAR: 'Flink JAR',
+        STARROCKS_SQL: 'StarRocks SQL',
         SHELL: 'Shell',
       };
   return type ? labels[type] ?? (variant === 'long' ? '其他作业' : '其他') : (variant === 'long' ? '未分类作业' : '未分类');
@@ -70,6 +70,7 @@ export function executionModeLabel(mode?: string) {
     standalone: 'Standalone',
     'k8s-application': 'K8s Application',
     'remote-shell': '远程 Shell',
+    'starrocks-sql': 'StarRocks SQL',
   };
   return mode ? labels[mode] ?? mode : '-';
 }

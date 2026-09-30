@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { ArrowLeft, GitCompare, Loader2, RefreshCw, Settings2, Unplug } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   compareConfiguredFlinkJobSource,
   importFlinkJobSource,

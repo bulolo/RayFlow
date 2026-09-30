@@ -47,7 +47,7 @@ import { switchTenant } from '@/shared/tenant/switch-tenant';
 import { Button, Field, Modal, Tooltip } from '@/components/ui';
 import { PlatformBrandMark } from '@/shared/platform/brand-mark';
 import { usePlatformBranding } from '@/shared/platform/branding-provider';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 const navItems = [
   { label: '总览', path: '/', icon: Gauge },

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { ArrowUp, Clipboard, Download, Eye, File, Folder, RefreshCw } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Badge, Button, Tooltip } from '@/components/ui';
 import { TableEmpty, TableShell } from '@/components/data-display/table-shell';
 import {

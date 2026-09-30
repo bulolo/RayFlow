@@ -2,6 +2,7 @@ package com.rayflow.server.service;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerEdgeRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerNodeRequest;
@@ -74,6 +75,10 @@ public class SchedulerDefinitionValidator {
             if (!nodeKeys.add(nodeKey)) {
                 duplicateNodes.add(nodeKey);
             }
+            if (com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_STARROCKS_SQL.equals(node.getNodeType())) {
+                validateStarRocksSqlJobNode(node, nodeKey, tenantId, validateJobs, errors);
+                continue;
+            }
             if (!validateJobs) continue;
             if (com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_SHELL.equals(node.getNodeType())) {
                 validateShellNode(node, nodeKey, tenantId, errors);
@@ -100,6 +105,26 @@ public class SchedulerDefinitionValidator {
             errors.add("节点标识重复: " + String.join(", ", duplicateNodes));
         }
         return nodeKeys;
+    }
+
+    private void validateStarRocksSqlJobNode(SchedulerNodeRequest node, String nodeKey, Long tenantId, boolean validateJobs, List<String> errors) {
+        if (!validateJobs) return;
+        if (node.getJobId() == null) {
+            errors.add("节点 " + nodeKey + " 未绑定 StarRocks SQL 作业");
+            return;
+        }
+        try {
+            Job job = tenantId == null
+                    ? jobService.getRequired(node.getJobId())
+                    : jobService.getRequiredForTenant(node.getJobId(), tenantId);
+            if (!"STARROCKS_SQL".equalsIgnoreCase(job.getJobType())) {
+                errors.add("节点 " + nodeKey + " 只能绑定 StarRocks SQL 作业");
+            } else if (job.getPublishStatus() == null || !"PUBLISHED".equalsIgnoreCase(job.getPublishStatus())) {
+                errors.add("节点 " + nodeKey + " 绑定的 StarRocks SQL 作业尚未发布");
+            }
+        } catch (BusinessException e) {
+            errors.add("节点 " + nodeKey + " 绑定的 StarRocks SQL 作业不存在或无权限访问");
+        }
     }
 
     private void validateShellNode(SchedulerNodeRequest node, String nodeKey, Long tenantId, List<String> errors) {

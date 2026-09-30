@@ -20,7 +20,7 @@ import {
   updateServerConnection,
 } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 type ServerConnectionForm = ServerConnectionRequest & {
   authType: 'PASSWORD' | 'PRIVATE_KEY';

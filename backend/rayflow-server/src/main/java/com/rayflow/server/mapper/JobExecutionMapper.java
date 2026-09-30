@@ -21,9 +21,9 @@ public interface JobExecutionMapper extends BaseMapper<JobExecution> {
                AND e.status IN ('SUBMITTING', 'RUNNING')
                AND j.status IN ('SUBMITTING', 'RUNNING')
                AND e.submit_payload IS NOT NULL
-               AND e.submit_payload::jsonb ->> 'jobType' = 'SHELL'
+               AND e.submit_payload::jsonb ->> 'jobType' IN ('SHELL', 'STARROCKS_SQL')
             """)
-    List<JobExecution> selectInterruptedShellExecutions();
+    List<JobExecution> selectInterruptedLocalExecutions();
 
     @Select("""
             <script>
@@ -118,7 +118,7 @@ public interface JobExecutionMapper extends BaseMapper<JobExecution> {
                AND deleted = 0
                AND status = 'SUBMITTING'
             """)
-    int markShellRunningIfSubmitting(@Param("executionId") Long executionId);
+    int markLocalRunningIfSubmitting(@Param("executionId") Long executionId);
 
     @Update("""
             UPDATE rf_job_execution
@@ -134,7 +134,7 @@ public interface JobExecutionMapper extends BaseMapper<JobExecution> {
                AND deleted = 0
                AND status IN ('SUBMITTING', 'RUNNING')
             """)
-    int markShellTerminalIfActive(
+    int markLocalTerminalIfActive(
             @Param("executionId") Long executionId,
             @Param("status") String status,
             @Param("output") String output);

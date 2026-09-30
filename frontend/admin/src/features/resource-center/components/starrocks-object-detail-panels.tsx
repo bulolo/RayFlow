@@ -8,7 +8,7 @@ import { Button } from '@/components/ui';
 import { extractStarRocksObjectComment, objectTypeLabel, stringifyPartitionValue } from '@/features/resource-center/lib/starrocks-browser-utils';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 export function StarRocksRefreshHistoryPanel({
   columns,

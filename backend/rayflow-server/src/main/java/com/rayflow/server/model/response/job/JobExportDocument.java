@@ -79,14 +79,17 @@ public class JobExportDocument extends StrictImportNode {
         private String jobName;
         @Size(max = 128, message = "作业目录不能超过 128 字符")
         private String jobGroup;
-        @Pattern(regexp = "JAR|SQL|SHELL", message = "作业类型不合法")
+        @Pattern(regexp = "JAR|SQL|SHELL|STARROCKS_SQL", message = "作业类型不合法")
         private String jobType;
         @Pattern(regexp = "BATCH|STREAMING", message = "运行模式不合法")
         private String runtimeMode;
         @Pattern(regexp = "REST|SQL_GATEWAY|K8S_APPLICATION|SSH", message = "提交方式不合法")
         private String submitType;
-        @Pattern(regexp = "standalone|k8s-session|k8s-application|remote-shell", message = "执行模式不合法")
+        @Pattern(regexp = "standalone|k8s-session|k8s-application|remote-shell|starrocks-sql", message = "执行模式不合法")
         private String executionMode;
+        private String starrocksExecutionMode;
+        private String starrocksResultAssertions;
+        private String starrocksAssertionLogic;
         private String content;
         @Size(max = 1024, message = "Shell 工作目录不能超过 1024 字符")
         private String shellWorkingDirectory;
@@ -124,6 +127,8 @@ public class JobExportDocument extends StrictImportNode {
         @Valid
         private ServerReference server;
         @Valid
+        private StarRocksReference starRocks;
+        @Valid
         @Builder.Default
         private List<ResourceReference> dependencies = new ArrayList<>();
         @Valid
@@ -149,6 +154,16 @@ public class JobExportDocument extends StrictImportNode {
     @AllArgsConstructor
     public static class ServerReference extends StrictImportNode {
         @NotBlank(message = "服务器连接名称不能为空")
+        private String name;
+    }
+
+    @Data
+    @EqualsAndHashCode(callSuper = false)
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class StarRocksReference extends StrictImportNode {
+        @NotBlank(message = "StarRocks 连接名称不能为空")
         private String name;
     }
 

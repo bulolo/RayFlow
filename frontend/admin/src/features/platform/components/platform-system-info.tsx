@@ -2,7 +2,7 @@
 
 import { useRef, type ReactNode } from 'react';
 import { Activity, CheckCircle2, Copy, Database, Layers3, RefreshCw, Server, Trash2, Upload, Waypoints, XCircle, Zap } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Button, SectionHeader, Tooltip } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import {

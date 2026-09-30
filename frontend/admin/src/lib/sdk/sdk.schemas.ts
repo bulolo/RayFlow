@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.3.8
+ * OpenAPI spec version: 1.3.9
  */
 export interface VariableRequest {
   /**
@@ -264,15 +264,47 @@ export interface SchedulerWorkflowResponse {
   updatedAt?: string;
 }
 
+export interface SchedulerResultAssertionRequest {
+  /** @pattern ROW_COUNT|COLUMN */
+  target: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  column?: string;
+  /** @pattern EQ|NE|GT|GTE|LT|LTE|IS_NULL|IS_NOT_NULL */
+  operator: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  expectedValue?: string;
+}
+
 export interface SchedulerNodeRequest {
   /**
      * @minLength 0
      * @maxLength 64
      */
   nodeKey: string;
-  /** @pattern FLINK|SHELL */
+  /** @pattern FLINK|SHELL|STARROCKS_SQL */
   nodeType?: string;
   jobId?: number;
+  starRocksConnectionId?: number;
+  /**
+     * @minLength 0
+     * @maxLength 20000
+     */
+  sql?: string;
+  /** @pattern QUERY|CHECK|COMMAND */
+  executionMode?: string;
+  /**
+     * @minItems 0
+     * @maxItems 20
+     */
+  resultAssertions?: SchedulerResultAssertionRequest[];
+  /** @pattern AND|OR */
+  assertionLogic?: string;
   /** @minimum 0 */
   maxRetries?: number;
   /** @minimum 1 */
@@ -325,6 +357,11 @@ export interface SchedulerNodeResponse {
   nodeType?: string;
   jobId?: number;
   serverConnectionId?: number;
+  starRocksConnectionId?: number;
+  sql?: string;
+  executionMode?: string;
+  resultAssertions?: SchedulerResultAssertionRequest[];
+  assertionLogic?: string;
   serverConnectionName?: string;
   shellScript?: string;
   shellWorkingDirectory?: string;
@@ -642,16 +679,20 @@ export interface JobRequest {
      * @maxLength 128
      */
   jobGroup?: string;
-  /** @pattern JAR|SQL|SHELL */
+  /** @pattern JAR|SQL|SHELL|STARROCKS_SQL */
   jobType?: string;
   /** @pattern BATCH|STREAMING */
   runtimeMode?: string;
   /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH */
   submitType?: string;
-  /** @pattern standalone|k8s-session|k8s-application|remote-shell */
+  /** @pattern standalone|k8s-session|k8s-application|remote-shell|starrocks-sql */
   executionMode?: string;
   clusterId?: number;
   serverConnectionId?: number;
+  starrocksConnectionId?: number;
+  starrocksExecutionMode?: string;
+  starrocksResultAssertions?: string;
+  starrocksAssertionLogic?: string;
   content?: string;
   /**
      * @minLength 0
@@ -955,7 +996,7 @@ export interface GatewayResourceRequest {
 }
 
 export interface FlinkJobTemplateRequest {
-  /** @pattern SQL|SHELL */
+  /** @pattern SQL|SHELL|STARROCKS_SQL */
   jobType?: string;
   /**
      * @minLength 0
@@ -1260,7 +1301,7 @@ export interface SchedulerWorkflowCopyRequest {
 export interface Binding {
   nodeKey: string;
   jobName: string;
-  /** @pattern SQL|JAR|SHELL */
+  /** @pattern SQL|JAR|SHELL|STARROCKS_SQL */
   jobType: string;
   runtimeMode?: string;
 }
@@ -1385,6 +1426,10 @@ export interface JobResponse {
   executionMode?: string;
   clusterId?: number;
   serverConnectionId?: number;
+  starrocksConnectionId?: number;
+  starrocksExecutionMode?: string;
+  starrocksResultAssertions?: string;
+  starrocksAssertionLogic?: string;
   currentExecutionId?: number;
   flinkJobId?: string;
   k8sDeploymentName?: string;
@@ -1498,6 +1543,10 @@ export interface ServerReference {
   name: string;
 }
 
+export interface StarRocksReference {
+  name: string;
+}
+
 export interface JobDefinition {
   id?: number;
   /**
@@ -1510,14 +1559,17 @@ export interface JobDefinition {
      * @maxLength 128
      */
   jobGroup?: string;
-  /** @pattern JAR|SQL|SHELL */
+  /** @pattern JAR|SQL|SHELL|STARROCKS_SQL */
   jobType?: string;
   /** @pattern BATCH|STREAMING */
   runtimeMode?: string;
   /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH */
   submitType?: string;
-  /** @pattern standalone|k8s-session|k8s-application|remote-shell */
+  /** @pattern standalone|k8s-session|k8s-application|remote-shell|starrocks-sql */
   executionMode?: string;
+  starrocksExecutionMode?: string;
+  starrocksResultAssertions?: string;
+  starrocksAssertionLogic?: string;
   content?: string;
   /**
      * @minLength 0
@@ -1577,6 +1629,7 @@ export interface JobDefinition {
   alertRule?: string;
   runtime?: RuntimeReference;
   server?: ServerReference;
+  starRocks?: StarRocksReference;
   dependencies?: ResourceReference[];
   alertChannel?: AlertReference;
 }

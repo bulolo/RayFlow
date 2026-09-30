@@ -2,7 +2,7 @@
 
 import { Camera, Database, Loader2, Play, RefreshCw } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   startJob,
   startJobAsync,

@@ -97,8 +97,8 @@ export function useSchedulerWorkflowTransfer(showToast: (message: string) => voi
             hint={nameConflict ? '当前工作空间已有同名工作流，请修改名称。' : '导入会生成新的工作流 ID。'} />
           <section className="space-y-3">
             {bundle.bindings.length === 0 && <p className="text-sm text-amber-700">此文件没有节点，可以导入为草稿；添加节点后才能发布和运行。</p>}
-            <div className="flex justify-between text-sm font-semibold"><span>作业映射</span><span className={missing ? 'text-amber-600' : 'text-emerald-600'}>{missing ? `${missing} 个节点待选择` : '映射已完整'}</span></div>
-            <p className="text-xs text-slate-500">同名、同类型及运行模式的唯一作业已预选，请确认。Shell 作业需要在当前环境已有发布版本。</p>
+            <div className="flex justify-between text-sm font-semibold"><span>节点资源映射</span><span className={missing ? 'text-amber-600' : 'text-emerald-600'}>{missing ? `${missing} 个节点待选择` : '映射已完整'}</span></div>
+            <p className="text-xs text-slate-500">所有节点均通过作业 ID 绑定，请确认目标工作空间的作业和发布版本。</p>
             {bundle.bindings.map(binding => <div key={binding.nodeKey} className="rounded-xl border border-slate-200 p-4">
               <div className="mb-3 text-sm font-medium">{binding.nodeKey} · {binding.jobName} <span className="text-xs text-slate-500">{binding.jobType} {binding.runtimeMode === 'STREAMING' ? '流任务' : binding.runtimeMode === 'BATCH' ? '批任务' : ''}</span></div>
               <SelectField label="目标作业" required disabled={busy} value={Object.hasOwn(mappings, binding.nodeKey) ? String(mappings[binding.nodeKey]) : ''}

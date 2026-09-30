@@ -342,13 +342,14 @@ export function JobOpsView({
                 const isOperating = jobId ? Boolean(operatingJobIds[jobId]) : false;
                 const currentOperation = jobId ? operatingJobIds[jobId] : undefined;
                 const isShell = job.jobType === 'SHELL';
+                const isFlinkJob = job.jobType === 'SQL' || job.jobType === 'JAR';
                 const isK8sApplication = isK8sApplicationJob(job);
                 const isK8sImageBuilding = isLatestK8sImageBuilding(job);
                 const hasRunnablePublishedVersion = job.publishStatus === 'PUBLISHED' && (!isK8sApplication || (!isK8sImageBuilding && Boolean(job.applicationImage)));
                 const canPublish = !loading && !isOperating && !isK8sImageBuilding;
                 const canRun = !loading && !isActiveJob && !isOperating && hasRunnablePublishedVersion && (!isShell || Boolean(job.serverConnectionId));
                 const canStop = !loading && isActiveJob && !isOperating;
-                const canSavepoint = !isShell && !loading && isRunningJob && !isOperating;
+                const canSavepoint = isFlinkJob && !loading && isRunningJob && !isOperating;
                 const canEdit = !isOperating;
                 const canDelete = !loading && !isActiveJob && !isOperating;
                 const canOpenFlinkUi = isRunningJob && Boolean(job.flinkJobId);
@@ -492,17 +493,17 @@ export function JobOpsView({
                       )}
                     </td>
                     <td className="max-w-[180px] px-5 py-2 text-xs font-semibold text-slate-500">
-                      <Tooltip content={isShell ? (job.serverConnectionId ? serverNameById.get(job.serverConnectionId) || `服务器 ${job.serverConnectionId}` : '未绑定服务器') : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>
+                      <Tooltip content={isShell ? (job.serverConnectionId ? serverNameById.get(job.serverConnectionId) || `服务器 ${job.serverConnectionId}` : '未绑定服务器') : job.jobType === 'STARROCKS_SQL' ? `StarRocks 连接 ${job.starrocksConnectionId ?? '-'}` : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>
                         <div className="truncate">
-                          {isShell ? (job.serverConnectionId ? serverNameById.get(job.serverConnectionId) || `服务器 ${job.serverConnectionId}` : '未绑定服务器') : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定运行时'}
+                          {isShell ? (job.serverConnectionId ? serverNameById.get(job.serverConnectionId) || `服务器 ${job.serverConnectionId}` : '未绑定服务器') : job.jobType === 'STARROCKS_SQL' ? `连接 ${job.starrocksConnectionId ?? '-'}` : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定运行时'}
                         </div>
                       </Tooltip>
                     </td>
                     <td className="px-5 py-2">
-                      {isShell ? <span className="text-xs text-slate-400">-</span> : <K8sOpsSummary job={job} />}
+                      {!isFlinkJob ? <span className="text-xs text-slate-400">-</span> : <K8sOpsSummary job={job} />}
                     </td>
                     <td className="px-5 py-2">
-                      {isShell ? <span className="text-xs text-slate-400">-</span> : <RuntimeResourceCell job={job} />}
+                      {!isFlinkJob ? <span className="text-xs text-slate-400">-</span> : <RuntimeResourceCell job={job} />}
                     </td>
                     <td className="w-[150px] min-w-[150px] max-w-[150px] px-3 py-2 text-xs">
                       <AlertCell channelName={job.alertChannelId ? channelMap.get(job.alertChannelId) : undefined} job={job} />

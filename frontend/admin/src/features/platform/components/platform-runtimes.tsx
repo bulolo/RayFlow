@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Activity, LoaderCircle, RotateCcw } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { DataTable } from '@/components/data-display/data-table';
 import { Button, Badge, ConfirmModal, SectionCard, SectionHeader } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';

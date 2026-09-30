@@ -33,7 +33,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { type MouseEvent as ReactMouseEvent, useEffect, useEffectEvent, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   DrilldownPanel,
   FileContentPreview,

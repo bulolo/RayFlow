@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
 import { deploymentJobFileLimit } from '../lib/deployment-job-transfer';

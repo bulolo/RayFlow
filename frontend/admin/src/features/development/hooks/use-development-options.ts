@@ -23,7 +23,7 @@ export function useDevelopmentNotificationChannels(enabled: boolean) {
 export function useDevelopmentJobTemplates(enabled: boolean, jobType = 'SQL') {
   return useQuery({
     queryKey: ['development-job-templates', jobType],
-    enabled: enabled && (jobType === 'SQL' || jobType === 'SHELL'),
+    enabled: enabled && (jobType === 'SQL' || jobType === 'STARROCKS_SQL' || jobType === 'SHELL'),
     queryFn: () => collectAllPages(
       (page, size) => listFlinkJobTemplates({ isPager: 1, page, size, activeOnly: true, jobType }),
       (template) => template.id,
