@@ -31,11 +31,12 @@ public class FlinkDependencyService {
     public record Stored(long id, String profileId, String componentId, String version, String storageUri,
                          String checksum, long byteSize, String status, LocalDateTime createdAt) { }
     public record ExistingResource(long id, String scope, String storageUri, String checksum, String status, long byteSize) { }
-    public record ComponentState(FlinkDependencyCatalog.Artifact component, Stored stored, ExistingResource existing, boolean published, String publishedVersion, String publishedUri) { }
+    public record ComponentState(FlinkDependencyCatalog.Artifact component, Stored stored, ExistingResource existing, boolean published, String publishedVersion, String publishedUri, Long resourceId, String resourceUri) { }
     public record Overview(List<FlinkDependencyCatalog.Profile> profiles, List<ComponentState> components,
                            FlinkDependencyTask latestTask, List<Stored> cleanupCandidates, boolean canManage, boolean canPublishRuntime, String runtimeStatus) { }
-    private static final Set<String> ACTIONS = Set.of("PREPARE", "CHECK", "REDOWNLOAD", "CLEANUP", "PUBLISH_RUNTIME", "RESTART_RUNTIME");
+    private static final Set<String> ACTIONS = Set.of("PUBLISH", "PREPARE", "CHECK", "REDOWNLOAD", "CLEANUP", "PUBLISH_RUNTIME", "RESTART_RUNTIME");
     private final JdbcTemplate db;
+    private final FlinkDependencyResourceRegistry resources;
     private final ObjectMapper json;
     private final TenantAccessService access;
     private final FlinkDependencyCatalog catalog;
@@ -48,6 +49,7 @@ public class FlinkDependencyService {
     public FlinkDependencyService(JdbcTemplate db, ObjectMapper json, TenantAccessService access,
                                   FlinkDependencyCatalog catalog, FlinkDependencyDownloader downloader,
                                   FlinkDependencyStorage storage, BuiltinFlinkRuntimeControl runtimeControl) {
+        this.resources = new FlinkDependencyResourceRegistry(db);
         this.db = db; this.json = json; this.access = access; this.catalog = catalog;
         this.downloader = downloader; this.storage = storage; this.runtimeControl = runtimeControl;
     }
@@ -74,9 +76,11 @@ public class FlinkDependencyService {
             var entry = runtime.forComponent(profile, a.id());
             var exact = runtime.find(a);
             boolean currentPublished = exact != null && (row == null || Objects.equals(row.checksum(), "sha256:" + exact.checksum()));
+            var resource = resources.find(profile, a, row == null ? null : row.checksum());
             return new ComponentState(a, row, existing, currentPublished,
                     entry == null ? null : entry.filename().substring(a.id().length() + 1, entry.filename().length() - 4),
-                    entry == null ? null : storage.resourceUri(entry.key()));
+                    entry == null ? null : storage.resourceUri(entry.key()),
+                    resource == null ? null : resource.id(), resource == null ? null : resource.storageUri());
         }).toList();
         List<FlinkDependencyTask> tasks = db.query("SELECT * FROM rf_flink_dependency_task WHERE tenant_id IS NULL AND profile_id=? ORDER BY created_at DESC LIMIT 1",
                 (rs, n) -> new FlinkDependencyTask(rs.getString("id"), rs.getString("profile_id"), rs.getString("action"),
@@ -117,6 +121,30 @@ public class FlinkDependencyService {
         return saved;
     }
 
+    @Transactional
+    public void deleteProfile(String profileId) {
+        access.requirePlatformAdmin();
+        lockCatalog();
+        var profile = catalog.require(profileId);
+        if (FlinkDependencyCatalog.defaults().stream().anyMatch(p -> p.id().equals(profile.id())))
+            throw bad("预置版本线不能删除，可在维护版本与组件中停用");
+        if (db.queryForObject("SELECT count(*) FROM rf_flink_dependency_task WHERE status IN ('QUEUED','RUNNING')", Long.class) > 0)
+            throw new BusinessException(409, "依赖任务正在执行，请完成后再删除版本线");
+        String line = profile.flinkVersion().substring(0, profile.flinkVersion().lastIndexOf('.'));
+        if (db.queryForObject("SELECT count(*) FROM rf_flink_dependency_task WHERE profile_id=?", Long.class, profile.id()) > 0
+                || db.queryForObject("SELECT count(*) FROM rf_flink_dependency_artifact WHERE profile_id=?", Long.class, profile.id()) > 0
+                || db.queryForObject("SELECT count(*) FROM rf_flink_jar_resource WHERE compatible_flink_version IN (?,?) OR compatible_flink_version LIKE ?", Long.class, profile.flinkVersion(), line, line + ".%") > 0
+                || db.queryForObject("SELECT count(*) FROM rf_flink_cluster WHERE flink_version IN (?,?) OR flink_version LIKE ?", Long.class, profile.flinkVersion(), line, line + ".%") > 0)
+            throw bad("版本线已有任务、依赖资源或运行时记录，请停用并保留历史");
+        try {
+            if (storage.readRuntimeManifest(profile.id()) != null) throw bad("版本线已有发布清单，请停用并保留历史");
+        } catch (BusinessException e) { throw e; }
+        catch (Exception e) { throw bad("无法确认发布清单状态，暂不能删除版本线"); }
+        db.update("DELETE FROM rf_flink_dependency_component_config WHERE profile_id=?", profile.id());
+        if (db.update("DELETE FROM rf_flink_dependency_profile WHERE profile_id=?", profile.id()) != 1)
+            throw new BusinessException(409, "版本线已变化，请刷新后重试");
+    }
+
     private void lockCatalog() {
         db.execute("SELECT pg_advisory_xact_lock(138008)");
     }
@@ -128,7 +156,7 @@ public class FlinkDependencyService {
         var profile = catalog.require(request.profileId());
         if (!profile.available()) throw bad(profile.reason());
         List<String> operationIds = request.componentIds();
-        if (request.action().equals("PUBLISH_RUNTIME") && (operationIds == null || operationIds.isEmpty()))
+        if (Set.of("PUBLISH", "PUBLISH_RUNTIME").contains(request.action()) && (operationIds == null || operationIds.isEmpty()))
             throw bad("请勾选需要发布的组件");
         if (!Set.of("CLEANUP", "RESTART_RUNTIME").contains(request.action())) {
             if (operationIds == null || operationIds.isEmpty()) operationIds = profile.components().stream()
@@ -147,10 +175,16 @@ public class FlinkDependencyService {
         Map<String, String> versions = Set.of("CLEANUP", "RESTART_RUNTIME").contains(request.action())
                 ? new HashMap<>() : configuredVersions(profile);
         if (request.componentVersions() != null) {
-            versions.putAll(request.componentVersions());
+            for (var entry : request.componentVersions().entrySet()) {
+                var component = catalog.requireArtifact(profile, entry.getKey());
+                if (!Objects.equals(entry.getValue(), versions.getOrDefault(component.id(), component.version())))
+                    throw bad("组件版本与当前配置不一致，请刷新；版本只能在维护版本与组件中修改");
+            }
         }
         if (operationIds != null && !Set.of("CLEANUP", "RESTART_RUNTIME").contains(request.action())) {
             versions.keySet().retainAll(new HashSet<>(operationIds));
+            for (String componentId : operationIds)
+                versions.putIfAbsent(componentId, catalog.requireArtifact(profile, componentId).version());
         }
         List<FlinkDependencyCatalog.Artifact> resolvedComponents = profile.components().stream()
                 .map(base -> base.withVersion(versions.getOrDefault(base.id(), base.version()))).toList();
@@ -183,10 +217,6 @@ public class FlinkDependencyService {
         try {
             db.update("INSERT INTO rf_flink_dependency_task(id,tenant_id,profile_id,action,status,request_json,progress_json) VALUES (?,NULL,?,?,'QUEUED',?,?)",
                     id, profile.id(), request.action(), write(normalized), write(progress));
-            for (var entry : (request.action().equals("CLEANUP") || request.action().equals("RESTART_RUNTIME") ? Map.<String,String>of() : versions).entrySet()) {
-                db.update("INSERT INTO rf_flink_dependency_component_config(profile_id,component_id,version) VALUES (?,?,?) ON CONFLICT (profile_id,component_id) DO UPDATE SET version=EXCLUDED.version,updated_at=CURRENT_TIMESTAMP",
-                        profile.id(), entry.getKey(), entry.getValue());
-            }
         } catch (DuplicateKeyException e) {
             throw new BusinessException(409, "已有平台依赖任务，请等待完成");
         }
@@ -331,6 +361,7 @@ public class FlinkDependencyService {
 
     private String execute(FlinkDependencyCatalog.Profile profile, FlinkDependencyCatalog.Artifact artifact,
                            String action, LongConsumer heartbeat) throws Exception {
+        if (action.equals("PUBLISH")) return publishResource(profile, artifact, heartbeat);
         Stored existing = latest(profile.id(), artifact);
         ExistingResource resource = existing == null && !action.equals("REDOWNLOAD") ? existingResource(profile, artifact) : null;
         if (resource != null) {
@@ -375,6 +406,49 @@ public class FlinkDependencyService {
         }
     }
 
+    private String publishResource(FlinkDependencyCatalog.Profile profile, FlinkDependencyCatalog.Artifact artifact,
+                                   LongConsumer heartbeat) throws Exception {
+        Stored row = latest(profile.id(), artifact);
+        var registered = resources.find(profile, artifact, row == null ? null : row.checksum());
+        if (registered != null) {
+            try (InputStream input = storage.readResource(registered.storageUri())) {
+                if (Objects.equals(registered.checksum(), FlinkDependencyDownloader.check(input, heartbeat)))
+                    return "资源中心已有相同文件，复用资源 #" + registered.id();
+            } catch (java.io.IOException e) {
+                if (Thread.currentThread().isInterrupted()) throw e;
+            }
+            throw bad("已有资源文件缺失或校验失败，请修复存储后重试；已有作业引用未修改");
+        }
+        FlinkRuntimeManifest.Entry published = null;
+        if (row == null) {
+            try {
+                published = FlinkRuntimeManifest.parse(storage.readRuntimeManifest(profile.id()), profile).find(artifact);
+            } catch (IllegalStateException ignored) {
+                // A malformed optional runtime manifest must not block resource-center publication.
+                // PREPARE below obtains and verifies the component independently.
+            }
+        }
+        String uri, checksum;
+        if (row == null && published != null) {
+            uri = storage.resourceUri(published.key());
+            checksum = "sha256:" + published.checksum();
+        } else {
+            execute(profile, artifact, "PREPARE", heartbeat);
+            row = latest(profile.id(), artifact);
+            if (row != null) {
+                uri = row.storageUri(); checksum = row.checksum();
+            } else {
+                var existing = existingResource(profile, artifact);
+                if (existing == null || !"PRESENT".equals(existing.status())) throw bad("依赖准备失败");
+                uri = existing.storageUri(); checksum = existing.checksum();
+            }
+        }
+        // The published resource uses an immutable, verified copy outside the download cleanup prefix.
+        String key = storage.stageComponent(profile.id(), artifact.filename(), checksum, uri);
+        var resource = resources.register(profile, artifact, storage.resourceUri(key), checksum);
+        return "已发布到资源中心 #" + resource.id() + "，可在作业中选择";
+    }
+
     private void verify(Stored row, LongConsumer heartbeat) throws Exception {
         if (!storage.platformExists(row.storageUri())) {
             db.update("UPDATE rf_flink_dependency_artifact SET status='MISSING',updated_at=CURRENT_TIMESTAMP WHERE id=? AND tenant_id IS NULL", row.id());
@@ -397,18 +471,20 @@ public class FlinkDependencyService {
     ExistingResource existingResource(FlinkDependencyCatalog.Profile profile, FlinkDependencyCatalog.Artifact artifact) {
         boolean knownCoordinates = FlinkDependencyCatalog.defaults().stream().flatMap(p -> p.components().stream())
                 .anyMatch(a -> a.id().equals(artifact.id()) && a.groupId().equals(artifact.groupId()));
-        if (!knownCoordinates) return null;
+        List<ExistingResource> rows = new ArrayList<>();
+        var registered = resources.find(profile, artifact, null);
+        if (registered != null) rows.add(new ExistingResource(registered.id(), "PLATFORM", registered.storageUri(), registered.checksum(), "UNCHECKED", 0));
         String name = artifact.id().startsWith("paimon-flink-") && artifact.id().equals("paimon-flink-" + profile.flinkVersion().substring(0, profile.flinkVersion().lastIndexOf('.')))
                 ? "paimon-flink" : artifact.id();
         String line = profile.flinkVersion().substring(0, profile.flinkVersion().lastIndexOf('.'));
-        List<ExistingResource> rows = db.query("""
+        if (knownCoordinates) rows.addAll(db.query("""
                 SELECT id,resource_scope,storage_uri,checksum FROM rf_flink_jar_resource
                 WHERE deleted=0 AND status='ACTIVE' AND resource_scope='PLATFORM'
                   AND resource_version=? AND (compatible_flink_version IN (?,?) OR compatible_flink_version LIKE ?)
                   AND resource_name IN (?,?,?)
                 ORDER BY id DESC
                 """, (rs, n) -> new ExistingResource(rs.getLong("id"), rs.getString("resource_scope"), rs.getString("storage_uri"), rs.getString("checksum"), "UNCHECKED", 0),
-                artifact.version(), line, profile.flinkVersion(), line + ".%", name, artifact.id(), artifact.id() + "-" + profile.id());
+                artifact.version(), line, profile.flinkVersion(), line + ".%", name, artifact.id(), artifact.id() + "-" + profile.id()));
         ExistingResource fallback = null;
         for (var row : rows) {
             ExistingResource inspected;

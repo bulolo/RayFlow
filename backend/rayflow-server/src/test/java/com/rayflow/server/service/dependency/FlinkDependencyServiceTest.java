@@ -34,8 +34,8 @@ class FlinkDependencyServiceTest {
         assertThrows(BusinessException.class, () -> service.start(request(catalog.profiles().get(0).id(), "PREPARE", null)));
         verifyNoInteractions(db);
     }
-    @Test void blocksIncompleteFlink23AndUnknownCoordinates() {
-        assertThrows(BusinessException.class, () -> service.start(request("flink-2.3.x", "PREPARE", null)));
+    @Test void blocksUnlistedFlink23AndUnknownCoordinates() {
+        assertThrows(BusinessException.class, () -> service.start(request("flink-2.3.x", "PREPARE", List.of("paimon-flink-2.3"))));
         assertThrows(BusinessException.class, () -> service.start(request(catalog.profiles().get(0).id(), "PREPARE", List.of("../../etc/passwd"))));
         verifyNoInteractions(db);
     }
@@ -87,14 +87,16 @@ class FlinkDependencyServiceTest {
         assertEquals("mysql-connector-java", task.items().get(0).id());
         verify(access).requirePlatformAdmin();
     }
-    @Test void persistsValidatedComponentVersionOverridesByProfile() {
+    @Test void taskActionsCannotChangeComponentVersions() {
         String profile = catalog.profiles().get(0).id();
-        var request = new FlinkDependencyService.Request(profile, "PREPARE", List.of("mysql-connector-java"), null,
-                java.util.Map.of("mysql-connector-java", "8.0.36"));
-        var task = service.start(request);
-        assertEquals("MySQL JDBC Driver 8.0.36", task.items().get(0).name());
-        verify(db).update(contains("INSERT INTO rf_flink_dependency_component_config"),
-                eq(profile), eq("mysql-connector-java"), eq("8.0.36"));
+        for (String action : List.of("PUBLISH", "PUBLISH_RUNTIME", "PREPARE", "REDOWNLOAD", "CHECK")) {
+            assertThrows(BusinessException.class, () -> service.start(new FlinkDependencyService.Request(profile, action,
+                    List.of("mysql-connector-java"), null, java.util.Map.of("mysql-connector-java", "8.0.36"))));
+        }
+        var task = service.start(new FlinkDependencyService.Request(profile, "PUBLISH_RUNTIME",
+                List.of("mysql-connector-java"), null, java.util.Map.of("mysql-connector-java", "8.0.27")));
+        assertEquals("MySQL JDBC Driver 8.0.27", task.items().get(0).name());
+        verify(db, never()).update(contains("INSERT INTO rf_flink_dependency_component_config"), any(Object[].class));
         assertThrows(BusinessException.class, () -> service.start(new FlinkDependencyService.Request(profile, "PREPARE",
                 List.of("mysql-connector-java"), null, java.util.Map.of("mysql-connector-java", "../evil"))));
     }
@@ -219,6 +221,145 @@ class FlinkDependencyServiceTest {
         var profile = catalog.profiles().get(0);
         assertEquals(profile, service.saveProfile(profile, false));
         verifyNoInteractions(storage);
+    }
+
+    @Test void resourcePublicationAllowsPartialFirstSelectionButRejectsEmptySelection() {
+        var task = service.start(request("flink-2.2.x", "PUBLISH", List.of("mysql-connector-java")));
+        assertEquals(1, task.items().size());
+        assertEquals("PUBLISH", task.action());
+        assertThrows(BusinessException.class, () -> service.start(request("flink-2.2.x", "PUBLISH", List.of())));
+        verifyNoInteractions(storage);
+    }
+
+    @Test void resourcePublicationRequiresPlatformAdmin() {
+        doThrow(new BusinessException(403, "forbidden")).when(access).requirePlatformAdmin();
+        assertThrows(BusinessException.class, () -> service.start(request("flink-2.2.x", "PUBLISH", List.of("mysql-connector-java"))));
+        verifyNoInteractions(db, storage);
+    }
+
+    @Test void publicationReusesVerifiedResourceIdAndUriWithoutCreatingACopy() throws Exception {
+        var profile = catalog.profiles().get(0);
+        var artifact = profile.components().get(0);
+        byte[] bytes = validJar();
+        String checksum = "sha256:" + java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        var resource = new FlinkDependencyResourceRegistry.Resource(123, "s3://artifacts/original.jar", checksum);
+        doReturn(List.of(resource)).when(db).query(startsWith("SELECT id,storage_uri,checksum FROM rf_flink_jar_resource"), any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class));
+        when(storage.readResource(resource.storageUri())).thenReturn(new java.io.ByteArrayInputStream(bytes));
+        String message = org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "publishResource", profile, artifact, (java.util.function.LongConsumer) ignored -> { });
+        assertTrue(message.contains("#123"));
+        verify(storage, never()).stageComponent(anyString(), anyString(), anyString(), anyString());
+        verify(storage, never()).publishRuntime(anyString(), anyString());
+        verify(db, never()).update(anyString(), any(Object[].class));
+    }
+
+    @Test void corruptRegisteredResourceNeverRepointsOldReferences() throws Exception {
+        var profile = catalog.profiles().get(0);
+        var artifact = profile.components().get(0);
+        var resource = new FlinkDependencyResourceRegistry.Resource(123, "s3://artifacts/original.jar", "sha256:" + "a".repeat(64));
+        doReturn(List.of(resource)).when(db).query(startsWith("SELECT id,storage_uri,checksum FROM rf_flink_jar_resource"), any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class));
+        when(storage.readResource(resource.storageUri())).thenReturn(new java.io.ByteArrayInputStream(new byte[]{1}));
+        assertThrows(BusinessException.class, () -> org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "publishResource", profile, artifact, (java.util.function.LongConsumer) ignored -> { }));
+        verify(db, never()).update(anyString(), any(Object[].class));
+    }
+
+    @Test void customRegisteredResourceRemainsCheckableWithoutPreparedFilesOrRuntimeManifest() throws Exception {
+        var profile = catalog.profiles().get(0);
+        var artifact = new FlinkDependencyCatalog.Artifact("custom", "Custom", "org.example", "1.0.0", "FLINK_LIB", "custom");
+        byte[] bytes = validJar();
+        String checksum = "sha256:" + java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        var resource = new FlinkDependencyResourceRegistry.Resource(123, "s3://artifacts/custom.jar", checksum);
+        doReturn(List.of(resource)).when(db).query(startsWith("SELECT id,storage_uri,checksum FROM rf_flink_jar_resource"), any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class));
+        when(storage.resourceSize(resource.storageUri())).thenReturn(3L);
+        when(storage.readResource(resource.storageUri())).thenReturn(new java.io.ByteArrayInputStream(bytes));
+        String result = org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "execute", profile, artifact, "CHECK", (java.util.function.LongConsumer) ignored -> { });
+        assertEquals("已有资源完整性校验通过", result);
+        verify(storage, never()).readRuntimeManifest(anyString());
+    }
+
+    @Test void publishesPreparedComponentAndRegistersOnlyVerifiedSnapshot() throws Exception {
+        var profile = catalog.profiles().get(0);
+        var artifact = profile.components().get(0);
+        byte[] bytes = validJar();
+        String checksum = "sha256:" + java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        var row = new FlinkDependencyService.Stored(1, profile.id(), artifact.id(), artifact.version(), "s3://artifacts/prepared.jar", checksum, bytes.length, "READY", java.time.LocalDateTime.now());
+        doReturn(List.of(row)).when(db).query(startsWith("SELECT * FROM rf_flink_dependency_artifact WHERE tenant_id IS NULL AND profile_id=?"), any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class));
+        var registered = new FlinkDependencyResourceRegistry.Resource(321, "s3://artifacts/flink-components/verified.jar", checksum);
+        doReturn(List.of(), List.of(), List.of(registered)).when(db).query(startsWith("SELECT id,storage_uri,checksum FROM rf_flink_jar_resource"), any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class));
+        when(db.queryForObject(startsWith("SELECT count(*) FROM rf_flink_jar_resource"), eq(Long.class), any(Object[].class))).thenReturn(0L);
+        when(storage.platformExists(row.storageUri())).thenReturn(true);
+        when(storage.readPlatform(row.storageUri())).thenReturn(new java.io.ByteArrayInputStream(bytes));
+        when(storage.stageComponent(profile.id(), artifact.filename(), checksum, row.storageUri())).thenReturn("flink-components/verified.jar");
+        when(storage.resourceUri("flink-components/verified.jar")).thenReturn(registered.storageUri());
+        String result = org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "publishResource", profile, artifact, (java.util.function.LongConsumer) ignored -> { });
+        assertTrue(result.contains("#321"));
+        verify(db).update(startsWith("INSERT INTO rf_flink_jar_resource"), eq("paimon-flink"), eq(artifact.version()), eq("2.2.x"), eq(registered.storageUri()), eq(checksum), eq("FLINK_LIB"), eq(artifact.purpose()));
+        verify(storage, never()).publishRuntime(anyString(), anyString());
+        verify(storage, never()).readRuntimeManifest(anyString());
+    }
+
+    @Test void failedSnapshotNeverRegistersResource() throws Exception {
+        var profile = catalog.profiles().get(0);
+        var artifact = profile.components().get(0);
+        String hash = "a".repeat(64);
+        String key = "flink-runtime/" + profile.id() + "/" + hash + "/" + artifact.filename();
+        when(storage.readRuntimeManifest(profile.id())).thenReturn("rayflow-flink-runtime-v1\t2.2.x\t1\n" + hash + "\t" + artifact.filename() + "\t" + key + "\n");
+        when(storage.resourceUri(key)).thenReturn("s3://artifacts/" + key);
+        when(storage.stageComponent(anyString(), anyString(), anyString(), anyString())).thenThrow(new IllegalStateException("snapshot verification failed"));
+        assertThrows(IllegalStateException.class, () -> org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "publishResource", profile, artifact, (java.util.function.LongConsumer) ignored -> { }));
+        verify(db, never()).update(startsWith("INSERT INTO rf_flink_jar_resource"), any(Object[].class));
+        verify(storage, never()).publishRuntime(anyString(), anyString());
+    }
+
+    private static byte[] validJar() throws java.io.IOException {
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var zip = new java.util.zip.ZipOutputStream(bytes)) {
+            zip.putNextEntry(new java.util.zip.ZipEntry("META-INF/MANIFEST.MF"));
+            zip.write("Manifest-Version: 1.0\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        return bytes.toByteArray();
+    }
+
+    @Test void presetVersionLinesCannotBeDeleted() {
+        assertThrows(BusinessException.class, () -> service.deleteProfile("flink-2.2.x"));
+        verifyNoInteractions(storage);
+        verify(db, never()).update(startsWith("DELETE FROM rf_flink_dependency_profile"), any(Object[].class));
+    }
+
+    @Test void unusedCustomLineCanBeDeletedWithoutDeletingAnyFiles() throws Exception {
+        customDeletionService();
+        when(db.update("DELETE FROM rf_flink_dependency_profile WHERE profile_id=?", "flink-2.4.x")).thenReturn(1);
+        service.deleteProfile("flink-2.4.x");
+        verify(access).requirePlatformAdmin();
+        verify(db).update("DELETE FROM rf_flink_dependency_profile WHERE profile_id=?", "flink-2.4.x");
+        verify(db).update("DELETE FROM rf_flink_dependency_component_config WHERE profile_id=?", "flink-2.4.x");
+        verify(storage, never()).deletePlatform(anyString());
+    }
+
+    @Test void customLineWithHistoryOrManifestCannotBeDeleted() throws Exception {
+        customDeletionService();
+        when(db.queryForObject("SELECT count(*) FROM rf_flink_dependency_task WHERE profile_id=?", Long.class, "flink-2.4.x")).thenReturn(1L);
+        assertThrows(BusinessException.class, () -> service.deleteProfile("flink-2.4.x"));
+        verifyNoInteractions(storage);
+        when(db.queryForObject("SELECT count(*) FROM rf_flink_dependency_task WHERE profile_id=?", Long.class, "flink-2.4.x")).thenReturn(0L);
+        when(storage.readRuntimeManifest("flink-2.4.x")).thenReturn("published manifest");
+        assertThrows(BusinessException.class, () -> service.deleteProfile("flink-2.4.x"));
+        verify(db, never()).update(startsWith("DELETE"), any(Object[].class));
+    }
+
+    @Test void cannotDeleteCustomLineWhenStorageIsUnavailable() throws Exception {
+        customDeletionService();
+        when(storage.readRuntimeManifest("flink-2.4.x")).thenThrow(new java.io.IOException("offline"));
+        assertThrows(BusinessException.class, () -> service.deleteProfile("flink-2.4.x"));
+        verify(db, never()).update(startsWith("DELETE"), any(Object[].class));
+    }
+
+    private void customDeletionService() {
+        service.stop();
+        catalog = mock(FlinkDependencyCatalog.class);
+        when(catalog.require("flink-2.4.x")).thenReturn(new FlinkDependencyCatalog.Profile("flink-2.4.x", "2.4.x", "2.4.0", "Flink 2.4.x", true, "", List.of()));
+        when(db.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(0L);
+        service = new FlinkDependencyService(db, new ObjectMapper(), access, catalog, mock(FlinkDependencyDownloader.class), storage, runtimeControl);
     }
 
 }

@@ -2133,6 +2133,8 @@ export interface ComponentState {
   published?: boolean;
   publishedVersion?: string;
   publishedUri?: string;
+  resourceId?: number;
+  resourceUri?: string;
 }
 
 export interface Overview {
@@ -3082,6 +3084,16 @@ export type UpdateFlinkDependencyProfile404 = { [key: string]: unknown };
 export type UpdateFlinkDependencyProfile405 = { [key: string]: unknown };
 
 export type UpdateFlinkDependencyProfile500 = { [key: string]: unknown };
+
+export type DeleteFlinkDependencyProfile200 = { [key: string]: unknown };
+
+export type DeleteFlinkDependencyProfile400 = { [key: string]: unknown };
+
+export type DeleteFlinkDependencyProfile404 = { [key: string]: unknown };
+
+export type DeleteFlinkDependencyProfile405 = { [key: string]: unknown };
+
+export type DeleteFlinkDependencyProfile500 = { [key: string]: unknown };
 
 export type GetPaimonCatalog400 = { [key: string]: unknown };
 

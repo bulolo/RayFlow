@@ -35,6 +35,13 @@ public class FlinkDependencyController {
         return R.ok(service.saveProfile(profile, false));
     }
 
+    @DeleteMapping("/profiles/{profileId}")
+    @Operation(summary = "删除尚未使用的自定义 Flink 依赖版本线", operationId = "deleteFlinkDependencyProfile")
+    public R<Void> deleteProfile(@PathVariable String profileId) {
+        service.deleteProfile(profileId);
+        return R.ok();
+    }
+
     @PostMapping("/tasks")
     @Operation(summary = "创建依赖准备、检查、重下、清理、发布或内置运行时重启任务", operationId = "startFlinkDependencyTask")
     public R<FlinkDependencyService.FlinkDependencyTask> start(@RequestBody FlinkDependencyService.Request request) {

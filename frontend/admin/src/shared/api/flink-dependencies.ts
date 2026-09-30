@@ -28,7 +28,7 @@ export interface PreparedDependency {
   status: string;
   createdAt: string;
 }
-export type DependencyAction = 'PREPARE' | 'CHECK' | 'REDOWNLOAD' | 'CLEANUP' | 'PUBLISH_RUNTIME' | 'RESTART_RUNTIME';
+export type DependencyAction = 'PUBLISH' | 'PREPARE' | 'CHECK' | 'REDOWNLOAD' | 'CLEANUP' | 'PUBLISH_RUNTIME' | 'RESTART_RUNTIME';
 export interface DependencyTaskRequest {
   profileId: string;
   action: DependencyAction;
@@ -45,7 +45,7 @@ export interface DependencyTask {
 }
 export interface DependencyOverview {
   profiles: DependencyProfile[];
-  components: Array<{ component: DependencyArtifact; published?: boolean; publishedVersion?: string | null; publishedUri?: string | null; stored: PreparedDependency | null; existing?: { id: number; scope: string; storageUri: string; checksum: string; status: string; byteSize: number } | null }>;
+  components: Array<{ component: DependencyArtifact; resourceId?: number | null; resourceUri?: string | null; published?: boolean; publishedVersion?: string | null; publishedUri?: string | null; stored: PreparedDependency | null; existing?: { id: number; scope: string; storageUri: string; checksum: string; status: string; byteSize: number } | null }>;
   latestTask: DependencyTask | null;
   cleanupCandidates: PreparedDependency[];
   canManage: boolean;
@@ -61,4 +61,8 @@ export function startFlinkDependencyTask(request: DependencyTaskRequest) {
 
 export function saveFlinkDependencyProfile(profile: DependencyProfile, create: boolean) {
   return apiClient<DependencyProfile>(`/api/platform/flink/dependencies/profiles${create ? '' : `/${encodeURIComponent(profile.id)}`}`, { method: create ? 'POST' : 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(profile) });
+}
+
+export function deleteFlinkDependencyProfile(profileId: string) {
+  return apiClient<void>(`/api/platform/flink/dependencies/profiles/${encodeURIComponent(profileId)}`, { method: 'DELETE' });
 }

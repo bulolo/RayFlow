@@ -29,6 +29,11 @@ import type {
   CreateFlinkDependencyProfile404,
   CreateFlinkDependencyProfile405,
   CreateFlinkDependencyProfile500,
+  DeleteFlinkDependencyProfile200,
+  DeleteFlinkDependencyProfile400,
+  DeleteFlinkDependencyProfile404,
+  DeleteFlinkDependencyProfile405,
+  DeleteFlinkDependencyProfile500,
   FlinkDependencyTask,
   GetFlinkDependencies400,
   GetFlinkDependencies404,
@@ -141,6 +146,76 @@ export const useUpdateFlinkDependencyProfile = <TError = UpdateFlinkDependencyPr
         TContext
       > => {
       return useMutation(getUpdateFlinkDependencyProfileMutationOptions(options), queryClient);
+    }
+    export const getDeleteFlinkDependencyProfileUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/platform/flink/dependencies/profiles/${profileId}`
+}
+
+/**
+ * @summary 删除尚未使用的自定义 Flink 依赖版本线
+ */
+export const deleteFlinkDependencyProfile = async (profileId: string, options?: RequestInit): Promise<DeleteFlinkDependencyProfile200> => {
+
+  return customFetch<DeleteFlinkDependencyProfile200>(getDeleteFlinkDependencyProfileUrl(profileId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteFlinkDependencyProfileMutationOptions = <TError = DeleteFlinkDependencyProfile400 | DeleteFlinkDependencyProfile404 | DeleteFlinkDependencyProfile405 | DeleteFlinkDependencyProfile500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkDependencyProfile>>, TError,{profileId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkDependencyProfile>>, TError,{profileId: string}, TContext> => {
+
+const mutationKey = ['deleteFlinkDependencyProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteFlinkDependencyProfile>>, {profileId: string}> = (props) => {
+          const {profileId} = props ?? {};
+
+          return  deleteFlinkDependencyProfile(profileId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteFlinkDependencyProfileMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFlinkDependencyProfile>>>
+
+    export type DeleteFlinkDependencyProfileMutationError = DeleteFlinkDependencyProfile400 | DeleteFlinkDependencyProfile404 | DeleteFlinkDependencyProfile405 | DeleteFlinkDependencyProfile500
+
+    /**
+ * @summary 删除尚未使用的自定义 Flink 依赖版本线
+ */
+export const useDeleteFlinkDependencyProfile = <TError = DeleteFlinkDependencyProfile400 | DeleteFlinkDependencyProfile404 | DeleteFlinkDependencyProfile405 | DeleteFlinkDependencyProfile500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkDependencyProfile>>, TError,{profileId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteFlinkDependencyProfile>>,
+        TError,
+        {profileId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteFlinkDependencyProfileMutationOptions(options), queryClient);
     }
     export const getStartFlinkDependencyTaskUrl = () => {
 

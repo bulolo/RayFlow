@@ -4,9 +4,9 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DependencyManagerContent } from './flink-dependency-manager';
-import { getFlinkDependencies, startFlinkDependencyTask, type DependencyOverview } from '@/shared/api/flink-dependencies';
+import { deleteFlinkDependencyProfile, getFlinkDependencies, startFlinkDependencyTask, type DependencyOverview } from '@/shared/api/flink-dependencies';
 
-vi.mock('@/shared/api/flink-dependencies', () => ({ getFlinkDependencies: vi.fn(), startFlinkDependencyTask: vi.fn(), saveFlinkDependencyProfile: vi.fn() }));
+vi.mock('@/shared/api/flink-dependencies', () => ({ getFlinkDependencies: vi.fn(), startFlinkDependencyTask: vi.fn(), saveFlinkDependencyProfile: vi.fn(), deleteFlinkDependencyProfile: vi.fn() }));
 let root: Root;
 let client: QueryClient;
 const artifact = { id: 'mysql-connector-java', name: 'MySQL JDBC Driver', version: '8.0.27', groupId: 'mysql', loadTarget: 'FLINK_LIB' };
@@ -32,7 +32,8 @@ it('previews selected artifacts and starts only after confirmation', async () =>
   await act(async () => button('准备').click());
   expect(startFlinkDependencyTask).not.toHaveBeenCalled();
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain('MySQL JDBC Driver');
-  expect((document.querySelector('[aria-label="MySQL JDBC Driver 版本"]') as HTMLInputElement)?.value).toBe('8.0.27');
+  expect(document.querySelector('[aria-label="MySQL JDBC Driver 版本"]')?.textContent).toBe('8.0.27');
+  expect(document.querySelector('[role="dialog"] input')).toBeNull();
   await act(async () => button('开始执行').click());
   await vi.waitFor(() => expect(startFlinkDependencyTask).toHaveBeenCalled());
   expect(vi.mocked(startFlinkDependencyTask).mock.calls[0][0]).toEqual({ profileId: 'flink-2.2.x', action: 'PREPARE', componentIds: ['mysql-connector-java'], artifactIds: undefined, componentVersions: { 'mysql-connector-java': '8.0.27' } });
@@ -49,6 +50,9 @@ it('shows durable task errors and retries only failed artifacts', async () => {
   vi.mocked(getFlinkDependencies).mockResolvedValue({ ...fixture(), latestTask: { id: 'old-task', profileId: 'flink-2.2.x', action: 'PREPARE', status: 'FAILED', items: [{ id: artifact.id, name: artifact.name, status: 'FAILED', bytes: 100, message: '官方校验值不匹配' }] } });
   await render();
   expect(document.body.textContent).toContain('官方校验值不匹配');
+  const progress = document.querySelector('[aria-label="依赖任务进度"]')!;
+  expect(document.querySelector('[role="toolbar"]')!.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(progress.compareDocumentPosition(document.querySelector('table')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await act(async () => button('重试失败项').click());
   await act(async () => button('开始执行').click());
   expect(vi.mocked(startFlinkDependencyTask).mock.calls[0][0].componentIds).toEqual([artifact.id]);
@@ -68,26 +72,28 @@ it('recognizes existing platform files and keeps runtime publication separate', 
   await render();
   expect(document.querySelector('tbody')?.textContent).toContain('mysql-connector-java-8.0.27.jar');
   expect(document.querySelector('tbody')?.textContent).toContain('已下载');
-  expect(document.querySelector('tbody')?.textContent).toContain('当前版本待发布');
+  expect(document.querySelector('tbody')?.textContent).toContain('待发布');
   expect(button('重新下载')).toBeDefined();
 });
 
-it('requires confirmation for selected runtime publication', async () => {
+it('requires confirmation for selected resource publication', async () => {
   const data = fixture();
   data.canPublishRuntime = true;
   data.runtimeStatus = 'UNPUBLISHED';
   data.components[0].existing = { id: 7, scope: 'PLATFORM', storageUri: 's3://artifacts/a.jar', checksum: 'sha256:test', status: 'PRESENT', byteSize: 1 };
   vi.mocked(getFlinkDependencies).mockResolvedValue(data);
   await render();
-  await act(async () => button('准备并发布').click());
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('不会改写已有作业引用或重启运行中实例');
+  expect(button('发布到资源中心').disabled).toBe(true);
+  await act(async () => (document.querySelector('[aria-label="选择 MySQL JDBC Driver"]') as HTMLInputElement).click());
+  await act(async () => button('发布到资源中心').click());
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('不会替换旧作业引用');
   expect(startFlinkDependencyTask).not.toHaveBeenCalled();
   await act(async () => button('开始执行').click());
-  expect(vi.mocked(startFlinkDependencyTask).mock.calls[0][0].action).toBe('PUBLISH_RUNTIME');
+  expect(vi.mocked(startFlinkDependencyTask).mock.calls[0][0].action).toBe('PUBLISH');
 });
 it('does not expose runtime publication without platform privilege', async () => {
   await render();
-  expect(button('准备并发布')).toBeUndefined();
+  expect(button('发布内置运行时清单')).toBeUndefined();
 });
 
 it('publishes only selected pending components and excludes previously published entries', async () => {
@@ -95,32 +101,35 @@ it('publishes only selected pending components and excludes previously published
   const second = { ...artifact, id: 'new-connector', name: 'New Connector', groupId: 'org.example', version: '1.0.0' };
   data.profiles[0].components.push(second);
   data.components[0].published = true;
+  data.components[0].resourceId = 7;
   data.components.push({ component: second, stored: null, published: false });
   data.canPublishRuntime = true;
   data.runtimeStatus = 'PUBLISHED';
   vi.mocked(getFlinkDependencies).mockResolvedValue(data);
   await render();
   expect((document.querySelector('[aria-label="选择 MySQL JDBC Driver"]') as HTMLInputElement).checked).toBe(false);
-  expect((document.querySelector('[aria-label="选择 New Connector"]') as HTMLInputElement).checked).toBe(true);
-  await act(async () => button('准备并发布').click());
+  expect((document.querySelector('[aria-label="选择 New Connector"]') as HTMLInputElement).checked).toBe(false);
+  await act(async () => button('选择未登记项').click());
+  await act(async () => button('发布到资源中心').click());
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain('New Connector');
   expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('MySQL JDBC Driver');
   await act(async () => button('开始执行').click());
   expect(vi.mocked(startFlinkDependencyTask).mock.calls[0][0]).toMatchObject({
-    componentIds: ['new-connector'], componentVersions: { 'new-connector': '1.0.0' }, action: 'PUBLISH_RUNTIME',
+    componentIds: ['new-connector'], componentVersions: { 'new-connector': '1.0.0' }, action: 'PUBLISH',
   });
 });
 
 it('disables publication when every component is already published and none selected', async () => {
   const data = fixture();
   data.components[0].published = true;
+  data.components[0].resourceId = 7;
   data.canPublishRuntime = true;
   data.runtimeStatus = 'PUBLISHED';
   vi.mocked(getFlinkDependencies).mockResolvedValue(data);
   await render();
-  expect(button('准备并发布').disabled).toBe(true);
+  expect(button('发布到资源中心').disabled).toBe(true);
   await act(async () => (document.querySelector('[aria-label="选择 MySQL JDBC Driver"]') as HTMLInputElement).click());
-  expect(button('准备并发布').disabled).toBe(false);
+  expect(button('发布到资源中心').disabled).toBe(false);
 });
 
 it('allows maintaining components in a previously disabled Flink line', async () => {
@@ -139,12 +148,125 @@ it('describes publication without implying old jobs changed dependencies', async
   const data = fixture();
   data.runtimeStatus = 'PUBLISHED';
   data.components[0].published = true;
+  data.components[0].resourceId = 7;
   data.components[0].publishedVersion = artifact.version;
   data.components[0].publishedUri = 's3://artifacts/flink-runtime/flink-2.2.x/hash/mysql.jar';
   vi.mocked(getFlinkDependencies).mockResolvedValue(data);
   await render();
   const row = document.querySelector('tbody tr');
-  expect(row?.querySelectorAll('td')[2]?.textContent).toContain('已发布');
+  expect(row?.textContent).toContain('已登记资源');
   expect(document.body.textContent).not.toContain('已发布文件可复用');
-  expect(document.body.textContent).toContain('不会更改旧作业的附加 JAR 选择');
+  expect(document.body.textContent).toContain('发布不会自动替换依赖');
+});
+
+it('allows publishing a subset to resource center before any runtime manifest exists', async () => {
+  const data = fixture();
+  const second = { ...artifact, id: 'other', name: 'Other' };
+  data.profiles[0].components.push(second);
+  data.components.push({ component: second, stored: null });
+  data.runtimeStatus = 'UNPUBLISHED';
+  vi.mocked(getFlinkDependencies).mockResolvedValue(data);
+  await render();
+  await act(async () => (document.querySelector('[aria-label="选择 MySQL JDBC Driver"]') as HTMLInputElement).click());
+  await act(async () => button('发布到资源中心').click());
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('本次仅处理 1 个已选组件');
+  expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('Other');
+  await act(async () => button('开始执行').click());
+  expect(vi.mocked(startFlinkDependencyTask).mock.calls[0][0]).toMatchObject({ action: 'PUBLISH', componentIds: [artifact.id] });
+});
+
+it('keeps first runtime publication complete while resource publication is independent', async () => {
+  const data = fixture();
+  const second = { ...artifact, id: 'other', name: 'Other' };
+  data.profiles[0].components.push(second);
+  data.components.push({ component: second, stored: null });
+  data.runtimeStatus = 'UNPUBLISHED';
+  data.canPublishRuntime = true;
+  vi.mocked(getFlinkDependencies).mockResolvedValue(data);
+  await render();
+  await act(async () => (document.querySelector('[aria-label="选择 MySQL JDBC Driver"]') as HTMLInputElement).click());
+  await act(async () => button('发布内置运行时清单').click());
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(startFlinkDependencyTask).not.toHaveBeenCalled();
+  await act(async () => (document.querySelector('[aria-label="选择 Other"]') as HTMLInputElement).click());
+  expect(document.querySelector('[aria-label="内置运行时使用说明"]')).toBeNull();
+  await act(async () => button('发布内置运行时清单').click());
+  expect(document.querySelector('[role="dialog"] [aria-label="内置运行时使用说明"]')?.textContent).toContain('内置运行时启动清单：未发布');
+  await act(async () => button('开始执行').click());
+  expect(vi.mocked(startFlinkDependencyTask).mock.calls[0][0]).toMatchObject({ action: 'PUBLISH_RUNTIME', componentIds: [artifact.id, 'other'] });
+});
+
+it('shows existing resource ID before publishing and explains reuse in the confirmation', async () => {
+  const data = fixture();
+  data.components[0].resourceId = 123;
+  data.components[0].resourceUri = 's3://artifacts/original.jar';
+  data.canPublishRuntime = true;
+  vi.mocked(getFlinkDependencies).mockResolvedValue(data);
+  await render();
+  expect(document.querySelector('tbody')?.textContent).toContain('已在资源中心 · #123');
+  expect(document.querySelector('tbody')?.textContent).toContain('s3://artifacts/original.jar');
+  const toolbar = document.querySelector('[role="toolbar"][aria-label="所选依赖操作"]');
+  expect(toolbar?.contains(button('发布到资源中心'))).toBe(true);
+  expect(toolbar?.contains(button('发布内置运行时清单'))).toBe(true);
+  expect(button('发布到资源中心').disabled).toBe(true);
+  await act(async () => (document.querySelector('[aria-label="选择 MySQL JDBC Driver"]') as HTMLInputElement).click());
+  await act(async () => button('发布到资源中心').click());
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('已在资源中心 #123：校验后复用原 ID 和地址');
+  expect(document.querySelector('[aria-label="MySQL JDBC Driver 版本"]')?.textContent).toBe('8.0.27');
+  expect(document.querySelector('[role="dialog"] input')).toBeNull();
+});
+
+it('checks only selected components immediately without another confirmation dialog', async () => {
+  const data = fixture();
+  const second = { ...artifact, id: 'other', name: 'Other' };
+  data.profiles[0].components.push(second);
+  data.components.push({ component: second, stored: null });
+  vi.mocked(getFlinkDependencies).mockResolvedValue(data);
+  await render();
+  expect(button('检查依赖').disabled).toBe(true);
+  await act(async () => (document.querySelector('[aria-label="选择 MySQL JDBC Driver"]') as HTMLInputElement).click());
+  await act(async () => button('检查依赖').click());
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(vi.mocked(startFlinkDependencyTask).mock.calls[0][0]).toMatchObject({ action: 'CHECK', componentIds: [artifact.id] });
+});
+
+it('closes terminal results, reopens them, and shows new running tasks automatically', async () => {
+  const data = fixture();
+  data.latestTask = { id: 'done', profileId: 'flink-2.2.x', action: 'CHECK', status: 'SUCCEEDED', items: [{ id: artifact.id, name: artifact.name, status: 'SUCCEEDED', bytes: 100, message: '校验通过' }] };
+  vi.mocked(getFlinkDependencies).mockResolvedValue(data);
+  await render();
+  expect(document.querySelector('[aria-label="依赖任务进度"]')).not.toBeNull();
+  await act(async () => (document.querySelector('[aria-label="关闭任务结果"]') as HTMLButtonElement).click());
+  expect(document.querySelector('[aria-label="依赖任务进度"]')).toBeNull();
+  await act(async () => button('查看最近结果').click());
+  expect(document.querySelector('[aria-label="依赖任务进度"]')).not.toBeNull();
+  await act(async () => (document.querySelector('[aria-label="关闭任务结果"]') as HTMLButtonElement).click());
+  vi.mocked(getFlinkDependencies).mockResolvedValue({ ...data, latestTask: { ...data.latestTask!, id: 'new', status: 'RUNNING' } });
+  await act(async () => { await client.invalidateQueries({ queryKey: ['platform-flink-dependencies'] }); });
+  expect(document.querySelector('[aria-label="依赖任务进度"]')).not.toBeNull();
+  expect(document.querySelector('[aria-label="关闭任务结果"]')).toBeNull();
+});
+
+
+it('protects preset lines from deletion while allowing deactivation', async () => {
+  await render();
+  await act(async () => button('维护版本与组件').click());
+  expect(button('删除版本线').disabled).toBe(true);
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('预置版本线不能删除');
+  expect(deleteFlinkDependencyProfile).not.toHaveBeenCalled();
+});
+
+it('requires confirmation before deleting an unused custom line', async () => {
+  const data = fixture();
+  data.profiles[0] = { ...data.profiles[0], id: 'flink-2.4.x', flinkVersion: '2.4.x', minimumFlinkVersion: '2.4.0', label: 'Flink 2.4.x' };
+  vi.mocked(getFlinkDependencies).mockResolvedValue(data);
+  vi.mocked(deleteFlinkDependencyProfile).mockResolvedValue(undefined);
+  await act(async () => root.render(createElement(QueryClientProvider, { client }, createElement(DependencyManagerContent))));
+  await vi.waitFor(() => expect(document.body.textContent).toContain('Flink 2.4.x'));
+  await act(async () => button('维护版本与组件').click());
+  await act(async () => button('删除版本线').click());
+  expect(deleteFlinkDependencyProfile).not.toHaveBeenCalled();
+  expect(document.body.textContent).toContain('已有历史记录时会拒绝删除');
+  await act(async () => button('确认删除').click());
+  expect(deleteFlinkDependencyProfile).toHaveBeenCalledWith('flink-2.4.x');
 });

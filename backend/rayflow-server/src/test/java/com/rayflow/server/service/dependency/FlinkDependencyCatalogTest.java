@@ -10,6 +10,30 @@ import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
 class FlinkDependencyCatalogTest {
+    @Test void presetsOnlyReleasedFlink23Components() {
+        var profile = FlinkDependencyCatalog.defaults().get(1);
+        FlinkDependencyCatalog.validate(profile);
+        assertTrue(profile.available());
+        assertEquals("2.3.0", profile.minimumFlinkVersion());
+        assertEquals(List.of("flink-sql-avro", "flink-sql-avro-confluent-registry", "flink-sql-parquet", "mysql-connector-j"),
+                profile.components().stream().map(FlinkDependencyCatalog.Artifact::id).toList());
+        assertTrue(profile.components().stream().filter(a -> a.groupId().equals("org.apache.flink"))
+                .allMatch(a -> a.version().equals("2.3.0")));
+    }
+
+    @Test void keepsAdministratorOverridesInsteadOfReplacingWithPresets() throws Exception {
+        var db = mock(JdbcTemplate.class);
+        var json = new ObjectMapper();
+        var saved = new FlinkDependencyCatalog.Profile("flink-2.3.x", "2.3.x", "2.3.0", "Custom", false, "paused", List.of());
+        doAnswer(invocation -> {
+            var rs = mock(java.sql.ResultSet.class);
+            when(rs.getString(1)).thenReturn(json.writeValueAsString(saved));
+            invocation.getArgument(1, org.springframework.jdbc.core.RowCallbackHandler.class).processRow(rs);
+            return null;
+        }).when(db).query(anyString(), any(org.springframework.jdbc.core.RowCallbackHandler.class));
+        assertEquals(saved, new FlinkDependencyCatalog(db, json).require("flink-2.3.x"));
+    }
+
     @Test void storesAdministratorDefinedVersionLineAndNewComponent() {
         var db = mock(JdbcTemplate.class);
         var catalog = new FlinkDependencyCatalog(db, new ObjectMapper());

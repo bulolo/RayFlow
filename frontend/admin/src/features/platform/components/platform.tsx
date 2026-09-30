@@ -60,7 +60,7 @@ const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
   {
     key: 'flinkDependencies',
     label: '依赖管理',
-    description: '内置 Flink 运行时的共享依赖与发布清单',
+    description: '按 Flink 版本维护组件、资源与发布清单',
     group: '资源',
     icon: Package,
   },

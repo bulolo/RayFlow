@@ -98,8 +98,13 @@ public class FlinkDependencyCatalog {
                 new Artifact("flink-sql-connector-sqlserver-cdc", "SQL Server CDC", "org.apache.flink", c, "FLINK_LIB", "SQL Server CDC Connector"),
                 new Artifact("mysql-connector-java", "MySQL JDBC Driver", "mysql", BuiltinResourceNames.MYSQL_DRIVER_JAR_VERSION, "FLINK_LIB", "MySQL JDBC 驱动"),
                 new Artifact("flink-shaded-hadoop-2-uber", "Flink Shaded Hadoop", "org.apache.flink", BuiltinResourceNames.FLINK_HADOOP_JAR_VERSION, "FLINK_LIB", "Hadoop 兼容依赖")
-        )), new Profile("flink-2.3.x", "2.3.x", "2.3.0", "Flink 2.3.x", false,
-                "该版本线尚未配置依赖组件。请维护适配组件后启用。", List.of()));
+        )), new Profile("flink-2.3.x", "2.3.x", "2.3.0", "Flink 2.3.x", true,
+                "仅预置已正式发布的格式组件与通用 JDBC 驱动；Paimon、Kafka、CDC 尚未预置。JDBC 驱动不包含 Flink JDBC Connector。", List.of(
+                new Artifact("flink-sql-avro", "Avro SQL Format", "org.apache.flink", "2.3.0", "FLINK_LIB", "Avro SQL 格式支持"),
+                new Artifact("flink-sql-avro-confluent-registry", "Confluent Avro SQL Format", "org.apache.flink", "2.3.0", "FLINK_LIB", "Confluent Schema Registry Avro 格式支持"),
+                new Artifact("flink-sql-parquet", "Parquet SQL Format", "org.apache.flink", "2.3.0", "FLINK_LIB", "Parquet SQL 格式支持"),
+                new Artifact("mysql-connector-j", "MySQL JDBC Driver", "com.mysql", "26.7.0", "FLINK_LIB", "通用 MySQL JDBC 驱动；使用 SQL JDBC 表还需另行维护兼容的 Flink JDBC Connector")
+        )));
     }
 
     public Profile require(String id) {

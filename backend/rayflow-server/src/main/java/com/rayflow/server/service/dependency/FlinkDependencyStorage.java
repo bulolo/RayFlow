@@ -87,9 +87,17 @@ public class FlinkDependencyStorage {
     }
 
     public String stageRuntime(String profile, String filename, String checksum, String sourceUri) throws Exception {
+        return stageSnapshot("flink-runtime", profile, filename, checksum, sourceUri);
+    }
+
+    public String stageComponent(String profile, String filename, String checksum, String sourceUri) throws Exception {
+        return stageSnapshot("flink-components", profile, filename, checksum, sourceUri);
+    }
+
+    private String stageSnapshot(String prefix, String profile, String filename, String checksum, String sourceUri) throws Exception {
         if (!profile.matches("flink-[0-9]+\\.[0-9]+\\.x") || !filename.matches("[a-zA-Z0-9._+-]+\\.jar")
                 || !checksum.matches("sha256:[a-f0-9]{64}")) throw new IllegalArgumentException("运行时依赖清单不合法");
-        String target = "flink-runtime/" + profile + "/" + checksum.substring(7) + "/" + filename;
+        String target = prefix + "/" + profile + "/" + checksum.substring(7) + "/" + filename;
         String temporary = "flink-runtime-staging/" + java.util.UUID.randomUUID() + ".jar";
         try {
             client.copyObject(CopyObjectArgs.builder().bucket(bucket).object(temporary)
