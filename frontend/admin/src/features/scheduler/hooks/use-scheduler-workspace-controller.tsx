@@ -188,6 +188,9 @@ export function useSchedulerWorkspaceController() {
   });
   const {
     createModalOpen,
+    creatingWorkflow,
+    workflowToCopy,
+    handleOpenCopyModal,
     deleteConfirmOpen,
     handleConfirmCreateWorkflow,
     handleConfirmDeleteWorkflow,
@@ -858,6 +861,9 @@ export function useSchedulerWorkspaceController() {
     workflowToConfig,
     saveWorkflowConfig,
     createModalOpen,
+    creatingWorkflow,
+    workflowToCopy,
+    handleOpenCopyModal,
     newWorkflowName,
     newWorkflowDesc,
     setCreateModalOpen,

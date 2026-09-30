@@ -6,6 +6,7 @@ import {
   getListSchedulerWorkflowsQueryKey,
   ApiError,
   useCreateSchedulerWorkflow,
+  useCopySchedulerWorkflow,
   useDeleteSchedulerWorkflow,
   useListSchedulerWorkflows,
   useUpdateSchedulerWorkflow,
@@ -37,6 +38,7 @@ export function useSchedulerWorkflowState({
 }: UseSchedulerWorkflowStateOptions) {
   const queryClient = useQueryClient();
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [workflowToCopy, setWorkflowToCopy] = useState<Workflow | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [newWorkflowDesc, setNewWorkflowDesc] = useState('');
   const [newWorkflowName, setNewWorkflowName] = useState('');
@@ -79,6 +81,8 @@ export function useSchedulerWorkflowState({
     },
   });
   const createWorkflowMutation = useCreateSchedulerWorkflow();
+  const copyWorkflowMutation = useCopySchedulerWorkflow();
+  const creatingWorkflow = createWorkflowMutation.isPending || copyWorkflowMutation.isPending;
   const updateWorkflowMutation = useUpdateSchedulerWorkflow();
   const deleteWorkflowMutation = useDeleteSchedulerWorkflow();
 
@@ -100,12 +104,21 @@ export function useSchedulerWorkflowState({
   }
 
   function handleOpenCreateModal() {
+    setWorkflowToCopy(null);
     setNewWorkflowName('');
     setNewWorkflowDesc('');
     setCreateModalOpen(true);
   }
 
+  function handleOpenCopyModal(workflow: Workflow) {
+    setWorkflowToCopy(workflow);
+    setNewWorkflowName(`${workflow.name.slice(0, 252)}_副本`);
+    setNewWorkflowDesc(workflow.description ?? '');
+    setCreateModalOpen(true);
+  }
+
   async function handleConfirmCreateWorkflow() {
+    if (creatingWorkflow) return;
     if (!newWorkflowName.trim()) {
       showToast('请填写工作流名称');
       return;
@@ -132,13 +145,19 @@ export function useSchedulerWorkflowState({
     };
 
     try {
-      const created = toWorkflow(await createWorkflowMutation.mutateAsync({ data: toWorkflowRequest(newWorkflow) }));
+      const created = toWorkflow(workflowToCopy
+        ? await copyWorkflowMutation.mutateAsync({ id: workflowToCopy.id, data: { workflowName: newWorkflowName.trim(), description: newWorkflowDesc.trim() } })
+        : await createWorkflowMutation.mutateAsync({ data: toWorkflowRequest(newWorkflow) }));
       invalidateWorkflows();
       setCreateModalOpen(false);
-      showToast('新建工作流成功');
+      if (workflowToCopy) {
+        handleClearWorkflowFilters();
+        setWorkflowKeyword(created.name);
+      }
+      showToast(workflowToCopy ? '工作流已复制，副本未发布且保持暂停' : '新建工作流成功');
       await onWorkflowCreated?.(created);
     } catch (error) {
-      showToast(getErrorMessage(error, '新建工作流失败'));
+      showToast(getErrorMessage(error, workflowToCopy ? '复制工作流失败' : '新建工作流失败'));
     }
   }
 
@@ -262,6 +281,9 @@ export function useSchedulerWorkflowState({
 
   return {
     createModalOpen,
+    creatingWorkflow,
+    workflowToCopy,
+    handleOpenCopyModal,
     deleteConfirmOpen,
     handleConfirmCreateWorkflow,
     handleConfirmDeleteWorkflow,

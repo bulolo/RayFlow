@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toVersionSnapshot } from '@/features/scheduler/api-adapters';
+import { toVersionSnapshot, toAtomicJob, toNode } from '@/features/scheduler/api-adapters';
 
 describe('toVersionSnapshot', () => {
   it('keeps the backend version id and restores the complete designer definition', () => {
@@ -53,5 +53,21 @@ describe('toVersionSnapshot', () => {
       alertChannelId: 7,
       alertRule: 'FAILED,CANCELED',
     });
+  });
+});
+
+
+describe('scheduler runtime mode', () => {
+  it('preserves batch and streaming modes when loading nodes and jobs', () => {
+    for (const mode of ['BATCH', 'STREAMING']) {
+      expect(toAtomicJob({ id: 1, jobName: 'job', jobType: 'SQL', runtimeMode: mode })?.runtimeMode).toBe(mode);
+      expect(toNode({ nodeType: 'FLINK', jobRuntimeMode: mode }).jobRuntimeMode).toBe(mode);
+      expect(toVersionSnapshot({ snapshotJson: JSON.stringify({ nodes: [{ nodeType: 'FLINK', jobRuntimeMode: mode }] }) }).nodes[0].jobRuntimeMode).toBe(mode);
+    }
+  });
+  it('does not infer a mode for shell nodes or legacy snapshots', () => {
+    expect(toAtomicJob({ id: 1, jobName: 'shell', jobType: 'SHELL', runtimeMode: 'BATCH' })?.runtimeMode).toBeUndefined();
+    expect(toNode({ nodeType: 'SHELL', jobRuntimeMode: 'BATCH' }).jobRuntimeMode).toBeUndefined();
+    expect(toVersionSnapshot({ snapshotJson: JSON.stringify({ nodes: [{ nodeType: 'FLINK' }] }) }).nodes[0].jobRuntimeMode).toBeUndefined();
   });
 });

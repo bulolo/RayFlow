@@ -150,6 +150,9 @@ export function SchedulerWorkspace() {
     workflowToConfig,
     saveWorkflowConfig,
     createModalOpen,
+    creatingWorkflow,
+    workflowToCopy,
+    handleOpenCopyModal,
     newWorkflowName,
     newWorkflowDesc,
     setCreateModalOpen,
@@ -376,6 +379,7 @@ export function SchedulerWorkspace() {
           onAlertFilterChange={handleWorkflowAlertFilterChange}
           onClearFilters={handleClearWorkflowFilters}
           onCreate={handleOpenCreateModal}
+          onCopy={handleOpenCopyModal}
           onDelete={handleRequestDelete}
           onDesignerOpen={(workflow) => {
             void openWorkflowDesignerById(workflow.id, workflow);
@@ -601,6 +605,8 @@ export function SchedulerWorkspace() {
 
       <CreateWorkflowModal
         open={createModalOpen}
+        submitting={creatingWorkflow}
+        copySourceName={workflowToCopy?.name}
         name={newWorkflowName}
         description={newWorkflowDesc}
         onClose={setCreateModalOpen}

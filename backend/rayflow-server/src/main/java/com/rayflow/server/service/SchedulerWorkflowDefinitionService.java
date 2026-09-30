@@ -28,6 +28,7 @@ import com.rayflow.server.model.response.scheduler.SchedulerVariableResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerWorkflowResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.BeanUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -55,6 +56,34 @@ public class SchedulerWorkflowDefinitionService {
     private final SchedulerWorkflowEdgeMapper edgeMapper;
     private final SchedulerWorkflowVariableMapper variableMapper;
     private final SchedulerDefinitionValidator definitionValidator;
+
+    public void copyDefinition(SchedulerWorkflow source, SchedulerWorkflow target) {
+        if (!Objects.equals(source.getTenantId(), target.getTenantId())) {
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "只能在当前工作空间内复制工作流");
+        }
+        String[] excluded = {"id", "workflowId", "tenantId", "createdAt", "updatedAt", "deleted"};
+        for (var sourceNode : listNodes(source.getId(), source.getTenantId())) {
+            var node = new SchedulerWorkflowNode();
+            BeanUtils.copyProperties(sourceNode, node, excluded);
+            node.setWorkflowId(target.getId());
+            node.setTenantId(target.getTenantId());
+            nodeMapper.insert(node);
+        }
+        for (var sourceEdge : listEdges(source.getId(), source.getTenantId())) {
+            var edge = new SchedulerWorkflowEdge();
+            BeanUtils.copyProperties(sourceEdge, edge, excluded);
+            edge.setWorkflowId(target.getId());
+            edge.setTenantId(target.getTenantId());
+            edgeMapper.insert(edge);
+        }
+        for (var sourceVariable : listVariables(source.getId(), source.getTenantId())) {
+            var variable = new SchedulerWorkflowVariable();
+            BeanUtils.copyProperties(sourceVariable, variable, excluded);
+            variable.setWorkflowId(target.getId());
+            variable.setTenantId(target.getTenantId());
+            variableMapper.insert(variable);
+        }
+    }
 
     public SchedulerDefinitionResponse buildDefinitionResponse(
             SchedulerWorkflow workflow,
@@ -261,6 +290,7 @@ public class SchedulerWorkflowDefinitionService {
             if (summary != null) {
                 JobVersion latestVersion = summary.latestVersion();
                 response.setJobPublishStatus(summary.job().getPublishStatus());
+                if (!NODE_TYPE_SHELL.equals(node.getNodeType())) response.setJobRuntimeMode(summary.job().getRuntimeMode());
                 response.setJobLatestVersion(latestVersion == null ? null : latestVersion.getVersionName());
                 response.setJobLatestVersionImagePublishStatus(latestVersion == null ? null : latestVersion.getImagePublishStatus());
             }
@@ -304,7 +334,7 @@ public class SchedulerWorkflowDefinitionService {
         }
         Map<Long, Job> jobsById = jobMapper.selectList(new LambdaQueryWrapper<Job>()
                         .select(Job::getId, Job::getJobName, Job::getPublishStatus,
-                                Job::getJobType, Job::getSubmitType, Job::getExecutionMode)
+                                Job::getJobType, Job::getSubmitType, Job::getExecutionMode, Job::getRuntimeMode)
                         .in(Job::getId, jobIds)
                         .eq(Job::getTenantId, tenantId))
                 .stream()

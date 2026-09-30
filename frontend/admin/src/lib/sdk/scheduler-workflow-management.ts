@@ -29,6 +29,10 @@ import type {
   CancelSchedulerExecution404,
   CancelSchedulerExecution405,
   CancelSchedulerExecution500,
+  CopySchedulerWorkflow400,
+  CopySchedulerWorkflow404,
+  CopySchedulerWorkflow405,
+  CopySchedulerWorkflow500,
   CreateSchedulerWorkflow400,
   CreateSchedulerWorkflow404,
   CreateSchedulerWorkflow405,
@@ -91,6 +95,7 @@ import type {
   SchedulerValidationResponse,
   SchedulerVersionRequest,
   SchedulerVersionResponse,
+  SchedulerWorkflowCopyRequest,
   SchedulerWorkflowRequest,
   SchedulerWorkflowResponse,
   UpdateSchedulerWorkflow400,
@@ -1002,6 +1007,77 @@ export const useRollbackSchedulerWorkflowVersion = <TError = RollbackSchedulerWo
         TContext
       > => {
       return useMutation(getRollbackSchedulerWorkflowVersionMutationOptions(options), queryClient);
+    }
+    export const getCopySchedulerWorkflowUrl = (id: number,) => {
+
+
+
+
+  return `/api/scheduler/workflows/${id}/copy`
+}
+
+/**
+ * @summary 复制调度工作流为未发布的暂停副本
+ */
+export const copySchedulerWorkflow = async (id: number,
+    schedulerWorkflowCopyRequest: SchedulerWorkflowCopyRequest, options?: RequestInit): Promise<SchedulerWorkflowResponse> => {
+
+  return customFetch<SchedulerWorkflowResponse>(getCopySchedulerWorkflowUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(schedulerWorkflowCopyRequest)
+  }
+);}
+
+
+
+
+
+export const getCopySchedulerWorkflowMutationOptions = <TError = CopySchedulerWorkflow400 | CopySchedulerWorkflow404 | CopySchedulerWorkflow405 | CopySchedulerWorkflow500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof copySchedulerWorkflow>>, TError,{id: number;data: SchedulerWorkflowCopyRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof copySchedulerWorkflow>>, TError,{id: number;data: SchedulerWorkflowCopyRequest}, TContext> => {
+
+const mutationKey = ['copySchedulerWorkflow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof copySchedulerWorkflow>>, {id: number;data: SchedulerWorkflowCopyRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  copySchedulerWorkflow(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CopySchedulerWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof copySchedulerWorkflow>>>
+    export type CopySchedulerWorkflowMutationBody = SchedulerWorkflowCopyRequest
+    export type CopySchedulerWorkflowMutationError = CopySchedulerWorkflow400 | CopySchedulerWorkflow404 | CopySchedulerWorkflow405 | CopySchedulerWorkflow500
+
+    /**
+ * @summary 复制调度工作流为未发布的暂停副本
+ */
+export const useCopySchedulerWorkflow = <TError = CopySchedulerWorkflow400 | CopySchedulerWorkflow404 | CopySchedulerWorkflow405 | CopySchedulerWorkflow500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof copySchedulerWorkflow>>, TError,{id: number;data: SchedulerWorkflowCopyRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof copySchedulerWorkflow>>,
+        TError,
+        {id: number;data: SchedulerWorkflowCopyRequest},
+        TContext
+      > => {
+      return useMutation(getCopySchedulerWorkflowMutationOptions(options), queryClient);
     }
     export const getCancelSchedulerExecutionUrl = (id: number,) => {
 

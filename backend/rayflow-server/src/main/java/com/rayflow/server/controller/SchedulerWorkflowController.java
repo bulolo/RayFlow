@@ -5,6 +5,7 @@ import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerRunRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerVersionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerWorkflowRequest;
+import com.rayflow.server.model.request.scheduler.SchedulerWorkflowCopyRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerExecutionLogResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerExecutionResponse;
@@ -81,6 +82,12 @@ public class SchedulerWorkflowController {
     @PostMapping("/workflows")
     public R<SchedulerWorkflowResponse> createWorkflow(@Valid @RequestBody SchedulerWorkflowRequest request) {
         return R.ok(schedulerWorkflowService.createWorkflow(request));
+    }
+
+    @Operation(summary = "复制调度工作流为未发布的暂停副本", operationId = "copySchedulerWorkflow")
+    @PostMapping("/workflows/{id}/copy")
+    public R<SchedulerWorkflowResponse> copyWorkflow(@PathVariable Long id, @Valid @RequestBody SchedulerWorkflowCopyRequest request) {
+        return R.ok(schedulerWorkflowService.copyWorkflow(id, request));
     }
 
     @Operation(summary = "更新调度工作流", operationId = "updateSchedulerWorkflow")

@@ -477,6 +477,7 @@ export function NodeConfigModal({
                   onNodeChange({
                     ...node,
                     jobId: nextJob.id,
+                    jobRuntimeMode: nextJob.runtimeMode,
                     jobPublishStatus: nextJob.publishStatus,
                     jobLatestVersion: nextJob.latestVersion,
                     jobName: nextJob.name,
@@ -511,6 +512,7 @@ export function NodeConfigModal({
                 onNodeChange({
                   ...node,
                   jobId: nextJob.id,
+                  jobRuntimeMode: nextJob.runtimeMode,
                   jobPublishStatus: nextJob.publishStatus,
                   jobLatestVersion: nextJob.latestVersion,
                   jobLatestVersionImagePublishStatus: nextJob.latestVersionImagePublishStatus,
@@ -594,6 +596,8 @@ export function NodeConfigModal({
 
 export function CreateWorkflowModal({
   description,
+  copySourceName,
+  submitting = false,
   name,
   onClose,
   onConfirm,
@@ -602,6 +606,8 @@ export function CreateWorkflowModal({
   open,
 }: {
   description: string;
+  copySourceName?: string;
+  submitting?: boolean;
   name: string;
   onClose: (open: boolean) => void;
   onConfirm: () => void;
@@ -609,15 +615,16 @@ export function CreateWorkflowModal({
   onNameChange: (value: string) => void;
   open: boolean;
 }) {
-  const canConfirm = Boolean(name.trim());
+  const canConfirm = Boolean(name.trim()) && name.trim().length <= 256;
 
   return (
-    <Modal open={open} onOpenChange={onClose} title="新建调度工作流" submitLabel="创建" onSubmit={onConfirm} submitDisabled={!canConfirm}>
-      <div className="space-y-4">
-        <Field label="工作流名称" placeholder="例如：user_log_analysis_workflow" value={name} onChange={(event) => onNameChange(event.target.value)} required error={!name.trim() ? '请输入工作流名称' : undefined} />
-        <p className="text-xs text-muted-foreground">创建后从左侧拖入已在开发运维定义并发布的 Flink 或 Shell 作业。</p>
+    <Modal open={open} onOpenChange={onClose} title={copySourceName ? '复制工作流' : '新建调度工作流'} submitLabel={copySourceName ? '复制' : '创建'} onSubmit={onConfirm} submitDisabled={!canConfirm || submitting} submitLoading={submitting} closeDisabled={submitting}>
+      <fieldset disabled={submitting} className="space-y-4">
+        {copySourceName ? <p className="break-all text-sm text-muted-foreground">来源：{copySourceName}</p> : null}
+        <Field maxLength={256} label="工作流名称" placeholder="例如：user_log_analysis_workflow" value={name} onChange={(event) => onNameChange(event.target.value)} required error={!name.trim() ? '请输入工作流名称' : undefined} />
+        <p className="text-xs text-muted-foreground">{copySourceName ? '复制已保存的节点、连线、变量及调度和告警配置，仍引用原作业。副本保持暂停且未发布，不复制发布版本和运行记录。' : '创建后从左侧拖入已在开发运维定义并发布的 Flink 或 Shell 作业。'}</p>
         <Textarea label="描述说明" placeholder="请输入此数据调度工作流的具体业务背景和上下游职责..." value={description} onChange={(event) => onDescriptionChange(event.target.value)} />
-      </div>
+      </fieldset>
     </Modal>
   );
 }

@@ -9,6 +9,8 @@ import { schedulerStatusLabel } from '@/features/scheduler/status';
 import type { WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import { SchedulerRunVersionBadge } from '@/features/scheduler/components/scheduler-run-version-badge';
 import { useSchedulerDesignerLayout } from '@/features/scheduler/hooks/use-scheduler-designer-layout';
+import { SchedulerJobLink } from './scheduler-job-link';
+import { SchedulerJobModeBadge } from './scheduler-job-mode-badge';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 
 const workflowNodeWidth = 256;
@@ -486,12 +488,9 @@ export function WorkflowDesignerView({
                   <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-start justify-between gap-3 border-b border-border-subtle pb-2 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <Tooltip asChild content={`节点标识: ${node.id}${node.recordId ? ` · 数据库 ID: ${node.recordId}` : ' · 新节点保存后生成数据库 ID'}`}><span className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.executionEnabled ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-200'}`}>
-                        {node.executionEnabled ? '节点' : '禁用'} {node.recordId ?? '未保存'}
+                        {node.recordId != null ? `节点 ID ${node.recordId}` : '节点未保存'}{!node.executionEnabled ? ' · 禁用' : ''}
                       </span></Tooltip>
-                      <Tooltip asChild content={node.nodeType === 'SHELL' ? `服务器连接 ID: ${node.serverConnectionId ?? '-'}` : `绑定作业 ID: ${node.jobId || '-'}`}><span className="shrink-0 whitespace-nowrap rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-600 ring-1 ring-blue-100">
-                        {node.nodeType === 'SHELL' ? `服务器 ${node.serverConnectionId ?? '-'}` : `作业 ID ${node.jobId || '-'}`}
-                      </span></Tooltip>
-                      <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
+
                     </div>
                     <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.status === 'SUCCESS' ? 'bg-emerald-50 text-emerald-600' : node.status === 'RUNNING' ? 'bg-amber-50 text-amber-600' : node.status === 'FAILED' ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-muted-foreground/70'}`}>
                       {node.status === 'RUNNING' && <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />}
@@ -501,6 +500,13 @@ export function WorkflowDesignerView({
                     </span>
                   </div>
                   <div className="flex min-h-0 flex-1 flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Tooltip asChild content={node.nodeType === 'SHELL' ? `服务器连接 ID: ${node.serverConnectionId ?? '-'}` : `绑定作业 ID: ${node.jobId || '-'}`}><span className="shrink-0 whitespace-nowrap rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-600 ring-1 ring-blue-100">
+                        {node.nodeType === 'SHELL' ? `服务器 ${node.serverConnectionId ?? '-'}` : `作业 ID ${node.jobId || '-'}`}
+                      </span></Tooltip>
+                      <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
+                      {node.nodeType === 'FLINK' ? <SchedulerJobModeBadge mode={node.jobRuntimeMode} /> : null}
+                    </div>
                     <div className={jobDescription ? 'min-h-[58px]' : 'min-h-10'}>
                       <div className="flex min-w-0 items-center gap-2">
                         <Tooltip asChild content={node.jobName}><div className="min-w-0 flex-1 truncate text-sm font-bold leading-5 text-foreground">{node.jobName}</div></Tooltip>
@@ -548,6 +554,7 @@ export function WorkflowDesignerView({
                         <span className="truncate">{node.executionEnabled ? `耗时 ${node.duration}` : '运行时跳过'}</span>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
+                        <SchedulerJobLink jobId={node.jobId} />
                         {flinkUiUrl ? (
                           <Tooltip asChild content="打开 Flink UI"><a
                             href={flinkUiUrl}

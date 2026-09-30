@@ -22,6 +22,7 @@ public class SchedulerNodeResponse {
     private String shellWorkingDirectory;
     private String jobName;
     private String jobType;
+    private String jobRuntimeMode;
     private String jobPublishStatus;
     private String jobLatestVersion;
     private String jobLatestVersionImagePublishStatus;

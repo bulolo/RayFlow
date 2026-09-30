@@ -48,6 +48,7 @@ export interface WorkflowNode {
   serverConnectionName?: string;
   shellScript?: string;
   shellWorkingDirectory?: string;
+  jobRuntimeMode?: string;
   jobPublishStatus?: 'PUBLISHED' | 'UNPUBLISHED' | 'OUTDATED' | 'BUILDING' | 'FAILED' | string;
   jobLatestVersion?: string;
   jobLatestVersionImagePublishStatus?: string;

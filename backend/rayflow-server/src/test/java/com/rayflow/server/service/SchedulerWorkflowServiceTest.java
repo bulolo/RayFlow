@@ -17,6 +17,7 @@ import com.rayflow.server.model.entity.SchedulerWorkflowVersion;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerWorkflowRequest;
+import com.rayflow.server.model.request.scheduler.SchedulerWorkflowCopyRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerVersionResponse;
@@ -29,9 +30,11 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
@@ -233,6 +236,55 @@ class SchedulerWorkflowServiceTest {
                 rollbackVersion.getSnapshotJson(), SchedulerDefinitionResponse.class);
         assertEquals("SERIAL_QUEUE", rollbackSnapshot.getWorkflow().getExecutionMode());
         assertEquals("node_a", rollbackSnapshot.getNodes().get(0).getNodeKey());
+    }
+
+    @Test
+    void copyResetsRuntimeAndHistoryWhilePreservingSettingsAndSource() {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), SchedulerWorkflow.class);
+        var access = mock(TenantAccessService.class);
+        var definitions = mock(SchedulerWorkflowDefinitionService.class);
+        var versions = mock(SchedulerWorkflowVersionMapper.class);
+        var mapper = mock(SchedulerWorkflowMapper.class);
+        var service = spy(service(access, definitions, versions));
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+        var source = new SchedulerWorkflow();
+        source.setId(10L); source.setTenantId(2L); source.setCreatedBy(3L);
+        source.setWorkflowName("source"); source.setDescription("description");
+        source.setStatus("ACTIVE"); source.setCron("0 0 * * * ?"); source.setTimezone("Asia/Shanghai");
+        source.setExecutionMode("SERIAL_QUEUE"); source.setFailureStrategy("CONTINUE_NEXT");
+        source.setConcurrentPolicy("CONCURRENT"); source.setAlertChannelId(9L); source.setAlertRule("FAILED");
+        source.setLastRunTime(java.time.LocalDateTime.now()); source.setNextRunTime(java.time.LocalDateTime.now());
+        source.setCreatedAt(java.time.LocalDateTime.now()); source.setUpdatedAt(java.time.LocalDateTime.now());
+        var operator = new User(); operator.setId(7L);
+        when(access.requireCurrentUser()).thenReturn(operator);
+        doReturn(source).when(service).getRequired(10L);
+        when(mapper.selectCount(any())).thenReturn(0L);
+        doAnswer(invocation -> {
+            SchedulerWorkflow copy = invocation.getArgument(0);
+            assertNull(copy.getId());
+            copy.setId(11L); return true;
+        }).when(service).save(any(SchedulerWorkflow.class));
+        doReturn(null).when(service).toWorkflowResponse(any(SchedulerWorkflow.class));
+        var request = new SchedulerWorkflowCopyRequest();
+        request.setWorkflowName(" copy ");
+        service.copyWorkflow(10L, request);
+        var captured = ArgumentCaptor.forClass(SchedulerWorkflow.class);
+        verify(definitions).copyDefinition(eq(source), captured.capture());
+        var copy = captured.getValue();
+        assertEquals(11L, copy.getId()); assertEquals(2L, copy.getTenantId()); assertEquals(7L, copy.getCreatedBy());
+        assertEquals("copy", copy.getWorkflowName()); assertEquals("description", copy.getDescription());
+        assertEquals("PAUSED", copy.getStatus()); assertEquals(source.getCron(), copy.getCron());
+        assertEquals(source.getTimezone(), copy.getTimezone()); assertEquals(source.getExecutionMode(), copy.getExecutionMode());
+        assertEquals(source.getFailureStrategy(), copy.getFailureStrategy()); assertEquals(source.getConcurrentPolicy(), copy.getConcurrentPolicy());
+        assertEquals(source.getAlertChannelId(), copy.getAlertChannelId()); assertEquals(source.getAlertRule(), copy.getAlertRule());
+        assertNull(copy.getLastRunTime()); assertNull(copy.getNextRunTime());
+        assertNull(copy.getCreatedAt()); assertNull(copy.getUpdatedAt());
+        assertEquals("ACTIVE", source.getStatus()); assertEquals(10L, source.getId());
+        verifyNoInteractions(versions);
+        when(mapper.selectCount(any())).thenReturn(1L);
+        assertThrows(BusinessException.class, () -> service.copyWorkflow(10L, request));
+        doThrow(new BusinessException(404, "not found")).when(service).getRequired(20L);
+        assertThrows(BusinessException.class, () -> service.copyWorkflow(20L, request));
     }
 
     private static SchedulerWorkflowService service(

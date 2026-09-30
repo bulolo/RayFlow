@@ -330,6 +330,7 @@ export interface SchedulerNodeResponse {
   shellWorkingDirectory?: string;
   jobName?: string;
   jobType?: string;
+  jobRuntimeMode?: string;
   jobPublishStatus?: string;
   jobLatestVersion?: string;
   jobLatestVersionImagePublishStatus?: string;
@@ -1245,6 +1246,15 @@ export interface SchedulerVersionResponse {
   createdBy?: number;
   creatorName?: string;
   createdAt?: string;
+}
+
+export interface SchedulerWorkflowCopyRequest {
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  workflowName: string;
+  description?: string;
 }
 
 export interface BuiltinPluginResponse {
@@ -3775,6 +3785,14 @@ export type RollbackSchedulerWorkflowVersion404 = { [key: string]: unknown };
 export type RollbackSchedulerWorkflowVersion405 = { [key: string]: unknown };
 
 export type RollbackSchedulerWorkflowVersion500 = { [key: string]: unknown };
+
+export type CopySchedulerWorkflow400 = { [key: string]: unknown };
+
+export type CopySchedulerWorkflow404 = { [key: string]: unknown };
+
+export type CopySchedulerWorkflow405 = { [key: string]: unknown };
+
+export type CopySchedulerWorkflow500 = { [key: string]: unknown };
 
 export type CancelSchedulerExecution400 = { [key: string]: unknown };
 

@@ -7363,6 +7363,88 @@
         }
       }
     },
+    "/api/scheduler/workflows/{id}/copy": {
+      "post": {
+        "tags": [
+          "Scheduler Workflow Management"
+        ],
+        "summary": "复制调度工作流为未发布的暂停副本",
+        "operationId": "copySchedulerWorkflow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulerWorkflowCopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulerWorkflowResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/scheduler/executions/{id}:cancel": {
       "post": {
         "tags": [
@@ -21101,6 +21183,9 @@
           "jobType": {
             "type": "string"
           },
+          "jobRuntimeMode": {
+            "type": "string"
+          },
           "jobPublishStatus": {
             "type": "string"
           },
@@ -22754,6 +22839,22 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "SchedulerWorkflowCopyRequest": {
+        "required": [
+          "workflowName"
+        ],
+        "type": "object",
+        "properties": {
+          "workflowName": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
           }
         }
       },

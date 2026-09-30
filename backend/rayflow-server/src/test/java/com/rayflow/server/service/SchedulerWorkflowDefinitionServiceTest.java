@@ -12,6 +12,8 @@ import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.JobVersion;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
+import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
+import com.rayflow.server.model.entity.SchedulerWorkflowVariable;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerEdgeResponse;
@@ -20,16 +22,20 @@ import com.rayflow.server.model.response.scheduler.SchedulerVariableResponse;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.BeanWrapperImpl;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 class SchedulerWorkflowDefinitionServiceTest {
 
@@ -168,6 +174,61 @@ class SchedulerWorkflowDefinitionServiceTest {
 
         assertEquals(1, response.getNodes().size());
         assertEquals("SHELL", response.getNodes().get(0).getNodeType());
+    }
+
+    @Test
+    void copiesDraftChildrenWithFreshIdentityAndPreservesBindingsAndLayout() {
+        var access = mock(TenantAccessService.class);
+        var nodes = mock(SchedulerWorkflowNodeMapper.class);
+        var edges = mock(SchedulerWorkflowEdgeMapper.class);
+        var variables = mock(SchedulerWorkflowVariableMapper.class);
+        var jobs = mock(JobMapper.class);
+        var service = new SchedulerWorkflowDefinitionService(access, mock(JobService.class), jobs,
+                mock(JobVersionMapper.class), mock(JobVersionService.class), mock(ServerConnectionService.class),
+                nodes, edges, variables, mock(SchedulerDefinitionValidator.class));
+        var source = new SchedulerWorkflow(); source.setId(10L); source.setTenantId(2L);
+        var target = new SchedulerWorkflow(); target.setId(11L); target.setTenantId(2L);
+        var node = node(false); node.setId(100L); node.setWorkflowId(10L); node.setTenantId(2L);
+        node.setNodeType("SHELL"); node.setShellScript("echo hello"); node.setServerConnectionId(8L);
+        node.setShellWorkingDirectory("/tmp"); node.setPositionX(120); node.setPositionY(200);
+        node.setMaxRetries(3); node.setRetryInterval(30); node.setTimeoutMinutes(5); node.setOnTimeout("KILL_AND_ALARM");
+        var edge = new SchedulerWorkflowEdge();
+        edge.setId(200L); edge.setWorkflowId(10L); edge.setTenantId(2L);
+        edge.setFromNodeKey("start"); edge.setToNodeKey(node.getNodeKey()); edge.setStrategy("WAIT_ENDED");
+        var variable = new SchedulerWorkflowVariable();
+        variable.setId(300L); variable.setWorkflowId(10L); variable.setTenantId(2L);
+        variable.setVariableKey("biz_date"); variable.setVariableValue("2026-09-30");
+        when(nodes.selectList(any())).thenReturn(List.of(node));
+        when(edges.selectList(any())).thenReturn(List.of(edge));
+        when(variables.selectList(any())).thenReturn(List.of(variable));
+        service.copyDefinition(source, target);
+        var nodeCopy = ArgumentCaptor.forClass(SchedulerWorkflowNode.class);
+        var edgeCopy = ArgumentCaptor.forClass(SchedulerWorkflowEdge.class);
+        var variableCopy = ArgumentCaptor.forClass(SchedulerWorkflowVariable.class);
+        verify(nodes).insert(nodeCopy.capture());
+        verify(edges).insert(edgeCopy.capture());
+        verify(variables).insert(variableCopy.capture());
+        for (var pair : List.of(new Object[]{node,nodeCopy.getValue()},new Object[]{edge,edgeCopy.getValue()},new Object[]{variable,variableCopy.getValue()})) {
+            var oldBean = new BeanWrapperImpl(pair[0]);
+            var newBean = new BeanWrapperImpl(pair[1]);
+            for (var property : oldBean.getPropertyDescriptors()) {
+                String name = property.getName();
+                if (List.of("id","workflowId","createdAt","updatedAt","deleted").contains(name)) continue;
+                assertEquals(oldBean.getPropertyValue(name), newBean.getPropertyValue(name), name);
+            }
+            assertNull(newBean.getPropertyValue("id"));
+            assertEquals(11L, newBean.getPropertyValue("workflowId"));
+            assertEquals(10L, oldBean.getPropertyValue("workflowId"));
+        }
+        when(access.requireCurrentTenantId()).thenReturn(2L);
+        var job = job("PUBLISHED", "standalone"); job.setRuntimeMode("BATCH");
+        when(jobs.selectList(any())).thenReturn(List.of(job));
+        node.setNodeType("FLINK");
+        assertEquals("BATCH", service.buildDefinitionResponse(source,null).getNodes().get(0).getJobRuntimeMode());
+        node.setNodeType("SHELL"); node.setServerConnectionId(null);
+        assertNull(service.buildDefinitionResponse(source,null).getNodes().get(0).getJobRuntimeMode());
+        target.setTenantId(3L);
+        assertThrows(BusinessException.class, () -> service.copyDefinition(source, target));
     }
 
     private static SchedulerWorkflowDefinitionService service(JobMapper jobMapper, JobVersionMapper versionMapper) {

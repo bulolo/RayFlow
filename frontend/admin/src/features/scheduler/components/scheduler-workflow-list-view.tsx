@@ -2,7 +2,7 @@
 
 import { Tooltip } from '@/components/ui';
 import { useMemo } from 'react';
-import { AlertCircle, CalendarClock, GitBranch, LockKeyhole, Play, Plus, RefreshCw, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
+import { AlertCircle, Copy, CalendarClock, GitBranch, LockKeyhole, Play, Plus, RefreshCw, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
 import { Button, Badge } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
@@ -39,6 +39,7 @@ export function WorkflowListView({
   channelsList,
   executionFilter,
   onCreate,
+  onCopy,
   onDelete,
   onDesignerOpen,
   onLogsOpen,
@@ -75,6 +76,7 @@ export function WorkflowListView({
   channelsList: Array<{ id?: number; name?: string }>;
   executionFilter: WorkflowExecutionFilter;
   onCreate: () => void;
+  onCopy: (workflow: Workflow) => void;
   onDelete: (workflow: Workflow) => void;
   onDesignerOpen: (workflow: Workflow) => void;
   onLogsOpen: (workflow: Workflow) => void;
@@ -377,6 +379,9 @@ export function WorkflowListView({
                       <Button onClick={() => onLogsOpen(workflow)} variant="ghost" className="h-7 px-2 text-xs" title="运行日志" aria-label="运行日志">
                         <Terminal className="h-3.5 w-3.5" />
                         日志
+                      </Button>
+                      <Button onClick={() => onCopy(workflow)} variant="ghost" className="h-7 w-7 p-0" title="复制工作流" aria-label="复制工作流">
+                        <Copy className="h-3.5 w-3.5" />
                       </Button>
                       <Button onClick={() => onDelete(workflow)} variant="ghost" className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700" title="删除" aria-label="删除">
                         <Trash2 className="h-3.5 w-3.5" />

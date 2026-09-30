@@ -17,6 +17,7 @@ export type AtomicSchedulerJob = {
   id: number;
   name: string;
   type: 'SQL' | 'JAR' | 'SHELL';
+  runtimeMode?: string;
   publishStatus: string;
   latestVersion: string;
   latestVersionImagePublishStatus: string;
@@ -101,6 +102,7 @@ export function toAtomicJob(job: JobResponse | JobSummaryResponse): AtomicSchedu
     id: job.id,
     name: job.jobName,
     type: job.jobType === 'SHELL' ? 'SHELL' : job.jobType === 'JAR' ? 'JAR' : 'SQL',
+    runtimeMode: job.jobType === 'SHELL' ? undefined : job.runtimeMode,
     publishStatus: job.publishStatus ?? '',
     latestVersion: job.latestVersionName ?? '',
     latestVersionImagePublishStatus: job.latestVersionImagePublishStatus ?? '',
@@ -129,6 +131,7 @@ export function toNode(response: SchedulerNodeResponse): WorkflowNode {
     serverConnectionName: shellResponse.serverConnectionName,
     shellScript: shellResponse.shellScript,
     shellWorkingDirectory: shellResponse.shellWorkingDirectory,
+    jobRuntimeMode: shell ? undefined : response.jobRuntimeMode,
     jobPublishStatus: response.jobPublishStatus,
     jobLatestVersion: response.jobLatestVersion,
     jobLatestVersionImagePublishStatus: response.jobLatestVersionImagePublishStatus,

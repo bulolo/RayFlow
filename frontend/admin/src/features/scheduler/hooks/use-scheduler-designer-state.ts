@@ -91,6 +91,7 @@ export function useSchedulerDesignerState({
         id: String(Date.now()),
         nodeType: job.type === 'SHELL' ? 'SHELL' : 'FLINK',
         jobId: job.id,
+        jobRuntimeMode: job.runtimeMode,
         jobPublishStatus: job.publishStatus,
         jobLatestVersion: job.latestVersion,
         jobLatestVersionImagePublishStatus: job.latestVersionImagePublishStatus,

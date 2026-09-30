@@ -22,6 +22,7 @@ import com.rayflow.server.model.entity.SchedulerWorkflowVersion;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerWorkflowRequest;
+import com.rayflow.server.model.request.scheduler.SchedulerWorkflowCopyRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerVersionResponse;
@@ -31,6 +32,8 @@ import com.rayflow.server.model.vo.PageResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.BeanUtils;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -238,6 +241,24 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         workflow.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         save(workflow);
         return toWorkflowResponse(workflow);
+    }
+
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
+    public SchedulerWorkflowResponse copyWorkflow(Long id, SchedulerWorkflowCopyRequest request) {
+        // Copy the saved draft and its settings from one consistent snapshot in the current workspace.
+        SchedulerWorkflow source = getRequired(id);
+        validateUniqueName(request.getWorkflowName(), source.getTenantId(), null);
+        SchedulerWorkflow copy = new SchedulerWorkflow();
+        BeanUtils.copyProperties(source, copy, "id", "createdAt", "updatedAt", "deleted",
+                "createdBy", "lastRunTime", "nextRunTime", "status");
+        copy.setWorkflowName(request.getWorkflowName().trim());
+        if (request.getDescription() != null) copy.setDescription(request.getDescription());
+        copy.setStatus(WORKFLOW_STATUS_PAUSED);
+        copy.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
+        save(copy);
+        definitionService.copyDefinition(source, copy);
+        // Versions, executions and logs belong to the source and are never copied.
+        return toWorkflowResponse(copy);
     }
 
     @Transactional
