@@ -35,7 +35,10 @@ class BuiltinFlinkRuntimeControlTest {
     void onlySucceedsAfterHealthAndExactManifestMatchAndPinsContainerId() throws Exception {
         var control = new FakeControl().reply(0, INSPECT).reply(0, "flink-2.2.x\n2.2.1").reply(0, ID).reply(0, HASH + "\n");
         var progress = new ArrayList<String>();
-        assertTrue(control.restart("flink-2.2.x", HASH, "2.2.1", progress::add).contains("已就绪"));
+        String result = control.restart("flink-2.2.x", HASH, "2.2.1", progress::add);
+        assertTrue(result.contains("已就绪"));
+        assertTrue(result.contains("Flink 2.2.x 当前发布的共享依赖"));
+        assertTrue(result.contains("运行作业的恢复状态请另行检查"));
         assertEquals(List.of("docker", "restart", ID), control.commands.get(2));
         assertEquals(ID, control.commands.get(1).get(2));
         assertEquals(ID, control.commands.get(3).get(2));

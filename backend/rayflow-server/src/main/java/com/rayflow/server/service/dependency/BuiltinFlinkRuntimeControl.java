@@ -106,7 +106,7 @@ public class BuiltinFlinkRuntimeControl {
         while (System.nanoTime() < deadline) {
             progress.accept(waiting);
             var probe = command(List.of("docker", "exec", containerId, "sh", "-c", PROBE), 15);
-            if (probe.exitCode() == 0 && manifestHash.equals(probe.output().trim())) return success();
+            if (probe.exitCode() == 0 && manifestHash.equals(probe.output().trim())) return success(profileId);
             if (isMissingRuntimeManifest(probe)) throw missingRuntimeManifest();
             waiting = probe.exitCode() == 0 ? "运行时已响应，但安装的清单与本次目标不一致，继续等待" : "等待 Flink REST、SQL Gateway 与依赖安装完成";
             pause();
@@ -144,7 +144,7 @@ public class BuiltinFlinkRuntimeControl {
                 if (replacements.size() == 1) {
                     try {
                         var probe = exec(client, replacements.get(0), PROBE);
-                        if (probe.exitCode() == 0 && manifestHash.equals(probe.output().trim())) return success();
+                        if (probe.exitCode() == 0 && manifestHash.equals(probe.output().trim())) return success(profileId);
                         if (isMissingRuntimeManifest(probe)) throw missingRuntimeManifest();
                     } catch (InterruptedException e) {
                         throw e;
@@ -209,8 +209,10 @@ public class BuiltinFlinkRuntimeControl {
         return new IllegalStateException("内置 Flink 与 SQL Gateway 已恢复，但容器没有安装 S3 启动清单，仍在使用本地依赖；需升级或重建容器并配置 S3 加载后才能生效");
     }
 
-    private static String success() {
-        return "内置 Flink 与 SQL Gateway 已就绪，安装清单已与本次目标核对一致；运行作业的恢复状态请另行检查";
+    private static String success(String profileId) {
+        String versionLine = profileId.substring("flink-".length(), profileId.length() - ".x".length());
+        return "内置 Flink 与 SQL Gateway 已就绪，内置运行时已加载并校验 Flink " + versionLine
+                + ".x 当前发布的共享依赖；运行作业的恢复状态请另行检查";
     }
 
     record CommandResult(int exitCode, String output) { }

@@ -51,6 +51,8 @@ it('shows queued status rather than success and prevents another restart while p
   expect(mocks.success).not.toHaveBeenCalled();
   expect(mocks.info).toHaveBeenCalledWith(expect.stringContaining('已提交'));
   expect(document.body.textContent).toContain('排队中');
+  expect(document.querySelector('[aria-label="内置 Flink 重启进度"]')).not.toBeNull();
+  expect(document.querySelector('.animate-spin')).not.toBeNull();
   expect(restartButton().disabled).toBe(true);
   expect(mocks.fetchTask).toHaveBeenCalledWith('restart-1', { signal: expect.any(AbortSignal) });
 });
@@ -59,7 +61,8 @@ it('shows the backend failure reason and allows a new request after completion',
   await submit();
   await act(async () => { client.setQueryData(['builtin-runtime-restart', queued.id], { ...queued, status: 'FAILED', items: [{ ...queued.items[0], status: 'FAILED', message: '旧容器需升级，未执行重启' }] }); });
   expect(document.body.textContent).toContain('旧容器需升级，未执行重启');
-  expect(document.body.textContent).toContain('重启 · 失败');
+  expect(document.body.textContent).toContain('内置 Flink 重启');
+  expect(document.body.textContent).toContain('失败');
   expect(restartButton().disabled).toBe(false);
   expect(mocks.success).not.toHaveBeenCalled();
 });
@@ -68,7 +71,14 @@ it('only shows ready after the polled task confirms completion', async () => {
   await submit();
   expect(document.body.textContent).not.toContain('重启 · 运行时已就绪');
   await act(async () => { client.setQueryData(['builtin-runtime-restart', queued.id], { ...queued, status: 'SUCCEEDED', items: [{ ...queued.items[0], status: 'SUCCEEDED', message: '清单已核对，作业恢复需另行确认' }] }); });
-  expect(document.body.textContent).toContain('重启 · 运行时已就绪');
+  expect(document.body.textContent).toContain('内置 Flink 重启');
+  expect(document.body.textContent).toContain('运行时已就绪');
   expect(document.body.textContent).toContain('作业恢复需另行确认');
+  expect(document.querySelector('[aria-label="内置 Flink 重启进度"]')).toBeNull();
   expect(restartButton().disabled).toBe(false);
+  const close = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === '关闭')!;
+  await act(async () => close.click());
+  expect(document.body.textContent).not.toContain('内置 Flink 重启');
+  await act(async () => Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === '查看最近重启结果')!.click());
+  expect(document.body.textContent).toContain('运行时已就绪');
 });

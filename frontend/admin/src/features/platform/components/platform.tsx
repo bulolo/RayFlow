@@ -100,7 +100,7 @@ export function Platform() {
       {activeTab === 'settings' && <PlatformGlobalConfig />}
       {activeTab === 'tenants' && <Tenants />}
       {activeTab === 'clusters' && <PlatformRuntimes />}
-      {activeTab === 'flinkDependencies' && <PlatformFlinkDependencies />}
+      {activeTab === 'flinkDependencies' && <PlatformFlinkDependencies onOpenRuntimes={() => setActiveTab('clusters')} />}
       {activeTab === 'jobTemplates' && <PlatformJobTemplates />}
       {activeTab === 'objectStorage' && <PlatformObjectStorage />}
       {activeTab === 'plugins' && <BuiltinPlugins scope="platform" />}

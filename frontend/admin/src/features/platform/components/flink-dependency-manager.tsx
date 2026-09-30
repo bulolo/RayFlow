@@ -15,7 +15,10 @@ const statusLabel: Record<string, string> = { QUEUED: '等待中', RUNNING: '处
 const active = (status?: string) => status === 'QUEUED' || status === 'RUNNING';
 const sizeLabel = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
-export function DependencyManagerContent() {
+type DependencyManagerContentProps = { onOpenRuntimes?: () => void };
+
+export function DependencyManagerContent(props: DependencyManagerContentProps = {}) {
+  const { onOpenRuntimes } = props;
   const cache = useQueryClient();
   const [profileId, setProfileId] = useState<string>();
   const [hiddenTaskId, setHiddenTaskId] = useState<string | null>(null);
@@ -51,8 +54,13 @@ export function DependencyManagerContent() {
   const data = query.data;
   const profile = data.profiles.find((p) => p.id === profileId) ?? data.profiles[0];
   const selected = selection.filter((id) => data.components.some((row) => row.component.id === id));
-  const task = data.latestTask;
-  const busy = active(task?.status) || mutation.isPending;
+  const latestTask = data.latestTask;
+  // Runtime restarts are initiated and reported from the Built-in Runtime page.
+  // Keep the shared platform task lock, but don't duplicate that result here.
+  const task = latestTask?.action === 'RESTART_RUNTIME' ? null : latestTask;
+  const busy = active(latestTask?.status) || mutation.isPending;
+  const runtimeManifestChanged = task?.action === 'PUBLISH_RUNTIME'
+    && task.items.some((item) => !item.message.startsWith('复用已发布版本，无需重新下载或发布副本'));
   const disabled = busy || !data.canManage || !profile?.available;
   const failedCount = task?.items.filter((item) => item.status === 'FAILED').length ?? 0;
   const completed = task?.items.filter((item) => item.status === 'SUCCEEDED' || item.status === 'FAILED').length ?? 0;
@@ -73,6 +81,10 @@ export function DependencyManagerContent() {
   const taskPanel = task && task.id !== hiddenTaskId ? <section className="rounded-xl border border-border bg-slate-50/70 p-4" aria-label="依赖任务进度" aria-live="polite">
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{actionLabel[task.action]} · {task.profileId.replace('flink-', 'Flink ')}</h3><Badge tone={task.status === 'FAILED' ? 'danger' : task.status === 'SUCCEEDED' ? 'success' : 'info'}>{statusLabel[task.status] ?? task.status} · 已处理 {completed}/{task.items.length}{failedCount ? ` · ${failedCount} 项失败` : ''}</Badge>{!active(task.status) ? <Button size="sm" variant="ghost" title="关闭任务结果" onClick={() => setHiddenTaskId(task.id)}>关闭</Button> : null}</div>
       {active(task.status) ? <progress aria-label="任务完成进度" className="mt-3 h-1.5 w-full accent-primary" value={completed} max={Math.max(1, task.items.length)} /> : null}
+      {task.action === 'PUBLISH_RUNTIME' && task.status === 'SUCCEEDED' && runtimeManifestChanged ? <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950" aria-label="内置运行时重启提示">
+        <p>启动清单已发布。当前内置 Flink 不会自动加载新清单；如需立即应用，请前往“内置运行时”执行重启。</p>
+        {onOpenRuntimes ? <Button size="sm" variant="secondary" onClick={onOpenRuntimes}>前往内置运行时</Button> : null}
+      </div> : null}
       {task.status === 'INTERRUPTED' ? <p className="mt-2 text-sm text-amber-700">任务因服务中断而停止，请重新发起。已准备文件会保留。</p> : null}
       <details className="mt-2 text-xs" open={active(task.status) || failedCount > 0}><summary className="cursor-pointer text-muted-foreground">查看 {task.items.length} 项执行明细</summary><ul className="mt-3 max-h-40 space-y-2 overflow-y-auto text-xs">{task.items.map((item) => <li key={item.id} className="flex flex-wrap justify-between gap-2"><span>{item.name}</span><span className={item.status === 'FAILED' ? 'text-rose-600' : 'text-muted-foreground'}>{statusLabel[task.status === 'INTERRUPTED' && active(item.status) ? 'INTERRUPTED' : item.status] ?? item.status}{item.status === 'RUNNING' && item.bytes > 0 ? ` · ${sizeLabel(item.bytes)}` : ''}{item.message ? ` · ${item.message}` : ''}</span></li>)}</ul></details>
       {!busy && (task.status === 'FAILED' || task.status === 'INTERRUPTED') && task.profileId === profile?.id && task.action !== 'CLEANUP' ? <Button className="mt-3" size="sm" disabled={!data.canManage} onClick={() => propose(task.action, task.items.filter((i) => task.action === 'PUBLISH_RUNTIME' || i.status !== 'SUCCEEDED').map((i) => i.id))}>{task.status === 'INTERRUPTED' ? '重试未完成项' : '重试失败项'}</Button> : null}

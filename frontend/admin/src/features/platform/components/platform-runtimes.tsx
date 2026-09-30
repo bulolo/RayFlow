@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Activity, RotateCcw } from 'lucide-react';
+import { Activity, LoaderCircle, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataTable } from '@/components/data-display/data-table';
 import { Button, Badge, ConfirmModal, SectionCard, SectionHeader } from '@/components/ui';
@@ -35,6 +35,7 @@ export function PlatformRuntimes() {
   const checkCluster = useCheckFlinkRuntime();
   const [restartTarget, setRestartTarget] = useState<FlinkRuntimeResponse | null>(null);
   const [submittedTask, setSubmittedTask] = useState<DependencyTask | null>(null);
+  const [hiddenTaskId, setHiddenTaskId] = useState<string | null>(null);
   const taskQuery = useQuery({
     queryKey: ['builtin-runtime-restart', submittedTask?.id],
     queryFn: ({ signal }) => getFlinkDependencyTask(submittedTask!.id, { signal }),
@@ -48,6 +49,7 @@ export function PlatformRuntimes() {
     mutationFn: startFlinkDependencyTask,
     onSuccess: (createdTask) => {
       setSubmittedTask(createdTask);
+      setHiddenTaskId(null);
       setRestartTarget(null);
       toast.info('重启任务已提交，请等待目标检查、重启与就绪确认');
     },
@@ -158,12 +160,20 @@ export function PlatformRuntimes() {
         title="内置运行时"
         description="平台共享运行时在此统一查看和巡检，工作空间侧只读引用，不在这里做日常编辑。"
       />
-      {task ? <div role="status" className="space-y-2 rounded-lg border border-border bg-slate-50 p-4 text-sm">
-        <p className="font-semibold">内置 Flink 重启 · {({ QUEUED: '排队中', RUNNING: '处理中', SUCCEEDED: '运行时已就绪', FAILED: '失败', INTERRUPTED: '中断' } as Record<string, string>)[task.status ?? ''] ?? '状态未知'}</p>
-        <p className="text-muted-foreground">{task.items?.[0]?.message || '任务已提交，尚未确认运行时恢复。'}</p>
+      {task && task.id !== hiddenTaskId ? <div role="status" className={`space-y-3 rounded-lg border p-4 text-sm ${restarting ? 'border-blue-200 bg-blue-50/70' : 'border-border bg-slate-50'}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-semibold">内置 Flink 重启</p>
+          <Badge tone={restarting ? 'info' : task.status === 'SUCCEEDED' ? 'success' : task.status === 'FAILED' || task.status === 'INTERRUPTED' ? 'danger' : 'neutral'}>
+            {restarting ? <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
+            {({ QUEUED: '排队中', RUNNING: '处理中', SUCCEEDED: '运行时已就绪', FAILED: '失败', INTERRUPTED: '中断' } as Record<string, string>)[task.status ?? ''] ?? '状态未知'}
+          </Badge>
+        </div>
+        <p className={restarting ? 'text-blue-900' : 'text-muted-foreground'}>{task.items?.[0]?.message || '任务已提交，尚未确认运行时恢复。'}</p>
+        {restarting ? <progress aria-label="内置 Flink 重启进度" className="h-1.5 w-full accent-blue-600" /> : null}
         {taskQuery.isError ? <p role="alert" className="text-red-700">暂时无法查询任务状态，不能确认重启结果。<Button size="sm" onClick={() => void taskQuery.refetch()}>重新查询</Button></p> : null}
-        {!restarting ? <Button size="sm" onClick={() => { void clusters.refetch(); }}>刷新运行时列表</Button> : null}
+        {!restarting ? <div className="flex gap-2"><Button size="sm" onClick={() => { void clusters.refetch(); }}>刷新运行时列表</Button><Button size="sm" variant="ghost" onClick={() => { if (task.id) setHiddenTaskId(task.id); }}>关闭</Button></div> : null}
       </div> : null}
+      {task && task.id === hiddenTaskId ? <Button size="sm" variant="ghost" onClick={() => setHiddenTaskId(null)}>查看最近重启结果</Button> : null}
       <SectionCard title="平台共享运行时">
         <div className="p-5">
           <DataTable columns={columns} data={data} searchPlaceholder="搜索平台运行时" />

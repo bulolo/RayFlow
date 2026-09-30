@@ -57,6 +57,37 @@ it('shows durable task errors and retries only failed artifacts', async () => {
   await act(async () => button('开始执行').click());
   expect(vi.mocked(startFlinkDependencyTask).mock.calls[0][0].componentIds).toEqual([artifact.id]);
 });
+it('keeps built-in runtime restart status on the runtime page', async () => {
+  vi.mocked(getFlinkDependencies).mockResolvedValue({ ...fixture(), latestTask: {
+    id: 'runtime-restart', profileId: 'flink-2.2.x', action: 'RESTART_RUNTIME', status: 'RUNNING',
+    items: [{ id: 'runtime', name: '内置 Flink', status: 'RUNNING', bytes: 0, message: '正在检查运行时' }],
+  } });
+  await render();
+  expect(document.querySelector('[aria-label="依赖任务进度"]')).toBeNull();
+  expect(document.body.textContent).not.toContain('内置 Flink 重启');
+  expect(button('检查依赖').disabled).toBe(true);
+});
+it('guides users to built-in runtime restart after publishing its startup manifest', async () => {
+  vi.mocked(getFlinkDependencies).mockResolvedValue({ ...fixture(), runtimeStatus: 'PUBLISHED', latestTask: {
+    id: 'runtime-publish', profileId: 'flink-2.2.x', action: 'PUBLISH_RUNTIME', status: 'SUCCEEDED',
+    items: [{ id: artifact.id, name: artifact.name, status: 'SUCCEEDED', bytes: 0, message: '已发布' }],
+  } });
+  const onOpenRuntimes = vi.fn();
+  function TestPage() { return <DependencyManagerContent onOpenRuntimes={onOpenRuntimes} />; }
+  await act(async () => root.render(createElement(QueryClientProvider, { client }, createElement(TestPage))));
+  await vi.waitFor(() => expect(document.querySelector('[aria-label="内置运行时重启提示"]')).not.toBeNull());
+  expect(document.querySelector('[aria-label="内置运行时重启提示"]')?.textContent).toContain('当前内置 Flink 不会自动加载新清单');
+  await act(async () => button('前往内置运行时').click());
+  expect(onOpenRuntimes).toHaveBeenCalledOnce();
+});
+it('does not suggest a runtime restart when publication only reused the unchanged manifest', async () => {
+  vi.mocked(getFlinkDependencies).mockResolvedValue({ ...fixture(), runtimeStatus: 'PUBLISHED', latestTask: {
+    id: 'runtime-publish-noop', profileId: 'flink-2.2.x', action: 'PUBLISH_RUNTIME', status: 'SUCCEEDED',
+    items: [{ id: artifact.id, name: artifact.name, status: 'SUCCEEDED', bytes: 0, message: '复用已发布版本，无需重新下载或发布副本' }],
+  } });
+  await render();
+  expect(document.querySelector('[aria-label="内置运行时重启提示"]')).toBeNull();
+});
 it('shows incomplete versions without actionable downloads', async () => {
   vi.mocked(getFlinkDependencies).mockResolvedValue({ ...fixture(), profiles: [{ id: 'flink-2.3.x', flinkVersion: '2.3.x', minimumFlinkVersion: '2.3.0', label: 'Flink 2.3.x', available: false, reason: '官方配套尚不完整', components: [] }], components: [] });
   await act(async () => root.render(createElement(QueryClientProvider, { client }, createElement(DependencyManagerContent))));
