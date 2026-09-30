@@ -3,6 +3,7 @@
 This directory holds cross-feature primitives and infrastructure:
 
 - `api/`: request client and API adapters
+- `browser/`: browser file download lifecycle; features own file formats and validation
 - `auth/`: safe redirect handling and other credential-free auth utilities
 - `domain/`: cross-feature pure domain helpers and labels
 - `tenant/`: tenant selection persistence

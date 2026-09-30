@@ -546,11 +546,6 @@ public class StreamParkFlinkJobMigrationService {
         return parsed != null && parsed == Math.rint(parsed) ? parsed.intValue() : null;
     }
 
-    private static String nonBlankText(Object value) {
-        String normalized = value == null ? "" : String.valueOf(value).trim();
-        return normalized.isEmpty() ? null : normalized;
-    }
-
     static boolean isPaimonCdcActionJob(StreamParkSourceRepository.SourceJob sourceJob) {
         return PAIMON_ACTION_MAIN_CLASS.equals(normalizeText(sourceJob.getMainClass()))
                 && PaimonCdcActions.resolve(normalizeText(sourceJob.getArgs())) != null;

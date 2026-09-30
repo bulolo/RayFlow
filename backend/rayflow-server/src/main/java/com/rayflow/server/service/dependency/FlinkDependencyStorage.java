@@ -1,15 +1,27 @@
 package com.rayflow.server.service.dependency;
 
 import com.rayflow.server.config.properties.RayflowArtifactProperties;
-import io.minio.*;
+import io.minio.CopyObjectArgs;
+import io.minio.CopySource;
+import io.minio.GetObjectArgs;
+import io.minio.MinioClient;
+import io.minio.PutObjectArgs;
+import io.minio.RemoveObjectArgs;
+import io.minio.StatObjectArgs;
 import io.minio.errors.ErrorResponseException;
 import org.springframework.stereotype.Component;
 
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.UUID;
 
 @Component
 public class FlinkDependencyStorage {
+    private static final String PLATFORM_PREFIX = "flink-dependencies/platform/";
+    private static final int MAX_MANIFEST_BYTES = 64 * 1024;
+
     private final MinioClient client;
     private final String bucket;
 
@@ -20,21 +32,9 @@ public class FlinkDependencyStorage {
                 .region(s3.region()).build();
     }
 
-    public String put(long tenant, String profile, FlinkDependencyCatalog.Artifact artifact,
-                      FlinkDependencyDownloader.Download download) throws Exception {
-        String key = "flink-dependencies/" + tenant + "/" + profile + "/" + artifact.id() + "/"
-                + artifact.version() + "/" + download.checksum().substring(7) + ".jar";
-        // Bucket provisioning remains the existing platform bootstrap's responsibility.
-        try (InputStream input = Files.newInputStream(download.path())) {
-            client.putObject(PutObjectArgs.builder().bucket(bucket).object(key)
-                    .stream(input, download.size(), -1).contentType("application/java-archive").build());
-        }
-        return "s3://" + bucket + "/" + key;
-    }
-
     public String putPlatform(String profile, FlinkDependencyCatalog.Artifact artifact,
                               FlinkDependencyDownloader.Download download) throws Exception {
-        String key = "flink-dependencies/platform/" + profile + "/" + artifact.id() + "/"
+        String key = PLATFORM_PREFIX + profile + "/" + artifact.id() + "/"
                 + artifact.version() + "/" + download.checksum().substring(7) + ".jar";
         try (InputStream input = Files.newInputStream(download.path())) {
             client.putObject(PutObjectArgs.builder().bucket(bucket).object(key)
@@ -43,26 +43,22 @@ public class FlinkDependencyStorage {
         return resourceUri(key);
     }
 
-    public boolean platformExists(String uri) throws Exception { return existsInPrefix(uri, "flink-dependencies/platform/"); }
-    public InputStream readPlatform(String uri) throws Exception { return client.getObject(GetObjectArgs.builder().bucket(bucket).object(keyInPrefix(uri, "flink-dependencies/platform/")).build()); }
-    public void deletePlatform(String uri) throws Exception { client.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(keyInPrefix(uri, "flink-dependencies/platform/")).build()); }
-
-    public boolean exists(long tenant, String uri) throws Exception {
+    public boolean platformExists(String uri) throws Exception {
         try {
-            client.statObject(StatObjectArgs.builder().bucket(bucket).object(key(tenant, uri)).build());
+            client.statObject(StatObjectArgs.builder().bucket(bucket).object(platformKey(uri)).build());
             return true;
         } catch (ErrorResponseException e) {
-            if ("NoSuchKey".equals(e.errorResponse().code()) || "NoSuchObject".equals(e.errorResponse().code())) return false;
+            if (isMissingObject(e)) return false;
             throw e;
         }
     }
 
-    public InputStream read(long tenant, String uri) throws Exception {
-        return client.getObject(GetObjectArgs.builder().bucket(bucket).object(key(tenant, uri)).build());
+    public InputStream readPlatform(String uri) throws Exception {
+        return client.getObject(GetObjectArgs.builder().bucket(bucket).object(platformKey(uri)).build());
     }
 
-    public void delete(long tenant, String uri) throws Exception {
-        client.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(key(tenant, uri)).build());
+    public void deletePlatform(String uri) throws Exception {
+        client.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(platformKey(uri)).build());
     }
 
     // Read-only access: callers must first resolve an authorized JAR resource from the database.
@@ -70,7 +66,7 @@ public class FlinkDependencyStorage {
         try {
             return client.statObject(StatObjectArgs.builder().bucket(bucket).object(resourceKey(uri)).build()).size();
         } catch (ErrorResponseException e) {
-            if ("NoSuchKey".equals(e.errorResponse().code()) || "NoSuchObject".equals(e.errorResponse().code())) return -1;
+            if (isMissingObject(e)) return -1;
             throw e;
         }
     }
@@ -98,7 +94,7 @@ public class FlinkDependencyStorage {
         if (!profile.matches("flink-[0-9]+\\.[0-9]+\\.x") || !filename.matches("[a-zA-Z0-9._+-]+\\.jar")
                 || !checksum.matches("sha256:[a-f0-9]{64}")) throw new IllegalArgumentException("运行时依赖清单不合法");
         String target = prefix + "/" + profile + "/" + checksum.substring(7) + "/" + filename;
-        String temporary = "flink-runtime-staging/" + java.util.UUID.randomUUID() + ".jar";
+        String temporary = "flink-runtime-staging/" + UUID.randomUUID() + ".jar";
         try {
             client.copyObject(CopyObjectArgs.builder().bucket(bucket).object(temporary)
                     .source(CopySource.builder().bucket(bucket).object(resourceKey(sourceUri)).build()).build());
@@ -116,11 +112,13 @@ public class FlinkDependencyStorage {
         return target;
     }
 
-    public String resourceUri(String key) { return "s3://" + bucket + "/" + key; }
+    public String resourceUri(String key) {
+        return "s3://" + bucket + "/" + key;
+    }
 
     public void publishRuntime(String profile, String manifest) throws Exception {
-        byte[] bytes = manifest.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        try (InputStream input = new java.io.ByteArrayInputStream(bytes)) {
+        byte[] bytes = manifest.getBytes(StandardCharsets.UTF_8);
+        try (InputStream input = new ByteArrayInputStream(bytes)) {
             client.putObject(PutObjectArgs.builder().bucket(bucket).object("flink-runtime/" + profile + "/manifest.tsv")
                     .stream(input, bytes.length, -1).contentType("text/tab-separated-values").build());
         }
@@ -135,34 +133,28 @@ public class FlinkDependencyStorage {
             if (resourceSize(resourceUri(key)) < 0) return null;
         }
         try (InputStream input = readResource(resourceUri(key))) {
-            byte[] bytes = input.readNBytes(65537);
-            if (bytes.length > 65536) throw new IllegalStateException("已发布清单过大");
-            return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+            byte[] bytes = input.readNBytes(MAX_MANIFEST_BYTES + 1);
+            if (bytes.length > MAX_MANIFEST_BYTES) throw new IllegalStateException("已发布清单过大");
+            return new String(bytes, StandardCharsets.UTF_8);
         }
     }
 
     public String runtimeStatus(String profile) {
-        try { return readRuntimeManifest(profile) != null ? "PUBLISHED" : "UNPUBLISHED"; }
-        catch (Exception e) { return "UNAVAILABLE"; }
+        try {
+            return readRuntimeManifest(profile) != null ? "PUBLISHED" : "UNPUBLISHED";
+        } catch (Exception e) {
+            return "UNAVAILABLE";
+        }
     }
 
-    String key(long tenant, String uri) {
-        String prefix = "s3://" + bucket + "/flink-dependencies/" + tenant + "/";
-        if (!uri.startsWith(prefix) || uri.contains("..") || uri.contains("\\")) {
-            throw new IllegalArgumentException("不是当前工作空间的托管依赖");
-        }
-        return uri.substring(("s3://" + bucket + "/").length());
+    private static boolean isMissingObject(ErrorResponseException exception) {
+        String code = exception.errorResponse().code();
+        return "NoSuchKey".equals(code) || "NoSuchObject".equals(code);
     }
-    private boolean existsInPrefix(String uri, String prefix) throws Exception {
-        try { client.statObject(StatObjectArgs.builder().bucket(bucket).object(keyInPrefix(uri, prefix)).build()); return true; }
-        catch (ErrorResponseException e) {
-            if ("NoSuchKey".equals(e.errorResponse().code()) || "NoSuchObject".equals(e.errorResponse().code())) return false;
-            throw e;
-        }
-    }
-    private String keyInPrefix(String uri, String prefix) {
+
+    private String platformKey(String uri) {
         String key = resourceKey(uri);
-        if (!key.startsWith(prefix)) throw new IllegalArgumentException("不是平台托管依赖");
+        if (!key.startsWith(PLATFORM_PREFIX)) throw new IllegalArgumentException("不是平台托管依赖");
         return key;
     }
 }

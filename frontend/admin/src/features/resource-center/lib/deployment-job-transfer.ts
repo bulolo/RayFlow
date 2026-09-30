@@ -1,3 +1,4 @@
+import { downloadBlob } from '@/shared/browser/download';
 import type { DebeziumCdcJobFormState } from './resource-center-forms';
 import type { DebeziumCdcJob } from '../types/debezium-connectors';
 import type { StarRocksDeploymentJob, StarRocksDeploymentJobForm } from '../types/starrocks-deployment-jobs';
@@ -74,14 +75,8 @@ function downloadJob(kind: JobKind, job: DebeziumCdcJobFormState | StarRocksDepl
   const contents = JSON.stringify({ format: 'rayflow-deployment-job', version: 1, kind, job }, null, 2);
   const blob = new Blob([contents], { type: 'application/json;charset=utf-8' });
   if (blob.size > deploymentJobFileLimit) throw new Error('作业配置超过 5 MB，无法导出');
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `rayflow-${kind}-${job.jobName.replace(/[^\p{L}\p{N}._-]/gu, '_').slice(0, 100)}.json`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const fileName = `rayflow-${kind}-${job.jobName.replace(/[^\p{L}\p{N}._-]/gu, '_').slice(0, 100)}.json`;
+  downloadBlob(blob, fileName);
 }
 
 export function exportDebeziumJob(job: DebeziumCdcJob) {

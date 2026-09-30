@@ -8,9 +8,11 @@ import type { FieldProps } from '@/components/ui/field';
 import type { ModalProps } from '@/components/ui/modal';
 import type { SelectFieldProps } from '@/components/ui/select';
 import type { SchedulerWorkflowBundle } from '@/shared/api';
-import { useSchedulerWorkflowTransfer } from './scheduler-workflow-transfer';
-const api = vi.hoisted(() => ({ preview: vi.fn(), import: vi.fn() }));
-vi.mock('@/shared/api', () => ({ ApiError: class extends Error {}, previewSchedulerWorkflowImport: api.preview, importSchedulerWorkflow: api.import, exportSchedulerWorkflow: vi.fn(), getListSchedulerWorkflowsQueryKey: () => ['/api/scheduler/workflows'] }));
+import { toWorkflow } from '../api-adapters';
+import { useSchedulerWorkflowTransfer } from './use-scheduler-workflow-transfer';
+const api = vi.hoisted(() => ({ preview: vi.fn(), import: vi.fn(), export: vi.fn(), download: vi.fn() }));
+vi.mock('@/shared/browser/download', () => ({ downloadBlob: api.download }));
+vi.mock('@/shared/api', () => ({ ApiError: class extends Error {}, previewSchedulerWorkflowImport: api.preview, importSchedulerWorkflow: api.import, exportSchedulerWorkflow: api.export, getListSchedulerWorkflowsQueryKey: () => ['/api/scheduler/workflows'] }));
 vi.mock('@/components/ui', () => ({
   Field: ({ label, hint, ...props }: FieldProps) => <label>{label}<input aria-label={label} {...props} /><span>{hint}</span></label>,
   Modal: ({ open, children, onSubmit, submitDisabled, submitLoading }: ModalProps) => open ? <div role="dialog">{children}<button disabled={submitDisabled || submitLoading} onClick={() => void onSubmit?.()}>导入</button></div> : null,
@@ -20,8 +22,9 @@ let root: Root;
 let client: QueryClient;
 let state: ReturnType<typeof useSchedulerWorkflowTransfer>;
 const imported = vi.fn();
+const showToast = vi.fn();
 function Harness() {
-  const transfer = useSchedulerWorkflowTransfer(vi.fn(), imported);
+  const transfer = useSchedulerWorkflowTransfer(showToast, imported);
   useEffect(() => { state = transfer; }, [transfer]);
   return transfer.importModal;
 }
@@ -30,7 +33,7 @@ function bundle(): SchedulerWorkflowBundle {
 }
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  api.preview.mockReset(); api.import.mockReset(); imported.mockReset();
+  api.preview.mockReset(); api.import.mockReset(); api.export.mockReset(); api.download.mockReset(); imported.mockReset(); showToast.mockReset();
   api.preview.mockResolvedValue({ jobs: [{ id: 1, name: 'first', type: 'SQL', runtimeMode: 'BATCH' }, { id: 2, name: 'second', type: 'SQL', runtimeMode: 'BATCH' }], channels: [], nameConflict: true });
   api.import.mockResolvedValue({ id: 10 });
   const container = document.createElement('div'); document.body.append(container); root = createRoot(container);
@@ -82,4 +85,29 @@ it('rejects unsupported files and keeps the dialog on import failure', async () 
   await act(async () => document.querySelector<HTMLButtonElement>('button')!.click());
   expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   expect(document.querySelector('[role="alert"]')?.textContent).toContain('名称冲突');
+});
+
+it('exports the original bundle with a safe workflow filename', async () => {
+  const data = bundle();
+  api.export.mockResolvedValue(data);
+  await act(async () => state.exportWorkflow(toWorkflow({ id: 42, workflowName: '工作流/每日:统计' })));
+  expect(api.export).toHaveBeenCalledExactlyOnceWith(42);
+  expect(api.download).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), '工作流_每日_统计.workflow.json');
+  const blob = api.download.mock.calls[0][0] as Blob;
+  expect(blob.type).toBe('application/json');
+  const contents = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+  expect(JSON.parse(contents)).toEqual(data);
+  expect(showToast).toHaveBeenCalledExactlyOnceWith('工作流已导出，文件包含变量值，请妥善保管');
+});
+
+it('reports export failure without downloading a file or showing success', async () => {
+  api.export.mockRejectedValue(new Error('导出请求失败'));
+  await act(async () => state.exportWorkflow(toWorkflow({ id: 42, workflowName: 'daily' })));
+  expect(api.download).not.toHaveBeenCalled();
+  expect(showToast).toHaveBeenCalledExactlyOnceWith('导出请求失败');
 });

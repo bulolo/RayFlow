@@ -14,6 +14,7 @@ import {
   useImportJobs,
   useValidateJobImport,
 } from '@/shared/api';
+import { downloadBlob } from '@/shared/browser/download';
 import { getErrorMessage } from '@/lib/error-message';
 import { normalizeGroupPath } from '@/features/development/lib/job-groups';
 import { useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
@@ -374,10 +375,5 @@ function sanitizeFileName(value: string) {
 
 function downloadJson(document: JobExportDocument, fileName: string) {
   const blob = new Blob([`${JSON.stringify(document, null, 2)}\n`], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const anchor = window.document.createElement('a');
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, fileName);
 }

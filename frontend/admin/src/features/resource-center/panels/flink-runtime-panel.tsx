@@ -20,6 +20,7 @@ import {
   importRuntime,
   runtimeFileLimit,
 } from '@/features/resource-center/lib/runtime-transfer';
+import { downloadBlob } from '@/shared/browser/download';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import {
@@ -941,14 +942,8 @@ function FlinkRuntimeContent({
               toast.info('此运行时未保存 Kube Config，导出文件不包含服务器默认凭据');
             }
             const contents = exportRuntime(exportingRuntime, includePodTemplate, credentials?.kubeConfigRef);
-            const url = URL.createObjectURL(new Blob([contents], { type: 'application/json;charset=utf-8' }));
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `rayflow-runtime-${(exportingRuntime.clusterName || 'config').replace(/[^\p{L}\p{N}._-]/gu, '_')}.json`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            const fileName = `rayflow-runtime-${(exportingRuntime.clusterName || 'config').replace(/[^\p{L}\p{N}._-]/gu, '_')}.json`;
+            downloadBlob(new Blob([contents], { type: 'application/json;charset=utf-8' }), fileName);
             setExportingRuntime(null);
           } catch (error) {
             toast.error(getErrorMessage(error, '导出配置失败'));

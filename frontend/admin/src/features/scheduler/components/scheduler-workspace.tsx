@@ -14,7 +14,7 @@ import {
   SaveVersionModal,
 } from '@/features/scheduler/components/scheduler-history-modals';
 import { WorkflowDesignerView } from '@/features/scheduler/components/scheduler-workflow-designer-view';
-import { useSchedulerWorkflowTransfer } from './scheduler-workflow-transfer';
+import { useSchedulerWorkflowTransfer } from '../hooks/use-scheduler-workflow-transfer';
 import { WorkflowListView } from '@/features/scheduler/components/scheduler-workflow-list-view';
 import type { WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import {

@@ -8,6 +8,7 @@ import {
   getListSchedulerWorkflowsQueryKey,
   type SchedulerWorkflowBundle, type SchedulerWorkflowImportPreview,
 } from '@/shared/api';
+import { downloadBlob } from '@/shared/browser/download';
 import { getErrorMessage } from '@/lib/error-message';
 import type { Workflow } from '@/features/scheduler/types';
 
@@ -55,11 +56,8 @@ export function useSchedulerWorkflowTransfer(showToast: (message: string) => voi
   const exportWorkflow = async (workflow: Workflow) => {
     try {
       const data = await exportSchedulerWorkflow(workflow.id);
-      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-      const link = document.createElement('a');
-      link.href = url; link.download = `${workflow.name.replace(/[\\/:*?"<>|]/g, '_')}.workflow.json`;
-      document.body.appendChild(link); link.click(); link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, `${workflow.name.replace(/[\\/:*?"<>|]/g, '_')}.workflow.json`);
       showToast('工作流已导出，文件包含变量值，请妥善保管');
     } catch (e) { showToast(getErrorMessage(e, '导出工作流失败')); }
   };
