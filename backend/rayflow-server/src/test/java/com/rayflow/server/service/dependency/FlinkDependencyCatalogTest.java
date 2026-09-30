@@ -15,10 +15,9 @@ class FlinkDependencyCatalogTest {
         FlinkDependencyCatalog.validate(profile);
         assertTrue(profile.available());
         assertEquals("2.3.0", profile.minimumFlinkVersion());
-        assertEquals(List.of("flink-sql-avro", "flink-sql-avro-confluent-registry", "flink-sql-parquet", "mysql-connector-j"),
-                profile.components().stream().map(FlinkDependencyCatalog.Artifact::id).toList());
-        assertTrue(profile.components().stream().filter(a -> a.groupId().equals("org.apache.flink"))
-                .allMatch(a -> a.version().equals("2.3.0")));
+        var mysql = FlinkDependencyCatalog.defaults().get(0).components().stream()
+                .filter(a -> a.id().equals("mysql-connector-java")).findFirst().orElseThrow();
+        assertEquals(List.of(mysql), profile.components());
     }
 
     @Test void keepsAdministratorOverridesInsteadOfReplacingWithPresets() throws Exception {

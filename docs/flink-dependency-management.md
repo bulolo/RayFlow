@@ -39,7 +39,7 @@
 
 入口：平台设置 → 资源 → 依赖管理，仅平台管理员可操作。
 
-可新增如 `2.4.x` 的版本线并维护 Maven Central 的 groupId、artifactId、组件版本和用途。发布、检查、准备和重新下载仅使用已配置版本，任务接口不能覆盖版本。2.2.x 最低支持 2.2.1；2.3.x 默认提供已正式发布的格式组件与通用 JDBC 驱动（见下表），不代表完整业务连接器集合。坐标和校验值通过不代表与目标 Flink 兼容，也不会自动补齐传递依赖或切换运行时镜像。
+可新增如 `2.4.x` 的版本线并维护 Maven Central 的 groupId、artifactId、组件版本和用途。发布、检查、准备和重新下载仅使用已配置版本，任务接口不能覆盖版本。2.2.x 最低支持 2.2.1；2.3.x 仅从 2.2.x 的组件范围内选择预置项，目前保留同款通用 MySQL JDBC 驱动，其余待确认正式适配。坐标和校验值通过不代表与目标 Flink 兼容，也不会自动补齐传递依赖或切换运行时镜像。
 
 已有组件的 Maven 坐标不可改名；有下载或运行时发布记录的组件不可直接移除。有依赖任务执行时不能修改档案。
 
@@ -62,11 +62,8 @@
 
 | Maven 坐标 | 配置版本 | 用途 |
 | --- | --- | --- |
-| org.apache.flink:flink-sql-avro | 2.3.0 | Avro SQL 格式 |
-| org.apache.flink:flink-sql-avro-confluent-registry | 2.3.0 | Confluent Avro SQL 格式 |
-| org.apache.flink:flink-sql-parquet | 2.3.0 | Parquet SQL 格式 |
-| com.mysql:mysql-connector-j | 26.7.0 | 通用 MySQL JDBC 驱动，不含 Flink JDBC Connector |
+| mysql:mysql-connector-java | 与 2.2.x 相同，当前 8.0.27 | 通用 MySQL JDBC 驱动，不含 Flink JDBC Connector |
 
-已核对 Maven Central 的正式 JAR 和校验值。未加入尚无 2.3 正式适配发布依据的 Paimon、Kafka SQL、CDC 或旧 Hadoop Uber 包。预置只提供配置，不自动下载、发布、重启或改变作业引用；既有管理员保存的版本线配置优先，不被新预置覆盖。
+以 2.2.x 的现有组件清单为范围，不额外引入 Avro、Confluent Avro、Parquet，也不单独升级 MySQL 驱动。未加入尚无 2.3 正式适配发布依据的 Paimon、Kafka SQL、CDC 或旧 Hadoop Uber 包。预置只提供配置，不自动下载、发布、重启或改变作业引用；既有管理员保存的版本线配置优先，不被新预置覆盖。
 
-官方依据：[Flink 2.3 发布说明](https://flink.apache.org/2026/06/25/apache-flink-2.3.0-release-announcement/)、[Avro 格式文档](https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/connectors/table/formats/avro/)、[Flink Maven Central](https://repo.maven.apache.org/maven2/org/apache/flink/)、[MySQL JDBC 正式包](https://repo.maven.apache.org/maven2/com/mysql/mysql-connector-j/26.7.0/)、[CDC 3.6 兼容范围](https://flink.apache.org/2026/03/30/apache-flink-cdc-3.6.0-release-announcement/)、[Paimon 2.0 下载清单](https://paimon.apache.org/docs/2.0/project/download/)。
+官方依据：[Flink 2.3 发布说明](https://flink.apache.org/2026/06/25/apache-flink-2.3.0-release-announcement/)、[Flink Maven Central](https://repo.maven.apache.org/maven2/org/apache/flink/)、[MySQL JDBC 正式包](https://repo.maven.apache.org/maven2/mysql/mysql-connector-java/8.0.27/)、[CDC 3.6 兼容范围](https://flink.apache.org/2026/03/30/apache-flink-cdc-3.6.0-release-announcement/)、[Paimon 2.0 下载清单](https://paimon.apache.org/docs/2.0/project/download/)。
