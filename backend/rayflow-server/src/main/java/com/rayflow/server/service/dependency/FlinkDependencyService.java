@@ -159,6 +159,15 @@ public class FlinkDependencyService {
         db.execute("SELECT pg_advisory_xact_lock(138008)");
     }
 
+    public FlinkDependencyTask task(String id) {
+        access.requirePlatformAdmin();
+        var tasks = db.query("SELECT * FROM rf_flink_dependency_task WHERE id=? AND tenant_id IS NULL",
+                (rs, n) -> new FlinkDependencyTask(rs.getString("id"), rs.getString("profile_id"), rs.getString("action"),
+                        rs.getString("status"), readProgress(rs.getString("progress_json"))), id);
+        if (tasks.isEmpty()) throw new BusinessException(404, "依赖任务不存在");
+        return tasks.get(0);
+    }
+
     @Transactional
     public FlinkDependencyTask start(Request request) {
         access.requirePlatformAdmin();
@@ -258,8 +267,10 @@ public class FlinkDependencyService {
     }
 
     private void run(String id, String requestJson, String progressJson) {
+        boolean restartAction = false;
         try {
             Request request = json.readValue(requestJson, Request.class);
+            restartAction = "RESTART_RUNTIME".equals(request.action());
             var profile = catalog.require(request.profileId());
             Map<String, String> versions = request.componentVersions() == null || request.componentVersions().isEmpty()
                     ? configuredVersions(profile) : request.componentVersions();
@@ -271,7 +282,18 @@ public class FlinkDependencyService {
                 return;
             }
             if (request.action().equals("RESTART_RUNTIME")) {
-                String result = runtimeControl.restart();
+                String manifest = storage.readRuntimeManifest(profile.id());
+                if (manifest == null) throw new IllegalStateException("启动清单不存在，未执行重启");
+                FlinkRuntimeManifest.parse(manifest, profile);
+                String manifestHash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                        .digest(manifest.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                String[] header = manifest.lines().findFirst().orElseThrow().split("\\t");
+                String minimumVersion = profile.minimumFlinkVersion();
+                if (header.length == 4 && BuiltinFlinkRuntimeControl.compareVersions(header[3], minimumVersion) > 0) minimumVersion = header[3];
+                String result = runtimeControl.restart(profile.id(), manifestHash, minimumVersion, message -> {
+                    progress.set(0, new Progress("runtime", "内置 Flink", "RUNNING", 0, message));
+                    saveProgress(id, progress);
+                });
                 progress.set(0, new Progress("runtime", "内置 Flink", "SUCCEEDED", 0, result));
                 db.update("UPDATE rf_flink_dependency_task SET status='SUCCEEDED',progress_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='RUNNING'", write(progress), id);
                 return;
@@ -311,7 +333,13 @@ public class FlinkDependencyService {
             db.update("UPDATE rf_flink_dependency_task SET status=?,progress_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='RUNNING'",
                     failed ? "FAILED" : "SUCCEEDED", write(progress), id);
         } catch (Exception e) {
-            db.update(INTERRUPT_TASK_SQL + " AND id=?", "任务执行中断：" + message(e), id);
+            if (restartAction && !(e instanceof InterruptedException)) {
+                var failed = List.of(new Progress("runtime", "内置 Flink", "FAILED", 0, message(e)));
+                db.update("UPDATE rf_flink_dependency_task SET status='FAILED',progress_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='RUNNING'", write(failed), id);
+            } else {
+                if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+                db.update(INTERRUPT_TASK_SQL + " AND id=?", "任务执行中断：" + message(e), id);
+            }
         }
     }
 

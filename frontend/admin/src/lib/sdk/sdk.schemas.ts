@@ -5100,6 +5100,14 @@ export type GetFlinkDependencies405 = { [key: string]: unknown };
 
 export type GetFlinkDependencies500 = { [key: string]: unknown };
 
+export type GetFlinkDependencyTask400 = { [key: string]: unknown };
+
+export type GetFlinkDependencyTask404 = { [key: string]: unknown };
+
+export type GetFlinkDependencyTask405 = { [key: string]: unknown };
+
+export type GetFlinkDependencyTask500 = { [key: string]: unknown };
+
 export type ListPaimonDatabasesParams = {
 refresh?: boolean;
 };

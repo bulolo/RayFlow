@@ -16912,6 +16912,77 @@
         }
       }
     },
+    "/api/platform/flink/dependencies/tasks/{id}": {
+      "get": {
+        "tags": [
+          "Flink Dependency Management"
+        ],
+        "summary": "查看指定依赖或内置运行时重启任务",
+        "operationId": "getFlinkDependencyTask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkDependencyTask"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/paimon/catalogs/{id}/databases": {
       "get": {
         "tags": [

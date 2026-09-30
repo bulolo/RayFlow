@@ -40,6 +40,10 @@ import type {
   GetFlinkDependencies405,
   GetFlinkDependencies500,
   GetFlinkDependenciesParams,
+  GetFlinkDependencyTask400,
+  GetFlinkDependencyTask404,
+  GetFlinkDependencyTask405,
+  GetFlinkDependencyTask500,
   Overview,
   Profile,
   Request,
@@ -453,6 +457,106 @@ export function useGetFlinkDependencies<TData = Awaited<ReturnType<typeof getFli
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetFlinkDependenciesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetFlinkDependencyTaskUrl = (id: string,) => {
+
+
+
+
+  return `/api/platform/flink/dependencies/tasks/${id}`
+}
+
+/**
+ * @summary 查看指定依赖或内置运行时重启任务
+ */
+export const getFlinkDependencyTask = async (id: string, options?: RequestInit): Promise<FlinkDependencyTask> => {
+
+  return customFetch<FlinkDependencyTask>(getGetFlinkDependencyTaskUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFlinkDependencyTaskQueryKey = (id: string,) => {
+    return [
+    `/api/platform/flink/dependencies/tasks/${id}`
+    ] as const;
+    }
+
+
+export const getGetFlinkDependencyTaskQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = GetFlinkDependencyTask400 | GetFlinkDependencyTask404 | GetFlinkDependencyTask405 | GetFlinkDependencyTask500>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFlinkDependencyTaskQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlinkDependencyTask>>> = ({ signal }) => getFlinkDependencyTask(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFlinkDependencyTaskQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkDependencyTask>>>
+export type GetFlinkDependencyTaskQueryError = GetFlinkDependencyTask400 | GetFlinkDependencyTask404 | GetFlinkDependencyTask405 | GetFlinkDependencyTask500
+
+
+export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = GetFlinkDependencyTask400 | GetFlinkDependencyTask404 | GetFlinkDependencyTask405 | GetFlinkDependencyTask500>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlinkDependencyTask>>,
+          TError,
+          Awaited<ReturnType<typeof getFlinkDependencyTask>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = GetFlinkDependencyTask400 | GetFlinkDependencyTask404 | GetFlinkDependencyTask405 | GetFlinkDependencyTask500>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlinkDependencyTask>>,
+          TError,
+          Awaited<ReturnType<typeof getFlinkDependencyTask>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = GetFlinkDependencyTask400 | GetFlinkDependencyTask404 | GetFlinkDependencyTask405 | GetFlinkDependencyTask500>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 查看指定依赖或内置运行时重启任务
+ */
+
+export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = GetFlinkDependencyTask400 | GetFlinkDependencyTask404 | GetFlinkDependencyTask405 | GetFlinkDependencyTask500>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFlinkDependencyTaskQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

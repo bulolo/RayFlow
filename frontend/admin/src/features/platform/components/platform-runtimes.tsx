@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Activity, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -12,8 +12,9 @@ import {
   type FlinkRuntimeResponse,
   useCheckFlinkRuntime,
   useListFlinkRuntimes,
+  getFlinkDependencyTask,
 } from '@/shared/api';
-import { startFlinkDependencyTask } from '@/shared/api/flink-dependencies';
+import { startFlinkDependencyTask, type DependencyTask } from '@/shared/api/flink-dependencies';
 
 function statusTone(status?: string): 'success' | 'danger' | 'warning' | 'neutral' {
   if (status === 'RUNNING') return 'success';
@@ -33,12 +34,22 @@ export function PlatformRuntimes() {
   const clusters = useListFlinkRuntimes();
   const checkCluster = useCheckFlinkRuntime();
   const [restartTarget, setRestartTarget] = useState<FlinkRuntimeResponse | null>(null);
+  const [submittedTask, setSubmittedTask] = useState<DependencyTask | null>(null);
+  const taskQuery = useQuery({
+    queryKey: ['builtin-runtime-restart', submittedTask?.id],
+    queryFn: ({ signal }) => getFlinkDependencyTask(submittedTask!.id, { signal }),
+    enabled: Boolean(submittedTask),
+    refetchInterval: (query) => ['SUCCEEDED', 'FAILED', 'INTERRUPTED'].includes(query.state.data?.status ?? '') ? false : 2000,
+    retry: 1,
+  });
+  const task = taskQuery.data ?? submittedTask;
+  const restarting = Boolean(task && !['SUCCEEDED', 'FAILED', 'INTERRUPTED'].includes(task.status ?? ''));
   const restartRuntime = useMutation({
     mutationFn: startFlinkDependencyTask,
-    onSuccess: async () => {
+    onSuccess: (createdTask) => {
+      setSubmittedTask(createdTask);
       setRestartTarget(null);
-      toast.success('内置 Flink 重启操作已完成，正在等待运行时恢复');
-      await clusters.refetch();
+      toast.info('重启任务已提交，请等待目标检查、重启与就绪确认');
     },
     onError: (error) => toast.error(getErrorMessage(error, '请求内置 Flink 重启失败')),
   });
@@ -126,7 +137,7 @@ export function PlatformRuntimes() {
             </Button>
             {isBuiltinRuntime(row.original) ? <Button
               onClick={() => setRestartTarget(row.original)}
-              disabled={restartRuntime.isPending}
+              disabled={restartRuntime.isPending || restarting}
               variant="secondary"
               size="icon"
               className="h-8 w-8"
@@ -138,7 +149,7 @@ export function PlatformRuntimes() {
         ),
       },
     ],
-    [checkCluster.isPending, handleCheck, restartRuntime.isPending],
+    [checkCluster.isPending, handleCheck, restartRuntime.isPending, restarting],
   );
 
   return (
@@ -147,6 +158,12 @@ export function PlatformRuntimes() {
         title="内置运行时"
         description="平台共享运行时在此统一查看和巡检，工作空间侧只读引用，不在这里做日常编辑。"
       />
+      {task ? <div role="status" className="space-y-2 rounded-lg border border-border bg-slate-50 p-4 text-sm">
+        <p className="font-semibold">内置 Flink 重启 · {({ QUEUED: '排队中', RUNNING: '处理中', SUCCEEDED: '运行时已就绪', FAILED: '失败', INTERRUPTED: '中断' } as Record<string, string>)[task.status ?? ''] ?? '状态未知'}</p>
+        <p className="text-muted-foreground">{task.items?.[0]?.message || '任务已提交，尚未确认运行时恢复。'}</p>
+        {taskQuery.isError ? <p role="alert" className="text-red-700">暂时无法查询任务状态，不能确认重启结果。<Button size="sm" onClick={() => void taskQuery.refetch()}>重新查询</Button></p> : null}
+        {!restarting ? <Button size="sm" onClick={() => { void clusters.refetch(); }}>刷新运行时列表</Button> : null}
+      </div> : null}
       <SectionCard title="平台共享运行时">
         <div className="p-5">
           <DataTable columns={columns} data={data} searchPlaceholder="搜索平台运行时" />
@@ -160,10 +177,10 @@ export function PlatformRuntimes() {
         loading={restartRuntime.isPending}
         tone="danger"
         onConfirm={() => {
-          if (!restartTarget?.flinkVersion) return;
+          if (!restartTarget?.flinkVersion || restarting || restartRuntime.isPending) return;
           restartRuntime.mutate({ profileId: `flink-${restartTarget.flinkVersion}`, action: 'RESTART_RUNTIME' });
         }}
-        description="平台会立即重启内置 Flink。运行中的作业将中断；新实例会在启动前校验并安装当前运行时清单。"
+        description={`将重启内置运行时「${restartTarget?.clusterName ?? ''}」。使用此共享运行时的所有工作空间作业可能中断，请先安排停机与保存点。系统先检查目标和 S3 加载能力，不支持的旧容器会拒绝重启并提示升级；执行后检查 Flink、SQL Gateway 和安装清单。运行时就绪不代表作业已恢复，不会自动重建旧容器。`}
       />
     </div>
   );

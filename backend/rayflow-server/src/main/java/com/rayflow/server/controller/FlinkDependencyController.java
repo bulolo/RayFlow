@@ -42,6 +42,12 @@ public class FlinkDependencyController {
         return R.ok();
     }
 
+    @GetMapping("/tasks/{id}")
+    @Operation(summary = "查看指定依赖或内置运行时重启任务", operationId = "getFlinkDependencyTask")
+    public R<FlinkDependencyService.FlinkDependencyTask> task(@PathVariable String id) {
+        return R.ok(service.task(id));
+    }
+
     @PostMapping("/tasks")
     @Operation(summary = "创建依赖准备、检查、重下、清理、发布或内置运行时重启任务", operationId = "startFlinkDependencyTask")
     public R<FlinkDependencyService.FlinkDependencyTask> start(@RequestBody FlinkDependencyService.Request request) {

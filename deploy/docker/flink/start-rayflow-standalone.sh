@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# RAYFLOW_RUNTIME_RESTART_PROTOCOL=1
 
 # S3 is the managed artifact source. A 1.3.6-compatible local-library fallback is
 # retained so an upgrade can start on the existing JARs before the first S3 publish.

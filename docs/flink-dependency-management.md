@@ -27,6 +27,19 @@
 
 此前只发布了运行时清单的组件，可再选择“发布到资源中心”；没有准备区文件时可使用已发布副本，校验后登记。
 
+## 手动重启内置运行时
+
+入口：平台管理 → 内置运行时 → 重启。发布清单仍不会自动重启。
+
+- 请求成功只表示任务已入队；页面按任务 ID 查询排队、检查、重启、等待就绪、成功或失败，处理中禁止重复提交。
+- 执行前检查部署目标、S3 配置、启动脚本能力、版本线和最低 Flink 镜像版本。1.3.6 旧容器缺少新环境或脚本能力时拒绝重启，需另行安排运行时升级/重建；不会自动重建容器。
+- Docker 模式检查配置的容器属于 Compose 的 `flink` 服务，并使用检查得到的容器 ID 执行重启，避免名称变化导致目标替换。
+- Kubernetes 模式检查唯一 Pod 归属单副本内置 Flink Deployment，再删除该 Pod；只检查同一 ReplicaSet 的新 Pod。Helm 为该检查补充了 `pods/exec` 权限；自定义 RBAC 也需提供相应权限。
+- 操作完成后等待 Flink REST 与 SQL Gateway 响应，并核对容器 `.manifest.tsv` 的 SHA-256 是否与任务执行时的已发布清单一致，全部通过才标记成功。就绪等待默认 600 秒，可由后端环境变量 `RAYFLOW_BUILTIN_FLINK_READY_TIMEOUT_SECONDS` 调整。
+- 运行时就绪不代表作业已恢复。此操作影响该共享运行时上的所有工作空间作业，须先安排停机、保存点及后续恢复。
+
+本轮保留部署侧现有执行机制：Docker 由后端调用 Docker CLI，Kubernetes 由后端调用 Kubernetes API。将执行权限迁移到独立 worker 属于后续架构调整，尚未实施。
+
 ## 文件维护边界
 
 “清理未引用旧下载文件”只清理准备区中符合条件的旧文件；资源中心登记的文件、发布副本和服务器原本地 JAR 均保留。当前不提供已发布平台资源的下架或发布副本回收，内置运行时清单也暂不支持移除组件。
@@ -51,6 +64,7 @@
 - 复制发布文件时先校验临时快照，再写入按内容隔离的对象。运行时清单只在本次全部组件完成后更新；资源中心发布则逐个完成登记。
 - `GET /api/platform/flink/dependencies?profileId=flink-2.2.x`：查询状态。
 - `POST /api/platform/flink/dependencies/tasks`：`PUBLISH` 发布资源中心，`PUBLISH_RUNTIME` 发布内置运行时清单；二者都必须显式传入非空 `componentIds`。
+- `GET /api/platform/flink/dependencies/tasks/{id}`：平台管理员查询指定平台任务，避免以最近一次任务替代正在跟踪的任务。
 - 其他动作：`PREPARE`、`CHECK`、`REDOWNLOAD`、`CLEANUP`；`RESTART_RUNTIME` 仍在内置运行时页面操作。
 - `POST /api/platform/flink/dependencies/profiles` 新增版本线；`PUT /api/platform/flink/dependencies/profiles/{profileId}` 修改档案。
 - `DELETE /api/platform/flink/dependencies/profiles/{profileId}` 仅删除尚未使用的自定义版本线。预置版本线不可删除；有任务、准备文件、资源、运行时记录或发布清单时拒绝删除，可停用保留历史。存储不可访问时也拒绝删除。

@@ -380,4 +380,25 @@ class FlinkDependencyServiceTest {
         service = new FlinkDependencyService(db, new ObjectMapper(), access, catalog, mock(FlinkDependencyDownloader.class), storage, runtimeControl);
     }
 
+    @Test void taskLookupRequiresPlatformAdmin() {
+        doThrow(new BusinessException(403, "forbidden")).when(access).requirePlatformAdmin();
+        assertThrows(BusinessException.class, () -> service.task("task"));
+        verifyNoInteractions(db);
+    }
+
+    @Test void restartFailureIsRecordedAsFailedInsteadOfSuccess() throws Exception {
+        var profile = catalog.profiles().get(0);
+        var artifact = profile.components().get(0);
+        var manifest = new FlinkRuntimeManifest();
+        String checksum = "a".repeat(64);
+        manifest.replace(profile, artifact, new FlinkRuntimeManifest.Entry(checksum, artifact.filename(),
+                "flink-runtime/" + profile.id() + "/" + checksum + "/" + artifact.filename()));
+        when(storage.readRuntimeManifest(profile.id())).thenReturn(manifest.render(profile));
+        when(runtimeControl.restart(eq(profile.id()), matches("[a-f0-9]{64}"), eq(profile.minimumFlinkVersion()), any())).thenThrow(new IllegalStateException("旧容器需升级"));
+        var request = request(profile.id(), "RESTART_RUNTIME", List.of());
+        var progress = List.of(new FlinkDependencyService.Progress("runtime", "内置 Flink", "QUEUED", 0, ""));
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "run", "restart-task", new ObjectMapper().writeValueAsString(request), new ObjectMapper().writeValueAsString(progress));
+        verify(db).update(contains("SET status='FAILED'"), contains("旧容器需升级"), eq("restart-task"));
+        verify(db, never()).update(contains("SET status='SUCCEEDED'"), any(), any());
+    }
 }
