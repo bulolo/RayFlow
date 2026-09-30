@@ -106,14 +106,14 @@ export function DependencyManagerContent() {
             <td className="p-3"><input type="checkbox" aria-label={`选择 ${row.component.name}`} checked={selected.includes(row.component.id)} onChange={(e) => setSelection(e.target.checked ? [...selected, row.component.id] : selected.filter((id) => id !== row.component.id))} /></td>
             <th scope="row" className="p-3 font-medium"><div>{row.component.name}</div><div className="mt-1 break-all font-mono text-xs font-normal text-muted-foreground">{row.component.id}-{row.component.version}.jar</div></th>
             <td className="p-3 font-mono text-xs">{row.component.version}</td>
-            <td className="p-3"><Badge tone={row.published || row.stored?.status === 'READY' || (!row.stored && row.existing?.status === 'PRESENT') ? 'success' : row.stored?.status === 'CORRUPT' ? 'danger' : 'neutral'}>{row.published ? '已发布文件可复用' : statusLabel[row.stored?.status ?? row.existing?.status ?? ''] ?? '未下载'}</Badge>{row.stored || row.existing?.status === 'PRESENT' ? <span className="ml-2 text-xs text-muted-foreground">{sizeLabel(row.stored?.byteSize ?? row.existing?.byteSize ?? 0)}</span> : null}</td>
+            <td className="p-3"><Badge tone={row.published || row.stored?.status === 'READY' || (!row.stored && row.existing?.status === 'PRESENT') ? 'success' : row.stored?.status === 'CORRUPT' ? 'danger' : 'neutral'}>{row.published ? '已发布' : statusLabel[row.stored?.status ?? row.existing?.status ?? ''] ?? '未下载'}</Badge>{row.stored || row.existing?.status === 'PRESENT' ? <span className="ml-2 text-xs text-muted-foreground">{sizeLabel(row.stored?.byteSize ?? row.existing?.byteSize ?? 0)}</span> : null}</td>
             <td className="max-w-sm break-all p-3 font-mono text-xs text-muted-foreground">{(row.published ? row.publishedUri : row.stored?.storageUri ?? row.existing?.storageUri) ?? '尚未存储'}</td>
             <td className="p-3 text-muted-foreground">{row.published ? '当前版本已发布' : data.runtimeStatus === 'UNAVAILABLE' ? '状态不可用' : row.publishedVersion ? `已发布 ${row.publishedVersion}；当前文件待发布` : '当前版本待发布'}</td>
             <td className="p-3"><Button size="sm" variant="ghost" disabled={disabled} onClick={() => propose(row.stored || row.existing ? 'REDOWNLOAD' : 'PREPARE', [row.component.id])}>{row.stored || row.existing ? '重新下载' : '准备'}</Button></td>
           </tr>)}</tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-foreground">已下载表示存储中的文件存在；检查会核对保存的校验值与 JAR 完整性。此处不代表运行时已加载。清理仅删除本管理器准备区中未引用的旧下载包，不会清理 1.3.6 已登记的 Flink JAR 资源或其 S3 对象。</p>
+      <p className="text-xs text-muted-foreground">已下载表示存储中已有文件；已就绪表示文件已完成准备；已发布表示该文件已写入运行时发布清单。检查依赖会核对文件完整性。已发布不代表运行中的作业已使用新文件，也不会更改旧作业的附加 JAR 选择。清理仅删除本管理器准备区中未引用的旧下载包，不会清理 1.3.6 已登记的 Flink JAR 资源或其 S3 对象。</p>
     </>}
     {task ? <section className="rounded-lg border border-border p-4" aria-label="依赖任务进度">
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{actionLabel[task.action]} · {task.profileId}</h3><span className="text-sm">{statusLabel[task.status] ?? task.status} · 已处理 {completed}/{task.items.length}{failedCount ? ` · ${failedCount} 项失败` : ''}</span></div>

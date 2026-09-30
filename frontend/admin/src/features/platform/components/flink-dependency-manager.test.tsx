@@ -134,3 +134,17 @@ it('allows maintaining components in a previously disabled Flink line', async ()
   await act(async () => button('添加组件').click());
   expect(document.querySelector('[aria-label="组件 2 artifactId"]')).not.toBeNull();
 });
+
+it('describes publication without implying old jobs changed dependencies', async () => {
+  const data = fixture();
+  data.runtimeStatus = 'PUBLISHED';
+  data.components[0].published = true;
+  data.components[0].publishedVersion = artifact.version;
+  data.components[0].publishedUri = 's3://artifacts/flink-runtime/flink-2.2.x/hash/mysql.jar';
+  vi.mocked(getFlinkDependencies).mockResolvedValue(data);
+  await render();
+  const row = document.querySelector('tbody tr');
+  expect(row?.querySelectorAll('td')[2]?.textContent).toContain('已发布');
+  expect(document.body.textContent).not.toContain('已发布文件可复用');
+  expect(document.body.textContent).toContain('不会更改旧作业的附加 JAR 选择');
+});
