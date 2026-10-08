@@ -109,7 +109,21 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
 
     public void deleteJob(Long id) {
         StarRocksDeploymentJob job = getRequired(id);
+        assertNoManagedDeployments(job.getId(), job.getTenantId());
         removeById(job.getId());
+    }
+
+    void assertNoManagedDeployments(Long jobId, Long tenantId) {
+        Long deploymentCount = recordMapper.selectCount(new LambdaQueryWrapper<StarRocksDeploymentRecord>()
+                .eq(StarRocksDeploymentRecord::getTenantId, tenantId)
+                .eq(StarRocksDeploymentRecord::getJobId, jobId)
+                .and(query -> query.isNull(StarRocksDeploymentRecord::getDeploymentStatus)
+                        .or()
+                        .ne(StarRocksDeploymentRecord::getDeploymentStatus, "UNINSTALLED")));
+        if (deploymentCount != null && deploymentCount > 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "该 StarRocks 部署作业仍有关联的部署记录，请先执行卸载或同步确认对象已不存在后再删除");
+        }
     }
 
     public boolean deployJob(Long id, Long connectionId) {

@@ -11,9 +11,14 @@ import org.junit.jupiter.api.Test;
 import java.net.URI;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class DebeziumCdcJobServiceTest {
+
+    private final DebeziumCdcJobDeploymentMapper deploymentMapper = mock(DebeziumCdcJobDeploymentMapper.class);
 
     private final DebeziumConnectorService connectorService = new DebeziumConnectorService(
             mock(TenantAccessService.class),
@@ -23,7 +28,7 @@ class DebeziumCdcJobServiceTest {
     private final DebeziumCdcJobService service = new DebeziumCdcJobService(
             mock(TenantAccessService.class),
             connectorService,
-            mock(DebeziumCdcJobDeploymentMapper.class),
+            deploymentMapper,
             new ObjectMapper(),
             mock(DebeziumCdcSourceTableCheckService.class));
 
@@ -90,6 +95,15 @@ class DebeziumCdcJobServiceTest {
         URI uri = service.resolveJobUri(connector, job, "/config");
 
         assertEquals("http://connect:8083/connectors/mysql%20inventory/config", uri.toString());
+    }
+
+    @Test
+    void deleteIsBlockedWhileDeploymentIsNotConfirmedUninstalled() {
+        when(deploymentMapper.selectCount(any())).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.assertNoManagedDeployments(17L, 4L))
+                .isInstanceOf(com.rayflow.common.exception.BusinessException.class)
+                .hasMessageContaining("请先卸载");
     }
 
     private static DebeziumConnector connector() {

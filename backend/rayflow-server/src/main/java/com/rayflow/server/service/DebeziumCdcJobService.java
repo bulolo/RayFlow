@@ -130,7 +130,21 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
 
     public void deleteJob(Long id) {
         DebeziumCdcJob job = getRequired(id);
+        assertNoManagedDeployments(job.getId(), job.getTenantId());
         removeById(job.getId());
+    }
+
+    void assertNoManagedDeployments(Long jobId, Long tenantId) {
+        Long deploymentCount = deploymentMapper.selectCount(new LambdaQueryWrapper<DebeziumCdcJobDeployment>()
+                .eq(DebeziumCdcJobDeployment::getTenantId, tenantId)
+                .eq(DebeziumCdcJobDeployment::getJobId, jobId)
+                .and(query -> query.isNull(DebeziumCdcJobDeployment::getDeploymentStatus)
+                        .or()
+                        .ne(DebeziumCdcJobDeployment::getDeploymentStatus, "UNINSTALLED")));
+        if (deploymentCount != null && deploymentCount > 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "该 CDC 作业仍有关联的部署记录，请先卸载或同步确认所有连接器部署已卸载后再删除");
+        }
     }
 
     public boolean deployJob(Long id, Long connectorId) {
