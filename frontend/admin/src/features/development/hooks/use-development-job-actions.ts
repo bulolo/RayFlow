@@ -80,6 +80,7 @@ interface UseDevelopmentJobActionsOptions {
   firstClusterId?: number;
   jobsRefetch: () => Promise<unknown>;
   onAfterDelete?: (job: JobResponse) => void;
+  onDraftSaved?: (jobId: number, savedDraft: JobRequest) => void;
   selectedJob: JobResponse | null;
   selectedJobId: number | null;
   setConfirmDialog: Dispatch<SetStateAction<DevelopmentConfirmDialogState | null>>;
@@ -155,6 +156,7 @@ export function useDevelopmentJobActions({
   firstClusterId,
   jobsRefetch,
   onAfterDelete,
+  onDraftSaved,
   selectedJob,
   selectedJobId,
   setConfirmDialog,
@@ -288,6 +290,7 @@ export function useDevelopmentJobActions({
     }
     try {
       await updateJob.mutateAsync({ id: selectedJob.id, data: toWritableJobRequest(draft) });
+      onDraftSaved?.(selectedJob.id, draft);
       await jobsRefetch();
       toast.success(selectedJob.status === 'RUNNING' || selectedJob.status === 'SUBMITTING'
         ? `作业「${draft.jobName}」草稿已保存，当前运行实例不受影响`

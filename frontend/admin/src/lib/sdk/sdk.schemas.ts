@@ -3,8 +3,40 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.3.9
+ * OpenAPI spec version: 1.4.0
  */
+export interface WorkspaceRoleRequest {
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  name: string;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  description?: string;
+  /**
+     * @minItems 0
+     * @maxItems 300
+     * @items.minLength 0
+     * @items.maxLength 128
+     */
+  permissionKeys?: string[];
+}
+
+export interface WorkspaceRoleResponse {
+  id?: number;
+  systemKey?: string;
+  name?: string;
+  description?: string;
+  permissionKeys?: string[];
+  permissionCount?: number;
+  assignedMemberCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface VariableRequest {
   /**
      * @minLength 0
@@ -43,6 +75,11 @@ export interface UserUpdateRequest {
   /** @pattern ADMIN|MEMBER */
   role?: string;
   status?: number;
+  /**
+     * @minItems 0
+     * @maxItems 20
+     */
+  workspaceRoleIds?: number[];
 }
 
 export interface SystemDefaultsRequest {
@@ -683,7 +720,7 @@ export interface JobRequest {
   jobType?: string;
   /** @pattern BATCH|STREAMING */
   runtimeMode?: string;
-  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH */
+  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH|JDBC */
   submitType?: string;
   /** @pattern standalone|k8s-session|k8s-application|remote-shell|starrocks-sql */
   executionMode?: string;
@@ -1155,6 +1192,11 @@ export interface UserCreateRequest {
   /** @pattern ADMIN|MEMBER */
   role?: string;
   status?: number;
+  /**
+     * @minItems 0
+     * @maxItems 20
+     */
+  workspaceRoleIds?: number[];
 }
 
 export interface UserPasswordResetRequest {
@@ -1563,7 +1605,7 @@ export interface JobDefinition {
   jobType?: string;
   /** @pattern BATCH|STREAMING */
   runtimeMode?: string;
-  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH */
+  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH|JDBC */
   submitType?: string;
   /** @pattern standalone|k8s-session|k8s-application|remote-shell|starrocks-sql */
   executionMode?: string;
@@ -1951,6 +1993,18 @@ export interface LoginResponse {
   user?: UserProfile;
 }
 
+export interface Action {
+  key?: string;
+  label?: string;
+}
+
+export interface Module {
+  key?: string;
+  label?: string;
+  section?: string;
+  actions?: Action[];
+}
+
 export interface Pagination {
   isPager?: number;
   page?: number;
@@ -1964,6 +2018,12 @@ export interface PageResponseVariableResponse {
   pagination?: Pagination;
 }
 
+export interface AssignedWorkspaceRole {
+  id?: number;
+  name?: string;
+  systemKey?: string;
+}
+
 export interface TenantUserResponse {
   id?: number;
   tenantId?: number;
@@ -1971,6 +2031,7 @@ export interface TenantUserResponse {
   nickname?: string;
   email?: string;
   role?: string;
+  workspaceRoles?: AssignedWorkspaceRole[];
   status?: number;
   lastLoginAt?: string;
   createdAt?: string;
@@ -2972,6 +3033,32 @@ export interface DebeziumRemoteConnectorResponse {
   tasks?: Task[];
 }
 
+export type GetWorkspaceRole400 = { [key: string]: unknown };
+
+export type GetWorkspaceRole404 = { [key: string]: unknown };
+
+export type GetWorkspaceRole405 = { [key: string]: unknown };
+
+export type GetWorkspaceRole500 = { [key: string]: unknown };
+
+export type UpdateWorkspaceRole400 = { [key: string]: unknown };
+
+export type UpdateWorkspaceRole404 = { [key: string]: unknown };
+
+export type UpdateWorkspaceRole405 = { [key: string]: unknown };
+
+export type UpdateWorkspaceRole500 = { [key: string]: unknown };
+
+export type DeleteWorkspaceRole200 = { [key: string]: unknown };
+
+export type DeleteWorkspaceRole400 = { [key: string]: unknown };
+
+export type DeleteWorkspaceRole404 = { [key: string]: unknown };
+
+export type DeleteWorkspaceRole405 = { [key: string]: unknown };
+
+export type DeleteWorkspaceRole500 = { [key: string]: unknown };
+
 export type UpdateVariable400 = { [key: string]: unknown };
 
 export type UpdateVariable404 = { [key: string]: unknown };
@@ -3629,6 +3716,22 @@ export type DeleteDebeziumConnector404 = { [key: string]: unknown };
 export type DeleteDebeziumConnector405 = { [key: string]: unknown };
 
 export type DeleteDebeziumConnector500 = { [key: string]: unknown };
+
+export type ListWorkspaceRoles400 = { [key: string]: unknown };
+
+export type ListWorkspaceRoles404 = { [key: string]: unknown };
+
+export type ListWorkspaceRoles405 = { [key: string]: unknown };
+
+export type ListWorkspaceRoles500 = { [key: string]: unknown };
+
+export type CreateWorkspaceRole400 = { [key: string]: unknown };
+
+export type CreateWorkspaceRole404 = { [key: string]: unknown };
+
+export type CreateWorkspaceRole405 = { [key: string]: unknown };
+
+export type CreateWorkspaceRole500 = { [key: string]: unknown };
 
 export type ListVariablesParams = {
 isPager?: number;
@@ -4849,6 +4952,14 @@ export type Login404 = { [key: string]: unknown };
 export type Login405 = { [key: string]: unknown };
 
 export type Login500 = { [key: string]: unknown };
+
+export type GetWorkspacePermissionCatalog400 = { [key: string]: unknown };
+
+export type GetWorkspacePermissionCatalog404 = { [key: string]: unknown };
+
+export type GetWorkspacePermissionCatalog405 = { [key: string]: unknown };
+
+export type GetWorkspacePermissionCatalog500 = { [key: string]: unknown };
 
 export type ListMyTenantsParams = {
 isPager?: number;

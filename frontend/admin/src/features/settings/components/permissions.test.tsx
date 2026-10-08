@@ -1,69 +1,75 @@
 // @vitest-environment jsdom
 'use client';
-import { act, useState } from 'react';
+
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createPermissionPlan, type PermissionPlan } from '../lib/permission-model';
 import { Permissions } from './permissions';
 
-vi.mock('../hooks/use-permission-plan', () => ({ usePermissionPlan: () => {
-  const [plan, setPlan] = useState(createPermissionPlan);
-  return { plan, scopeKey: 'preview', update: (change: (plan: PermissionPlan) => PermissionPlan) => { setPlan(change); return true; } };
-} }));
+const fixture = vi.hoisted(() => ({
+  roles: [
+    { id: 1, systemKey: 'ADMIN', name: '管理员', description: '', permissionKeys: ['shell-job:read', 'shell-job:run'], permissionCount: 2, assignedMemberCount: 1 },
+    { id: 2, systemKey: 'READ_ONLY', name: '只读', description: '', permissionKeys: ['shell-job:read'], permissionCount: 1, assignedMemberCount: 0 },
+  ],
+  catalog: [
+    { key: 'shell-job', label: 'Shell 作业', section: '开发运维', actions: [{ key: 'shell-job:read', label: '查看' }, { key: 'shell-job:run', label: '运行与调试' }] },
+    { key: 'flink-runtime', label: 'Flink 运行时', section: '资源中心', actions: [{ key: 'flink-runtime:read', label: '查看运行时与日志' }] },
+    { key: 'jar-resource', label: 'Flink JAR 资源', section: '资源中心', actions: [{ key: 'jar-resource:read', label: '查看 JAR 资源' }] },
+    { key: 'starrocks', label: 'StarRocks', section: '资源中心', actions: [{ key: 'starrocks:read', label: '查看连接与资源' }] },
+    { key: 'scheduler', label: '工作流', section: '任务调度', actions: [{ key: 'scheduler:read', label: '查看' }, { key: 'scheduler:transfer', label: '导入与导出工作流' }] },
+  ],
+  save: vi.fn(async ({ id, data }: { id?: number; data: { name: string; description: string; permissionKeys: string[] } }) => ({
+    id: id ?? 3,
+    ...data,
+    permissionCount: data.permissionKeys.length,
+    assignedMemberCount: 0,
+  })),
+  remove: vi.fn(async () => undefined),
+}));
+
+vi.mock('../api/workspace-roles', () => ({
+  useWorkspaceRoles: () => ({ data: fixture.roles, isLoading: false, isError: false }),
+  useWorkspacePermissionCatalog: () => ({ data: fixture.catalog, isLoading: false, isError: false }),
+  useSaveWorkspaceRole: () => ({ mutateAsync: fixture.save, isPending: false }),
+  useDeleteWorkspaceRole: () => ({ mutateAsync: fixture.remove }),
+}));
+
 let root: Root;
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  const container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  const container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
   await act(async () => root.render(<Permissions />));
 });
-afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ''; vi.unstubAllGlobals(); });
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  document.body.innerHTML = '';
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
 async function column(name: string) {
-  const button = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="权限栏目"] button')].find(item => item.textContent?.startsWith(name))!;
+  const button = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="权限栏目"] button')]
+    .find((item) => item.textContent?.startsWith(name))!;
   await act(async () => button.click());
 }
-it('groups modules under one navigation column instead of repeated path labels', async () => {
+
+it('groups permission modules by navigation section', async () => {
   await column('资源中心');
-  const legends = [...document.querySelectorAll('legend')].map(item => item.textContent);
+  const legends = [...document.querySelectorAll('legend')].map((item) => item.textContent);
   expect(legends).toContain('StarRocks');
   expect(legends).toContain('Flink JAR 资源');
-  expect(legends).not.toContain('资源中心 / StarRocks');
   expect(legends).not.toContain('Shell 作业');
   await column('任务调度');
-  expect([...document.querySelectorAll('legend')].map(item => item.textContent)).toEqual(['工作流']);
-  expect(document.querySelector('[aria-label="工作流：导入与导出工作流"]')).not.toBeNull();
-});
-it('keeps action/read dependencies while switching columns', async () => {
-  const read = document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：查看"]')!;
-  await act(async () => read.click());
-  const run = document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：运行与调试"]')!;
-  await act(async () => run.click());
-  expect(read.checked).toBe(true);
-  await column('资源中心'); await column('开发运维');
-  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：运行与调试"]')!.checked).toBe(true);
-  await act(async () => document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：查看"]')!.click());
-  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：运行与调试"]')!.checked).toBe(false);
+  expect([...document.querySelectorAll('legend')].map((item) => item.textContent)).toEqual(['工作流']);
 });
 
-it('keeps each role independent and reports the selected role accessibly', async () => {
-  const admin = document.querySelector<HTMLButtonElement>('[aria-label="选择角色 管理员"]')!;
-  await act(async () => admin.click());
-  expect(admin.getAttribute('aria-pressed')).toBe('true');
-  await act(async () => document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：查看"]')!.click());
-  await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="选择角色 只读观察员"]')!.click());
-  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：查看"]')!.checked).toBe(true);
-  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：运行与调试"]')!.checked).toBe(false);
-  await act(async () => admin.click());
-  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：查看"]')!.checked).toBe(false);
-});
-
-it('clears search on column changes without modifying hidden permissions', async () => {
-  const search = document.querySelector<HTMLInputElement>('[aria-label="查找当前栏目权限"]')!;
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, '不存在的操作');
-  await act(async () => search.dispatchEvent(new Event('input', { bubbles: true })));
-  expect(document.querySelectorAll('fieldset')).toHaveLength(0);
-  await column('资源中心');
-  expect(search.value).toBe('');
-  expect(document.querySelector('legend')?.textContent).toBe('Flink 运行时');
-  await column('开发运维');
-  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：查看"]')!.checked).toBe(true);
+it('loads persisted workspace roles and reflects each role grants', async () => {
+  expect(document.querySelector('[aria-label="选择角色 管理员"]')).not.toBeNull();
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：运行与调试"]')?.checked).toBe(true);
+  await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="选择角色 只读"]')!.click());
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：查看"]')?.checked).toBe(true);
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：运行与调试"]')?.checked).toBe(false);
 });

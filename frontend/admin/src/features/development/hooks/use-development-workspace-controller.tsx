@@ -143,6 +143,17 @@ export function useDevelopmentWorkspaceController({
     /^\d+$/.test(previewParallelism) && Number(previewParallelism) >= 1 && Number(previewParallelism) <= 1024;
   const [previewTab, setPreviewTab] = useState<'result' | 'output'>('result');
   const [draftSource, setDraftSource] = useState<{ clusterId?: number; jobId: number | null } | null>(null);
+  const markDraftSaved = useCallback(
+    (jobId: number, savedDraft: JobRequest) => {
+      setDraftState((state) => ({
+        ...state,
+        baselineByJobId: { ...state.baselineByJobId, [jobId]: savedDraft },
+        cacheByJobId: { ...state.cacheByJobId, [jobId]: savedDraft },
+        current: draftSource?.jobId === jobId ? savedDraft : state.current,
+      }));
+    },
+    [draftSource?.jobId],
+  );
   const [jobSearch, setJobSearch] = useState('');
   const [debouncedJobSearch, setDebouncedJobSearch] = useState('');
   const [analyzedSql, setAnalyzedSql] = useState('');
@@ -470,6 +481,7 @@ export function useDevelopmentWorkspaceController({
     deleteJob,
     draft,
     jobsRefetch: refetchActiveJobs,
+    onDraftSaved: markDraftSaved,
     onAfterDelete: (job) => {
       if (selectedJobId === job.id) {
         setSelectedJobId(null);
@@ -625,18 +637,6 @@ export function useDevelopmentWorkspaceController({
       });
     },
     [draftSource],
-  );
-
-  const markDraftSaved = useCallback(
-    (jobId: number, savedDraft: JobRequest) => {
-      setDraftState((state) => ({
-        ...state,
-        baselineByJobId: { ...state.baselineByJobId, [jobId]: savedDraft },
-        cacheByJobId: { ...state.cacheByJobId, [jobId]: savedDraft },
-        current: draftSource?.jobId === jobId ? savedDraft : state.current,
-      }));
-    },
-    [draftSource?.jobId],
   );
 
   const {
@@ -805,10 +805,7 @@ export function useDevelopmentWorkspaceController({
   }
 
   async function handleSaveCurrentJob() {
-    const saved = await handleSave();
-    if (saved && selectedJob?.id) {
-      markDraftSaved(selectedJob.id, draft);
-    }
+    await handleSave();
   }
 
   return {

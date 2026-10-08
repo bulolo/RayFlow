@@ -23,6 +23,9 @@ import { getErrorMessage } from '@/lib/error-message';
 import { MemberRolePreview } from './member-role-preview';
 
 type MemberMode = 'existing' | 'new';
+type TenantUserWithRoles = TenantUserResponse & {
+  workspaceRoles?: { id: number; name: string; systemKey?: string | null }[];
+};
 
 export function Users() {
   const selectedOrg = useTenantStore((state) => state.selectedOrg);
@@ -39,9 +42,9 @@ export function Users() {
   const deleteUser = useDeleteUser();
   const resetUserPassword = useResetUserPassword();
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<TenantUserResponse | null>(null);
-  const [pendingDeleteUser, setPendingDeleteUser] = useState<TenantUserResponse | null>(null);
-  const [passwordTarget, setPasswordTarget] = useState<TenantUserResponse | null>(null);
+  const [editing, setEditing] = useState<TenantUserWithRoles | null>(null);
+  const [pendingDeleteUser, setPendingDeleteUser] = useState<TenantUserWithRoles | null>(null);
+  const [passwordTarget, setPasswordTarget] = useState<TenantUserWithRoles | null>(null);
   const [memberMode, setMemberMode] = useState<MemberMode>('existing');
   const [form, setForm] = useState<UserCreateRequest & { confirmPassword?: string }>({
     username: '',
@@ -73,7 +76,7 @@ export function Users() {
     setFormOpen(true);
   }
 
-  function openEdit(user: TenantUserResponse) {
+  function openEdit(user: TenantUserWithRoles) {
     setEditing(user);
     setMemberMode('existing');
     setForm({
@@ -104,7 +107,6 @@ export function Users() {
         const payload: UserUpdateRequest = {
           nickname: form.nickname,
           email: form.email,
-          role: form.role,
           status: form.status,
         };
         await updateUser.mutateAsync({ id: editing.id, data: payload });
@@ -139,7 +141,7 @@ export function Users() {
     setMemberMode(canAttachExistingUser ? 'existing' : 'new');
   }
 
-  async function handleDelete(user: TenantUserResponse) {
+  async function handleDelete(user: TenantUserWithRoles) {
     if (!user.id) return;
     try {
       await deleteUser.mutateAsync({ id: user.id });
@@ -150,7 +152,7 @@ export function Users() {
     }
   }
 
-  function openPasswordReset(user: TenantUserResponse) {
+  function openPasswordReset(user: TenantUserWithRoles) {
     setPasswordTarget(user);
     setPasswordForm({ password: '', confirmPassword: '' });
   }
@@ -169,7 +171,7 @@ export function Users() {
     }
   }
 
-  const rows = users.data?.list ?? [];
+  const rows = (users.data?.list ?? []) as TenantUserWithRoles[];
   const total = users.data?.pagination?.total ?? rows.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const usernameError = !form.username.trim() ? '账号不能为空' : '';
@@ -204,7 +206,7 @@ export function Users() {
             添加成员
           </Button>
         }
-        description={`管理当前租户「${selectedOrg}」下的成员关系和租户角色。跨租户添加已有账号需由平台管理员处理。`}
+        description={`管理当前工作空间「${selectedOrg}」的成员和角色分配。跨租户添加已有账号需由平台管理员处理。`}
         title="成员管理"
       />
 
@@ -214,7 +216,7 @@ export function Users() {
           if (!open) closeForm();
         }}
         title={editing ? '编辑成员' : '添加成员'}
-        description={editing ? '租户角色只影响当前租户；跨租户共享账号的资料、状态和密码需由平台管理员修改。' : addMemberDescription}
+        description={editing ? '编辑成员资料；角色分配可在成员列表的角色栏调整。跨租户共享账号的资料、状态和密码需由平台管理员修改。' : addMemberDescription}
         submitLabel={editing ? '保存' : '添加'}
         closeDisabled={createUser.isPending || updateUser.isPending}
         submitDisabled={createUser.isPending || updateUser.isPending || !canSubmit}
@@ -291,16 +293,6 @@ export function Users() {
                 </p>
               </div>
             )}
-            <SelectField
-              label="当前身份"
-              value={form.role}
-              required
-              onValueChange={(value) => setForm((current) => ({ ...current, role: value as 'ADMIN' | 'MEMBER' }))}
-              options={[
-                { label: '管理员', value: 'ADMIN' },
-                { label: '成员', value: 'MEMBER' },
-              ]}
-            />
             {memberMode === 'new' ? (
               <>
                 <Field
@@ -358,8 +350,7 @@ export function Users() {
             <tr>
               <th className="px-5 py-3 font-semibold">用户</th>
               <th className="px-5 py-3 font-semibold">联系邮箱</th>
-              <th className="px-5 py-3 font-semibold">当前身份</th>
-              <th className="px-5 py-3 font-semibold">自定义角色（界面演示）</th>
+              <th className="px-5 py-3 font-semibold">角色</th>
               <th className="px-5 py-3 font-semibold">状态</th>
               <th className="px-5 py-3 font-semibold">最后登录</th>
               <th className="px-5 py-3 text-right font-semibold">操作</th>
@@ -376,10 +367,7 @@ export function Users() {
                     </div>
                   </td>
                   <td className="px-5 py-3 text-xs font-semibold text-slate-500">{user.email || '-'}</td>
-                  <td className="px-5 py-3">
-                    <Badge tone={user.role === 'ADMIN' ? 'info' : 'neutral'}>{user.role === 'ADMIN' ? '管理员' : '成员'}</Badge>
-                  </td>
-                  <td className="px-5 py-3">{user.id ? <MemberRolePreview userId={user.id} username={user.username ?? user.nickname ?? String(user.id)} /> : '-'}</td>
+                  <td className="px-5 py-3">{user.id ? <MemberRolePreview userId={user.id} username={user.username ?? user.nickname ?? String(user.id)} workspaceRoles={user.workspaceRoles} /> : '-'}</td>
                   <td className="px-5 py-3">
                     <Badge tone={user.status === 1 ? 'success' : 'neutral'}>{user.status === 1 ? '启用' : '停用'}</Badge>
                   </td>
@@ -414,7 +402,7 @@ export function Users() {
                 </tr>
               ))
             ) : (
-              <TableEmpty colSpan={7} message="暂无成员" />
+              <TableEmpty colSpan={6} message="暂无成员" />
             )}
           </tbody>
         </table>

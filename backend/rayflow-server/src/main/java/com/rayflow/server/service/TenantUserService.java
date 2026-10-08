@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.TenantUserMapper;
+import com.rayflow.server.mapper.TenantUserRoleMapper;
+import com.rayflow.server.model.entity.TenantUserRole;
 import com.rayflow.server.model.request.tenant.UserCreateRequest;
 import com.rayflow.server.model.request.tenant.UserUpdateRequest;
 import com.rayflow.server.model.response.tenant.TenantUserResponse;
@@ -26,13 +28,19 @@ import java.util.Objects;
 public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser> {
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
+    private final WorkspaceRoleAssignmentService roleAssignmentService;
+    private final TenantUserRoleMapper tenantUserRoleMapper;
 
     public List<TenantUserResponse> listUsers(Long tenantId, String keyword) {
-        return baseMapper.listUsersByTenantId(tenantId, normalizeKeyword(keyword));
+        List<TenantUserResponse> users = baseMapper.listUsersByTenantId(tenantId, normalizeKeyword(keyword));
+        attachWorkspaceRoles(tenantId, users);
+        return users;
     }
 
     public IPage<TenantUserResponse> pageUsers(Long tenantId, Page<TenantUserResponse> page, String keyword) {
-        return baseMapper.pageUsersByTenantId(page, tenantId, normalizeKeyword(keyword));
+        IPage<TenantUserResponse> result = baseMapper.pageUsersByTenantId(page, tenantId, normalizeKeyword(keyword));
+        attachWorkspaceRoles(tenantId, result.getRecords());
+        return result;
     }
 
     public TenantUser getRequiredMembership(Long tenantId, Long userId) {
@@ -76,6 +84,14 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
         membership.setUserId(user.getId());
         membership.setTenantRole(normalizeRole(request.getRole()));
         save(membership);
+        if (request.getWorkspaceRoleIds() == null) {
+            String defaultWorkspaceRole = TenantRole.ADMIN.equalsIgnoreCase(membership.getTenantRole())
+                    ? com.rayflow.server.security.WorkspaceRoleDefaults.ADMIN
+                    : com.rayflow.server.security.WorkspaceRoleDefaults.READ_ONLY;
+            roleAssignmentService.assignSystemRole(tenantId, user.getId(), defaultWorkspaceRole);
+        } else {
+            roleAssignmentService.replaceAssignments(tenantId, user.getId(), request.getWorkspaceRoleIds());
+        }
     }
 
     private void rejectCrossTenantExistingUserAttach(Long tenantId, User operator, User user) {
@@ -115,11 +131,15 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
         }
 
         if (request.getRole() != null && !request.getRole().isBlank()) {
-            lambdaUpdate()
-                    .eq(TenantUser::getTenantId, tenantId)
-                    .eq(TenantUser::getUserId, userId)
-                    .set(TenantUser::getTenantRole, normalizeRole(request.getRole()))
-                    .update();
+            if (request.getWorkspaceRoleIds() == null) {
+                String systemRole = TenantRole.ADMIN.equalsIgnoreCase(normalizeRole(request.getRole()))
+                        ? com.rayflow.server.security.WorkspaceRoleDefaults.ADMIN
+                        : com.rayflow.server.security.WorkspaceRoleDefaults.READ_ONLY;
+                roleAssignmentService.assignSystemRole(tenantId, userId, systemRole);
+            }
+        }
+        if (request.getWorkspaceRoleIds() != null) {
+            roleAssignmentService.replaceAssignments(tenantId, userId, request.getWorkspaceRoleIds());
         }
     }
 
@@ -136,6 +156,7 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
         userService.updateById(user);
     }
 
+    @Transactional
     public void deleteUser(Long tenantId, Long userId) {
         getRequiredMembership(tenantId, userId);
         User user = userService.getById(userId);
@@ -143,10 +164,22 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
         rejectPlatformSuperAdminMutation(user);
+        tenantUserRoleMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<TenantUserRole>()
+                .eq(TenantUserRole::getTenantId, tenantId)
+                .eq(TenantUserRole::getUserId, userId));
         lambdaUpdate()
                 .eq(TenantUser::getTenantId, tenantId)
                 .eq(TenantUser::getUserId, userId)
                 .remove();
+    }
+
+    private void attachWorkspaceRoles(Long tenantId, List<TenantUserResponse> users) {
+        if (users.isEmpty()) {
+            return;
+        }
+        var rolesByUser = roleAssignmentService.assignmentsByUser(
+                tenantId, users.stream().map(TenantUserResponse::getId).toList());
+        users.forEach(user -> user.setWorkspaceRoles(rolesByUser.getOrDefault(user.getId(), List.of())));
     }
 
     private static void rejectPlatformSuperAdminMutation(User user) {

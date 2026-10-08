@@ -9,6 +9,9 @@ import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.enums.TenantRole;
 import com.rayflow.server.service.TenantService;
 import com.rayflow.server.service.UserService;
+import com.rayflow.server.service.WorkspaceRoleProvisioner;
+import com.rayflow.server.service.WorkspaceRoleAssignmentService;
+import com.rayflow.server.security.WorkspaceRoleDefaults;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -26,6 +29,8 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
     private final TenantUserMapper tenantUserMapper;
     private final UserService userService;
     private final RayflowDefaultTenantProperties defaultTenantProperties;
+    private final WorkspaceRoleProvisioner workspaceRoleProvisioner;
+    private final WorkspaceRoleAssignmentService workspaceRoleAssignmentService;
 
     @Override
     @Transactional
@@ -41,6 +46,7 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
         tenant.setDescription("系统初始化默认工作空间");
         TenantService.applyInitialDefaults(tenant);
         tenantService.save(tenant);
+        workspaceRoleProvisioner.ensureDefaults(tenant.getId());
         log.info("Bootstrap default tenant created");
         String defaultTenantAdminUsername = defaultTenantProperties.admin().username();
         if (defaultTenantAdminUsername == null || defaultTenantAdminUsername.isBlank()) {
@@ -49,6 +55,7 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
         User admin = userService.findByUsername(defaultTenantAdminUsername.trim());
         if (admin != null && !isPlatformSuperAdmin(admin)) {
             tenantUserMapper.insertBootstrapMembershipIfAbsent(tenant.getId(), admin.getId(), TenantRole.ADMIN);
+            workspaceRoleAssignmentService.assignSystemRole(tenant.getId(), admin.getId(), WorkspaceRoleDefaults.ADMIN);
         }
     }
 

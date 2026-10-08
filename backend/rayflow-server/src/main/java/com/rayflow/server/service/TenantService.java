@@ -34,6 +34,8 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
     private final PasswordEncoder passwordEncoder;
     private final BuiltinPaimonCatalogProvisioner builtinPaimonCatalogProvisioner;
     private final BuiltinNotificationChannelProvisioner builtinNotificationChannelProvisioner;
+    private final WorkspaceRoleProvisioner workspaceRoleProvisioner;
+    private final WorkspaceRoleAssignmentService workspaceRoleAssignmentService;
 
     public List<Tenant> listMyTenants(Long userId) {
         User user = userService.getById(userId);
@@ -134,6 +136,7 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         applyInitialDefaults(tenant);
         tenant.setLocked(normalizeLocked(request.getLocked()));
         save(tenant);
+        workspaceRoleProvisioner.ensureDefaults(tenant.getId());
 
         Long membershipUserId = resolveInitialTenantAdminUserId(request, operatorUserId);
         if (membershipUserId == null) {
@@ -144,6 +147,8 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         membership.setUserId(membershipUserId);
         membership.setTenantRole(TenantRole.ADMIN);
         tenantUserService.save(membership);
+        workspaceRoleAssignmentService.assignSystemRole(tenant.getId(), membershipUserId,
+                com.rayflow.server.security.WorkspaceRoleDefaults.ADMIN);
 
         builtinPaimonCatalogProvisioner.provision(tenant);
         builtinNotificationChannelProvisioner.provision(tenant.getId());

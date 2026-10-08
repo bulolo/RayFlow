@@ -7,6 +7,9 @@ import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.service.TenantService;
 import com.rayflow.server.service.UserService;
+import com.rayflow.server.service.WorkspaceRoleAssignmentService;
+import com.rayflow.server.service.WorkspaceRoleProvisioner;
+import com.rayflow.server.security.WorkspaceRoleDefaults;
 import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -16,9 +19,12 @@ class BootstrapTenantInitializerTest {
     private final TenantMapper tenantMapper = mock(TenantMapper.class);
     private final TenantUserMapper memberships = mock(TenantUserMapper.class);
     private final UserService users = mock(UserService.class);
+    private final WorkspaceRoleProvisioner roleProvisioner = mock(WorkspaceRoleProvisioner.class);
+    private final WorkspaceRoleAssignmentService roleAssignments = mock(WorkspaceRoleAssignmentService.class);
     private final BootstrapTenantInitializer initializer = new BootstrapTenantInitializer(
             tenants, memberships, users,
-            new RayflowDefaultTenantProperties(new RayflowDefaultTenantProperties.Admin(" admin ", null)));
+            new RayflowDefaultTenantProperties(new RayflowDefaultTenantProperties.Admin(" admin ", null)),
+            roleProvisioner, roleAssignments);
 
     @Test
     void existingOrDeletedWorkspaceIsUntouchedOnRepeatedStartup() {
@@ -47,6 +53,8 @@ class BootstrapTenantInitializerTest {
         initializer.run(null);
         verify(tenants).save(any(Tenant.class));
         verify(memberships).insertBootstrapMembershipIfAbsent(1L, 2L, "ADMIN");
+        verify(roleProvisioner).ensureDefaults(1L);
+        verify(roleAssignments).assignSystemRole(1L, 2L, WorkspaceRoleDefaults.ADMIN);
         verify(users, never()).list();
         verifyNoMoreInteractions(memberships);
     }

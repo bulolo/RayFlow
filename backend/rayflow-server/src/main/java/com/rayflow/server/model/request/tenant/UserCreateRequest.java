@@ -6,6 +6,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.util.List;
+
 /**
  * User create request.
  */
@@ -31,4 +33,7 @@ public class UserCreateRequest {
     private String role = "MEMBER";
 
     private Integer status = 1;
+
+    @Size(max = 20, message = "单个成员最多分配 20 个角色")
+    private List<@jakarta.validation.constraints.NotNull Long> workspaceRoleIds;
 }

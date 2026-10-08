@@ -9,11 +9,22 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
 @Mapper
 public interface TenantUserMapper extends BaseMapper<TenantUser> {
+
+    @Update("""
+            UPDATE rf_tenant_user
+            SET tenant_role = #{tenantRole}, updated_at = CURRENT_TIMESTAMP
+            WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND deleted = 0
+            """)
+    int updateMembershipRole(
+            @Param("tenantId") Long tenantId,
+            @Param("userId") Long userId,
+            @Param("tenantRole") String tenantRole);
 
     /** Bootstrap must preserve both removed memberships and manually assigned roles. */
     @Insert("""
