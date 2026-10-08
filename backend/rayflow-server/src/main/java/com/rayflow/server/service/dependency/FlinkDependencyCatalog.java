@@ -5,12 +5,18 @@ import com.rayflow.server.model.constants.BuiltinResourceNames;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
+import java.util.stream.Collectors;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /** Administrator-maintained Maven Central coordinates, with built-in defaults for upgrades. */
 @Component
 public class FlinkDependencyCatalog {
+    private static final Set<String> DEFAULT_ARTIFACT_COORDINATES = defaults().stream()
+            .flatMap(profile -> profile.components().stream())
+            .map(artifact -> artifact.groupId() + ":" + artifact.id())
+            .collect(Collectors.toUnmodifiableSet());
+
     public record Artifact(String id, String name, String groupId, String version, String loadTarget, String purpose) {
         public Artifact withVersion(String version) { return new Artifact(id, name, groupId, version, loadTarget, purpose); }
         public String filename() { return id + "-" + version + ".jar"; }
@@ -102,6 +108,12 @@ public class FlinkDependencyCatalog {
                 "按 2.2.x 的组件范围维护，目前仅预置同款通用 MySQL JDBC 驱动；其余组件待确认 Flink 2.3 正式适配后加入。", List.of(
                 new Artifact("mysql-connector-java", "MySQL JDBC Driver", "mysql", BuiltinResourceNames.MYSQL_DRIVER_JAR_VERSION, "FLINK_LIB", "MySQL JDBC 驱动")
         )));
+    }
+
+    static boolean isDefaultArtifact(String artifactId, String groupId) {
+        return artifactId != null
+                && groupId != null
+                && DEFAULT_ARTIFACT_COORDINATES.contains(groupId + ":" + artifactId);
     }
 
     public Profile require(String id) {

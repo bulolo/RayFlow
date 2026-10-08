@@ -2,6 +2,7 @@ package com.rayflow.server.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.rayflow.server.model.entity.JobExecution;
+import com.rayflow.server.model.enums.FlinkExecutionStatus;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -21,7 +22,9 @@ public interface JobExecutionMapper extends BaseMapper<JobExecution> {
               FROM rf_job_execution
              WHERE job_id = #{jobId}
                AND tenant_id = #{tenantId}
-               AND (status IS NULL OR status NOT IN ('FINISHED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'STOPPED'))
+               AND (status IS NULL OR status NOT IN
+            """ + FlinkExecutionStatus.TERMINAL_SQL_VALUES + """
+            )
             """)
     long countNonTerminalByJob(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);
 
@@ -30,8 +33,8 @@ public interface JobExecutionMapper extends BaseMapper<JobExecution> {
              WHERE id = #{executionId}
                AND job_id = #{jobId}
                AND tenant_id = #{tenantId}
-               AND status IN ('FINISHED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'STOPPED')
-            """)
+               AND status IN
+            """ + FlinkExecutionStatus.TERMINAL_SQL_VALUES)
     int hardDeleteTerminalById(
             @Param("executionId") Long executionId,
             @Param("jobId") Long jobId,
@@ -42,8 +45,8 @@ public interface JobExecutionMapper extends BaseMapper<JobExecution> {
              WHERE job_id = #{jobId}
                AND tenant_id = #{tenantId}
                AND deleted = 1
-               AND status IN ('FINISHED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'STOPPED')
-            """)
+               AND status IN
+            """ + FlinkExecutionStatus.TERMINAL_SQL_VALUES)
     int hardDeletePreviouslyHiddenTerminalByJob(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);
 
     @Select("""

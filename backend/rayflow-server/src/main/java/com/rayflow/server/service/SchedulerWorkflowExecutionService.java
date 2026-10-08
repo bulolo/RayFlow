@@ -23,7 +23,6 @@ import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.SchedulerWorkflowVersion;
-import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerEdgeResponse;
@@ -47,17 +46,12 @@ import org.springframework.util.StringUtils;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.Comparator;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.stream.Collectors;
 
 import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLICY_SERIAL_RUNS;
 import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WAIT_SUCCESS;
@@ -92,10 +86,10 @@ public class SchedulerWorkflowExecutionService {
     private final SchedulerWorkflowDefinitionService definitionService;
     private final SchedulerCronService schedulerCronService;
     private final SchedulerWorkflowAlertService workflowAlertService;
-    private final UserService userService;
     private final JdbcTemplate jdbcTemplate;
     private final RayflowSchedulerProperties schedulerProperties;
     private final ObjectMapper objectMapper;
+    private final SchedulerWorkflowExecutionQueryService executionQueryService;
 
     @Resource(name = "schedulerTaskExecutor")
     private Executor schedulerExecutor;
@@ -392,108 +386,32 @@ public class SchedulerWorkflowExecutionService {
     }
 
     public IPage<SchedulerExecution> pageExecutions(Page<SchedulerExecution> page, Long workflowId, String status) {
-        return executionMapper.selectPage(page, new LambdaQueryWrapper<SchedulerExecution>()
-                .eq(SchedulerExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(workflowId != null, SchedulerExecution::getWorkflowId, workflowId)
-                .eq(StringUtils.hasText(status), SchedulerExecution::getStatus, status)
-                .orderByDesc(SchedulerExecution::getId));
+        return executionQueryService.pageExecutions(
+                page, tenantAccessService.requireCurrentTenantId(), workflowId, status);
     }
 
     public List<SchedulerExecution> listExecutions(Long workflowId, String status) {
-        return executionMapper.selectList(new LambdaQueryWrapper<SchedulerExecution>()
-                .eq(SchedulerExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .eq(workflowId != null, SchedulerExecution::getWorkflowId, workflowId)
-                .eq(StringUtils.hasText(status), SchedulerExecution::getStatus, status)
-                .orderByDesc(SchedulerExecution::getId));
+        return executionQueryService.listExecutions(tenantAccessService.requireCurrentTenantId(), workflowId, status);
     }
 
     public Page<SchedulerExecutionResponse> pageExecutionResponses(Page<SchedulerExecution> page, Long workflowId, String status) {
-        IPage<SchedulerExecution> executions = pageExecutions(page, workflowId, status);
-        Map<Long, String> creatorNames = creatorNames(executions.getRecords());
-        Page<SchedulerExecutionResponse> responsePage = new Page<>(executions.getCurrent(), executions.getSize(), executions.getTotal());
-        responsePage.setRecords(executions.getRecords().stream()
-                .map(execution -> SchedulerExecutionResponse.from(execution, creatorNames.get(execution.getCreatedBy())))
-                .toList());
-        return responsePage;
+        return executionQueryService.pageExecutionResponses(
+                page, tenantAccessService.requireCurrentTenantId(), workflowId, status);
     }
 
     public List<SchedulerExecutionResponse> listExecutionResponses(Long workflowId, String status) {
-        List<SchedulerExecution> executions = listExecutions(workflowId, status);
-        Map<Long, String> creatorNames = creatorNames(executions);
-        return executions.stream()
-                .map(execution -> SchedulerExecutionResponse.from(execution, creatorNames.get(execution.getCreatedBy())))
-                .toList();
+        return executionQueryService.listExecutionResponses(
+                tenantAccessService.requireCurrentTenantId(), workflowId, status);
     }
 
     public List<SchedulerNodeExecution> listNodeExecutions(Long executionId) {
         SchedulerExecution execution = getExecutionRequired(executionId);
-        List<SchedulerNodeExecution> rows = nodeExecutionMapper.selectList(new LambdaQueryWrapper<SchedulerNodeExecution>()
-                .eq(SchedulerNodeExecution::getExecutionId, executionId)
-                .eq(SchedulerNodeExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .orderByAsc(SchedulerNodeExecution::getId));
-        Map<String, Integer> workflowOrder = workflowNodeOrder(execution);
-        return rows.stream()
-                .sorted(Comparator
-                        .comparingInt((SchedulerNodeExecution row) -> workflowOrder.getOrDefault(row.getNodeKey(), Integer.MAX_VALUE))
-                        .thenComparing(SchedulerNodeExecution::getId, Comparator.nullsLast(Comparator.naturalOrder())))
-                .toList();
-    }
-
-    /** Uses the immutable version snapshot so later workflow edits cannot reorder old logs. */
-    private Map<String, Integer> workflowNodeOrder(SchedulerExecution execution) {
-        Map<String, Integer> order = new HashMap<>();
-        if (execution == null || execution.getVersionId() == null) return order;
-        SchedulerWorkflowVersion version = versionMapper.selectById(execution.getVersionId());
-        if (version == null || !StringUtils.hasText(version.getSnapshotJson())) return order;
-        try {
-            JsonNode snapshot = objectMapper.readTree(version.getSnapshotJson());
-            JsonNode nodes = snapshot.path("nodes");
-            if (nodes.isArray()) {
-                List<String> nodeKeys = new ArrayList<>();
-                for (int index = 0; index < nodes.size(); index++) {
-                    String nodeKey = nodes.get(index).path("nodeKey").asText(null);
-                    if (StringUtils.hasText(nodeKey)) {
-                        nodeKeys.add(nodeKey);
-                        order.putIfAbsent(nodeKey, index);
-                    }
-                }
-                Map<String, List<String>> outgoing = new LinkedHashMap<>();
-                Map<String, Integer> indegree = new HashMap<>();
-                nodeKeys.forEach(key -> { outgoing.put(key, new ArrayList<>()); indegree.put(key, 0); });
-                JsonNode edges = snapshot.path("edges");
-                if (edges.isArray()) {
-                    for (JsonNode edge : edges) {
-                        String from = edge.path("fromNodeKey").asText(null);
-                        String to = edge.path("toNodeKey").asText(null);
-                        if (outgoing.containsKey(from) && outgoing.containsKey(to) && outgoing.get(from).add(to)) {
-                            indegree.put(to, indegree.get(to) + 1);
-                        }
-                    }
-                }
-                ArrayDeque<String> ready = new ArrayDeque<>();
-                nodeKeys.forEach(key -> { if (indegree.get(key) == 0) ready.add(key); });
-                Map<String, Integer> topologyOrder = new LinkedHashMap<>();
-                while (!ready.isEmpty()) {
-                    String key = ready.removeFirst();
-                    topologyOrder.put(key, topologyOrder.size());
-                    for (String next : outgoing.get(key)) {
-                        indegree.put(next, indegree.get(next) - 1);
-                        if (indegree.get(next) == 0) ready.addLast(next);
-                    }
-                }
-                nodeKeys.forEach(key -> topologyOrder.putIfAbsent(key, topologyOrder.size()));
-                order.clear();
-                order.putAll(topologyOrder);
-            }
-        } catch (JsonProcessingException e) {
-            log.warn("Failed to parse workflow version node order: executionId={}, versionId={}", execution.getId(), execution.getVersionId(), e);
-        }
-        return order;
+        return executionQueryService.listNodeExecutions(execution, tenantAccessService.requireCurrentTenantId());
     }
 
     public List<SchedulerExecutionLog> listExecutionLogs(Long executionId) {
         getExecutionRequired(executionId);
-        return executionLogService.listExecutionLogs(executionId, tenantAccessService.requireCurrentTenantId());
+        return executionQueryService.listExecutionLogs(executionId, tenantAccessService.requireCurrentTenantId());
     }
 
     private void assertConcurrentPolicy(SchedulerWorkflow workflow) {
@@ -632,29 +550,7 @@ public class SchedulerWorkflowExecutionService {
     }
 
     private String creatorName(Long userId) {
-        if (userId == null) {
-            return null;
-        }
-        return userDisplayNames(Set.of(userId)).get(userId);
-    }
-
-    private Map<Long, String> creatorNames(List<SchedulerExecution> executions) {
-        return userDisplayNames(executions.stream()
-                .map(SchedulerExecution::getCreatedBy)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet()));
-    }
-
-    private Map<Long, String> userDisplayNames(Set<Long> userIds) {
-        if (userIds.isEmpty()) {
-            return Map.of();
-        }
-        return userService.listByIds(userIds).stream()
-                .collect(Collectors.toMap(User::getId, SchedulerWorkflowExecutionService::displayName, (left, right) -> left));
-    }
-
-    private static String displayName(User user) {
-        return StringUtils.hasText(user.getNickname()) ? user.getNickname() : user.getUsername();
+        return executionQueryService.creatorName(userId);
     }
 
     private void submitWorkflowExecution(

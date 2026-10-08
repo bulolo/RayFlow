@@ -54,8 +54,14 @@ class JobRuntimeServiceTest {
     private final JobAlertService jobAlertService = mock(JobAlertService.class);
     private final JobVersionService jobVersionService = mock(JobVersionService.class);
     private final SystemDefaultsService systemDefaultsService = mock(SystemDefaultsService.class);
+    private final JobRuntimeHistoryPruner jobRuntimeHistoryPruner = mock(JobRuntimeHistoryPruner.class);
     private final TenantAccessService tenantAccessService = mock(TenantAccessService.class);
     private final RemoteShellExecutionService remoteShellExecutionService = mock(RemoteShellExecutionService.class);
+    private final SchedulerStarRocksSqlService schedulerStarRocksSqlService = mock(SchedulerStarRocksSqlService.class);
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final LocalJobRuntimeService localJobRuntimeService = new LocalJobRuntimeService(
+            jobMapper, jobExecutionService, jobRuntimeHistoryPruner, jobAlertService,
+            remoteShellExecutionService, schedulerStarRocksSqlService, objectMapper);
     private final JobRuntimeService service = new JobRuntimeService(
             jobMapper,
             flinkClusterService,
@@ -69,15 +75,15 @@ class JobRuntimeServiceTest {
             jobAlertService,
             jobVersionService,
             systemDefaultsService,
-            new ObjectMapper(),
+            jobRuntimeHistoryPruner,
+            localJobRuntimeService,
+            objectMapper,
             flinkProperties(),
-            remoteShellExecutionService,
-            mock(SchedulerStarRocksSqlService.class),
             mock(FlinkSavepointService.class));
 
     @BeforeEach
     void configureSynchronousShellExecutor() {
-        ReflectionTestUtils.setField(service, "shellJobExecutor", (Executor) Runnable::run);
+        ReflectionTestUtils.setField(localJobRuntimeService, "shellJobExecutor", (Executor) Runnable::run);
     }
 
     @Test
@@ -139,7 +145,7 @@ class JobRuntimeServiceTest {
         runtimeJob.setContent("hostname");
         when(jobExecutionService.markLocalRunningIfSubmitting(execution)).thenReturn(false);
 
-        ReflectionTestUtils.invokeMethod(service, "executeShellJob", 21L, 2L, execution, runtimeJob);
+        ReflectionTestUtils.invokeMethod(localJobRuntimeService, "executeShellJob", 21L, 2L, execution, runtimeJob);
 
         verify(remoteShellExecutionService, never()).executeScript(any(), any(), any(), any(), any(), any(), any(Integer.class));
     }
@@ -152,7 +158,7 @@ class JobRuntimeServiceTest {
         job.setId(21L);
         job.setCurrentExecutionId(41L);
         job.setStatus(JobStatus.SUBMITTING.value());
-        ReflectionTestUtils.setField(service, "shellJobExecutor", (Executor) task -> {
+        ReflectionTestUtils.setField(localJobRuntimeService, "shellJobExecutor", (Executor) task -> {
             throw new RejectedExecutionException("queue full");
         });
         when(jobExecutionService.markLocalTerminalIfActive(
@@ -162,7 +168,7 @@ class JobRuntimeServiceTest {
         when(jobMapper.selectById(21L)).thenReturn(job);
         when(jobMapper.update(isNull(), any())).thenReturn(1);
 
-        ReflectionTestUtils.invokeMethod(service, "dispatchShellExecution", 21L, execution, (Runnable) () -> { });
+        ReflectionTestUtils.invokeMethod(localJobRuntimeService, "dispatchShellExecution", 21L, execution, (Runnable) () -> { });
 
         assertEquals(JobStatus.FAILED.value(), job.getStatus());
         verify(jobExecutionService).markLocalTerminalIfActive(

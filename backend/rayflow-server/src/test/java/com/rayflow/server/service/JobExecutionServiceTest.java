@@ -10,11 +10,15 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 class JobExecutionServiceTest {
@@ -83,6 +87,20 @@ class JobExecutionServiceTest {
         legacyRuntime.setId(12L);
         legacyRuntime.setSubmitPayload("{\"clusterId\":8}");
         assertEquals(8L, service.resolveRuntimeClusterId(legacyRuntime, 9L));
+    }
+
+    @Test
+    void identifiesCancellationFromPersistedExecutionState() {
+        JobExecutionService service = spy(new JobExecutionService(
+                flinkProperties(), new com.fasterxml.jackson.databind.ObjectMapper()));
+        JobExecution canceled = execution(14L, "CANCELED");
+        JobExecution running = execution(15L, "RUNNING");
+        doReturn(canceled).when(service).getSummaryById(14L);
+        doReturn(running).when(service).getSummaryById(15L);
+
+        assertTrue(service.isCanceled(14L));
+        assertFalse(service.isCanceled(15L));
+        assertFalse(service.isCanceled(null));
     }
 
     private static JobExecutionService service(JobExecution execution) {

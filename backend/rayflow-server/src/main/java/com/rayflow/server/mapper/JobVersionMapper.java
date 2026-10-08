@@ -2,6 +2,7 @@ package com.rayflow.server.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.rayflow.server.model.entity.JobVersion;
+import com.rayflow.server.model.enums.FlinkExecutionStatus;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -58,9 +59,9 @@ public interface JobVersionMapper extends BaseMapper<JobVersion> {
                AND NOT EXISTS (
                    SELECT 1 FROM rf_job_execution e
                     WHERE e.version_id = v.id
-                      AND (e.deleted = 0 OR e.status IS NULL OR e.status NOT IN (
-                          'FINISHED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'STOPPED'
-                      ))
+                      AND (e.deleted = 0 OR e.status IS NULL OR e.status NOT IN
+            """ + FlinkExecutionStatus.TERMINAL_SQL_VALUES + """
+                      )
                )
             """)
     List<JobVersion> selectDeletedUnreferencedVersions(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);
@@ -70,9 +71,9 @@ public interface JobVersionMapper extends BaseMapper<JobVersion> {
               FROM rf_job_execution
              WHERE job_id = #{jobId}
                AND tenant_id = #{tenantId}
-               AND (status IS NULL OR status NOT IN (
-                   'FINISHED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'STOPPED'
-               ))
+               AND (status IS NULL OR status NOT IN
+            """ + FlinkExecutionStatus.TERMINAL_SQL_VALUES + """
+               )
                AND version_id IS NOT NULL
             """)
     List<Long> selectActiveExecutionVersionIds(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);
@@ -93,9 +94,9 @@ public interface JobVersionMapper extends BaseMapper<JobVersion> {
               AND NOT EXISTS (
                 SELECT 1 FROM rf_job_execution e
                 WHERE e.version_id = rf_job_version.id
-                  AND (e.deleted = 0 OR e.status IS NULL OR e.status NOT IN (
-                      'FINISHED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'STOPPED'
-                  ))
+                  AND (e.deleted = 0 OR e.status IS NULL OR e.status NOT IN
+            """ + FlinkExecutionStatus.TERMINAL_SQL_VALUES + """
+                  )
               )
             </script>
             """)

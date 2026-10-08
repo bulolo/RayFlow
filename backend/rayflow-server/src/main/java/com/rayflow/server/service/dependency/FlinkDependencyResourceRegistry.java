@@ -64,9 +64,7 @@ final class FlinkDependencyResourceRegistry {
     }
 
     private static String legacyName(FlinkDependencyCatalog.Profile profile, FlinkDependencyCatalog.Artifact artifact) {
-        boolean known = FlinkDependencyCatalog.defaults().stream().flatMap(p -> p.components().stream())
-                .anyMatch(a -> a.id().equals(artifact.id()) && a.groupId().equals(artifact.groupId()));
-        if (!known) return "";
+        if (!FlinkDependencyCatalog.isDefaultArtifact(artifact.id(), artifact.groupId())) return "";
         return artifact.id().equals("paimon-flink-" + line(profile)) ? "paimon-flink" : artifact.id();
     }
 

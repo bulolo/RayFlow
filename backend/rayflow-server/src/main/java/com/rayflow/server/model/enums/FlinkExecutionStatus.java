@@ -1,5 +1,6 @@
 package com.rayflow.server.model.enums;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -11,14 +12,17 @@ public enum FlinkExecutionStatus {
     FAILED,
     CANCELED;
 
-    private static final Set<String> TERMINAL_ALIASES = Set.of("FINISHED", "FAILED", "ERROR", "CANCELED", "CANCELLED", "STOPPED");
+    public static final List<String> TERMINAL_ALIASES = List.of(
+            "FINISHED", "FAILED", "ERROR", "CANCELED", "CANCELLED", "STOPPED");
+    public static final String TERMINAL_SQL_VALUES = "('FINISHED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'STOPPED')";
+    private static final Set<String> TERMINAL_ALIAS_SET = Set.copyOf(TERMINAL_ALIASES);
 
     public String value() {
         return name();
     }
 
     public static boolean isTerminal(String status) {
-        return status != null && TERMINAL_ALIASES.contains(status.trim().toUpperCase(Locale.ROOT));
+        return status != null && TERMINAL_ALIAS_SET.contains(status.trim().toUpperCase(Locale.ROOT));
     }
 
     public static boolean isActive(String status) {

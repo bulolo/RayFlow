@@ -231,6 +231,7 @@ class JobTransferServiceTest {
                 definition,
                 targetCluster,
                 null,
+                null,
                 List.of(),
                 List.of());
 
@@ -291,6 +292,7 @@ class JobTransferServiceTest {
                 "fromImportDefinition",
                 definition,
                 cluster(17L, "prod"),
+                null,
                 null,
                 List.of(productionMainJar),
                 List.of());

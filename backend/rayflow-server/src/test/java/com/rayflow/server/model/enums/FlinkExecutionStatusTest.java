@@ -8,9 +8,12 @@ class FlinkExecutionStatusTest {
 
     @Test
     void shouldDetectTerminalAliases() {
-        assertThat(FlinkExecutionStatus.isTerminal("FINISHED")).isTrue();
-        assertThat(FlinkExecutionStatus.isTerminal("CANCELLED")).isTrue();
+        assertThat(FlinkExecutionStatus.TERMINAL_ALIASES).allSatisfy(status -> {
+            assertThat(FlinkExecutionStatus.isTerminal(status)).isTrue();
+            assertThat(JobStatus.isTerminal(status)).isTrue();
+        });
         assertThat(FlinkExecutionStatus.isTerminal("RUNNING")).isFalse();
+        assertThat(JobStatus.isTerminal("RUNNING")).isFalse();
     }
 
     @Test

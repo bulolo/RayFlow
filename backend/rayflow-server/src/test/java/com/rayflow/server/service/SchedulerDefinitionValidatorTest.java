@@ -4,6 +4,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
+import com.rayflow.server.model.request.scheduler.SchedulerEdgeRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerNodeRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
 import org.junit.jupiter.api.Test;
@@ -78,5 +79,28 @@ class SchedulerDefinitionValidatorTest {
         assertTrue(response.getValid());
         verify(jobService).getRequiredForTenant(5L, 1L);
         verify(serverConnectionService).getRequiredForTenant(9L, 1L);
+    }
+
+    @Test
+    void rejectsCyclicWorkflowStructure() {
+        SchedulerDefinitionValidator validator = new SchedulerDefinitionValidator(
+                mock(JobService.class), mock(ServerConnectionService.class));
+        SchedulerDefinitionRequest request = new SchedulerDefinitionRequest();
+        SchedulerNodeRequest first = new SchedulerNodeRequest();
+        first.setNodeKey("first");
+        SchedulerNodeRequest second = new SchedulerNodeRequest();
+        second.setNodeKey("second");
+        SchedulerEdgeRequest firstToSecond = new SchedulerEdgeRequest();
+        firstToSecond.setFromNodeKey("first");
+        firstToSecond.setToNodeKey("second");
+        SchedulerEdgeRequest secondToFirst = new SchedulerEdgeRequest();
+        secondToFirst.setFromNodeKey("second");
+        secondToFirst.setToNodeKey("first");
+        request.setNodes(List.of(first, second));
+        request.setEdges(List.of(firstToSecond, secondToFirst));
+
+        SchedulerValidationResponse response = validator.validateStructure(request);
+
+        assertTrue(response.getErrors().contains("DAG 存在循环依赖"));
     }
 }

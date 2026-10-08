@@ -55,14 +55,11 @@ public class JobRuntimeService {
     private final JobAlertService jobAlertService;
     private final JobVersionService jobVersionService;
     private final SystemDefaultsService systemDefaultsService;
+    private final JobRuntimeHistoryPruner jobRuntimeHistoryPruner;
+    private final LocalJobRuntimeService localJobRuntimeService;
     private final ObjectMapper objectMapper;
     private final RayflowFlinkProperties flinkProperties;
-    private final RemoteShellExecutionService remoteShellExecutionService;
-    private final SchedulerStarRocksSqlService schedulerStarRocksSqlService;
     private final FlinkSavepointService flinkSavepointService;
-
-    @Resource(name = "shellJobTaskExecutor")
-    private Executor shellJobExecutor;
 
     @Resource(name = "jobSubmitTaskExecutor")
     private Executor jobSubmitExecutor;
@@ -409,10 +406,10 @@ public class JobRuntimeService {
                 ? runtimeSnapshotBuilder.copyJobForRuntime(job, variableOverrides)
                 : runtimeSnapshotBuilder.copyJobForRuntime(jobVersionService.readSnapshot(version, job), variableOverrides);
         if ("SHELL".equalsIgnoreCase(runtimeJob.getJobType())) {
-            return startShellJob(job, runtimeJob, tenantId, version, operatorId);
+            return localJobRuntimeService.startShellJob(job, runtimeJob, tenantId, version, operatorId);
         }
         if ("STARROCKS_SQL".equalsIgnoreCase(runtimeJob.getJobType())) {
-            return startStarRocksSqlJob(job, runtimeJob, tenantId, version, operatorId);
+            return localJobRuntimeService.startStarRocksSqlJob(job, runtimeJob, tenantId, version, operatorId);
         }
         FlinkCluster cluster = flinkClusterService.getRequiredForTenant(runtimeJob.getClusterId(), tenantId);
         if (FlinkK8sMode.isSession(cluster)) cluster = flinkClusterService.lockSessionForSubmission(cluster);
@@ -451,12 +448,12 @@ public class JobRuntimeService {
         job.setK8sDeploymentName(null);
         job.setStatus(JobStatus.SUBMITTING.value());
         updateJobRuntimeState(job, true);
-        pruneExecutionHistory(job.getId(), tenantId);
+        jobRuntimeHistoryPruner.prune(job.getId(), tenantId);
         jobExecutionService.attachSubmitPayload(execution, runtimeSnapshotBuilder.buildSubmitPayload(runtimeJob, cluster, version));
 
         // A user may cancel while this asynchronous submission is waiting in the
         // queue. Do not create a remote Flink job after that cancellation.
-        if (existingExecution != null && executionCanceled(execution.getId())) {
+        if (existingExecution != null && jobExecutionService.isCanceled(execution.getId())) {
             return jobMapper.selectById(job.getId());
         }
 
@@ -525,222 +522,6 @@ public class JobRuntimeService {
         return job;
     }
 
-    private Job startShellJob(
-            Job job,
-            Job runtimeJob,
-            Long tenantId,
-            JobVersion version,
-            Long operatorId) {
-        JobDefinitionPolicy.normalize(runtimeJob);
-        if (runtimeJob.getServerConnectionId() == null) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 作业未绑定目标服务器");
-        }
-        JobExecution execution = jobExecutionService.createSubmitting(
-                job.getId(),
-                version == null ? null : version.getId(),
-                version == null ? null : version.getVersionName(),
-                tenantId,
-                operatorId == null ? job.getCreatedBy() : operatorId,
-                null);
-        pruneExecutionHistory(job.getId(), tenantId);
-        jobExecutionService.attachSubmitPayload(execution, shellSubmitPayload(runtimeJob, version));
-        job.setCurrentExecutionId(execution.getId());
-        job.setFlinkJobId(null);
-        job.setK8sDeploymentName(null);
-        job.setStatus(JobStatus.SUBMITTING.value());
-        updateJobRuntimeState(job, true);
-
-        Runnable executionTask = () -> executeShellJob(job.getId(), tenantId, execution, runtimeJob);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    dispatchShellExecution(job.getId(), execution, executionTask);
-                }
-            });
-        } else {
-            dispatchShellExecution(job.getId(), execution, executionTask);
-        }
-        return job;
-    }
-
-    private void dispatchShellExecution(Long jobId, JobExecution execution, Runnable executionTask) {
-        try {
-            shellJobExecutor.execute(executionTask);
-        } catch (RejectedExecutionException e) {
-            String message = "Shell 执行器繁忙，任务未能进入运行队列，请稍后重试";
-            if (jobExecutionService.markLocalTerminalIfActive(
-                    execution, JobStatus.FAILED.value(), message)) {
-                updateShellJobStatus(jobId, execution.getId(), JobStatus.FAILED.value());
-            }
-            log.warn("Shell job dispatch rejected: jobId={}, executionId={}", jobId, execution.getId());
-        }
-    }
-
-    private Job startStarRocksSqlJob(Job job, Job runtimeJob, Long tenantId, JobVersion version, Long operatorId) {
-        JobExecution execution = jobExecutionService.createSubmitting(
-                job.getId(), version == null ? null : version.getId(), version == null ? null : version.getVersionName(),
-                tenantId, operatorId == null ? job.getCreatedBy() : operatorId, null);
-        pruneExecutionHistory(job.getId(), tenantId);
-        jobExecutionService.attachSubmitPayload(execution, starRocksSqlSubmitPayload(runtimeJob, version));
-        job.setCurrentExecutionId(execution.getId());
-        job.setFlinkJobId(null);
-        job.setK8sDeploymentName(null);
-        job.setStatus(JobStatus.SUBMITTING.value());
-        updateJobRuntimeState(job, true);
-        Runnable task = () -> executeStarRocksSqlJob(job.getId(), tenantId, execution, runtimeJob);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override public void afterCommit() { dispatchStarRocksSqlExecution(job.getId(), execution, task); }
-            });
-        } else {
-            dispatchStarRocksSqlExecution(job.getId(), execution, task);
-        }
-        return job;
-    }
-
-    private void dispatchStarRocksSqlExecution(Long jobId, JobExecution execution, Runnable task) {
-        try {
-            shellJobExecutor.execute(task);
-        } catch (RejectedExecutionException e) {
-            String message = "StarRocks SQL 执行器繁忙，请稍后重试";
-            if (jobExecutionService.markLocalTerminalIfActive(execution, JobStatus.FAILED.value(), message)) {
-                updateShellJobStatus(jobId, execution.getId(), JobStatus.FAILED.value());
-            }
-        }
-    }
-
-    private void executeStarRocksSqlJob(Long jobId, Long tenantId, JobExecution execution, Job runtimeJob) {
-        try {
-            if (!jobExecutionService.markLocalRunningIfSubmitting(execution)) return;
-            updateShellJobStatus(jobId, execution.getId(), JobStatus.RUNNING.value());
-            var result = schedulerStarRocksSqlService.execute(starRocksJobExecutionKey(execution.getId()), runtimeJob.getStarrocksConnectionId(), tenantId,
-                    runtimeJob.getContent(), runtimeJob.getStarrocksExecutionMode(), 0);
-            String details = "COMMAND".equals(runtimeJob.getStarrocksExecutionMode())
-                    ? "影响行数：" + result.affectedRows()
-                    : "返回行数：" + result.rowCount() + "\n" + String.join("\n", result.sampleRows());
-            if ("CHECK".equals(runtimeJob.getStarrocksExecutionMode())) {
-                var evaluation = SchedulerResultAssertionEvaluator.evaluate(result, runtimeJob.getStarrocksResultAssertions(), runtimeJob.getStarrocksAssertionLogic());
-                if (!evaluation.passed()) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 结果断言失败：" + evaluation.message() + "\n" + details);
-                details = "断言通过：" + evaluation.message() + "\n" + details;
-            }
-            if (!executionCanceled(execution.getId()) && jobExecutionService.markLocalTerminalIfActive(execution, JobStatus.FINISHED.value(), details)) {
-                updateShellJobStatus(jobId, execution.getId(), JobStatus.FINISHED.value());
-            }
-        } catch (Exception e) {
-            if (executionCanceled(execution.getId())) return;
-            String error = "StarRocks SQL 执行失败：" + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
-            if (jobExecutionService.markLocalTerminalIfActive(execution, JobStatus.FAILED.value(), error)) {
-                updateShellJobStatus(jobId, execution.getId(), JobStatus.FAILED.value());
-            }
-        }
-    }
-
-    private String starRocksSqlSubmitPayload(Job runtimeJob, JobVersion version) {
-        try {
-            Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("submitter", "STARROCKS_JDBC");
-            payload.put("jobType", "STARROCKS_SQL");
-            payload.put("starrocksConnectionId", runtimeJob.getStarrocksConnectionId());
-            payload.put("executionMode", runtimeJob.getStarrocksExecutionMode());
-            payload.put("versionName", version == null ? "草稿" : version.getVersionName());
-            return objectMapper.writeValueAsString(payload);
-        } catch (Exception e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 运行信息序列化失败");
-        }
-    }
-
-    private void executeShellJob(
-            Long jobId,
-            Long tenantId,
-            JobExecution execution,
-            Job runtimeJob) {
-        try {
-            if (!jobExecutionService.markLocalRunningIfSubmitting(execution)) {
-                return;
-            }
-            updateShellJobStatus(jobId, execution.getId(), JobStatus.RUNNING.value());
-            RemoteShellExecutionService.ShellResult result = remoteShellExecutionService.executeScript(
-                    RemoteShellExecutionService.jobExecutionKey(execution.getId()),
-                    runtimeJob.getServerConnectionId(), tenantId,
-                    runtimeJob.getContent(), runtimeJob.getShellWorkingDirectory(), Map.of(), 0);
-            if (executionCanceled(execution.getId())) {
-                return;
-            }
-            String output = shellOutput(result);
-            String terminalStatus = result.exitCode() == 0
-                    ? JobStatus.FINISHED.value() : JobStatus.FAILED.value();
-            if (jobExecutionService.markLocalTerminalIfActive(execution, terminalStatus, output)) {
-                updateShellJobStatus(jobId, execution.getId(), terminalStatus);
-            }
-        } catch (Exception e) {
-            if (executionCanceled(execution.getId())) {
-                return;
-            }
-            String error = "远程 Shell 执行失败: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
-            if (jobExecutionService.markLocalTerminalIfActive(
-                    execution, JobStatus.FAILED.value(), error)) {
-                updateShellJobStatus(jobId, execution.getId(), JobStatus.FAILED.value());
-            }
-            log.warn("Shell job execution failed: jobId={}, executionId={}, error={}", jobId, execution.getId(), e.getMessage());
-        }
-    }
-
-    private void updateShellJobStatus(Long jobId, Long executionId, String status) {
-        Job current = jobMapper.selectById(jobId);
-        if (current == null || !Objects.equals(current.getCurrentExecutionId(), executionId)) {
-            return;
-        }
-        String previousStatus = current.getStatus();
-        int updated = jobMapper.update(null, new LambdaUpdateWrapper<Job>()
-                .eq(Job::getId, jobId)
-                .eq(Job::getCurrentExecutionId, executionId)
-                .in(Job::getStatus, JobStatus.SUBMITTING.value(), JobStatus.RUNNING.value())
-                .set(Job::getStatus, status)
-                .set(Job::getFlinkJobId, null)
-                .set(Job::getK8sDeploymentName, null));
-        if (updated != 1) {
-            return;
-        }
-        current.setStatus(status);
-        jobAlertService.notifyStatusChange(current, previousStatus, status, null);
-    }
-
-    private boolean executionCanceled(Long executionId) {
-        JobExecution current = jobExecutionService.getSummaryById(executionId);
-        return current != null && FlinkExecutionStatus.CANCELED.value().equalsIgnoreCase(current.getStatus());
-    }
-
-    private String shellSubmitPayload(Job runtimeJob, JobVersion version) {
-        try {
-            Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("submitter", "SSH");
-            payload.put("jobType", "SHELL");
-            payload.put("serverConnectionId", runtimeJob.getServerConnectionId());
-            payload.put("shellWorkingDirectory", Objects.toString(runtimeJob.getShellWorkingDirectory(), ""));
-            payload.put("versionName", version == null ? "草稿" : version.getVersionName());
-            return objectMapper.writeValueAsString(payload);
-        } catch (Exception e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 运行信息序列化失败");
-        }
-    }
-
-    private static String shellOutput(RemoteShellExecutionService.ShellResult result) {
-        StringBuilder output = new StringBuilder();
-        if (StringUtils.hasText(result.stdout())) {
-            output.append(result.stdout());
-            if (result.stdoutTruncated()) output.append("\n[stdout 已截断]");
-        }
-        if (StringUtils.hasText(result.stderr())) {
-            if (!output.isEmpty()) output.append("\n");
-            output.append("[stderr]\n").append(result.stderr());
-            if (result.stderrTruncated()) output.append("\n[stderr 已截断]");
-        }
-        if (!output.isEmpty() && output.charAt(output.length() - 1) != '\n') output.append('\n');
-        output.append("[exit-code] ").append(result.exitCode());
-        return output.toString();
-    }
-
     private void applyCheckpointRetention(Job runtimeJob, Long tenantId) {
         try {
             Map<String, Object> config = StringUtils.hasText(runtimeJob.getFlinkConfig())
@@ -779,12 +560,12 @@ public class JobRuntimeService {
 
     private void cancelJob(Job job, Long tenantId, Long operatorId) {
         JobExecution execution = jobExecutionService.getCurrentRuntimeReference(job);
-        if (isShellExecution(execution, job)) {
-            cancelShellJob(job, operatorId);
+        if (localJobRuntimeService.isShellExecution(execution, job)) {
+            localJobRuntimeService.cancelShellJob(job, operatorId);
             return;
         }
-        if (isStarRocksSqlExecution(execution, job)) {
-            cancelStarRocksSqlJob(job, operatorId);
+        if (localJobRuntimeService.isStarRocksSqlExecution(execution, job)) {
+            localJobRuntimeService.cancelStarRocksSqlJob(job, operatorId);
             return;
         }
         flinkSavepointService.captureCheckpoints(job);
@@ -837,13 +618,7 @@ public class JobRuntimeService {
         String canceledFlinkJobId = job.getFlinkJobId();
         String canceledDeploymentName = job.getK8sDeploymentName();
         JobExecution execution = jobExecutionService.getCurrentRuntimeReference(job);
-        if (isShellExecution(execution, job)) {
-            remoteShellExecutionService.cancelExecution(
-                    RemoteShellExecutionService.jobExecutionKey(job.getCurrentExecutionId()));
-        }
-        if (isStarRocksSqlExecution(execution, job)) {
-            schedulerStarRocksSqlService.cancelExecution(starRocksJobExecutionKey(job.getCurrentExecutionId()));
-        }
+        localJobRuntimeService.cancelUnderlyingExecution(execution, job);
         job.setStatus(JobStatus.CANCELED.value());
         job.setFlinkJobId(null);
         job.setK8sDeploymentName(null);
@@ -852,64 +627,6 @@ public class JobRuntimeService {
         jobAlertService.notifyStatusChange(job, previousStatus, JobStatus.CANCELED.value(), canceledFlinkJobId, null, operatorId);
         log.warn("Job force canceled locally: id={}, flinkJobId={}, k8sDeploymentName={}",
                 job.getId(), canceledFlinkJobId, canceledDeploymentName);
-    }
-
-    private void cancelShellJob(Job job, Long operatorId) {
-        if (!JobStatus.isStartBlocked(job.getStatus())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 作业当前未在运行");
-        }
-        String previousStatus = job.getStatus();
-        job.setStatus(JobStatus.CANCELED.value());
-        jobExecutionService.syncCanceled(job.getCurrentExecutionId());
-        updateJobRuntimeState(job, true);
-        remoteShellExecutionService.cancelExecution(
-                RemoteShellExecutionService.jobExecutionKey(job.getCurrentExecutionId()));
-        jobAlertService.notifyStatusChange(
-                job, previousStatus, JobStatus.CANCELED.value(), null, null, operatorId);
-        log.info("Shell job canceled: id={}, executionId={}", job.getId(), job.getCurrentExecutionId());
-    }
-
-    private void cancelStarRocksSqlJob(Job job, Long operatorId) {
-        if (!JobStatus.isStartBlocked(job.getStatus())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 作业当前未在运行");
-        }
-        String previousStatus = job.getStatus();
-        schedulerStarRocksSqlService.cancelExecution(starRocksJobExecutionKey(job.getCurrentExecutionId()));
-        job.setStatus(JobStatus.CANCELED.value());
-        jobExecutionService.syncCanceled(job.getCurrentExecutionId());
-        updateJobRuntimeState(job, true);
-        jobAlertService.notifyStatusChange(job, previousStatus, JobStatus.CANCELED.value(), null, null, operatorId);
-    }
-
-    private boolean isShellExecution(JobExecution execution, Job job) {
-        if (execution != null && StringUtils.hasText(execution.getSubmitPayload())) {
-            try {
-                String runtimeJobType = objectMapper.readTree(execution.getSubmitPayload()).path("jobType").asText();
-                if (StringUtils.hasText(runtimeJobType)) {
-                    return "SHELL".equalsIgnoreCase(runtimeJobType);
-                }
-            } catch (Exception e) {
-                log.warn("Failed to read job type from execution payload: executionId={}, error={}",
-                        execution.getId(), e.getMessage());
-            }
-        }
-        return job != null && "SHELL".equalsIgnoreCase(job.getJobType());
-    }
-
-    private boolean isStarRocksSqlExecution(JobExecution execution, Job job) {
-        if (execution != null && StringUtils.hasText(execution.getSubmitPayload())) {
-            try {
-                String runtimeJobType = objectMapper.readTree(execution.getSubmitPayload()).path("jobType").asText();
-                if (StringUtils.hasText(runtimeJobType)) return "STARROCKS_SQL".equalsIgnoreCase(runtimeJobType);
-            } catch (Exception e) {
-                log.warn("Failed to read job type from execution payload: executionId={}, error={}", execution.getId(), e.getMessage());
-            }
-        }
-        return job != null && "STARROCKS_SQL".equalsIgnoreCase(job.getJobType());
-    }
-
-    private static String starRocksJobExecutionKey(Long executionId) {
-        return executionId == null ? null : "job:" + executionId;
     }
 
     private Job getRequired(Long id) {
@@ -945,42 +662,6 @@ public class JobRuntimeService {
         return job;
     }
 
-    private void pruneExecutionHistory(Long jobId, Long tenantId) {
-        List<JobExecution> prunedExecutions = jobExecutionService.listPrunableByJob(
-                jobId, tenantId, systemDefaultsService.jobExecutionRetention(tenantId));
-        boolean removedExecution = jobExecutionService.hardDeletePreviouslyHiddenTerminal(jobId, tenantId);
-        for (JobExecution execution : prunedExecutions) {
-            if (cleanupPrunedK8sExecution(execution, tenantId)
-                    && jobExecutionService.hardDeleteTerminal(execution.getId(), jobId, tenantId)) {
-                removedExecution = true;
-            }
-        }
-        if (removedExecution) {
-            jobVersionService.pruneByRetention(jobId, tenantId);
-        }
-    }
-
-    private boolean cleanupPrunedK8sExecution(JobExecution execution, Long tenantId) {
-        if (!StringUtils.hasText(execution.getK8sDeploymentName())) {
-            return true;
-        }
-        Long clusterId = resolveExecutionClusterId(execution, null);
-        if (clusterId == null) {
-            log.warn("Preserving pruned execution without runtime cluster: executionId={}", execution.getId());
-            return false;
-        }
-        try {
-            FlinkCluster executionCluster = flinkClusterService.getRequiredForTenant(clusterId, tenantId);
-            if (FlinkK8sMode.isApplication(executionCluster)) {
-                k8sOperatorApplicationSubmitter.cancel(executionCluster, execution.getK8sDeploymentName());
-            }
-            return true;
-        } catch (Exception e) {
-            log.warn("Failed to cleanup pruned K8s execution: executionId={}, error={}", execution.getId(), e.getMessage());
-            return false;
-        }
-    }
-
     private void updateJobRuntimeState(Job job, boolean clearCurrentFlinkJobId) {
         if (job == null || job.getId() == null) {
             return;
@@ -992,13 +673,6 @@ public class JobRuntimeService {
                 .set(Job::getFlinkJobId, clearCurrentFlinkJobId ? null : job.getFlinkJobId())
                 .set(Job::getK8sDeploymentName, clearCurrentFlinkJobId ? null : job.getK8sDeploymentName());
         jobMapper.update(null, update);
-    }
-
-    private Long resolveExecutionClusterId(JobExecution execution, Long fallbackClusterId) {
-        if (execution == null) {
-            return fallbackClusterId;
-        }
-        return jobExecutionService.resolveRuntimeClusterId(execution, fallbackClusterId);
     }
 
 }

@@ -1,7 +1,6 @@
 package com.rayflow.server.model.enums;
 
 import java.util.Locale;
-import java.util.Set;
 
 public enum JobStatus {
     CREATED,
@@ -11,8 +10,6 @@ public enum JobStatus {
     FAILED,
     CANCELED,
     SUSPENDED;
-
-    private static final Set<String> TERMINAL_ALIASES = Set.of("FINISHED", "FAILED", "ERROR", "CANCELED", "CANCELLED", "STOPPED");
 
     public String value() {
         return name();
@@ -47,7 +44,7 @@ public enum JobStatus {
     }
 
     public static boolean isTerminal(String status) {
-        return status != null && TERMINAL_ALIASES.contains(status.trim().toUpperCase(Locale.ROOT));
+        return FlinkExecutionStatus.isTerminal(status);
     }
 
     public static boolean isActive(String status) {

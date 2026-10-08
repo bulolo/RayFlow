@@ -12,9 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -168,7 +166,11 @@ public class SchedulerDefinitionValidator {
                 errors.add("依赖边重复: " + from + " -> " + to);
             }
         }
-        if (hasCycle(nodeKeys, edges)) {
+        List<SchedulerDagOrder.Edge> graphEdges = edges.stream()
+                .map(edge -> new SchedulerDagOrder.Edge(
+                        normalize(edge.getFromNodeKey()), normalize(edge.getToNodeKey())))
+                .toList();
+        if (SchedulerDagOrder.topologicalOrder(nodeKeys, graphEdges).size() != nodeKeys.size()) {
             errors.add("DAG 存在循环依赖");
         }
     }
@@ -181,43 +183,6 @@ public class SchedulerDefinitionValidator {
                 errors.add("变量名重复: " + key);
             }
         }
-    }
-
-    private boolean hasCycle(Set<String> nodeKeys, List<SchedulerEdgeRequest> edges) {
-        Map<String, List<String>> graph = new HashMap<>();
-        Map<String, Integer> indegree = new HashMap<>();
-        for (String nodeKey : nodeKeys) {
-            graph.put(nodeKey, new ArrayList<>());
-            indegree.put(nodeKey, 0);
-        }
-        for (SchedulerEdgeRequest edge : edges) {
-            String from = normalize(edge.getFromNodeKey());
-            String to = normalize(edge.getToNodeKey());
-            if (!nodeKeys.contains(from) || !nodeKeys.contains(to)) {
-                continue;
-            }
-            graph.get(from).add(to);
-            indegree.put(to, indegree.get(to) + 1);
-        }
-        ArrayDeque<String> queue = new ArrayDeque<>();
-        indegree.forEach((nodeKey, degree) -> {
-            if (degree == 0) {
-                queue.add(nodeKey);
-            }
-        });
-        Set<String> visited = new HashSet<>();
-        while (!queue.isEmpty()) {
-            String current = queue.removeFirst();
-            visited.add(current);
-            for (String next : graph.getOrDefault(current, List.of())) {
-                int nextDegree = indegree.get(next) - 1;
-                indegree.put(next, nextDegree);
-                if (nextDegree == 0) {
-                    queue.add(next);
-                }
-            }
-        }
-        return visited.size() != nodeKeys.size();
     }
 
     private static List<SchedulerNodeRequest> safeNodes(SchedulerDefinitionRequest request) {

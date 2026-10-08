@@ -94,6 +94,11 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
         return updated;
     }
 
+    public boolean isCanceled(Long executionId) {
+        JobExecution execution = getSummaryById(executionId);
+        return execution != null && FlinkExecutionStatus.CANCELED.value().equalsIgnoreCase(execution.getStatus());
+    }
+
     public void markTerminal(JobExecution execution, String trackingId, String status, String errorLog) {
         if (execution == null) {
             return;
@@ -156,7 +161,7 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
         boolean hasNewErrorLog = StringUtils.hasText(errorLog);
         boolean hasNewSnapshot = StringUtils.hasText(operatorStatusSnapshot);
         if (sameStatus && !hasNewErrorLog && !hasNewSnapshot
-                && (!isTerminal(status) || execution.getEndTime() != null)) {
+                && (!FlinkExecutionStatus.isTerminal(status) || execution.getEndTime() != null)) {
             return;
         }
         execution.setStatus(status);
@@ -169,7 +174,7 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
         if (hasNewSnapshot) {
             execution.setOperatorStatusSnapshot(operatorStatusSnapshot);
         }
-        if (isTerminal(status)) {
+        if (FlinkExecutionStatus.isTerminal(status)) {
             if (scheduleK8sCleanup && cleanupNotScheduled(execution)) {
                 execution.setCleanupStatus(CleanupStatus.PENDING.value());
                 execution.setCleanupAfter(LocalDateTime.now().plusSeconds(retentionSeconds(status)));
@@ -215,6 +220,8 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
                 .select(
                         JobExecution::getId,
                         JobExecution::getJobId,
+                        JobExecution::getStatus,
+                        JobExecution::getSubmitPayload,
                         JobExecution::getK8sDeploymentName,
                         JobExecution::getRuntimeClusterId,
                         JobExecution::getCleanupAttempts)
@@ -415,7 +422,7 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
                 .select(JobExecution::getId)
                 .eq(JobExecution::getJobId, jobId)
                 .eq(JobExecution::getTenantId, tenantId)
-                .in(JobExecution::getStatus, "FINISHED", "FAILED", "ERROR", "CANCELED", "CANCELLED", "STOPPED")
+                .in(JobExecution::getStatus, FlinkExecutionStatus.TERMINAL_ALIASES)
                 .orderByDesc(JobExecution::getId)
                         .last("LIMIT " + Math.max(1, retention)))
                 .stream()
@@ -429,7 +436,7 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
                         JobExecution::getRuntimeClusterId)
                 .eq(JobExecution::getJobId, jobId)
                 .eq(JobExecution::getTenantId, tenantId)
-                .in(JobExecution::getStatus, "FINISHED", "FAILED", "ERROR", "CANCELED", "CANCELLED", "STOPPED");
+                .in(JobExecution::getStatus, FlinkExecutionStatus.TERMINAL_ALIASES);
         if (!retainedIds.isEmpty()) {
             query.notIn(JobExecution::getId, retainedIds);
         }
@@ -463,10 +470,6 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
             execution.setDuration(Duration.between(execution.getStartTime(), execution.getEndTime()).toMillis());
         }
         this.updateById(execution);
-    }
-
-    private static boolean isTerminal(String status) {
-        return FlinkExecutionStatus.isTerminal(status);
     }
 
     private boolean cleanupNotScheduled(JobExecution execution) {

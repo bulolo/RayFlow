@@ -8,9 +8,6 @@ import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -25,38 +22,11 @@ import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS
 public class SchedulerWorkflowGraphPolicy {
 
     public List<String> topologicalOrder(List<SchedulerWorkflowNode> nodes, List<SchedulerWorkflowEdge> edges) {
-        Map<String, List<String>> graph = new HashMap<>();
-        Map<String, Integer> indegree = new HashMap<>();
-        for (SchedulerWorkflowNode node : nodes) {
-            graph.put(node.getNodeKey(), new ArrayList<>());
-            indegree.put(node.getNodeKey(), 0);
-        }
-        for (SchedulerWorkflowEdge edge : edges) {
-            if (!graph.containsKey(edge.getFromNodeKey()) || !indegree.containsKey(edge.getToNodeKey())) {
-                continue;
-            }
-            graph.get(edge.getFromNodeKey()).add(edge.getToNodeKey());
-            indegree.put(edge.getToNodeKey(), indegree.get(edge.getToNodeKey()) + 1);
-        }
-        ArrayDeque<String> queue = new ArrayDeque<>();
-        indegree.forEach((nodeKey, degree) -> {
-            if (degree == 0) {
-                queue.add(nodeKey);
-            }
-        });
-
-        List<String> order = new ArrayList<>();
-        while (!queue.isEmpty()) {
-            String current = queue.removeFirst();
-            order.add(current);
-            for (String next : graph.getOrDefault(current, List.of())) {
-                int degree = indegree.get(next) - 1;
-                indegree.put(next, degree);
-                if (degree == 0) {
-                    queue.add(next);
-                }
-            }
-        }
+        List<String> nodeKeys = nodes.stream().map(SchedulerWorkflowNode::getNodeKey).toList();
+        List<SchedulerDagOrder.Edge> graphEdges = edges.stream()
+                .map(edge -> new SchedulerDagOrder.Edge(edge.getFromNodeKey(), edge.getToNodeKey()))
+                .toList();
+        List<String> order = SchedulerDagOrder.topologicalOrder(nodeKeys, graphEdges);
         if (order.size() != nodes.size()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "DAG 存在循环依赖，不能运行");
         }

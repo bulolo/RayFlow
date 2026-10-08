@@ -514,8 +514,7 @@ public class FlinkDependencyService {
     }
 
     ExistingResource existingResource(FlinkDependencyCatalog.Profile profile, FlinkDependencyCatalog.Artifact artifact) {
-        boolean knownCoordinates = FlinkDependencyCatalog.defaults().stream().flatMap(p -> p.components().stream())
-                .anyMatch(a -> a.id().equals(artifact.id()) && a.groupId().equals(artifact.groupId()));
+        boolean knownCoordinates = FlinkDependencyCatalog.isDefaultArtifact(artifact.id(), artifact.groupId());
         List<ExistingResource> rows = new ArrayList<>();
         var registered = resources.find(profile, artifact, null);
         if (registered != null) rows.add(new ExistingResource(registered.id(), "PLATFORM", registered.storageUri(), registered.checksum(), "UNCHECKED", 0));

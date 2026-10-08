@@ -41,6 +41,15 @@ class SchedulerWorkflowGraphPolicyTest {
     }
 
     @Test
+    void keepsDefinitionOrderForIndependentNodesAndAcceptsDuplicateEdgesDeterministically() {
+        List<String> order = policy.topologicalOrder(
+                List.of(node("first"), node("second"), node("third")),
+                List.of(edge("second", "third", null), edge("second", "third", null)));
+
+        assertEquals(List.of("first", "second", "third"), order);
+    }
+
+    @Test
     void evaluatesDependencyStrategies() {
         assertTrue(policy.dependenciesSatisfied(
                 "downstream",
