@@ -18,6 +18,11 @@ import {
   formatSchedulerTime,
   workflowConfigFingerprint,
 } from '@/features/scheduler/lib/runtime';
+import {
+  buildSchedulerWorkspaceUrl,
+  SCHEDULER_MODE_PARAM,
+  SCHEDULER_WORKFLOW_ID_PARAM,
+} from '@/features/scheduler/lib/workspace-navigation';
 import type { VersionSnapshot, Workflow, WorkflowNode } from '@/features/scheduler/types';
 import { formatBackendUtcDuration } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error-message';
@@ -42,8 +47,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '@/lib/toast';
-const MODE_PARAM = 'mode';
-const WORKFLOW_ID_PARAM = 'workflowId';
 const RUN_MODE_DRAFT: SchedulerRunRequest['mode'] = 'DRAFT';
 const RUN_MODE_PUBLISHED: SchedulerRunRequest['mode'] = 'PUBLISHED';
 type PendingDesignerNavigation = { mode: 'workflows' } | { mode: 'designer'; workflowId: number };
@@ -306,32 +309,16 @@ export function useSchedulerWorkspaceController() {
 
   const replaceSchedulerUrl = useCallback(
     (nextViewMode: 'workflows' | 'designer', workflowId?: number) => {
-      const nextParams = new URLSearchParams(searchParams.toString());
-      if (nextViewMode === 'designer' && workflowId) {
-        nextParams.set(MODE_PARAM, 'designer');
-        nextParams.set(WORKFLOW_ID_PARAM, String(workflowId));
-      } else {
-        nextParams.delete(MODE_PARAM);
-        nextParams.delete(WORKFLOW_ID_PARAM);
-      }
-      const nextQuery = nextParams.toString();
-      router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
+      const nextUrl = buildSchedulerWorkspaceUrl(pathname, searchParams.toString(), nextViewMode, workflowId);
+      router.replace(nextUrl, { scroll: false });
     },
     [pathname, router, searchParams],
   );
 
   const pushSchedulerUrl = useCallback(
     (nextViewMode: 'workflows' | 'designer', workflowId?: number) => {
-      const nextParams = new URLSearchParams(searchParams.toString());
-      if (nextViewMode === 'designer' && workflowId) {
-        nextParams.set(MODE_PARAM, 'designer');
-        nextParams.set(WORKFLOW_ID_PARAM, String(workflowId));
-      } else {
-        nextParams.delete(MODE_PARAM);
-        nextParams.delete(WORKFLOW_ID_PARAM);
-      }
-      const nextQuery = nextParams.toString();
-      router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
+      const nextUrl = buildSchedulerWorkspaceUrl(pathname, searchParams.toString(), nextViewMode, workflowId);
+      router.push(nextUrl, { scroll: false });
     },
     [pathname, router, searchParams],
   );
@@ -517,8 +504,8 @@ export function useSchedulerWorkspaceController() {
     return () => window.removeEventListener('beforeunload', warnBeforeUnload);
   }, [hasUnsavedDraftChanges]);
 
-  const modeFromUrl = searchParams.get(MODE_PARAM);
-  const workflowIdFromUrl = Number(searchParams.get(WORKFLOW_ID_PARAM));
+  const modeFromUrl = searchParams.get(SCHEDULER_MODE_PARAM);
+  const workflowIdFromUrl = Number(searchParams.get(SCHEDULER_WORKFLOW_ID_PARAM));
 
   useEffect(() => {
     const hasDesignerUrl =

@@ -13,7 +13,7 @@ import {
   listServerConnections,
   getListServerConnectionsQueryKey,
 } from '@/shared/api';
-import { useDevelopmentJobTemplates, useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
+import { useDevelopmentJobTemplates, useDevelopmentNotificationChannels, useDevelopmentStarRocksConnections } from '@/features/development/hooks/use-development-options';
 import { applyTemplateContent, templateMatchesJobType } from '@/features/development/lib/job-templates';
 import { ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
@@ -22,7 +22,6 @@ import { buildSubmitTypeOptions, isK8sApplicationJob, isRuntimeAvailableForExecu
 import { FLINK_JOB_ALERT_RULE_OPTIONS } from '@/features/development/lib/job-alerts';
 import { jobNameError } from '@/features/development/lib/job-name';
 import { cn } from '@/lib/utils';
-import { listStarRocksConnections } from '@/lib/sdk/starrocks-connection-management';
 
 function getTemplateKey(template: FlinkJobTemplateResponse) {
   return String(template.id ?? `${template.templateCategory ?? ''}-${template.templateName ?? ''}`);
@@ -149,11 +148,7 @@ export function DevelopmentModals({
     queryFn: listServerConnections,
     enabled: hasToken && createOpen,
   });
-  const starRocksConnections = useQuery({
-    queryKey: ['starrocks-connections-for-create-job'],
-    queryFn: () => listStarRocksConnections({ page: 1, size: 500 }),
-    enabled: hasToken && createOpen,
-  });
+  const starRocksConnections = useDevelopmentStarRocksConnections(hasToken && createOpen);
   const channelOptions = useMemo(
     () => [
       { label: '不启用告警渠道', value: '' },
@@ -369,7 +364,7 @@ export function DevelopmentModals({
               label="StarRocks 连接"
               value={String(newJob.starrocksConnectionId ?? '')}
               onValueChange={(value) => onNewJobChange({ ...newJob, starrocksConnectionId: Number(value) || undefined })}
-              options={[{ label: '选择 StarRocks 连接', value: '' }, ...(starRocksConnections.data?.list ?? []).map((connection) => ({ label: `${connection.connectionName} · ${connection.feAddress}:${connection.queryPort}`, value: String(connection.id) }))]}
+              options={[{ label: '选择 StarRocks 连接', value: '' }, ...(starRocksConnections.data ?? []).map((connection) => ({ label: `${connection.connectionName} · ${connection.feAddress}:${connection.queryPort}`, value: String(connection.id) }))]}
               required
               error={createOpen && !newJob.starrocksConnectionId ? '请选择 StarRocks 连接' : undefined}
               hint="连接在资源中心 → StarRocks 中维护。"

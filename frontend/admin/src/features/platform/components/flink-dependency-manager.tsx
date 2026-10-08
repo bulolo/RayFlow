@@ -8,12 +8,10 @@ import { Badge, Button, SelectField, Tooltip } from '@/components/ui';
 import { type DependencyAction, type DependencyProfile, type DependencyTaskRequest, getFlinkDependencies, startFlinkDependencyTask } from '@/shared/api/flink-dependencies';
 import { FlinkDependencyProfileEditor } from './flink-dependency-profile-editor';
 import { getErrorMessage } from '@/lib/error-message';
-import { dependencyActionLabels as actionLabel, FlinkDependencyActionDialog, type DependencyActionPreview } from './flink-dependency-action-dialog';
+import { FlinkDependencyActionDialog, type DependencyActionPreview } from './flink-dependency-action-dialog';
+import { FlinkDependencyTaskProgress } from './flink-dependency-task-progress';
+import { dependencySizeLabel, dependencyStatusLabels, isDependencyTaskActive } from '../lib/flink-dependency-display';
 
-
-const statusLabel: Record<string, string> = { QUEUED: '等待中', RUNNING: '处理中', SUCCEEDED: '完成', FAILED: '失败', INTERRUPTED: '任务中断', READY: '已就绪', CORRUPT: '文件损坏', MISSING: '文件缺失', PRESENT: '已下载', UNAVAILABLE: '存储不可访问' };
-const active = (status?: string) => status === 'QUEUED' || status === 'RUNNING';
-const sizeLabel = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 type DependencyManagerContentProps = { onOpenRuntimes?: () => void };
 
@@ -28,7 +26,7 @@ export function DependencyManagerContent(props: DependencyManagerContentProps = 
   const query = useQuery({
     queryKey: ['platform-flink-dependencies', profileId],
     queryFn: ({ signal }) => getFlinkDependencies(profileId, signal),
-    refetchInterval: (q) => active(q.state.data?.latestTask?.status) ? 2000 : 15000,
+    refetchInterval: (q) => isDependencyTaskActive(q.state.data?.latestTask?.status) ? 2000 : 15000,
   });
   const mutation = useMutation({
     mutationFn: startFlinkDependencyTask,
@@ -45,7 +43,7 @@ export function DependencyManagerContent(props: DependencyManagerContentProps = 
   const lastTaskStatus = query.data?.latestTask?.status;
   const lastTaskAction = query.data?.latestTask?.action;
   useEffect(() => {
-    if (lastTaskAction === 'PUBLISH' && lastTaskStatus && !active(lastTaskStatus)) {
+    if (lastTaskAction === 'PUBLISH' && lastTaskStatus && !isDependencyTaskActive(lastTaskStatus)) {
       void cache.invalidateQueries({ predicate: (q) => q.queryKey.some((key) => typeof key === 'string' && key.includes('/api/flink/jar-resources')) });
     }
   }, [cache, lastTaskId, lastTaskStatus, lastTaskAction]);
@@ -58,12 +56,8 @@ export function DependencyManagerContent(props: DependencyManagerContentProps = 
   // Runtime restarts are initiated and reported from the Built-in Runtime page.
   // Keep the shared platform task lock, but don't duplicate that result here.
   const task = latestTask?.action === 'RESTART_RUNTIME' ? null : latestTask;
-  const busy = active(latestTask?.status) || mutation.isPending;
-  const runtimeManifestChanged = task?.action === 'PUBLISH_RUNTIME'
-    && task.items.some((item) => !item.message.startsWith('复用已发布版本，无需重新下载或发布副本'));
+  const busy = isDependencyTaskActive(latestTask?.status) || mutation.isPending;
   const disabled = busy || !data.canManage || !profile?.available;
-  const failedCount = task?.items.filter((item) => item.status === 'FAILED').length ?? 0;
-  const completed = task?.items.filter((item) => item.status === 'SUCCEEDED' || item.status === 'FAILED').length ?? 0;
   const isComponentAction = pending !== null && pending.request.action !== 'CLEANUP' && pending.request.action !== 'RESTART_RUNTIME';
   const versionsValid = !pending || !isComponentAction || Object.entries(pending.versions).every(([id, version]) => data.components.some((row) => row.component.id === id && row.component.version === version));
   function propose(action: DependencyAction, ids = selected) {
@@ -76,19 +70,19 @@ export function DependencyManagerContent(props: DependencyManagerContentProps = 
       componentVersions: action === 'CLEANUP' || action === 'RESTART_RUNTIME' ? undefined : versions };
     if (action === 'CHECK') { mutation.mutate(request); return; }
     setPending({ request, versions,
-      names: action === 'CLEANUP' ? data.cleanupCandidates.map((row) => `${row.componentId} ${row.version} · ${sizeLabel(row.byteSize)}`) : filtered.map((row) => `${row.component.name} ${row.component.version}`) });
+      names: action === 'CLEANUP' ? data.cleanupCandidates.map((row) => `${row.componentId} ${row.version} · ${dependencySizeLabel(row.byteSize)}`) : filtered.map((row) => `${row.component.name} ${row.component.version}`) });
   }
-  const taskPanel = task && task.id !== hiddenTaskId ? <section className="rounded-xl border border-border bg-slate-50/70 p-4" aria-label="依赖任务进度" aria-live="polite">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{actionLabel[task.action]} · {task.profileId.replace('flink-', 'Flink ')}</h3><Badge tone={task.status === 'FAILED' ? 'danger' : task.status === 'SUCCEEDED' ? 'success' : 'info'}>{statusLabel[task.status] ?? task.status} · 已处理 {completed}/{task.items.length}{failedCount ? ` · ${failedCount} 项失败` : ''}</Badge>{!active(task.status) ? <Button size="sm" variant="ghost" title="关闭任务结果" onClick={() => setHiddenTaskId(task.id)}>关闭</Button> : null}</div>
-      {active(task.status) ? <progress aria-label="任务完成进度" className="mt-3 h-1.5 w-full accent-primary" value={completed} max={Math.max(1, task.items.length)} /> : null}
-      {task.action === 'PUBLISH_RUNTIME' && task.status === 'SUCCEEDED' && runtimeManifestChanged ? <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950" aria-label="内置运行时重启提示">
-        <p>启动清单已发布。当前内置 Flink 不会自动加载新清单；如需立即应用，请前往“内置运行时”执行重启。</p>
-        {onOpenRuntimes ? <Button size="sm" variant="secondary" onClick={onOpenRuntimes}>前往内置运行时</Button> : null}
-      </div> : null}
-      {task.status === 'INTERRUPTED' ? <p className="mt-2 text-sm text-amber-700">任务因服务中断而停止，请重新发起。已准备文件会保留。</p> : null}
-      <details className="mt-2 text-xs" open={active(task.status) || failedCount > 0}><summary className="cursor-pointer text-muted-foreground">查看 {task.items.length} 项执行明细</summary><ul className="mt-3 max-h-40 space-y-2 overflow-y-auto text-xs">{task.items.map((item) => <li key={item.id} className="flex flex-wrap justify-between gap-2"><span>{item.name}</span><span className={item.status === 'FAILED' ? 'text-rose-600' : 'text-muted-foreground'}>{statusLabel[task.status === 'INTERRUPTED' && active(item.status) ? 'INTERRUPTED' : item.status] ?? item.status}{item.status === 'RUNNING' && item.bytes > 0 ? ` · ${sizeLabel(item.bytes)}` : ''}{item.message ? ` · ${item.message}` : ''}</span></li>)}</ul></details>
-      {!busy && (task.status === 'FAILED' || task.status === 'INTERRUPTED') && task.profileId === profile?.id && task.action !== 'CLEANUP' ? <Button className="mt-3" size="sm" disabled={!data.canManage} onClick={() => propose(task.action, task.items.filter((i) => task.action === 'PUBLISH_RUNTIME' || i.status !== 'SUCCEEDED').map((i) => i.id))}>{task.status === 'INTERRUPTED' ? '重试未完成项' : '重试失败项'}</Button> : null}
-    </section> : null;
+  const taskPanel = task && task.id !== hiddenTaskId ? (
+    <FlinkDependencyTaskProgress
+      task={task}
+      currentProfileId={profile?.id}
+      canManage={data.canManage}
+      busy={busy}
+      onDismiss={() => setHiddenTaskId(task.id)}
+      onRetry={(componentIds) => propose(task.action, componentIds)}
+      onOpenRuntimes={onOpenRuntimes}
+    />
+  ) : null;
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-slate-50/60 p-4">
       <div className="min-w-64"><SelectField label="Flink 版本" value={profile?.id ?? ''} options={data.profiles.map((p) => ({ value: p.id, label: p.available ? p.label : `${p.label} · 未启用` }))} onValueChange={(value) => { setProfileId(value); setSelection([]); }} />{profile ? <p className="mt-2 text-xs text-muted-foreground">最低支持 Flink {profile.minimumFlinkVersion}</p> : null}</div>
@@ -134,7 +128,7 @@ export function DependencyManagerContent(props: DependencyManagerContentProps = 
                 <Tooltip asChild content={`${row.component.id}-${row.component.version}.jar`}><p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">{row.component.id}-{row.component.version}.jar</p></Tooltip>
                 {uri ? <div className="mt-1 flex min-w-0 items-center gap-1"><Tooltip asChild content={uri}><span className="truncate font-mono text-[11px] text-muted-foreground">{uri}</span></Tooltip><Button size="icon" variant="ghost" className="h-6 w-6 shrink-0" title={`复制 ${row.component.name} S3 路径`} onClick={() => { void navigator.clipboard.writeText(uri).then(() => toast.success('S3 路径已复制')).catch(() => toast.error('复制失败，请从路径文本复制')); }}><Copy className="h-3 w-3" /></Button></div> : <p className="mt-1 text-[11px] text-muted-foreground">尚未存储</p>}
               </th>
-              <td className="px-3 py-3 align-top"><Badge className="whitespace-nowrap" tone={ready ? 'success' : row.stored?.status === 'CORRUPT' ? 'danger' : 'neutral'}>{statusLabel[row.stored?.status ?? row.existing?.status ?? ''] ?? (row.resourceId ? '已登记资源' : row.published ? '有运行时副本' : '未准备')}</Badge>{row.stored || row.existing?.status === 'PRESENT' ? <p className="mt-2 text-xs text-muted-foreground">{sizeLabel(row.stored?.byteSize ?? row.existing?.byteSize ?? 0)}</p> : null}</td>
+              <td className="px-3 py-3 align-top"><Badge className="whitespace-nowrap" tone={ready ? 'success' : row.stored?.status === 'CORRUPT' ? 'danger' : 'neutral'}>{dependencyStatusLabels[row.stored?.status ?? row.existing?.status ?? ''] ?? (row.resourceId ? '已登记资源' : row.published ? '有运行时副本' : '未准备')}</Badge>{row.stored || row.existing?.status === 'PRESENT' ? <p className="mt-2 text-xs text-muted-foreground">{dependencySizeLabel(row.stored?.byteSize ?? row.existing?.byteSize ?? 0)}</p> : null}</td>
               <td className="px-3 py-3 align-top text-xs leading-5 text-muted-foreground">{row.resourceId ? `已在资源中心 · #${row.resourceId}` : '未在资源中心'}</td>
               <td className="px-3 py-3 align-top text-xs text-muted-foreground"><Badge tone={row.published ? 'success' : 'neutral'}>{row.published ? '已发布' : data.runtimeStatus === 'UNAVAILABLE' ? '状态不可用' : '待发布'}</Badge>{!row.published && row.publishedVersion ? <p className="mt-2 font-mono text-[11px]">已发布 {row.publishedVersion}</p> : null}</td>
               <td className="px-2 py-2 align-top"><Button size="sm" variant="ghost" className="whitespace-nowrap px-2" disabled={disabled} onClick={() => propose(row.stored || row.existing ? 'REDOWNLOAD' : 'PREPARE', [row.component.id])}>{row.stored || row.existing ? '重新下载' : '准备'}</Button></td>
