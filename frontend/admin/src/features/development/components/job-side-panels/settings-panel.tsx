@@ -8,10 +8,11 @@ import {
   type JobRequest,
   type FlinkRuntimeResponse,
   useListFlinkJarResources,
+  listStarRocksConnections,
   listServerConnections,
   getListServerConnectionsQueryKey,
 } from '@/shared/api';
-import { Button, Field, SelectField, Textarea } from '@/components/ui';
+import { Button, Field, SelectField } from '@/components/ui';
 import { getSqlRuntimeModeWarning, type FlinkConfigEntry, parseFlinkConfigEntries, stringifyFlinkConfigEntries } from '@/features/development/lib/job-command-preview';
 import { buildSubmitTypeOptions, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
 import {
@@ -26,7 +27,6 @@ import { flinkJarUsageLabel } from '@/shared/domain/flink-jar-usage';
 import { isFlinkJarCompatible } from '@/shared/domain/flink-jar-compatibility';
 import { jobNameError } from '@/features/development/lib/job-name';
 import { useAuthStore } from '@/stores/auth-store';
-import { listStarRocksConnections } from '@/lib/sdk/starrocks-connection-management';
 import { FieldLabelWithHelp, standaloneDependencyModeMeta } from './shared';
 
 function isDuplicatePublishedProfileCopy(
@@ -91,6 +91,10 @@ type SettingsPanelProps = {
   onChange: (value: JobRequest) => void;
 };
 
+function SettingsSectionTitle({ children }: { children: string }) {
+  return <div className="border-b border-border-subtle pb-1 text-xs font-bold text-muted-foreground">{children}</div>;
+}
+
 export function SettingsPanel(props: SettingsPanelProps) {
   return props.draft.jobType === 'SHELL'
     ? <ShellSettingsPanel {...props} />
@@ -119,9 +123,17 @@ function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: SettingsPa
   return (
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
       <div className="mb-3 border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">StarRocks SQL 作业配置</div>
-      <div className="space-y-3">
+      <div className="space-y-4">
+        <section className="space-y-3">
+          <SettingsSectionTitle>基本信息</SettingsSectionTitle>
         <Field label="作业名称" value={draft.jobName ?? ''} onChange={(event) => onChange({ ...draft, jobName: event.target.value })} required error={jobNameError(draft.jobName)} />
         <SelectField label="所属目录" value={draft.jobGroup ?? ''} onValueChange={(value) => onChange({ ...draft, jobGroup: value })} options={[{ label: '未分组', value: '' }, ...groupOptions.map((group) => ({ label: group, value: group }))]} />
+        <Field label="标签" placeholder="例如：dim,inspection" value={draft.jobTags ?? ''} onChange={(event) => onChange({ ...draft, jobTags: event.target.value })} />
+        <Field label="描述" value={draft.description ?? ''} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+        <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={draft.docUrl ?? ''} onChange={(event) => onChange({ ...draft, docUrl: event.target.value })} />
+        </section>
+        <section className="space-y-3 border-t border-border-subtle pt-4">
+          <SettingsSectionTitle>运行配置</SettingsSectionTitle>
         <SelectField
           label="StarRocks 连接"
           value={String(draft.starrocksConnectionId ?? '')}
@@ -160,10 +172,8 @@ function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: SettingsPa
             <Button type="button" size="sm" variant="secondary" onClick={() => updateAssertions([...assertions, fallbackAssertion])}>添加断言</Button>
           </div>
         ) : null}
-        <Field label="描述" value={draft.description ?? ''} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
-        <Field label="标签" placeholder="例如：dim,inspection" value={draft.jobTags ?? ''} onChange={(event) => onChange({ ...draft, jobTags: event.target.value })} />
-        <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={draft.docUrl ?? ''} onChange={(event) => onChange({ ...draft, docUrl: event.target.value })} />
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-medium leading-5 text-emerald-800">保存并发布后，任务调度节点通过作业 ID 引用该版本。修改连接、SQL 或断言后需重新发布，再在工作流中保存以切换版本。</div>
+        </section>
       </div>
     </div>
   );
@@ -174,9 +184,17 @@ function ShellSettingsPanel({ draft, groupOptions, onChange }: SettingsPanelProp
   return (
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
       <div className="mb-3 border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">Shell 作业配置</div>
-      <div className="space-y-3">
+      <div className="space-y-4">
+        <section className="space-y-3">
+          <SettingsSectionTitle>基本信息</SettingsSectionTitle>
         <Field label="作业名称" value={draft.jobName ?? ''} onChange={(event) => onChange({ ...draft, jobName: event.target.value })} required error={jobNameError(draft.jobName)} />
         <SelectField label="所属目录" value={draft.jobGroup ?? ''} onValueChange={(value) => onChange({ ...draft, jobGroup: value })} options={[{ label: '未分组', value: '' }, ...groupOptions.map((group) => ({ label: group, value: group }))]} />
+        <Field label="标签" placeholder="例如：shell,maintenance" value={draft.jobTags ?? ''} onChange={(event) => onChange({ ...draft, jobTags: event.target.value })} />
+        <Field label="描述" value={draft.description ?? ''} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+        <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={draft.docUrl ?? ''} onChange={(event) => onChange({ ...draft, docUrl: event.target.value })} />
+        </section>
+        <section className="space-y-3 border-t border-border-subtle pt-4">
+          <SettingsSectionTitle>运行配置</SettingsSectionTitle>
         <SelectField
           label="目标服务器"
           value={String(draft.serverConnectionId ?? '')}
@@ -191,9 +209,7 @@ function ShellSettingsPanel({ draft, groupOptions, onChange }: SettingsPanelProp
         />
         <Field label="远端工作目录（可选）" placeholder="例如 /opt/rayflow/scripts" value={draft.shellWorkingDirectory ?? ''} onChange={(event) => onChange({ ...draft, shellWorkingDirectory: event.target.value })} />
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-medium leading-5 text-emerald-800">服务器、工作目录和脚本会随发布版本固化；任务调度只引用该发布版本。</div>
-        <Field label="描述" value={draft.description ?? ''} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
-        <Field label="标签" placeholder="例如：shell,maintenance" value={draft.jobTags ?? ''} onChange={(event) => onChange({ ...draft, jobTags: event.target.value })} />
-        <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={draft.docUrl ?? ''} onChange={(event) => onChange({ ...draft, docUrl: event.target.value })} />
+        </section>
       </div>
     </div>
   );
@@ -388,7 +404,9 @@ function FlinkSettingsPanel({
   return (
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
       <div className="mb-3 border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">作业参数配置</div>
-      <div className="space-y-3">
+      <div className="space-y-4">
+        <section className="space-y-3">
+          <SettingsSectionTitle>基本信息</SettingsSectionTitle>
         <Field label="作业名称" value={draft.jobName ?? ''} onChange={(event) => onChange({ ...draft, jobName: event.target.value })} required error={jobNameError(draft.jobName)} />
         <SelectField
           label="所属目录"
@@ -396,6 +414,12 @@ function FlinkSettingsPanel({
           onValueChange={(value) => onChange({ ...draft, jobGroup: value })}
           options={[{ label: '未分组', value: '' }, ...groupOptions.map((group) => ({ label: group, value: group }))]}
         />
+        <Field label="标签" placeholder="例如：demo,batch,paimon" value={draft.jobTags ?? ''} onChange={(event) => onChange({ ...draft, jobTags: event.target.value })} />
+        <Field label="描述" value={draft.description ?? ''} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+        <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={draft.docUrl ?? ''} onChange={(event) => onChange({ ...draft, docUrl: event.target.value })} />
+        </section>
+        <section className="space-y-3 border-t border-border-subtle pt-4">
+          <SettingsSectionTitle>运行配置</SettingsSectionTitle>
         <SelectField
           label="作业类型"
           value={draft.jobType ?? 'SQL'}
@@ -796,9 +820,7 @@ function FlinkSettingsPanel({
             </div>
           </div>
         ) : null}
-        <Field label="描述" value={draft.description ?? ''} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
-        <Field label="标签" placeholder="例如：demo,batch,paimon" value={draft.jobTags ?? ''} onChange={(event) => onChange({ ...draft, jobTags: event.target.value })} />
-        <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={draft.docUrl ?? ''} onChange={(event) => onChange({ ...draft, docUrl: event.target.value })} />
+        </section>
       </div>
     </div>
   );

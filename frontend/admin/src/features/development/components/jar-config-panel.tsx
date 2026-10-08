@@ -125,27 +125,10 @@ export function JarConfigPanel({
               {statusMeta.label}
             </span>
           ) : null}
-          {docUrl ? (
-            <Tooltip content="查看作业文档">
-              <button
-                type="button"
-                onClick={() => window.open(docUrl, '_blank')}
-                className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-primary/20 bg-primary/5 text-primary transition hover:bg-primary/10"
-              >
-                <BookOpen className="h-3 w-3" />
-              </button>
-            </Tooltip>
-          ) : (
-            <Tooltip content="暂无作业文档链接，可在右侧配置关联">
-              <span className="flex h-5 w-5 shrink-0 cursor-not-allowed items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400">
-                <BookOpen className="h-3 w-3" />
-              </span>
-            </Tooltip>
-          )}
         </div>
       </div>
 
-      <div className="flex min-h-[38px] shrink-0 items-center justify-start gap-1.5 border-b border-border bg-slate-50/50 px-3 py-1">
+      <div className="flex min-h-[38px] shrink-0 items-center gap-1.5 border-b border-border bg-slate-50/50 px-3 py-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <EditorToolButton
             onClick={onSave}
@@ -205,6 +188,26 @@ export function JarConfigPanel({
               <ExternalLink className="h-4 w-4" />
             </EditorToolButton>
           ) : null}
+        </div>
+        <div className="ml-auto flex shrink-0 items-center">
+          {docUrl ? (
+            <Tooltip content="查看作业文档">
+              <button
+                type="button"
+                onClick={() => window.open(docUrl, '_blank', 'noopener,noreferrer')}
+                aria-label="查看作业文档"
+                className="flex h-7 w-7 items-center justify-center rounded text-primary transition hover:bg-primary/10"
+              >
+                <BookOpen className="h-4 w-4" />
+              </button>
+            </Tooltip>
+          ) : (
+            <Tooltip content="暂无作业文档链接，可在右侧配置关联">
+              <span className="flex h-7 w-7 cursor-not-allowed items-center justify-center rounded text-slate-400">
+                <BookOpen className="h-4 w-4" />
+              </span>
+            </Tooltip>
+          )}
         </div>
       </div>
       <div className="flex-1 overflow-y-auto bg-slate-50/40 p-6">

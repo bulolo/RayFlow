@@ -47,14 +47,13 @@ export function ShellEditor({ cancelDisabled, content, docUrl, jobDescription, j
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-white">
-      <div className="flex min-h-[44px] shrink-0 items-center border-b border-slate-100 bg-zinc-50/50 px-4 py-1.5 font-sans">
+      <div className="flex min-h-[44px] min-w-0 shrink-0 items-center overflow-hidden border-b border-slate-100 bg-zinc-50/50 px-4 py-1.5 font-sans">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-emerald-200 bg-emerald-50"><FileTerminal className="h-3.5 w-3.5 text-emerald-700" /></div>
           <span className="shrink-0 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-700">Shell</span>
-          <Tooltip content={jobName}><span className="min-w-0 shrink-0 truncate text-[13px] font-semibold text-slate-900">{jobName}</span></Tooltip>
+          <Tooltip content={jobName} className="min-w-0 max-w-[40%] shrink"><span className="block min-w-0 truncate text-[13px] font-semibold text-slate-900">{jobName}</span></Tooltip>
           {jobDescription ? <><span className="text-slate-300">/</span><Tooltip content={jobDescription} className="min-w-0 flex-1"><span className="block truncate text-[11px] text-slate-500">{jobDescription}</span></Tooltip></> : <span className="min-w-0 flex-1 truncate text-[11px] text-slate-400">暂无描述</span>}
           {statusMeta ? <span className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[9px] font-bold ${statusMeta.badgeClass}`}><span className={`h-1.5 w-1.5 rounded-full ${active ? 'animate-pulse' : ''} ${statusMeta.dotClass}`} />{statusMeta.label}</span> : null}
-          {docUrl ? <Tooltip content="查看作业文档"><button type="button" onClick={() => window.open(docUrl, '_blank')} className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-primary/20 bg-primary/5 text-primary"><BookOpen className="h-3 w-3" /></button></Tooltip> : null}
         </div>
       </div>
       <div className="flex min-h-[38px] shrink-0 items-center justify-between border-b border-border bg-slate-50/50 px-3 py-1">
@@ -65,7 +64,22 @@ export function ShellEditor({ cancelDisabled, content, docUrl, jobDescription, j
           <EditorToolButton onClick={onRunVersion} disabled={runVersionDisabled} className="flex h-7 w-7 items-center justify-center p-0 text-green-600 hover:bg-green-50 hover:text-green-700" tooltip={runVersionTooltip ?? '运行正式版本'}><Play className="h-4 w-4" /></EditorToolButton>
           {active ? <EditorToolButton onClick={onCancel} disabled={cancelDisabled} className="flex h-7 w-7 items-center justify-center p-0 text-rose-500 hover:bg-rose-50 hover:text-rose-600" tooltip={editorShortcutTooltip('停止运行', 'stop')}><Square className="h-4 w-4 fill-current" /></EditorToolButton> : <EditorToolButton onClick={onRun} disabled={runDisabled} className="flex h-7 w-7 items-center justify-center p-0 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700" tooltip={editorShortcutTooltip(runTooltip ?? '调试运行草稿', 'run')}><BugPlay className="h-4 w-4" /></EditorToolButton>}
         </div>
-        <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold tracking-wider text-muted-foreground">LINES: {lineCount}</span>
+        <div className="flex shrink-0 items-center gap-2">
+          {docUrl ? (
+            <Tooltip content="查看作业文档">
+              <button type="button" onClick={() => window.open(docUrl, '_blank', 'noopener,noreferrer')} aria-label="查看作业文档" className="flex h-7 w-7 items-center justify-center rounded text-primary transition hover:bg-primary/10">
+                <BookOpen className="h-4 w-4" />
+              </button>
+            </Tooltip>
+          ) : (
+            <Tooltip content="暂无作业文档链接，可在右侧配置关联">
+              <span className="flex h-7 w-7 cursor-not-allowed items-center justify-center rounded text-slate-400">
+                <BookOpen className="h-4 w-4" />
+              </span>
+            </Tooltip>
+          )}
+          <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold tracking-wider text-muted-foreground">LINES: {lineCount}</span>
+        </div>
       </div>
       <div className="min-h-0 flex-1 overflow-hidden bg-zinc-950 font-mono">
         <CodeMirror className="h-full" value={content} height="100%" placeholder="#!/usr/bin/env bash" onChange={onChange} basicSetup={CODE_EDITOR_BASIC_SETUP} extensions={[StreamLanguage.define(shell), ...CODE_EDITOR_VISUAL_EXTENSIONS]} />

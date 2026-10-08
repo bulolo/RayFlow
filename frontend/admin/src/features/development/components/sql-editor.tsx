@@ -205,7 +205,7 @@ export function SqlEditor({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-white">
-      <div className="flex min-h-[44px] shrink-0 items-center justify-between border-b border-slate-100 bg-zinc-50/50 px-4 py-1.5 font-sans">
+      <div className="flex min-h-[44px] min-w-0 shrink-0 items-center justify-between overflow-hidden border-b border-slate-100 bg-zinc-50/50 px-4 py-1.5 font-sans">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-primary/10 bg-primary/5">
             <FileCode2 className="h-3.5 w-3.5 text-primary" />
@@ -214,8 +214,8 @@ export function SqlEditor({
             {starRocksSql ? 'StarRocks SQL' : 'Flink SQL'}
           </span>
           <div className="min-w-0 flex flex-1 items-center gap-2">
-            <Tooltip content={jobName}>
-              <span className="min-w-0 shrink-0 truncate text-[13px] font-semibold leading-5 text-slate-900">{jobName}</span>
+            <Tooltip content={jobName} className="min-w-0 max-w-[40%] shrink">
+              <span className="block min-w-0 truncate text-[13px] font-semibold leading-5 text-slate-900">{jobName}</span>
             </Tooltip>
             {jobDescription ? (
               <>
@@ -233,23 +233,6 @@ export function SqlEditor({
                 {statusMeta.label}
               </span>
             ) : null}
-            {docUrl ? (
-              <Tooltip content="查看作业文档">
-                <button
-                  type="button"
-                  onClick={() => window.open(docUrl, '_blank')}
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-primary/20 bg-primary/5 text-primary transition hover:bg-primary/10"
-                >
-                  <BookOpen className="h-3 w-3" />
-                </button>
-              </Tooltip>
-            ) : (
-              <Tooltip content="暂无作业文档链接，可在右侧配置关联">
-                <span className="flex h-5 w-5 shrink-0 cursor-not-allowed items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400">
-                  <BookOpen className="h-3 w-3" />
-                </span>
-              </Tooltip>
-            )}
           </div>
         </div>
       </div>
@@ -371,7 +354,25 @@ export function SqlEditor({
             </EditorToolButton>
           ) : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
+          {docUrl ? (
+            <Tooltip content="查看作业文档">
+              <button
+                type="button"
+                onClick={() => window.open(docUrl, '_blank', 'noopener,noreferrer')}
+                aria-label="查看作业文档"
+                className="flex h-7 w-7 items-center justify-center rounded text-primary transition hover:bg-primary/10"
+              >
+                <BookOpen className="h-4 w-4" />
+              </button>
+            </Tooltip>
+          ) : (
+            <Tooltip content="暂无作业文档链接，可在右侧配置关联">
+              <span className="flex h-7 w-7 cursor-not-allowed items-center justify-center rounded text-slate-400">
+                <BookOpen className="h-4 w-4" />
+              </span>
+            </Tooltip>
+          )}
           <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold tracking-wider text-muted-foreground">LINES: {lineCount}</span>
         </div>
       </div>
