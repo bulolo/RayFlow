@@ -1,8 +1,12 @@
 package com.rayflow.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rayflow.server.mapper.FlinkCheckpointHistoryMapper;
+import com.rayflow.server.mapper.FlinkSavepointMapper;
+import com.rayflow.server.mapper.JobExecutionMapper;
 import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
+import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.model.entity.Job;
@@ -38,6 +42,9 @@ class JobServiceTenantTest {
                 tenantAccessService,
                 mock(K8sOperatorApplicationSubmitter.class),
                 mock(JobExecutionService.class),
+                mock(JobExecutionMapper.class),
+                mock(FlinkSavepointMapper.class),
+                mock(FlinkCheckpointHistoryMapper.class),
                 mock(JobStatusSyncService.class),
                 mock(JobVersionMapper.class),
                 versionService,
@@ -50,6 +57,7 @@ class JobServiceTenantTest {
                 mock(StarRocksConnectionService.class),
                 mock(SchedulerWorkflowMapper.class),
                 mock(SchedulerWorkflowNodeMapper.class),
+                mock(SchedulerNodeExecutionMapper.class),
                 new ObjectMapper());
         ReflectionTestUtils.setField(service, "baseMapper", jobMapper);
 
@@ -92,6 +100,9 @@ class JobServiceTenantTest {
                 tenantAccessService,
                 mock(K8sOperatorApplicationSubmitter.class),
                 executionService,
+                mock(JobExecutionMapper.class),
+                mock(FlinkSavepointMapper.class),
+                mock(FlinkCheckpointHistoryMapper.class),
                 mock(JobStatusSyncService.class),
                 versionMapper,
                 mock(JobVersionService.class),
@@ -104,6 +115,7 @@ class JobServiceTenantTest {
                 mock(StarRocksConnectionService.class),
                 mock(SchedulerWorkflowMapper.class),
                 mock(SchedulerWorkflowNodeMapper.class),
+                mock(SchedulerNodeExecutionMapper.class),
                 new ObjectMapper());
         ReflectionTestUtils.setField(service, "baseMapper", jobMapper);
         Job job = new Job();
