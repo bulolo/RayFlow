@@ -477,8 +477,8 @@ export function useDevelopmentJobActions({
     }
     setConfirmDialog({
       title: '批量删除作业',
-      description: `确认删除选中的 ${deletable.length} 个作业？此操作只删除 RayFlow 内的作业配置。运行中或正在处理的作业不会被删除。`,
-      submitLabel: '删除作业',
+      description: `确认永久删除选中的 ${deletable.length} 个作业？将清理作业版本、执行历史、Savepoint 记录、专属 K8s Application 资源及未被其他作业版本引用的镜像。共享 JAR、连接和 Savepoint 外部文件会保留；运行中、被工作流引用或镜像构建中的作业无法删除。`,
+      submitLabel: '永久删除作业',
       onConfirm: async () => {
         const results = await Promise.allSettled(deletable.map((job) => deleteJobImmediately(job, { notify: false, refetch: false })));
         const failed = deletable.filter((_, index) => results[index].status === 'rejected');
@@ -486,7 +486,10 @@ export function useDevelopmentJobActions({
         setSelectedOpsJobIds(failed.map((job) => job.id));
         setConfirmDialog(null);
         if (failed.length) {
-          toast.error(`批量删除完成，成功 ${deletable.length - failed.length} 个，失败 ${failed.length} 个`);
+          const firstFailure = results.find((result) => result.status === 'rejected');
+          toast.error(`批量删除完成，成功 ${deletable.length - failed.length} 个，失败 ${failed.length} 个`, {
+            description: firstFailure?.status === 'rejected' ? getErrorMessage(firstFailure.reason, '删除失败') : undefined,
+          });
         } else {
           toast.success(`已删除 ${deletable.length} 个作业`);
         }
@@ -539,8 +542,8 @@ export function useDevelopmentJobActions({
     if (!job.id) return;
     setConfirmDialog({
       title: `删除${job.jobType === 'STARROCKS_SQL' ? ' StarRocks SQL' : job.jobType === 'SHELL' ? ' Shell' : ' Flink'} 作业`,
-      description: `确认删除「${job.jobName ?? job.id}」？此操作只删除 RayFlow 内的作业配置。`,
-      submitLabel: '删除作业',
+      description: `确认永久删除「${job.jobName ?? job.id}」？将清理作业版本、执行历史、Savepoint 记录、专属 K8s Application 资源及未被其他作业版本引用的镜像。共享 JAR、连接和 Savepoint 外部文件会保留；运行中、被工作流引用或镜像构建中的作业无法删除。`,
+      submitLabel: '永久删除作业',
       onConfirm: async () => {
         try {
           await deleteJobImmediately(job);

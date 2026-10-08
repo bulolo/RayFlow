@@ -13,6 +13,70 @@ import java.util.List;
 @Mapper
 public interface JobVersionMapper extends BaseMapper<JobVersion> {
 
+    @Delete("DELETE FROM rf_job_version WHERE job_id = #{jobId} AND tenant_id = #{tenantId}")
+    int hardDeleteByJob(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);
+
+    @Select("""
+            SELECT id, job_id, image_uri, image_digest, image_publish_status, image_build_task_id,
+                   tenant_id, deleted
+              FROM rf_job_version
+             WHERE job_id = #{jobId} AND tenant_id = #{tenantId}
+            """)
+    List<JobVersion> selectAllForJobDeletion(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);
+
+    @Select("""
+            SELECT COUNT(*)
+              FROM rf_job_version
+             WHERE job_id <> #{jobId}
+               AND deleted = 0
+               AND (image_uri = #{imageUri} OR image_digest = #{imageDigest})
+            """)
+    long countActiveImageReferences(
+            @Param("jobId") Long jobId,
+            @Param("imageUri") String imageUri,
+            @Param("imageDigest") String imageDigest);
+
+    @Select("""
+            SELECT COUNT(*)
+              FROM rf_job_version
+             WHERE id <> #{versionId}
+               AND deleted = 0
+               AND (image_uri = #{imageUri} OR image_digest = #{imageDigest})
+            """)
+    long countActiveImageReferencesExcludingVersion(
+            @Param("versionId") Long versionId,
+            @Param("imageUri") String imageUri,
+            @Param("imageDigest") String imageDigest);
+
+    @Select("""
+            SELECT v.id, v.job_id, v.image_uri, v.image_digest, v.image_publish_status,
+                   v.image_build_task_id, v.tenant_id, v.deleted
+              FROM rf_job_version v
+             WHERE v.job_id = #{jobId}
+               AND v.tenant_id = #{tenantId}
+               AND v.deleted = 1
+               AND NOT EXISTS (
+                   SELECT 1 FROM rf_job_execution e
+                    WHERE e.version_id = v.id
+                      AND (e.deleted = 0 OR e.status IS NULL OR e.status NOT IN (
+                          'FINISHED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'STOPPED'
+                      ))
+               )
+            """)
+    List<JobVersion> selectDeletedUnreferencedVersions(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);
+
+    @Select("""
+            SELECT DISTINCT version_id
+              FROM rf_job_execution
+             WHERE job_id = #{jobId}
+               AND tenant_id = #{tenantId}
+               AND (status IS NULL OR status NOT IN (
+                   'FINISHED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'STOPPED'
+               ))
+               AND version_id IS NOT NULL
+            """)
+    List<Long> selectActiveExecutionVersionIds(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);
+
     /**
      * 自动版本保留清理使用物理删除，避免过期快照（尤其是 snapshot_json）长期占用数据库。
      * 仍被执行历史引用的版本不会物理删除，以保留历史关联。
@@ -29,6 +93,9 @@ public interface JobVersionMapper extends BaseMapper<JobVersion> {
               AND NOT EXISTS (
                 SELECT 1 FROM rf_job_execution e
                 WHERE e.version_id = rf_job_version.id
+                  AND (e.deleted = 0 OR e.status IS NULL OR e.status NOT IN (
+                      'FINISHED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'STOPPED'
+                  ))
               )
             </script>
             """)

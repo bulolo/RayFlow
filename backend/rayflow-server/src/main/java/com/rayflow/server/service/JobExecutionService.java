@@ -412,10 +412,11 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
 
     public List<JobExecution> listPrunableByJob(Long jobId, Long tenantId, int retention) {
         List<Long> retainedIds = this.list(new LambdaQueryWrapper<JobExecution>()
-                        .select(JobExecution::getId)
-                        .eq(JobExecution::getJobId, jobId)
-                        .eq(JobExecution::getTenantId, tenantId)
-                        .orderByDesc(JobExecution::getId)
+                .select(JobExecution::getId)
+                .eq(JobExecution::getJobId, jobId)
+                .eq(JobExecution::getTenantId, tenantId)
+                .in(JobExecution::getStatus, "FINISHED", "FAILED", "ERROR", "CANCELED", "CANCELLED", "STOPPED")
+                .orderByDesc(JobExecution::getId)
                         .last("LIMIT " + Math.max(1, retention)))
                 .stream()
                 .map(JobExecution::getId)
@@ -427,11 +428,24 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
                         JobExecution::getK8sDeploymentName,
                         JobExecution::getRuntimeClusterId)
                 .eq(JobExecution::getJobId, jobId)
-                .eq(JobExecution::getTenantId, tenantId);
+                .eq(JobExecution::getTenantId, tenantId)
+                .in(JobExecution::getStatus, "FINISHED", "FAILED", "ERROR", "CANCELED", "CANCELLED", "STOPPED");
         if (!retainedIds.isEmpty()) {
             query.notIn(JobExecution::getId, retainedIds);
         }
         return this.list(query);
+    }
+
+    public boolean hardDeleteTerminal(Long executionId, Long jobId, Long tenantId) {
+        return executionId != null
+                && jobId != null
+                && tenantId != null
+                && baseMapper.hardDeleteTerminalById(executionId, jobId, tenantId) == 1;
+    }
+
+    public boolean hardDeletePreviouslyHiddenTerminal(Long jobId, Long tenantId) {
+        return jobId != null && tenantId != null
+                && baseMapper.hardDeletePreviouslyHiddenTerminalByJob(jobId, tenantId) > 0;
     }
 
     private JobExecution getSyncStateById(Long executionId) {

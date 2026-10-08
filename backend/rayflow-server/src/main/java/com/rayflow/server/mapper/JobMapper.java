@@ -2,12 +2,16 @@ package com.rayflow.server.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.rayflow.server.model.entity.Job;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface JobMapper extends BaseMapper<Job> {
+
+    @Delete("DELETE FROM rf_job WHERE id = #{jobId} AND tenant_id = #{tenantId}")
+    int hardDeleteById(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);
 
     @Update("""
             UPDATE rf_job

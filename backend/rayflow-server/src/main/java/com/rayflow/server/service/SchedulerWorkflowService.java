@@ -445,7 +445,16 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         if (!retainedIds.isEmpty()) {
             query.notIn(SchedulerWorkflowVersion::getId, retainedIds);
         }
+        List<Long> prunedVersionIds = versionMapper.selectList(query.clone()
+                        .select(SchedulerWorkflowVersion::getId))
+                .stream()
+                .map(SchedulerWorkflowVersion::getId)
+                .toList();
         versionMapper.delete(query);
+        if (!prunedVersionIds.isEmpty()) {
+            versionMapper.hardDeleteUnreferencedVersions(workflowId, tenantId, prunedVersionIds);
+        }
+        versionMapper.hardDeleteExpiredUnreferencedVersions(workflowId, tenantId);
     }
 
     static Set<Long> retainedWorkflowVersionIds(

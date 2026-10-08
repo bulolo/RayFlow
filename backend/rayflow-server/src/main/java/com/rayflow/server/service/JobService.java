@@ -7,8 +7,12 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.mapper.FlinkCheckpointHistoryMapper;
+import com.rayflow.server.mapper.FlinkSavepointMapper;
+import com.rayflow.server.mapper.JobExecutionMapper;
 import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
+import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
@@ -50,6 +54,9 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
     private final TenantAccessService tenantAccessService;
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
     private final JobExecutionService jobExecutionService;
+    private final JobExecutionMapper jobExecutionMapper;
+    private final FlinkSavepointMapper flinkSavepointMapper;
+    private final FlinkCheckpointHistoryMapper flinkCheckpointHistoryMapper;
     private final JobStatusSyncService jobStatusSyncService;
     private final JobVersionMapper jobVersionMapper;
     private final JobVersionService jobVersionService;
@@ -62,6 +69,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
     private final StarRocksConnectionService starRocksConnectionService;
     private final SchedulerWorkflowMapper schedulerWorkflowMapper;
     private final SchedulerWorkflowNodeMapper schedulerWorkflowNodeMapper;
+    private final SchedulerNodeExecutionMapper schedulerNodeExecutionMapper;
     private final ObjectMapper objectMapper;
 
     private static final Set<String> JOB_SORT_FIELDS = Set.of("updatedAt", "jobName", "id");
@@ -446,30 +454,45 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
 
     @Transactional
     public void deleteJob(Long id) {
-        Job job = getRequired(id);
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        Job job = getRequiredForTenantForUpdate(id, tenantId);
         if (JobStatus.isStartBlocked(job.getStatus())) {
             job = syncJobStatus(job);
         }
         if (JobStatus.isStartBlocked(job.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业正在提交或运行中，请先取消后再删除");
         }
+        long nonTerminalExecutionCount = jobExecutionMapper.countNonTerminalByJob(job.getId(), job.getTenantId());
+        if (nonTerminalExecutionCount > 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业仍有未结束的执行记录，请等待任务结束后再删除");
+        }
         assertNotReferencedByScheduler(job);
+        List<JobVersion> versions = jobVersionMapper.selectAllForJobDeletion(job.getId(), job.getTenantId());
+        if (versions.stream().anyMatch(version -> PublishStatus.BUILDING.value().equalsIgnoreCase(version.getImagePublishStatus()))) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业存在镜像构建中的版本，请等待构建完成后再删除");
+        }
         cleanupK8sResources(job);
-        List<JobVersion> versions = jobVersionMapper.selectList(new LambdaQueryWrapper<JobVersion>()
-                // Keep a non-null column in the projection. MyBatis maps a row whose selected
-                // nullable columns are all NULL to a null list element.
-                .select(JobVersion::getId, JobVersion::getImageUri, JobVersion::getImageDigest)
-                .eq(JobVersion::getJobId, job.getId())
-                .eq(JobVersion::getTenantId, job.getTenantId()));
-        Long jobTenantId = job.getTenantId();
-        versions.stream()
-                .filter(Objects::nonNull)
-                .forEach(version -> imageRegistryConfigService.deletePublishedImage(
-                        jobTenantId, version.getImageUri(), version.getImageDigest()));
-        jobVersionMapper.delete(new LambdaQueryWrapper<JobVersion>()
-                .eq(JobVersion::getJobId, job.getId())
-                .eq(JobVersion::getTenantId, job.getTenantId()));
-        removeById(id);
+        Set<String> cleanedImages = new LinkedHashSet<>();
+        for (JobVersion version : versions) {
+            if (!StringUtils.hasText(version.getImageUri())) continue;
+            String digest = version.getImageDigest();
+            String imageKey = version.getImageUri() + "#" + (digest == null ? "" : digest);
+            if (!cleanedImages.add(imageKey)) continue;
+            if (jobVersionMapper.countActiveImageReferences(job.getId(), version.getImageUri(), digest) > 0) {
+                log.info("Retaining shared application image for other jobs: jobId={}, image={}", job.getId(), version.getImageUri());
+                continue;
+            }
+            imageRegistryConfigService.deletePublishedImageOrThrow(job.getTenantId(), version.getImageUri(), digest);
+        }
+        schedulerWorkflowNodeMapper.detachJobReferences(job.getId(), job.getTenantId());
+        schedulerNodeExecutionMapper.detachJobReferences(job.getId(), job.getTenantId());
+        flinkSavepointMapper.hardDeleteByJob(job.getId(), job.getTenantId());
+        flinkCheckpointHistoryMapper.hardDeleteByJob(job.getId(), job.getTenantId());
+        jobExecutionMapper.hardDeleteByJob(job.getId(), job.getTenantId());
+        jobVersionMapper.hardDeleteByJob(job.getId(), job.getTenantId());
+        if (baseMapper.hardDeleteById(job.getId(), job.getTenantId()) != 1) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
     }
 
     private void assertNotReferencedByScheduler(Job job) {

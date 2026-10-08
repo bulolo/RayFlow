@@ -536,36 +536,49 @@ export function useDevelopmentJobGroups({
     }
 
     setConfirmDialog({
-      title: '删除作业目录',
+      title: '永久删除作业目录',
       description: rows.length
-        ? `确认删除目录「${group}」及其子目录？目录内 ${rows.length} 个作业也会一起删除。`
+        ? `确认删除目录「${group}」及其子目录？目录内 ${rows.length} 个作业将逐个尝试永久删除；运行中、被工作流引用或镜像构建中的作业会保留。`
         : `确认删除空目录「${group}」？`,
-      submitLabel: '删除目录',
+      submitLabel: rows.length ? '永久删除目录及作业' : '删除空目录',
       onConfirm: async () => {
         try {
           const deletableRows = rows.filter((job) => job.id);
-          await Promise.all(deletableRows.map((job) => deleteJobImmediately(job, { notify: false, refetch: false })));
+          const results = await Promise.allSettled(
+            deletableRows.map((job) => deleteJobImmediately(job, { notify: false, refetch: false })),
+          );
+          const deletedRows = deletableRows.filter((_, index) => results[index].status === 'fulfilled');
+          const failedResults = results.filter((result) => result.status === 'rejected');
           setJobGroupOverrides((prev) => {
             const next = { ...prev };
-            for (const job of deletableRows) {
+            for (const job of deletedRows) {
               if (job.id) delete next[job.id];
             }
             return next;
           });
-          persistCustomGroups(customGroups.filter((item) => item !== group && !item.startsWith(`${group}/`)));
-          setCollapsedGroups((prev) => {
-            const next = { ...prev };
-            for (const key of Object.keys(next)) {
-              if (key === group || key.startsWith(`${group}/`)) delete next[key];
-            }
-            return next;
-          });
-          if (selectedJobId && deletableRows.some((job) => job.id === selectedJobId)) {
+          if (failedResults.length === 0) {
+            persistCustomGroups(customGroups.filter((item) => item !== group && !item.startsWith(`${group}/`)));
+            setCollapsedGroups((prev) => {
+              const next = { ...prev };
+              for (const key of Object.keys(next)) {
+                if (key === group || key.startsWith(`${group}/`)) delete next[key];
+              }
+              return next;
+            });
+          }
+          if (selectedJobId && deletedRows.some((job) => job.id === selectedJobId)) {
             setSelectedJobId(null);
           }
           await jobsRefetch();
-          toast.success(rows.length ? `目录「${group}」及 ${rows.length} 个作业已删除` : `目录「${group}」已删除`);
           setConfirmDialog(null);
+          if (failedResults.length > 0) {
+            const firstFailure = failedResults[0];
+            toast.error(`目录删除部分完成：成功 ${deletedRows.length} 个，失败 ${failedResults.length} 个`, {
+              description: firstFailure.status === 'rejected' ? getErrorMessage(firstFailure.reason, '删除失败') : undefined,
+            });
+          } else {
+            toast.success(rows.length ? `目录「${group}」及 ${deletedRows.length} 个作业已删除` : `目录「${group}」已删除`);
+          }
         } catch (error) {
           toast.error(getErrorMessage(error, '删除目录失败'));
         }

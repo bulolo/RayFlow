@@ -2,6 +2,7 @@ package com.rayflow.server.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.rayflow.server.model.entity.JobExecution;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -11,6 +12,39 @@ import java.util.List;
 
 @Mapper
 public interface JobExecutionMapper extends BaseMapper<JobExecution> {
+
+    @Delete("DELETE FROM rf_job_execution WHERE job_id = #{jobId} AND tenant_id = #{tenantId}")
+    int hardDeleteByJob(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);
+
+    @Select("""
+            SELECT COUNT(*)
+              FROM rf_job_execution
+             WHERE job_id = #{jobId}
+               AND tenant_id = #{tenantId}
+               AND (status IS NULL OR status NOT IN ('FINISHED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'STOPPED'))
+            """)
+    long countNonTerminalByJob(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);
+
+    @Delete("""
+            DELETE FROM rf_job_execution
+             WHERE id = #{executionId}
+               AND job_id = #{jobId}
+               AND tenant_id = #{tenantId}
+               AND status IN ('FINISHED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'STOPPED')
+            """)
+    int hardDeleteTerminalById(
+            @Param("executionId") Long executionId,
+            @Param("jobId") Long jobId,
+            @Param("tenantId") Long tenantId);
+
+    @Delete("""
+            DELETE FROM rf_job_execution
+             WHERE job_id = #{jobId}
+               AND tenant_id = #{tenantId}
+               AND deleted = 1
+               AND status IN ('FINISHED', 'FAILED', 'ERROR', 'CANCELED', 'CANCELLED', 'STOPPED')
+            """)
+    int hardDeletePreviouslyHiddenTerminalByJob(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);
 
     @Select("""
             SELECT e.id, e.job_id, e.status, e.tenant_id, e.start_time

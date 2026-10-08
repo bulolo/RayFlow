@@ -236,22 +236,7 @@ public class FlinkSavepointService {
     }
 
     private void pruneByJob(Long jobId, Long tenantId, int retention) {
-        List<Long> retainedIds = flinkSavepointMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkSavepoint>lambdaQuery()
-                        .select(FlinkSavepoint::getId)
-                        .eq(FlinkSavepoint::getJobId, jobId)
-                        .eq(FlinkSavepoint::getTenantId, tenantId)
-                        .orderByDesc(FlinkSavepoint::getId)
-                        .last("LIMIT " + Math.max(1, retention)))
-                .stream()
-                .map(FlinkSavepoint::getId)
-                .toList();
-        var query = com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkSavepoint>lambdaQuery()
-                .eq(FlinkSavepoint::getJobId, jobId)
-                .eq(FlinkSavepoint::getTenantId, tenantId);
-        if (!retainedIds.isEmpty()) {
-            query.notIn(FlinkSavepoint::getId, retainedIds);
-        }
-        flinkSavepointMapper.delete(query);
+        flinkSavepointMapper.hardDeleteExpiredTerminalByJob(jobId, tenantId, Math.max(1, retention));
     }
 
     public FlinkCheckpointResponse getCheckpoints(Long jobId) {
@@ -389,7 +374,7 @@ public class FlinkSavepointService {
             }
         }
         int retention = systemDefaultsService.checkpointHistoryRetention(job.getTenantId());
-        jdbcTemplate.update("DELETE FROM rf_flink_checkpoint_history WHERE job_id=? AND tenant_id=? AND id NOT IN (SELECT id FROM rf_flink_checkpoint_history WHERE job_id=? AND tenant_id=? ORDER BY id DESC LIMIT ?)",
+        jdbcTemplate.update("DELETE FROM rf_flink_checkpoint_history WHERE job_id=? AND tenant_id=? AND checkpoint_json::jsonb ->> 'status' IN ('COMPLETED', 'FAILED') AND id NOT IN (SELECT id FROM rf_flink_checkpoint_history WHERE job_id=? AND tenant_id=? AND checkpoint_json::jsonb ->> 'status' IN ('COMPLETED', 'FAILED') ORDER BY id DESC LIMIT ?)",
                 job.getId(), job.getTenantId(), job.getId(), job.getTenantId(), Math.max(1, retention));
     }
 

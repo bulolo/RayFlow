@@ -207,10 +207,13 @@ public class JobVersionService {
         if (Objects.equals(version.getId(), currentRunningVersionId(job))) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前版本正在运行，停止作业后才能删除");
         }
+        if (jobVersionMapper.selectActiveExecutionVersionIds(job.getId(), job.getTenantId()).contains(version.getId())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "仍有运行中的执行使用该版本，任务结束后才能删除");
+        }
 
         JobVersion latest = latestVersion(job.getId(), job.getTenantId());
         boolean deletingLatest = latest != null && latest.getId().equals(version.getId());
-        imageRegistryConfigService.deletePublishedImage(job.getTenantId(), version.getImageUri(), version.getImageDigest());
+        cleanupVersionImageIfUnreferenced(version, job.getTenantId());
         jobVersionMapper.delete(new LambdaQueryWrapper<JobVersion>()
                 .eq(JobVersion::getId, version.getId())
                 .eq(JobVersion::getJobId, job.getId())
@@ -219,6 +222,7 @@ public class JobVersionService {
         if (deletingLatest) {
             reconcileJobAfterLatestVersionDeleted(job);
         }
+        pruneJobVersions(job.getId(), job.getTenantId(), systemDefaultsService.jobVersionRetention(job.getTenantId()));
     }
 
     public void markVersionImagePublished(JobVersion version, String imageUri, String imageDigest, String imagePublishLog) {
@@ -441,6 +445,7 @@ public class JobVersionService {
                 retainedIds.add(runningVersionId);
             }
         }
+        retainedIds.addAll(jobVersionMapper.selectActiveExecutionVersionIds(jobId, tenantId));
         LambdaQueryWrapper<JobVersion> query = new LambdaQueryWrapper<JobVersion>()
                 .eq(JobVersion::getJobId, jobId)
                 .eq(JobVersion::getTenantId, tenantId)
@@ -452,17 +457,10 @@ public class JobVersionService {
         }
         // Keep a non-null column in the projection. MyBatis maps a row whose selected
         // nullable image fields are both null to a null list element.
-        List<JobVersion> prunedVersions = jobVersionMapper.selectList(query.clone()
-                .select(JobVersion::getId, JobVersion::getImageUri, JobVersion::getImageDigest));
-        prunedVersions.stream()
-                .filter(Objects::nonNull)
-                .forEach(version -> imageRegistryConfigService.deletePublishedImage(
-                        tenantId, version.getImageUri(), version.getImageDigest()));
-        // 先逻辑删除全部过期版本，保证历史执行仍可关联到版本记录；
-        // 再物理删除没有执行引用的版本，避免 snapshot_json 长期堆积。
         jobVersionMapper.delete(query);
-        Set<Long> prunedVersionIds = prunedVersions.stream()
-                .filter(Objects::nonNull)
+        List<JobVersion> deletedUnreferencedVersions = jobVersionMapper.selectDeletedUnreferencedVersions(jobId, tenantId);
+        Set<Long> prunedVersionIds = deletedUnreferencedVersions.stream()
+                .filter(version -> cleanupVersionImageIfUnreferenced(version, tenantId))
                 .map(JobVersion::getId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
@@ -471,6 +469,25 @@ public class JobVersionService {
                     tenantId,
                     jobId,
                     prunedVersionIds);
+        }
+    }
+
+    private boolean cleanupVersionImageIfUnreferenced(JobVersion version, Long tenantId) {
+        if (!StringUtils.hasText(version.getImageUri())) {
+            return true;
+        }
+        if (jobVersionMapper.countActiveImageReferencesExcludingVersion(
+                version.getId(), version.getImageUri(), version.getImageDigest()) > 0) {
+            return true;
+        }
+        try {
+            imageRegistryConfigService.deletePublishedImageOrThrow(
+                    tenantId, version.getImageUri(), version.getImageDigest());
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("Retaining deleted version metadata because image cleanup failed: versionId={}, image={}, error={}",
+                    version.getId(), version.getImageUri(), e.getMessage());
+            return false;
         }
     }
 

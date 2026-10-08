@@ -98,6 +98,45 @@ public class ImageRegistryConfigService extends ServiceImpl<ImageRegistryConfigM
         }
     }
 
+    public void deletePublishedImageOrThrow(Long tenantId, String imageUri, String imageDigest) {
+        if (!StringUtils.hasText(imageUri)) {
+            return;
+        }
+        try {
+            RegistryCredential registry = requireEnabledCredential(tenantId);
+            PublishedImageReference image = parsePublishedImage(registry, imageUri);
+            if (image == null) {
+                log.info("Skip deleting image outside current registry: {}", imageUri);
+                return;
+            }
+            String digest = normalizeDigest(imageDigest);
+            if (!StringUtils.hasText(digest)) {
+                digest = resolveManifestDigest(registry, image);
+            }
+            if (!StringUtils.hasText(digest)) {
+                throw new IllegalStateException("无法解析镜像摘要");
+            }
+            if (deleteHarborArtifactIfAvailable(registry, image, digest)) {
+                return;
+            }
+            HttpRequest.Builder builder = HttpRequest.newBuilder(
+                            URI.create(registry.registryUrl() + "/v2/" + image.repository() + "/manifests/" + digest))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("Accept", MANIFEST_ACCEPT_HEADER)
+                    .DELETE();
+            addBasicAuth(builder, registry.username(), registry.password());
+            HttpResponse<String> response = HttpClient.newHttpClient()
+                    .send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200 && response.statusCode() != 202 && response.statusCode() != 404) {
+                throw new IllegalStateException("镜像仓库返回 HTTP " + response.statusCode());
+            }
+            log.info("Image cleanup completed: image={}, digest={}, status={}", imageUri, digest, response.statusCode());
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "删除作业镜像失败，作业数据未删除：" + e.getMessage(), e);
+        }
+    }
+
     private boolean deleteHarborArtifactIfAvailable(RegistryCredential registry, PublishedImageReference image, String digest) {
         String[] repositoryParts = image.repository().split("/", 2);
         if (repositoryParts.length != 2 || !StringUtils.hasText(digest)) {

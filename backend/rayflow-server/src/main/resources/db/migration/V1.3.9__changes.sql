@@ -20,6 +20,16 @@ ALTER TABLE rf_flink_job_template
     ADD CONSTRAINT rf_flink_job_template_job_type_check
         CHECK (job_type IN ('SQL', 'SHELL', 'STARROCKS_SQL'));
 
+ALTER TABLE rf_scheduler_workflow_node
+    DROP CONSTRAINT IF EXISTS rf_scheduler_workflow_node_job_id_fkey,
+    DROP CONSTRAINT IF EXISTS rf_scheduler_workflow_node_flink_job_id_fkey,
+    ALTER COLUMN job_id DROP NOT NULL;
+
+ALTER TABLE rf_scheduler_node_execution
+    DROP CONSTRAINT IF EXISTS rf_scheduler_node_execution_job_id_fkey,
+    DROP CONSTRAINT IF EXISTS rf_scheduler_node_execution_flink_job_id_fkey,
+    ALTER COLUMN job_id DROP NOT NULL;
+
 INSERT INTO rf_flink_job_template (
     template_name,
     template_category,

@@ -132,6 +132,9 @@ export function DefaultSettings() {
           <NumberInput value={current.workflowVersionRetention} onChange={(value) => setNumber('workflowVersionRetention', value)} disabled={loading || saving} />
         </SectionRow>
       </SectionCard>
+      <p className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-900">
+        保存默认设置只更新保留阈值，不会立即清理历史数据。新阈值会在后续发布版本、运行作业、创建 Savepoint 或刷新 Checkpoint 元数据时生效；减少数量后，这些操作可能清理超出数量的记录。
+      </p>
     </div>
   );
 }

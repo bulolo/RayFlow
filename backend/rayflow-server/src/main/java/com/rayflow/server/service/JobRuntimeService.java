@@ -451,13 +451,7 @@ public class JobRuntimeService {
         job.setK8sDeploymentName(null);
         job.setStatus(JobStatus.SUBMITTING.value());
         updateJobRuntimeState(job, true);
-        List<JobExecution> prunedExecutions = jobExecutionService.listPrunableByJob(
-                job.getId(), tenantId, systemDefaultsService.jobExecutionRetention(tenantId));
-        prunedExecutions.forEach(pruned -> {
-            if (cleanupPrunedK8sExecution(pruned, tenantId)) {
-                jobExecutionService.removeById(pruned.getId());
-            }
-        });
+        pruneExecutionHistory(job.getId(), tenantId);
         jobExecutionService.attachSubmitPayload(execution, runtimeSnapshotBuilder.buildSubmitPayload(runtimeJob, cluster, version));
 
         // A user may cancel while this asynchronous submission is waiting in the
@@ -548,9 +542,7 @@ public class JobRuntimeService {
                 tenantId,
                 operatorId == null ? job.getCreatedBy() : operatorId,
                 null);
-        jobExecutionService.listPrunableByJob(
-                        job.getId(), tenantId, systemDefaultsService.jobExecutionRetention(tenantId))
-                .forEach(pruned -> jobExecutionService.removeById(pruned.getId()));
+        pruneExecutionHistory(job.getId(), tenantId);
         jobExecutionService.attachSubmitPayload(execution, shellSubmitPayload(runtimeJob, version));
         job.setCurrentExecutionId(execution.getId());
         job.setFlinkJobId(null);
@@ -589,8 +581,7 @@ public class JobRuntimeService {
         JobExecution execution = jobExecutionService.createSubmitting(
                 job.getId(), version == null ? null : version.getId(), version == null ? null : version.getVersionName(),
                 tenantId, operatorId == null ? job.getCreatedBy() : operatorId, null);
-        jobExecutionService.listPrunableByJob(job.getId(), tenantId, systemDefaultsService.jobExecutionRetention(tenantId))
-                .forEach(pruned -> jobExecutionService.removeById(pruned.getId()));
+        pruneExecutionHistory(job.getId(), tenantId);
         jobExecutionService.attachSubmitPayload(execution, starRocksSqlSubmitPayload(runtimeJob, version));
         job.setCurrentExecutionId(execution.getId());
         job.setFlinkJobId(null);
@@ -952,6 +943,21 @@ public class JobRuntimeService {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
         return job;
+    }
+
+    private void pruneExecutionHistory(Long jobId, Long tenantId) {
+        List<JobExecution> prunedExecutions = jobExecutionService.listPrunableByJob(
+                jobId, tenantId, systemDefaultsService.jobExecutionRetention(tenantId));
+        boolean removedExecution = jobExecutionService.hardDeletePreviouslyHiddenTerminal(jobId, tenantId);
+        for (JobExecution execution : prunedExecutions) {
+            if (cleanupPrunedK8sExecution(execution, tenantId)
+                    && jobExecutionService.hardDeleteTerminal(execution.getId(), jobId, tenantId)) {
+                removedExecution = true;
+            }
+        }
+        if (removedExecution) {
+            jobVersionService.pruneByRetention(jobId, tenantId);
+        }
     }
 
     private boolean cleanupPrunedK8sExecution(JobExecution execution, Long tenantId) {
