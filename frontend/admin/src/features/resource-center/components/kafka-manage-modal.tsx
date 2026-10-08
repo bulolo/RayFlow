@@ -49,6 +49,8 @@ export function KafkaManageModal({
   onRefresh,
   onTabChange,
   onViewTopic,
+  onUpdateTopicConfigs,
+  updatingTopicConfigs,
   page,
   pageCount,
   pageSize,
@@ -97,6 +99,8 @@ export function KafkaManageModal({
   onRefresh: () => void;
   onTabChange: (tab: KafkaManageTab) => void;
   onViewTopic: (topic: KafkaTopicResponse) => void;
+  onUpdateTopicConfigs: (topic: KafkaTopicResponse, configs: Record<string, string>) => Promise<void>;
+  updatingTopicConfigs?: boolean;
   page: number;
   pageCount: number;
   pageSize: number;
@@ -212,6 +216,8 @@ export function KafkaManageModal({
               onPageChange={onPageChange}
               onPageSizeChange={onPageSizeChange}
               onViewTopic={onViewTopic}
+              onUpdateTopicConfigs={onUpdateTopicConfigs}
+              updatingTopicConfigs={updatingTopicConfigs}
               page={page}
               pageCount={pageCount}
               pageSize={pageSize}

@@ -671,6 +671,12 @@ export interface ModelProviderConfigResponse {
   updatedAt?: string;
 }
 
+export type KafkaTopicConfigUpdateRequestConfigs = {[key: string]: string};
+
+export interface KafkaTopicConfigUpdateRequest {
+  configs: KafkaTopicConfigUpdateRequestConfigs;
+}
+
 export interface KafkaClusterRequest {
   /**
      * @minLength 0
@@ -3382,6 +3388,20 @@ export type UpdateModelProviderConfig404 = { [key: string]: unknown };
 export type UpdateModelProviderConfig405 = { [key: string]: unknown };
 
 export type UpdateModelProviderConfig500 = { [key: string]: unknown };
+
+export type UpdateKafkaTopicConfigsParams = {
+clusterId: number;
+};
+
+export type UpdateKafkaTopicConfigs200 = { [key: string]: unknown };
+
+export type UpdateKafkaTopicConfigs400 = { [key: string]: unknown };
+
+export type UpdateKafkaTopicConfigs404 = { [key: string]: unknown };
+
+export type UpdateKafkaTopicConfigs405 = { [key: string]: unknown };
+
+export type UpdateKafkaTopicConfigs500 = { [key: string]: unknown };
 
 export type GetKafkaCluster400 = { [key: string]: unknown };
 

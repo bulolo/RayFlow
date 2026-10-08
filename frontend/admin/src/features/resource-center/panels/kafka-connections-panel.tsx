@@ -31,6 +31,7 @@ import {
   useListKafkaConsumers,
   useListKafkaTopics,
   useUpdateKafkaCluster,
+  useUpdateKafkaTopicConfigs,
 } from '@/shared/api';
 import { Activity, Eye, Pencil, RadioTower, Search, Trash2 } from 'lucide-react';
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
@@ -51,6 +52,7 @@ export function KafkaConnectionsPanel() {
   const checkCluster = useCheckKafkaCluster();
   const createTopic = useCreateKafkaTopic();
   const deleteTopic = useDeleteKafkaTopic();
+  const updateTopicConfigs = useUpdateKafkaTopicConfigs();
   const clusterRows = useMemo(() => clusters.data?.list ?? [], [clusters.data?.list]);
   const [keyword, setKeyword] = useState('');
   const [clusterPage, setClusterPage] = useState(1);
@@ -321,6 +323,19 @@ export function KafkaConnectionsPanel() {
     }
   }
 
+  async function handleUpdateTopicConfigs(topic: KafkaTopicResponse, configs: Record<string, string>) {
+    if (!managingCluster?.id || !topic.topicName) return;
+    await updateTopicConfigs.mutateAsync({
+      topicName: topic.topicName,
+      data: { configs },
+      params: { clusterId: managingCluster.id },
+    });
+    toast.success(`Kafka Topic「${topic.topicName}」配置已更新`);
+    const refreshed = await topics.refetch();
+    const latest = refreshed.data?.list?.find((row) => row.topicName === topic.topicName);
+    if (latest) setViewingTopic(latest);
+  }
+
   return initialLoading ? (
     <ResourcePanelSkeleton />
   ) : (
@@ -485,6 +500,8 @@ export function KafkaConnectionsPanel() {
         onCloseTopicDetail={() => setViewingTopic(null)}
         onCreateTopic={openCreateTopic}
         onDeleteTopic={setPendingDeleteTopic}
+        onUpdateTopicConfigs={handleUpdateTopicConfigs}
+        updatingTopicConfigs={updateTopicConfigs.isPending}
         onViewTopic={(topic) => {
           setViewingTopic((current) => (current?.topicName === topic.topicName ? null : topic));
         }}

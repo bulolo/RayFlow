@@ -37,6 +37,7 @@ import type {
   DeleteKafkaTopic500,
   DeleteKafkaTopicParams,
   KafkaMessageResponse,
+  KafkaTopicConfigUpdateRequest,
   KafkaTopicRequest,
   ListKafkaTopics400,
   ListKafkaTopics404,
@@ -48,7 +49,13 @@ import type {
   ReadKafkaTopicMessages404,
   ReadKafkaTopicMessages405,
   ReadKafkaTopicMessages500,
-  ReadKafkaTopicMessagesParams
+  ReadKafkaTopicMessagesParams,
+  UpdateKafkaTopicConfigs200,
+  UpdateKafkaTopicConfigs400,
+  UpdateKafkaTopicConfigs404,
+  UpdateKafkaTopicConfigs405,
+  UpdateKafkaTopicConfigs500,
+  UpdateKafkaTopicConfigsParams
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
@@ -74,7 +81,87 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getListKafkaTopicsUrl = (params: ListKafkaTopicsParams,) => {
+export const getUpdateKafkaTopicConfigsUrl = (topicName: string,
+    params: UpdateKafkaTopicConfigsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/kafka/topics/${topicName}/configs?${stringifiedParams}` : `/api/kafka/topics/${topicName}/configs`
+}
+
+/**
+ * @summary 修改 Kafka Topic 配置
+ */
+export const updateKafkaTopicConfigs = async (topicName: string,
+    kafkaTopicConfigUpdateRequest: KafkaTopicConfigUpdateRequest,
+    params: UpdateKafkaTopicConfigsParams, options?: RequestInit): Promise<UpdateKafkaTopicConfigs200> => {
+
+  return customFetch<UpdateKafkaTopicConfigs200>(getUpdateKafkaTopicConfigsUrl(topicName,params),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(kafkaTopicConfigUpdateRequest)
+  }
+);}
+
+
+
+
+
+export const getUpdateKafkaTopicConfigsMutationOptions = <TError = UpdateKafkaTopicConfigs400 | UpdateKafkaTopicConfigs404 | UpdateKafkaTopicConfigs405 | UpdateKafkaTopicConfigs500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKafkaTopicConfigs>>, TError,{topicName: string;data: KafkaTopicConfigUpdateRequest;params: UpdateKafkaTopicConfigsParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateKafkaTopicConfigs>>, TError,{topicName: string;data: KafkaTopicConfigUpdateRequest;params: UpdateKafkaTopicConfigsParams}, TContext> => {
+
+const mutationKey = ['updateKafkaTopicConfigs'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateKafkaTopicConfigs>>, {topicName: string;data: KafkaTopicConfigUpdateRequest;params: UpdateKafkaTopicConfigsParams}> = (props) => {
+          const {topicName,data,params} = props ?? {};
+
+          return  updateKafkaTopicConfigs(topicName,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateKafkaTopicConfigsMutationResult = NonNullable<Awaited<ReturnType<typeof updateKafkaTopicConfigs>>>
+    export type UpdateKafkaTopicConfigsMutationBody = KafkaTopicConfigUpdateRequest
+    export type UpdateKafkaTopicConfigsMutationError = UpdateKafkaTopicConfigs400 | UpdateKafkaTopicConfigs404 | UpdateKafkaTopicConfigs405 | UpdateKafkaTopicConfigs500
+
+    /**
+ * @summary 修改 Kafka Topic 配置
+ */
+export const useUpdateKafkaTopicConfigs = <TError = UpdateKafkaTopicConfigs400 | UpdateKafkaTopicConfigs404 | UpdateKafkaTopicConfigs405 | UpdateKafkaTopicConfigs500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKafkaTopicConfigs>>, TError,{topicName: string;data: KafkaTopicConfigUpdateRequest;params: UpdateKafkaTopicConfigsParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateKafkaTopicConfigs>>,
+        TError,
+        {topicName: string;data: KafkaTopicConfigUpdateRequest;params: UpdateKafkaTopicConfigsParams},
+        TContext
+      > => {
+      return useMutation(getUpdateKafkaTopicConfigsMutationOptions(options), queryClient);
+    }
+    export const getListKafkaTopicsUrl = (params: ListKafkaTopicsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {

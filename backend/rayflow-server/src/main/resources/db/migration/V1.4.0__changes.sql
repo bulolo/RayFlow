@@ -92,3 +92,11 @@ JOIN rf_workspace_role role
  AND role.deleted = 0
 WHERE membership.deleted = 0
 ON CONFLICT DO NOTHING;
+
+-- Grant administrators and developers the new Kafka Topic config operation.
+INSERT INTO rf_workspace_role_permission (tenant_id, role_id, permission_key)
+SELECT role.tenant_id, role.id, 'kafka:topic-config'
+FROM rf_workspace_role role
+WHERE role.system_key IN ('ADMIN', 'DEVOPS')
+  AND role.deleted = 0
+ON CONFLICT DO NOTHING;

@@ -43,7 +43,7 @@ public final class WorkspaceRoleDefaults {
         addModule(selected, "variable");
         selected.addAll(List.of(
                 "flink-runtime:session", "flink-runtime:gateway", "jar-resource:read",
-                "server:read", "paimon:query", "starrocks:query", "kafka:read", "fluss:read",
+                "server:read", "paimon:query", "starrocks:query", "kafka:read", "kafka:topic-config", "fluss:read",
                 "debezium:read", "object-storage:read", "alert:read"));
         return WorkspacePermissionCatalog.orderedKeys(selected);
     }

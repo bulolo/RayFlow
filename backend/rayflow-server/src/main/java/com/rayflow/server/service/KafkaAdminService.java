@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.admin.AdminClient;
+import org.apache.kafka.clients.admin.AlterConfigOp;
 import org.apache.kafka.clients.admin.Config;
 import org.apache.kafka.clients.admin.ConfigEntry;
 import org.apache.kafka.clients.admin.ConsumerGroupDescription;
@@ -318,6 +319,48 @@ public class KafkaAdminService {
         } catch (Exception e) {
             kafkaClusterService.updateConnectionStatus(clusterId, false);
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "删除 Kafka Topic 失败：" + rootMessage(e));
+        }
+    }
+
+    public void updateTopicConfigs(Long clusterId, String topicName, Map<String, String> configs) {
+        KafkaCluster cluster = kafkaClusterService.getRequired(clusterId);
+        if (!StringUtils.hasText(topicName)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Topic 名称不能为空");
+        }
+        Map<String, String> requested = new LinkedHashMap<>();
+        if (configs != null) {
+            configs.forEach((name, value) -> {
+                if (!StringUtils.hasText(name) || name.length() > 249 || value == null) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Topic 配置名称和值不能为空");
+                }
+                requested.put(name.trim(), value);
+            });
+        }
+        ConfigResource resource = new ConfigResource(ConfigResource.Type.TOPIC, topicName);
+        try (AdminClient admin = createAdminClient(cluster)) {
+            Config current = admin.describeConfigs(List.of(resource)).all()
+                    .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS).get(resource);
+            if (current == null) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Kafka Topic 不存在");
+            }
+            List<AlterConfigOp> operations = new ArrayList<>();
+            requested.forEach((name, value) -> operations.add(new AlterConfigOp(
+                    new ConfigEntry(name, value), AlterConfigOp.OpType.SET)));
+            current.entries().stream()
+                    .filter(entry -> entry.source() == ConfigEntry.ConfigSource.DYNAMIC_TOPIC_CONFIG)
+                    .filter(entry -> !requested.containsKey(entry.name()))
+                    .forEach(entry -> operations.add(new AlterConfigOp(
+                            new ConfigEntry(entry.name(), entry.value()), AlterConfigOp.OpType.DELETE)));
+            if (!operations.isEmpty()) {
+                admin.incrementalAlterConfigs(Map.of(resource, operations)).all()
+                        .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            }
+            kafkaClusterService.updateConnectionStatus(clusterId, true);
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            kafkaClusterService.updateConnectionStatus(clusterId, false);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "修改 Kafka Topic 配置失败：" + rootMessage(e));
         }
     }
 

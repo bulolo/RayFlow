@@ -2,6 +2,7 @@ package com.rayflow.server.controller;
 
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.resource.KafkaTopicRequest;
+import com.rayflow.server.model.request.resource.KafkaTopicConfigUpdateRequest;
 import com.rayflow.server.model.response.resource.KafkaTopicResponse;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.model.vo.PageRequestParams;
@@ -12,6 +13,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -46,6 +48,16 @@ public class KafkaTopicController {
     @PostMapping
     public R<Void> create(@Valid @RequestBody KafkaTopicRequest request) {
         kafkaAdminService.createTopic(request);
+        return R.ok();
+    }
+
+    @Operation(summary = "修改 Kafka Topic 配置", operationId = "updateKafkaTopicConfigs")
+    @PutMapping("/{topicName}/configs")
+    public R<Void> updateConfigs(
+            @RequestParam(name = "clusterId") Long clusterId,
+            @PathVariable String topicName,
+            @Valid @RequestBody KafkaTopicConfigUpdateRequest request) {
+        kafkaAdminService.updateTopicConfigs(clusterId, topicName, request.getConfigs());
         return R.ok();
     }
 

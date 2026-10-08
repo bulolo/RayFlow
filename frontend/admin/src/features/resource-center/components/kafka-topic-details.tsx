@@ -4,12 +4,12 @@ import { Select } from '@/components/ui/select';
 
 import { ColumnFilterHeader } from '@/components/data-display/table-column-controls';
 import { TablePagination } from '@/components/data-display/table-shell';
-import { Tooltip } from '@/components/ui';
+import { Button, Tooltip } from '@/components/ui';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import { cn } from '@/lib/utils';
 import { readKafkaTopicMessages, type KafkaMessageResponse, type KafkaTopicResponse } from '@/shared/api';
 import { Eye, Search, Trash2, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import {
   formatBrokerIds,
@@ -23,6 +23,23 @@ import {
 } from '@/features/resource-center/lib/kafka-format';
 import { KafkaTopicDetailTab } from '@/features/resource-center/types/kafka-resources';
 
+const CONFIG_VALUE_OPTIONS: Record<string, { value: string; label: string }[]> = {
+  'cleanup.policy': [
+    { value: 'delete', label: 'delete（按保留策略清理）' },
+    { value: 'compact', label: 'compact（按 key 压缩）' },
+    { value: 'compact,delete', label: 'compact,delete（压缩并按保留策略清理）' },
+  ],
+  'compression.type': ['producer', 'uncompressed', 'gzip', 'snappy', 'lz4', 'zstd'].map((value) => ({ value, label: value })),
+  'message.timestamp.type': [
+    { value: 'CreateTime', label: 'CreateTime（生产时间）' },
+    { value: 'LogAppendTime', label: 'LogAppendTime（写入时间）' },
+  ],
+  'unclean.leader.election.enable': [
+    { value: 'false', label: 'false（关闭）' },
+    { value: 'true', label: 'true（开启）' },
+  ],
+};
+
 export function KafkaTopicsMasterDetail({
   clusterId,
   cleanupPolicyFilter,
@@ -34,6 +51,8 @@ export function KafkaTopicsMasterDetail({
   onPageChange,
   onPageSizeChange,
   onViewTopic,
+  onUpdateTopicConfigs,
+  updatingTopicConfigs,
   page,
   pageCount,
   pageSize,
@@ -54,6 +73,8 @@ export function KafkaTopicsMasterDetail({
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
   onViewTopic: (topic: KafkaTopicResponse) => void;
+  onUpdateTopicConfigs: (topic: KafkaTopicResponse, configs: Record<string, string>) => Promise<void>;
+  updatingTopicConfigs?: boolean;
   page: number;
   pageCount: number;
   pageSize: number;
@@ -215,6 +236,8 @@ export function KafkaTopicsMasterDetail({
               key={selectedTopic.topicName}
               clusterId={clusterId}
               onClose={onCloseDetail}
+              onUpdateConfigs={(configs) => onUpdateTopicConfigs(selectedTopic, configs)}
+              updatingConfigs={updatingTopicConfigs}
               topic={selectedTopic}
             />
           </div>
@@ -227,13 +250,22 @@ export function KafkaTopicsMasterDetail({
 function KafkaTopicDetailContent({
   clusterId,
   onClose,
+  onUpdateConfigs,
+  updatingConfigs,
   topic,
 }: {
   clusterId?: number;
   onClose: () => void;
+  onUpdateConfigs: (configs: Record<string, string>) => Promise<void>;
+  updatingConfigs?: boolean;
   topic: KafkaTopicResponse;
 }) {
   const [activeTab, setActiveTab] = useState<KafkaTopicDetailTab>('overview');
+  const [editingConfigName, setEditingConfigName] = useState<string | null>(null);
+  const [editingConfigValue, setEditingConfigValue] = useState('');
+  const [newConfigName, setNewConfigName] = useState('');
+  const [newConfigValue, setNewConfigValue] = useState('');
+  const [configActionError, setConfigActionError] = useState<string | null>(null);
   const [configKeyword, setConfigKeyword] = useState('');
   const [messages, setMessages] = useState<KafkaMessageResponse[]>([]);
   const [messageKeyword, setMessageKeyword] = useState('');
@@ -242,6 +274,17 @@ function KafkaTopicDetailContent({
   const [messagePartition, setMessagePartition] = useState('');
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [messagesError, setMessagesError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!editingConfigName) return;
+    const cancelOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('[data-active-config-editor]') || target.closest('[role="listbox"]')) return;
+      setEditingConfigName(null);
+    };
+    document.addEventListener('pointerdown', cancelOnOutsidePointer);
+    return () => document.removeEventListener('pointerdown', cancelOnOutsidePointer);
+  }, [editingConfigName]);
   const loadMessages = async () => {
     if (!clusterId) return;
     setMessagesLoading(true);
@@ -288,6 +331,25 @@ function KafkaTopicDetailContent({
       'min.insync.replicas',
     ].includes(entry.name ?? ''),
   );
+  const applyConfigChanges = async (name: string, value?: string) => {
+    setConfigActionError(null);
+    try {
+      const overrides = Object.fromEntries(
+        (topic.configEntries ?? [])
+          .filter((entry) => entry.source === 'DYNAMIC_TOPIC_CONFIG')
+          .filter((entry) => entry.name && entry.value !== null && entry.value !== undefined)
+          .map((entry) => [entry.name as string, entry.value as string]),
+      );
+      if (value === undefined) delete overrides[name];
+      else overrides[name] = value;
+      await onUpdateConfigs(overrides);
+      setEditingConfigName(null);
+      setNewConfigName('');
+      setNewConfigValue('');
+    } catch (error) {
+      setConfigActionError(error instanceof Error ? error.message : '保存配置失败');
+    }
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -324,10 +386,10 @@ function KafkaTopicDetailContent({
                 {tab === 'overview'
                   ? 'Overview'
                   : tab === 'messages'
-                    ? '消息'
+                    ? 'Messages'
                     : tab === 'partitions'
                       ? 'Partitions'
-                      : 'Configs'}
+                      : 'Settings'}
               </button>
             ))}
           </div>
@@ -489,6 +551,30 @@ function KafkaTopicDetailContent({
           </div>
         ) : (
           <div className="grid gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-border-subtle bg-white px-4 py-3">
+              <div>
+                <div className="text-sm font-semibold text-slate-800">Topic 配置</div>
+                <div className="mt-1 text-xs text-slate-500">修改 Topic 单独设置的值。恢复默认值后会显示 Kafka 当前生效的继承值；集群设置了覆盖时，使用集群值。</div>
+              </div>
+            </div>
+            <form
+              className="grid gap-2 border border-border-subtle bg-white p-3 md:grid-cols-[minmax(12rem,0.8fr)_minmax(12rem,1fr)_auto] md:items-end"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (newConfigName.trim()) void applyConfigChanges(newConfigName.trim(), newConfigValue);
+              }}
+            >
+              <label className="grid gap-1 text-xs font-semibold text-slate-600">
+                Name
+                <input value={newConfigName} onChange={(event) => setNewConfigName(event.target.value)} placeholder="例如 retention.bytes" className="h-9 rounded-md border border-border px-3 font-mono text-sm font-normal text-slate-800 outline-none focus:border-primary" />
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-slate-600">
+                Value
+                <input value={newConfigValue} onChange={(event) => setNewConfigValue(event.target.value)} placeholder="输入配置值" className="h-9 rounded-md border border-border px-3 font-mono text-sm font-normal text-slate-800 outline-none focus:border-primary" />
+              </label>
+              <Button type="submit" size="sm" variant="primary" disabled={!clusterId || !newConfigName.trim() || updatingConfigs}>添加配置</Button>
+            </form>
+            {configActionError ? <div role="alert" className="border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{configActionError}</div> : null}
             <div className="relative max-w-md">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
@@ -500,23 +586,50 @@ function KafkaTopicDetailContent({
             </div>
             <div className="overflow-hidden border border-border-subtle bg-white">
               <div className="overflow-x-auto">
-                <div className="min-w-[840px]">
-                  <div className="grid h-10 grid-cols-[minmax(14rem,1fr)_minmax(18rem,1.4fr)_12rem_7rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 text-xs font-semibold text-slate-500">
+                <div className="min-w-[544px]">
+                  <div className="grid h-10 grid-cols-[minmax(6rem,1fr)_minmax(7rem,1.2fr)_6rem_4rem_8rem] items-center gap-1 border-b border-border-subtle bg-slate-50/70 px-2 text-xs font-semibold text-slate-500">
                     <span>Name</span>
                     <span>Value</span>
                     <span>Source</span>
                     <span>Read Only</span>
+                    <span>操作</span>
                   </div>
                   {configEntries.length > 0 ? (
                     configEntries.map((entry) => (
                       <div
                         key={entry.name}
-                        className="grid grid-cols-[minmax(14rem,1fr)_minmax(18rem,1.4fr)_12rem_7rem] items-start gap-4 border-b border-border-subtle px-5 py-3 text-xs font-medium last:border-b-0 hover:bg-slate-50"
+                        data-active-config-editor={editingConfigName === entry.name ? '' : undefined}
+                        className="grid grid-cols-[minmax(6rem,1fr)_minmax(7rem,1.2fr)_6rem_4rem_8rem] items-center gap-1 border-b border-border-subtle px-2 py-3 text-xs font-medium last:border-b-0 hover:bg-slate-50"
                       >
                         <span className="break-all font-semibold text-slate-800">{entry.name}</span>
-                        <span className="break-all font-mono text-slate-600">{entry.value ?? '-'}</span>
+                        {editingConfigName === entry.name ? (
+                          CONFIG_VALUE_OPTIONS[entry.name ?? ''] ? (
+                            <Select
+                              aria-label={`修改 ${entry.name} 的值`}
+                              value={editingConfigValue}
+                              onValueChange={setEditingConfigValue}
+                              options={CONFIG_VALUE_OPTIONS[entry.name ?? '']}
+                              className="h-8 min-w-0 text-xs"
+                            />
+                          ) : (
+                            <input autoFocus value={editingConfigValue} onChange={(event) => setEditingConfigValue(event.target.value)} className="h-8 min-w-0 rounded border border-primary px-2 font-mono text-xs text-slate-800 outline-none" aria-label={`修改 ${entry.name} 的值`} />
+                          )
+                        ) : <span className="break-all font-mono text-slate-600">{entry.value ?? '-'}</span>}
                         <span className="break-words text-slate-500">{formatConfigSource(entry.source)}</span>
                         <span className="text-slate-600">{entry.readOnly ? 'Yes' : 'No'}</span>
+                        <span className="flex flex-wrap items-center gap-2">
+                          {editingConfigName === entry.name ? (
+                            <>
+                              <button type="button" disabled={updatingConfigs} onClick={() => void applyConfigChanges(entry.name ?? '', editingConfigValue)} className="font-semibold text-primary disabled:opacity-50">保存</button>
+                              <button type="button" onClick={() => setEditingConfigName(null)} className="text-slate-500">取消</button>
+                            </>
+                          ) : (
+                            <>
+                              <button type="button" disabled={Boolean(entry.readOnly) || updatingConfigs} onClick={() => { setEditingConfigName(entry.name ?? ''); setEditingConfigValue(entry.value ?? ''); }} className="font-semibold text-primary disabled:cursor-not-allowed disabled:text-slate-300">修改</button>
+                              {entry.source === 'DYNAMIC_TOPIC_CONFIG' ? <button type="button" title="删除 Topic 单独设置的值，恢复 Kafka 当前生效的继承值；如果集群设置了覆盖，则恢复为集群值。" disabled={updatingConfigs} onClick={() => void applyConfigChanges(entry.name ?? '')} className="text-amber-700 disabled:opacity-50">恢复默认值</button> : null}
+                            </>
+                          )}
+                        </span>
                       </div>
                     ))
                   ) : (
