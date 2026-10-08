@@ -6,6 +6,7 @@ import { toast } from '@/lib/toast';
 import { Badge, Button, ConfirmModal, Modal } from '@/components/ui';
 import { type DependencyArtifact, type DependencyProfile, deleteFlinkDependencyProfile, saveFlinkDependencyProfile } from '@/shared/api/flink-dependencies';
 import { getErrorMessage } from '@/lib/error-message';
+import { dependencyFromMavenCentralLink } from '../lib/maven-artifact-link';
 
 const inputClass = 'mt-1.5 h-9 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:bg-slate-50 disabled:text-muted-foreground';
 const blankComponent = (): DependencyArtifact => ({ id: '', name: '', groupId: '', version: '', purpose: '', loadTarget: 'FLINK_LIB' });
@@ -15,6 +16,10 @@ export function FlinkDependencyProfileEditor({ initial, create, onClose, onSaved
 }) {
   const [draft, setDraft] = useState(initial);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [mavenLink, setMavenLink] = useState('');
+  const [mavenLinkError, setMavenLinkError] = useState('');
+  const [focusComponentIndex, setFocusComponentIndex] = useState<number | null>(null);
   const preset = ['flink-2.2.x', 'flink-2.3.x'].includes(initial.id);
   const deletion = useMutation({
     mutationFn: () => deleteFlinkDependencyProfile(initial.id),
@@ -28,6 +33,24 @@ export function FlinkDependencyProfileEditor({ initial, create, onClose, onSaved
   });
   function updateComponent(index: number, patch: Partial<DependencyArtifact>) {
     setDraft((p) => ({ ...p, components: p.components.map((a, i) => i === index ? { ...a, ...patch } : a) }));
+  }
+  function addFromMavenLink() {
+    try {
+      if (draft.components.length >= 100) {
+        throw new Error('每条版本线最多添加 100 个组件');
+      }
+      const component = dependencyFromMavenCentralLink(mavenLink);
+      if (draft.components.some((item) => item.id === component.id)) {
+        throw new Error(`artifactId「${component.id}」已存在；同一版本线内不能重复添加`);
+      }
+      setFocusComponentIndex(draft.components.length);
+      setDraft((current) => ({ ...current, components: [...current.components, component] }));
+      setMavenLink('');
+      setMavenLinkError('');
+      setQuickAddOpen(false);
+    } catch (error) {
+      setMavenLinkError(getErrorMessage(error, '解析 Maven 链接失败'));
+    }
   }
   const validLine = /^(?:0|[1-9][0-9]{0,2})\.(?:0|[1-9][0-9]{0,2})\.x$/.test(draft.flinkVersion);
   const valid = validLine && /^(?:0|[1-9][0-9]{0,2})\.(?:0|[1-9][0-9]{0,2})\.(?:0|[1-9][0-9]{0,5})$/.test(draft.minimumFlinkVersion)
@@ -58,17 +81,18 @@ export function FlinkDependencyProfileEditor({ initial, create, onClose, onSaved
         </div>
       </section>
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">依赖组件 <span className="ml-1 font-normal text-muted-foreground">{draft.components.length} / 100</span></h3><p className="mt-1 text-xs text-muted-foreground">来自 Maven Central。坐标用于定位文件，版本可在此调整。</p></div><Button size="sm" onClick={() => setDraft({ ...draft, components: [...draft.components, blankComponent()] })} disabled={draft.components.length >= 100}>添加组件</Button></div>
-        {!draft.components.length ? <div className="rounded-xl border border-dashed border-border py-8 text-center text-sm text-muted-foreground">尚未配置组件，点击“添加组件”开始维护。</div> : null}
-        <div className="space-y-4">{draft.components.map((a, i) => {
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">依赖组件 <span className="ml-1 font-normal text-muted-foreground">{draft.components.length} / 100</span></h3><p className="mt-1 text-xs text-muted-foreground">粘贴 Maven Central 组件页或主 JAR 链接，自动填入组件坐标。</p></div><div className="flex items-center gap-3"><button type="button" className="text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80" disabled={draft.components.length >= 100} onClick={() => { setQuickAddOpen((open) => !open); setMavenLinkError(''); }}>从 Maven Central 链接添加</button><Button size="sm" variant="secondary" onClick={() => { setFocusComponentIndex(draft.components.length); setDraft((current) => ({ ...current, components: [...current.components, blankComponent()] })); }} disabled={draft.components.length >= 100}>添加组件</Button></div></div>
+        {quickAddOpen ? <div className="rounded-xl border border-primary/20 bg-primary/[0.03] p-4"><label className="block text-xs font-medium text-foreground">Maven Central 组件链接<input aria-label="Maven Central 组件链接" className={inputClass} autoFocus value={mavenLink} placeholder="https://central.sonatype.com/artifact/组织/组件/版本" onChange={(event) => { setMavenLink(event.target.value); setMavenLinkError(''); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addFromMavenLink(); } }} /></label><div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">支持 Maven Central 组件页或主 JAR 链接。自动识别坐标；名称和用途可在添加后补充，保存档案后生效。</p><Button type="button" size="sm" onClick={addFromMavenLink} disabled={!mavenLink.trim() || draft.components.length >= 100}>解析并添加</Button></div>{mavenLinkError ? <p role="alert" className="mt-2 text-xs text-rose-600">{mavenLinkError}</p> : null}</div> : null}
+        {!draft.components.length ? <div className="rounded-xl border border-dashed border-border py-8 text-center text-sm text-muted-foreground">尚未配置组件。可粘贴 Maven Central JAR 链接快速添加，或手动录入。</div> : null}
+        <div className="space-y-4">{draft.components.map((a, i) => ({ artifact: a, index: i })).reverse().map(({ artifact: a, index: i }, displayIndex) => {
           const existing = !create && initial.components.some((c) => c.id === a.id && c.id !== '');
           return <section key={i} className="overflow-hidden rounded-xl border border-border">
-            <div className="flex items-center justify-between gap-3 border-b border-border-subtle bg-slate-50/70 px-4 py-2"><span className="text-xs font-medium text-muted-foreground">组件 {String(i + 1).padStart(2, '0')}</span><Button size="sm" variant="ghost" className="h-7 text-xs text-rose-600" onClick={() => setDraft({ ...draft, components: draft.components.filter((_, index) => index !== i) })}>移除组件 {i + 1}</Button></div>
+            <div className="flex items-center justify-between gap-3 border-b border-border-subtle bg-slate-50/70 px-4 py-2"><span className="text-xs font-medium text-muted-foreground">组件 {String(displayIndex + 1).padStart(2, '0')}</span><Button size="sm" variant="ghost" className="h-7 text-xs text-rose-600" onClick={() => setDraft({ ...draft, components: draft.components.filter((_, index) => index !== i) })}>移除组件 {displayIndex + 1}</Button></div>
             <div className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="text-xs font-medium text-muted-foreground lg:col-span-2">组件名称<input aria-label={`组件 ${i + 1} 名称`} className={inputClass} value={a.name} maxLength={128} onChange={(e) => updateComponent(i, { name: e.target.value })} /></label>
-              <label className="text-xs font-semibold text-foreground">组件版本<input aria-label={`组件 ${i + 1} 版本`} className={`${inputClass} font-mono`} value={a.version} maxLength={64} onChange={(e) => updateComponent(i, { version: e.target.value.trim() })} /></label>
-              <label className="text-xs font-medium text-muted-foreground">groupId<input aria-label={`组件 ${i + 1} groupId`} className={`${inputClass} font-mono text-xs`} value={a.groupId} disabled={existing} maxLength={200} onChange={(e) => updateComponent(i, { groupId: e.target.value.trim() })} /></label>
-              <label className="text-xs font-medium text-muted-foreground lg:col-span-2">artifactId<input aria-label={`组件 ${i + 1} artifactId`} className={`${inputClass} font-mono text-xs`} value={a.id} disabled={existing} maxLength={128} onChange={(e) => updateComponent(i, { id: e.target.value.trim() })} /></label>
+              <label className="text-xs font-medium text-muted-foreground lg:col-span-2">组件名称<input aria-label={`组件 ${displayIndex + 1} 名称`} className={inputClass} autoFocus={i === focusComponentIndex} value={a.name} maxLength={128} onChange={(e) => updateComponent(i, { name: e.target.value })} /></label>
+              <label className="text-xs font-semibold text-foreground">组件版本<input aria-label={`组件 ${displayIndex + 1} 版本`} className={`${inputClass} font-mono`} value={a.version} maxLength={64} onChange={(e) => updateComponent(i, { version: e.target.value.trim() })} /></label>
+              <label className="text-xs font-medium text-muted-foreground">groupId<input aria-label={`组件 ${displayIndex + 1} groupId`} className={`${inputClass} font-mono text-xs`} value={a.groupId} disabled={existing} maxLength={200} onChange={(e) => updateComponent(i, { groupId: e.target.value.trim() })} /></label>
+              <label className="text-xs font-medium text-muted-foreground lg:col-span-2">artifactId<input aria-label={`组件 ${displayIndex + 1} artifactId`} className={`${inputClass} font-mono text-xs`} value={a.id} disabled={existing} maxLength={128} onChange={(e) => updateComponent(i, { id: e.target.value.trim() })} /></label>
               <label className="text-xs font-medium text-muted-foreground sm:col-span-2 lg:col-span-3">用途<input className={inputClass} value={a.purpose ?? ''} maxLength={500} placeholder="说明该组件的使用场景" onChange={(e) => updateComponent(i, { purpose: e.target.value })} /></label>
             </div>
           </section>;

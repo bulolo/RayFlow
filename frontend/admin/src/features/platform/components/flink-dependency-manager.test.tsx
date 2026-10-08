@@ -172,7 +172,9 @@ it('allows maintaining components in a previously disabled Flink line', async ()
   await act(async () => button('维护版本与组件').click());
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain('启用该版本线的依赖操作');
   await act(async () => button('添加组件').click());
-  expect(document.querySelector('[aria-label="组件 2 artifactId"]')).not.toBeNull();
+  const newArtifactId = document.querySelector('[aria-label="组件 1 artifactId"]') as HTMLInputElement;
+  expect(newArtifactId.value).toBe('');
+  expect(document.activeElement).toBe(document.querySelector('[aria-label="组件 1 名称"]'));
 });
 
 it('describes publication without implying old jobs changed dependencies', async () => {
