@@ -66,8 +66,9 @@ CREATE TABLE IF NOT EXISTS rf_tenant_user_role (
 CREATE INDEX IF NOT EXISTS idx_rf_tenant_user_role_tenant_role
     ON rf_tenant_user_role(tenant_id, role_id, user_id);
 
--- Seed standard roles in each existing workspace. Existing memberships are assigned
--- the Admin role without changing their legacy tenant_role value.
+-- Seed standard roles in each existing workspace. Before role management existed,
+-- all existing active members had full access. Preserve it in the legacy field
+-- because older endpoints still use tenant_role for administrator checks.
 INSERT INTO rf_workspace_role (tenant_id, system_key, role_name, description)
 SELECT t.id, defaults.system_key, defaults.role_name, defaults.description
 FROM rf_tenant t
@@ -77,6 +78,10 @@ CROSS JOIN (VALUES
     ('READ_ONLY', '只读', '查看工作空间资源和执行记录。')
 ) AS defaults(system_key, role_name, description)
 ON CONFLICT DO NOTHING;
+
+UPDATE rf_tenant_user
+SET tenant_role = 'ADMIN', updated_at = CURRENT_TIMESTAMP
+WHERE deleted = 0;
 
 INSERT INTO rf_tenant_user_role (tenant_id, user_id, role_id)
 SELECT membership.tenant_id, membership.user_id, role.id
