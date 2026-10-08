@@ -45,7 +45,7 @@ function RolePermissions({ store }: { store: ReturnType<typeof usePermissionPlan
     <SectionHeader title="角色与权限" description="预览角色权限组合，再到成员管理演示角色分配。" action={<Button variant="primary" onClick={() => setDraft({ name: '', description: '' })}><Plus className="mr-1 h-4 w-4" />创建角色</Button>} />
     <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs leading-6 text-muted-foreground">
       <strong className="text-foreground">界面原型：</strong>仅演示角色配置与分配流程，刷新后重置，不保存到浏览器或后台，不改变现有账号身份与实际权限。这里的管理员是工作空间角色示例；平台管理、Flink 依赖管理和平台作业模板不在此授权范围内。
-      <Link href="/config-center?tab=users" className="ml-2 font-semibold text-primary underline">前往成员管理分配角色</Link>
+      <Link href="/config-center?tab=access&accessTab=members" className="ml-2 font-semibold text-primary underline">前往成员管理分配角色</Link>
     </div>
     <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="space-y-2">

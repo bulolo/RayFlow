@@ -81,7 +81,11 @@ interface SqlEditorProps {
   runVersionDisabled?: boolean;
   runVersionTooltip?: string;
   saveDisabled: boolean;
+  showPreview?: boolean;
   showRunDebug?: boolean;
+  showValidate?: boolean;
+  starRocksExecutionMode?: 'QUERY' | 'CHECK' | 'COMMAND' | string;
+  starRocksSql?: boolean;
   sqlSchema?: SqlSchemaMap;
   validateDisabled: boolean;
   validating: boolean;
@@ -118,7 +122,11 @@ export function SqlEditor({
   runVersionDisabled = false,
   runVersionTooltip = '运行正式版本',
   saveDisabled,
+  showPreview = true,
   showRunDebug = true,
+  showValidate = true,
+  starRocksExecutionMode,
+  starRocksSql = false,
   sqlSchema = {},
   validateDisabled,
   validating,
@@ -203,7 +211,7 @@ export function SqlEditor({
             <FileCode2 className="h-3.5 w-3.5 text-primary" />
           </div>
           <span className="shrink-0 rounded-md border border-primary/20 bg-gradient-to-r from-primary/5 to-indigo-50/30 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-primary">
-            SQL
+            {starRocksSql ? 'StarRocks SQL' : 'Flink SQL'}
           </span>
           <div className="min-w-0 flex flex-1 items-center gap-2">
             <Tooltip content={jobName}>
@@ -263,14 +271,16 @@ export function SqlEditor({
           >
             <Wand2 className="h-4 w-4 text-primary" />
           </EditorToolButton>
-          <EditorToolButton
-            onClick={onValidate}
-            disabled={validateDisabled}
-            className="flex h-7 w-7 items-center justify-center p-0 text-cyan-600 transition-all hover:bg-cyan-50 hover:text-cyan-700 disabled:opacity-30"
-            tooltip={editorShortcutTooltip('校验 SQL', 'validate')}
-          >
-            <FileCheck2 className={`h-4 w-4 ${validating ? 'animate-pulse' : ''}`} />
-          </EditorToolButton>
+          {showValidate ? (
+            <EditorToolButton
+              onClick={onValidate}
+              disabled={validateDisabled}
+              className="flex h-7 w-7 items-center justify-center p-0 text-cyan-600 transition-all hover:bg-cyan-50 hover:text-cyan-700 disabled:opacity-30"
+              tooltip={editorShortcutTooltip('校验 SQL', 'validate')}
+            >
+              <FileCheck2 className={`h-4 w-4 ${validating ? 'animate-pulse' : ''}`} />
+            </EditorToolButton>
+          ) : null}
           <div className="mx-1 h-3 w-px bg-slate-200" />
           <EditorToolButton
             onClick={onPublish}
@@ -307,9 +317,9 @@ export function SqlEditor({
                 <button
                   type="button"
                   onClick={() => setRunMenuOpen((open) => !open)}
-                  disabled={runDisabled && queryDisabled}
+                  disabled={showPreview ? runDisabled && queryDisabled : runDisabled}
                   aria-expanded={runMenuOpen}
-                  aria-label="运行草稿"
+                  aria-label={starRocksSql ? '运行 StarRocks SQL 草稿' : '运行草稿'}
                   className="flex h-7 items-center gap-0.5 px-1.5 text-emerald-600 transition hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-30"
                 >
                   <BugPlay className="h-4 w-4" />
@@ -324,17 +334,30 @@ export function SqlEditor({
                   className="flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left transition hover:bg-slate-50 disabled:opacity-40"
                 >
                   <Play className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                  <span><span className="block text-xs font-semibold">正常运行草稿</span><span className="block text-[10px] text-muted-foreground">执行真实 Sink，写入目标表</span></span>
+                  <span>
+                    <span className="block text-xs font-semibold">{starRocksSql ? '运行 StarRocks SQL 草稿' : '正常运行草稿'}</span>
+                    <span className="block text-[10px] text-muted-foreground">
+                      {starRocksSql
+                        ? starRocksExecutionMode === 'COMMAND'
+                          ? '直接执行数据变更 SQL，目标为右侧配置的 StarRocks 连接。'
+                          : starRocksExecutionMode === 'CHECK'
+                            ? '执行 SQL 并按右侧结果断言判定成功或失败。'
+                            : '直接在右侧配置的 StarRocks 连接上运行查询。'
+                        : '执行真实 Sink，写入目标表'}
+                    </span>
+                  </span>
                 </button>
-                <button
-                  type="button"
-                  disabled={queryDisabled}
-                  onClick={() => { setRunMenuOpen(false); onQuery(); }}
-                  className="flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left transition hover:bg-slate-50 disabled:opacity-40"
-                >
-                  <BugPlay className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
-                  <span><span className="block text-xs font-semibold">调试预览</span><span className="block text-[10px] text-muted-foreground">改写到 Preview Sink，不写入目标表</span></span>
-                </button>
+                {showPreview ? (
+                  <button
+                    type="button"
+                    disabled={queryDisabled}
+                    onClick={() => { setRunMenuOpen(false); onQuery(); }}
+                    className="flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left transition hover:bg-slate-50 disabled:opacity-40"
+                  >
+                    <BugPlay className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+                    <span><span className="block text-xs font-semibold">调试预览</span><span className="block text-[10px] text-muted-foreground">改写到 Preview Sink，不写入目标表</span></span>
+                  </button>
+                ) : null}
               </FloatingMenu>
             </div>
           ) : null}
@@ -359,7 +382,7 @@ export function SqlEditor({
           height="100%"
           basicSetup={CODE_EDITOR_BASIC_SETUP}
           extensions={editorExtensions}
-          placeholder="-- 编写 Flink SQL"
+          placeholder={starRocksSql ? '-- 编写 StarRocks SQL' : '-- 编写 Flink SQL'}
           onChange={handleCodeMirrorChange}
         />
       </div>

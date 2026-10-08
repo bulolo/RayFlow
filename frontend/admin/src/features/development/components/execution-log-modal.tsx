@@ -59,7 +59,7 @@ function executionOverviewMeta(row: JobExecutionResponse | null, isNonFlinkJob: 
   }
   return {
     icon: Terminal,
-    title: executionStageLabel(row),
+    title: executionStageLabel(row, isStarRocksSql ? 'STARROCKS_SQL' : isNonFlinkJob ? 'SHELL' : undefined),
     description: '当前执行状态可在 RayFlow 信息中查看。',
     className: 'border-slate-200 bg-slate-50 text-slate-700',
     iconClassName: 'text-slate-500',
@@ -91,7 +91,7 @@ export function ExecutionLogModal({
   const isNonFlinkJob = isShell || isStarRocksSql;
   const overviewMeta = executionOverviewMeta(row, isNonFlinkJob, isStarRocksSql);
   const OverviewIcon = overviewMeta.icon;
-  const logLabel = isStarRocksSql ? (row?.status === 'FAILED' || row?.status === 'ERROR' ? 'StarRocks SQL 错误' : 'StarRocks SQL 输出') : executionLogLabel(row);
+  const logLabel = isStarRocksSql ? (row?.status === 'FAILED' || row?.status === 'ERROR' ? 'StarRocks SQL 错误' : 'StarRocks SQL 输出') : executionLogLabel(row, isShell ? 'SHELL' : undefined);
 
   const tabs: Array<{ key: ExecutionLogTab; label: string }> = [
     { key: 'overview', label: '概览' },
@@ -200,7 +200,7 @@ export function ExecutionLogModal({
                   <OverviewIcon className={`h-4 w-4 ${overviewMeta.iconClassName}`} />
                   执行阶段
                 </div>
-                <div className="mt-2 text-base font-bold text-slate-900">{executionStageLabel(row)}</div>
+                <div className="mt-2 text-base font-bold text-slate-900">{executionStageLabel(row, isStarRocksSql ? 'STARROCKS_SQL' : isShell ? 'SHELL' : undefined)}</div>
                 <div className="mt-2 text-sm font-medium leading-6 text-muted-foreground">
                   {isShell ? '当前 Shell 作业的执行生命周期阶段。' : isStarRocksSql ? '当前 StarRocks SQL 作业的执行生命周期阶段。' : '当前执行的生命周期阶段，用来区分提交失败、Flink 运行失败、成功完成和执行中。'}
                 </div>

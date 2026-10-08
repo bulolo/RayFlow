@@ -505,7 +505,7 @@ export function useDevelopmentJobActions({
       title: '批量运行作业',
       description: `确认运行 ${runnable.length} 个已发布作业？${commandJobs.length
         ? `其中 ${commandJobs.length} 个 StarRocks SQL 作业会直接执行数据变更：${commandJobs.map((job) => job.jobName ?? job.id).join('、')}。`
-        : 'Flink 作业将从空状态启动，不使用 Savepoint。'}`,
+        : '将按各作业已发布的版本启动。'}`,
       submitLabel: commandJobs.length ? '确认运行并变更数据' : '确认运行',
       onConfirm: async () => executeBatchRunJobs(runnable),
     });
@@ -538,8 +538,8 @@ export function useDevelopmentJobActions({
   async function handleDelete(job: JobResponse) {
     if (!job.id) return;
     setConfirmDialog({
-      title: '删除 Flink 作业',
-      description: `确认删除 Flink 作业「${job.jobName ?? job.id}」？此操作只删除 RayFlow 内的作业配置。`,
+      title: `删除${job.jobType === 'STARROCKS_SQL' ? ' StarRocks SQL' : job.jobType === 'SHELL' ? ' Shell' : ' Flink'} 作业`,
+      description: `确认删除「${job.jobName ?? job.id}」？此操作只删除 RayFlow 内的作业配置。`,
       submitLabel: '删除作业',
       onConfirm: async () => {
         try {
@@ -605,9 +605,14 @@ export function useDevelopmentJobActions({
   async function handleForceCancelJob(job: JobResponse) {
     const jobId = job.id;
     if (!jobId) return;
+    const description = job.jobType === 'STARROCKS_SQL'
+      ? `确认强制停止「${job.jobName ?? jobId}」？系统会请求取消当前 StarRocks SQL，并清理 RayFlow 内的运行状态和执行记录。仅在普通停止未能结束任务时使用。`
+      : job.jobType === 'SHELL'
+        ? `确认强制停止「${job.jobName ?? jobId}」？系统会请求取消远程 Shell 命令，并清理 RayFlow 内的运行状态和执行记录。仅在普通停止未能结束任务时使用。`
+        : `确认强制停止「${job.jobName ?? jobId}」？此操作不会再请求远端 Flink，只会清理 RayFlow 内的运行状态和当前执行记录。仅在远端任务已不存在或无法取消时使用。`;
     setConfirmDialog({
-      title: '强制停止 Flink 作业',
-      description: `确认强制停止「${job.jobName ?? jobId}」？此操作不会再请求远端 Flink，只会清理 RayFlow 内的运行状态和当前执行记录。仅在远端任务已不存在或无法取消时使用。`,
+      title: `强制停止${job.jobType === 'STARROCKS_SQL' ? ' StarRocks SQL' : job.jobType === 'SHELL' ? ' Shell' : ' Flink'} 作业`,
+      description,
       submitLabel: '强制停止',
       onConfirm: async () => {
         withOperatingFlag(setOperatingJobIds, [jobId], 'cancel');

@@ -28,7 +28,7 @@ function RolePicker({ userId, username, store }: { userId: number; username: str
       }
     }}>
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>可选择多个角色，权限按并集合并</span><Link href="/config-center?tab=permissions" className="text-primary underline">创建与配置角色</Link></div>
+        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>可选择多个角色，权限按并集合并</span><Link href="/config-center?tab=access&accessTab=roles" className="text-primary underline">创建与配置角色</Link></div>
         <div className="max-h-72 space-y-2 overflow-auto">{store.plan.roles.map((role) => <label key={role.id} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
           <input type="checkbox" className="mt-1 accent-primary" checked={selection.includes(role.id)} onChange={(event) => setSelection((current) => event.target.checked ? [...current, role.id] : current.filter((id) => id !== role.id))} />
           <span><span className="text-sm font-semibold">{role.name}</span><span className="mt-1 block text-xs text-muted-foreground">{role.description || '暂无描述'} · {role.grants.length} 项权限</span></span>

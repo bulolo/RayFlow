@@ -624,7 +624,7 @@ export function DevelopmentModals({
         onOpenChange={onRunJobOpenChange}
         submitLabel={runSubmitting ? '正在启动…' : runJob?.jobType === 'STARROCKS_SQL' && runJob.starrocksExecutionMode === 'COMMAND' ? '确认执行变更' : '启动作业'}
         submitLoading={runSubmitting}
-        title={`${runJob?.jobType === 'STARROCKS_SQL' ? '运行 StarRocks SQL 作业' : '启动 Flink 作业'} · ${runJob?.jobName ?? ''}`}
+        title={`${runJob?.jobType === 'STARROCKS_SQL' ? '运行 StarRocks SQL 作业' : runJob?.jobType === 'SHELL' ? '运行 Shell 作业' : '启动 Flink 作业'} · ${runJob?.jobName ?? ''}`}
         onSubmit={onRunJobSubmit}
         disabled={runSavepointsLoading || runSubmitting}
         size="narrow"
@@ -662,6 +662,10 @@ export function DevelopmentModals({
               {runJob.starrocksExecutionMode === 'COMMAND'
                 ? '此发布版本会直接执行 INSERT、UPDATE 或 DELETE，确认后将真实修改数据。'
                 : 'StarRocks SQL 直接连接数据库运行；当前没有配置自动超时，运行中可使用停止操作取消。'}
+            </div>
+          ) : runJob?.jobType === 'SHELL' ? (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-600">
+              将在该发布版本指定的目标服务器上运行 Shell 脚本。
             </div>
           ) : null}
         </div>

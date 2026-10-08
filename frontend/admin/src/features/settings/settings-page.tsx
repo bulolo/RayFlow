@@ -1,6 +1,6 @@
 'use client';
 
-import { Settings2 } from 'lucide-react';
+import { Settings2, ShieldCheck, Users as UsersIcon } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { settingsTabs, type SettingsTabKey } from './config';
@@ -22,8 +22,10 @@ const BuiltinPlugins = dynamic(() => import('@/features/plugins').then((module) 
 const DEFAULT_TAB: SettingsTabKey = 'defaults';
 const TAB_PARAM = 'tab';
 const settingsTabKeys = new Set<SettingsTabKey>(settingsTabs.map((tab) => tab.key));
+type AccessTab = 'members' | 'roles';
 
 function toSettingsTab(value: string | null): SettingsTabKey {
+  if (value === 'users' || value === 'permissions') return 'access';
   return value && settingsTabKeys.has(value as SettingsTabKey) ? (value as SettingsTabKey) : DEFAULT_TAB;
 }
 
@@ -32,10 +34,20 @@ export function SettingsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeTab = toSettingsTab(searchParams.get(TAB_PARAM));
+  const legacyAccessTab = searchParams.get(TAB_PARAM);
+  const accessTab: AccessTab = searchParams.get('accessTab') === 'roles' || legacyAccessTab === 'permissions' ? 'roles' : 'members';
 
   function setActiveTab(tab: SettingsTabKey) {
     const nextParams = new URLSearchParams(searchParams.toString());
     nextParams.set(TAB_PARAM, tab);
+    if (tab !== 'access') nextParams.delete('accessTab');
+    router.replace(`${pathname}?${nextParams.toString()}`, { scroll: false });
+  }
+
+  function setAccessTab(tab: AccessTab) {
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.set(TAB_PARAM, 'access');
+    nextParams.set('accessTab', tab);
     router.replace(`${pathname}?${nextParams.toString()}`, { scroll: false });
   }
 
@@ -63,8 +75,22 @@ export function SettingsPage() {
           tabs={settingsTabs}
         >
           {activeTab === 'alerts' && <AlertChannels />}
-          {activeTab === 'users' && <Users />}
-          {activeTab === 'permissions' && <Permissions />}
+          {activeTab === 'access' && (
+            <section className="space-y-5">
+              <div className="flex justify-start border-b border-border-subtle pb-3">
+                <div className="inline-flex w-fit rounded-lg border border-border bg-slate-50 p-1" aria-label="用户与权限视图">
+                  <button type="button" aria-pressed={accessTab === 'members'} onClick={() => setAccessTab('members')} className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold transition ${accessTab === 'members' ? 'bg-white text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+                    <UsersIcon className="h-4 w-4" />成员
+                  </button>
+                  <button type="button" aria-pressed={accessTab === 'roles'} onClick={() => setAccessTab('roles')} className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold transition ${accessTab === 'roles' ? 'bg-white text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+                    <ShieldCheck className="h-4 w-4" />角色权限
+                  </button>
+                </div>
+              </div>
+              <div hidden={accessTab !== 'members'}><Users /></div>
+              <div hidden={accessTab !== 'roles'}><Permissions /></div>
+            </section>
+          )}
           {activeTab === 'defaults' && <DefaultSettings />}
           {activeTab === 'image-registry' && <ImageRegistry />}
           {activeTab === 'model-providers' && <ModelProviders />}

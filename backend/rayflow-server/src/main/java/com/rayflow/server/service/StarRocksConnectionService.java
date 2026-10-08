@@ -1,11 +1,16 @@
 package com.rayflow.server.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.StarRocksConnectionMapper;
+import com.rayflow.server.mapper.JobMapper;
+import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
+import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.StarRocksConnection;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.security.SecretCipher;
@@ -29,6 +34,8 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
 
     private final TenantAccessService tenantAccessService;
     private final SecretCipher secretCipher;
+    private final JobMapper jobMapper;
+    private final SchedulerWorkflowNodeMapper workflowNodeMapper;
 
     public List<StarRocksConnection> listCurrentTenantConnections() {
         return buildTenantConnectionQuery()
@@ -93,7 +100,17 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
     }
 
     public void deleteConnection(Long id) {
-        getRequired(id);
+        StarRocksConnection connection = getRequired(id);
+        long jobReferences = jobMapper.selectCount(new LambdaQueryWrapper<Job>()
+                .eq(Job::getTenantId, connection.getTenantId())
+                .eq(Job::getStarrocksConnectionId, id));
+        long workflowReferences = workflowNodeMapper.selectCount(new LambdaQueryWrapper<SchedulerWorkflowNode>()
+                .eq(SchedulerWorkflowNode::getTenantId, connection.getTenantId())
+                .eq(SchedulerWorkflowNode::getStarRocksConnectionId, id));
+        if (jobReferences > 0 || workflowReferences > 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "StarRocks 连接仍被 " + jobReferences + " 个作业和 " + workflowReferences + " 个调度节点引用，解除引用后才能删除");
+        }
         if (!removeById(id)) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }

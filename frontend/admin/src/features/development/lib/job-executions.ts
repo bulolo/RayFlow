@@ -47,10 +47,12 @@ export function formatExecutionDuration(value?: number) {
   return `${minutes} 分 ${remainingSeconds} 秒`;
 }
 
-export function executionStageLabel(row?: JobExecutionResponse | null) {
+export function executionStageLabel(row?: JobExecutionResponse | null, jobType?: string) {
   if (!row) return '-';
-  if (row.status === 'FAILED' && !row.flinkJobId) return '提交阶段失败';
-  if (row.status === 'FAILED' && row.flinkJobId) return 'Flink 运行失败';
+  if (['FAILED', 'ERROR'].includes(row.status ?? '') && jobType === 'STARROCKS_SQL') return 'StarRocks SQL 执行失败';
+  if (['FAILED', 'ERROR'].includes(row.status ?? '') && jobType === 'SHELL') return 'Shell 执行失败';
+  if (['FAILED', 'ERROR'].includes(row.status ?? '') && !row.flinkJobId) return '提交阶段失败';
+  if (['FAILED', 'ERROR'].includes(row.status ?? '') && row.flinkJobId) return 'Flink 运行失败';
   if (row.status === 'FINISHED') return '执行完成';
   if (row.status === 'RESTARTING') return 'Flink 自动重启中';
   if (isActiveExecutionStatus(row.status)) return '执行中';
@@ -58,12 +60,14 @@ export function executionStageLabel(row?: JobExecutionResponse | null) {
   return row.status || '-';
 }
 
-export function executionErrorLabel(row?: JobExecutionResponse | null) {
+export function executionErrorLabel(row?: JobExecutionResponse | null, jobType?: string) {
+  if (jobType === 'STARROCKS_SQL') return 'StarRocks SQL 错误';
+  if (jobType === 'SHELL') return 'Shell 执行错误';
   return row?.flinkJobId ? 'Flink 错误' : 'RayFlow 提交错误';
 }
 
-export function executionLogLabel(row?: JobExecutionResponse | null) {
-  return ['FAILED', 'ERROR'].includes(row?.status ?? '') ? executionErrorLabel(row) : '运行日志';
+export function executionLogLabel(row?: JobExecutionResponse | null, jobType?: string) {
+  return ['FAILED', 'ERROR'].includes(row?.status ?? '') ? executionErrorLabel(row, jobType) : '运行日志';
 }
 
 export function buildSqlPreviewOutputText(preview?: SqlPreviewOutput | null, loading = false, running = false) {
@@ -148,6 +152,15 @@ function buildStarRocksExecutionParameters(job?: JobResponse | null) {
   ];
 }
 
+function buildShellExecutionParameters(job?: JobResponse | null) {
+  if (!job) return ['[Shell] executor=-'];
+  return [
+    '[Shell] executor=SSH',
+    `[Shell] serverConnectionId=${job.serverConnectionId ?? '-'}`,
+    `[Shell] workingDirectory=${normalizeText(job.shellWorkingDirectory)}`,
+  ];
+}
+
 export function buildRayFlowExecutionInfo(row?: JobExecutionResponse | null, job?: JobResponse | null) {
   if (!row) return '';
   const lines = [
@@ -156,7 +169,7 @@ export function buildRayFlowExecutionInfo(row?: JobExecutionResponse | null, job
     `[RayFlow] jobName=${job?.jobName || '-'}`,
     `[RayFlow] jobType=${job?.jobType || '-'}`,
     `[RayFlow] publishStatus=${job?.publishStatus || '-'}`,
-    `[RayFlow] stage=${executionStageLabel(row)}`,
+    `[RayFlow] stage=${executionStageLabel(row, job?.jobType)}`,
     `[RayFlow] status=${row.status ?? '-'}`,
     `[RayFlow] version=${row.versionName ?? '草稿'}`,
     `[RayFlow] versionId=${row.versionId ?? '-'}`,
@@ -174,6 +187,8 @@ export function buildRayFlowExecutionInfo(row?: JobExecutionResponse | null, job
     lines.push(row.submitPayload.trim());
   } else if (job?.jobType === 'STARROCKS_SQL') {
     lines.push(...buildStarRocksExecutionParameters(job));
+  } else if (job?.jobType === 'SHELL') {
+    lines.push(...buildShellExecutionParameters(job));
   } else {
     lines.push(...buildFlinkSubmitParameters(job));
   }
@@ -186,7 +201,7 @@ export function buildExecutionOutputText(row?: JobExecutionResponse | null, job?
     '==== RayFlow 信息 ====',
     buildRayFlowExecutionInfo(row, job),
     '',
-    `==== ${job?.jobType === 'SHELL' ? 'Shell 终端输出' : job?.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL 输出' : executionLogLabel(row)} ====`,
+    `==== ${job?.jobType === 'SHELL' ? 'Shell 终端输出' : job?.jobType === 'STARROCKS_SQL' ? (row.status === 'FAILED' || row.status === 'ERROR' ? 'StarRocks SQL 错误' : 'StarRocks SQL 输出') : executionLogLabel(row, job?.jobType)} ====`,
     row.errorLog?.trim() || (row.status === 'RUNNING'
       ? job?.jobType === 'SHELL' ? 'Shell 作业正在远程服务器运行，等待命令结束。' : job?.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL 正在执行，等待数据库返回结果。' : '作业正在运行，等待 Flink 返回运行日志。'
       : '本次执行暂无日志。'),
@@ -194,33 +209,42 @@ export function buildExecutionOutputText(row?: JobExecutionResponse | null, job?
 }
 
 export function buildFallbackExecutionOutputText(errorMessage: string, job?: JobResponse | null) {
+  const isStarRocksSql = job?.jobType === 'STARROCKS_SQL';
+  const isShell = job?.jobType === 'SHELL';
+  const jobParameters = isStarRocksSql
+    ? buildStarRocksExecutionParameters(job)
+    : isShell
+      ? buildShellExecutionParameters(job)
+      : [
+        `[Flink] runtimeMode=${job?.runtimeMode || '-'}`,
+        `[Flink] submitType=${job?.submitType || '-'}`,
+        `[Flink] executionMode=${job?.executionMode || '-'}`,
+        `[Flink] clusterId=${job?.clusterId ?? '-'}`,
+        `[Flink] parallelism=${job?.parallelism ?? '-'}`,
+      ];
+  const executionStage = isStarRocksSql ? 'StarRocks SQL 执行失败' : isShell ? 'Shell 执行失败' : '提交阶段失败';
+  const parametersHeading = isStarRocksSql ? 'StarRocks SQL 执行参数' : isShell ? 'Shell 执行参数' : 'Flink 提交参数';
+  const errorHeading = isStarRocksSql ? 'StarRocks SQL 执行错误' : isShell ? 'Shell 执行错误' : 'RayFlow 提交错误';
   const lines = [
     '==== RayFlow 信息 ====',
     '[RayFlow] execution=-',
     `[RayFlow] jobId=${job?.id ?? '-'}`,
     `[RayFlow] jobName=${job?.jobName || '-'}`,
     `[RayFlow] jobType=${job?.jobType || '-'}`,
-    ...(job?.jobType === 'STARROCKS_SQL' ? buildStarRocksExecutionParameters(job) : [
-      `[RayFlow] runtimeMode=${job?.runtimeMode || '-'}`,
-      `[RayFlow] submitType=${job?.submitType || '-'}`,
-      `[RayFlow] executionMode=${job?.executionMode || '-'}`,
-      `[RayFlow] clusterId=${job?.clusterId ?? '-'}`,
-      `[RayFlow] parallelism=${job?.parallelism ?? '-'}`,
-    ]),
     `[RayFlow] publishStatus=${job?.publishStatus || '-'}`,
-    '[RayFlow] stage=提交阶段失败',
+    `[RayFlow] stage=${executionStage}`,
     '[RayFlow] status=FAILED',
     '[RayFlow] version=草稿',
     '[RayFlow] versionId=-',
-    '[RayFlow] flinkJobId=-',
+    ...(isStarRocksSql || isShell ? [] : ['[RayFlow] flinkJobId=-']),
     `[RayFlow] startTime=${formatExecutionTime(new Date().toISOString())}`,
     '[RayFlow] endTime=-',
     '[RayFlow] duration=-',
     '',
-    '==== Flink 提交参数 ====',
-    ...buildFlinkSubmitParameters(job),
+    `==== ${parametersHeading} ====`,
+    ...jobParameters,
     '',
-    '==== RayFlow 提交错误 ====',
+    `==== ${errorHeading} ====`,
     errorMessage,
   ];
   return lines.join('\n');
