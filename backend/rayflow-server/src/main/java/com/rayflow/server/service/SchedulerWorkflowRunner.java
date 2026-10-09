@@ -287,6 +287,8 @@ public class SchedulerWorkflowRunner {
         Job job = jobService.getRequiredForTenant(node.getJobId(), execution.getTenantId());
         JobVersion publishedVersion = jobVersionService.latestVersionRequired(job.getId(), execution.getTenantId());
         Job runtimeJob = jobVersionService.readSnapshot(publishedVersion, job);
+        executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_STARROCKS_SQL_VERSION",
+                "使用作业已发布版本 " + publishedVersion.getVersionName() + "（版本 ID " + publishedVersion.getId() + "）");
         String executionMode = runtimeJob.getStarrocksExecutionMode() == null ? "CHECK" : runtimeJob.getStarrocksExecutionMode();
         int maxRetries = "COMMAND".equals(executionMode) ? 0 : Math.max(defaultInt(node.getMaxRetries(), 0), 0);
         RuntimeException lastError = null;

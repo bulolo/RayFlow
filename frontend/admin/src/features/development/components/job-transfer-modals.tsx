@@ -8,6 +8,7 @@ import type {
   JobImportValidationResponse,
   JobResponse,
   NotificationChannelResponse,
+  StarRocksConnectionResponse,
 } from '@/shared/api';
 import { Field, Modal, SelectField } from '@/components/ui';
 import { DEFAULT_JOB_GROUP, normalizeGroupPath } from '@/features/development/lib/job-groups';
@@ -30,6 +31,9 @@ export function JobTransferModals({
   importAlertNames,
   importRuntimeMappings,
   importRuntimeNames,
+  importStarRocksMappings,
+  importStarRocksNames,
+  starRocksConnections,
   importSourceDocument,
   importTargetGroup,
   importValidation,
@@ -42,6 +46,7 @@ export function JobTransferModals({
   onImportGroupModeChange,
   onImportAlertMappingChange,
   onImportRuntimeMappingChange,
+  onImportStarRocksMappingChange,
   onImportTargetGroupChange,
   onImportSubmit,
   validateImportPending,
@@ -61,6 +66,9 @@ export function JobTransferModals({
   importAlertNames: string[];
   importRuntimeMappings: Record<string, number>;
   importRuntimeNames: string[];
+  importStarRocksMappings: Record<string, number>;
+  importStarRocksNames: string[];
+  starRocksConnections: StarRocksConnectionResponse[];
   importSourceDocument: JobExportDocument | null;
   importTargetGroup: string;
   importValidation: JobImportValidationResponse | null;
@@ -73,6 +81,7 @@ export function JobTransferModals({
   onImportGroupModeChange: (value: ImportGroupMode) => Promise<void>;
   onImportAlertMappingChange: (sourceChannelName: string, channelId?: number) => Promise<void>;
   onImportRuntimeMappingChange: (sourceRuntimeName: string, clusterId?: number) => Promise<void>;
+  onImportStarRocksMappingChange: (sourceConnectionName: string, connectionId?: number) => Promise<void>;
   onImportTargetGroupChange: (value: string) => Promise<void>;
   onImportSubmit: () => Promise<void>;
   validateImportPending: boolean;
@@ -235,7 +244,9 @@ export function JobTransferModals({
                             <span className="text-xs font-semibold text-amber-600">→ {item.resolvedJobName}</span>
                           ) : null}
                         </div>
-                        <div className="mt-1 text-xs text-muted-foreground">运行时：{item.clusterName || '未匹配'}</div>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          {importSourceDocument?.jobs?.[Number(item.index ?? -1)]?.jobType === 'STARROCKS_SQL' ? 'StarRocks 连接' : '运行时'}：{item.clusterName || '未匹配'}
+                        </div>
                         {(item.errors ?? []).map((message) => <div key={message} className="mt-1 text-xs text-rose-600">{message}</div>)}
                         {(item.warnings ?? []).map((message) => <div key={message} className="mt-1 text-xs text-amber-600">{message}</div>)}
                       </div>
@@ -306,9 +317,39 @@ export function JobTransferModals({
             </div>
           ) : null}
 
+          {importStarRocksNames.length ? (
+            <div className="space-y-3 rounded-xl border border-sky-200 bg-sky-50/60 p-4">
+              <div>
+                <div className="text-sm font-bold text-sky-900">调整 StarRocks 连接映射</div>
+                <p className="mt-1 text-xs leading-5 text-sky-700">为源环境中的连接选择当前工作空间目标连接；同名连接会自动匹配。导入后作业将使用所选连接。</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {importStarRocksNames.map((sourceName) => (
+                  <SelectField
+                    key={sourceName}
+                    label={`源 StarRocks 连接：${sourceName}`}
+                    value={String(importStarRocksMappings[sourceName] ?? '__unmapped__')}
+                    onValueChange={(value) => void onImportStarRocksMappingChange(
+                      sourceName,
+                      value === '__unmapped__' ? undefined : Number(value),
+                    )}
+                    options={[
+                      { label: '请选择目标连接', value: '__unmapped__' },
+                      ...starRocksConnections.filter((connection) => connection.id).map((connection) => ({
+                        label: `${connection.connectionName || `连接 ${connection.id}`} · ${connection.feAddress || ''}:${connection.queryPort || ''}`,
+                        value: String(connection.id),
+                      })),
+                    ]}
+                    disabled={validateImportPending}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           <div className="space-y-1 text-xs leading-5 text-muted-foreground">
             <p>导入后会创建新的未发布草稿，需在当前环境重新发布后上线；不会导入运行状态、发布版本、镜像、保存点、执行记录或日志。</p>
-            <p>Flink 运行时和告警渠道无法匹配时可在预检中改映射；依赖 JAR 和主 JAR 缺失仍会阻止导入。</p>
+            <p>Flink 运行时、StarRocks 连接和告警渠道无法匹配时可在预检中改映射；依赖 JAR 和主 JAR 缺失仍会阻止导入。</p>
             <p>JSON 中的 SQL、参数和 Flink 配置属于作业定义，可能包含敏感信息，请通过变量或密钥管理避免写入明文凭据。</p>
           </div>
         </div>

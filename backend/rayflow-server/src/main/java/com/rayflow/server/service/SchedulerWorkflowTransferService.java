@@ -39,7 +39,16 @@ public class SchedulerWorkflowTransferService {
         settings.setAlertChannelId(null);
         bundle.setWorkflow(settings);
         var request = definitions.toDefinitionRequest(definition);
-        request.getNodes().forEach(node -> node.setJobId(null));
+        request.getNodes().forEach(node -> {
+            node.setJobId(null);
+            if ("STARROCKS_SQL".equals(node.getNodeType())) {
+                node.setStarRocksConnectionId(null);
+                node.setSql(null);
+                node.setExecutionMode(null);
+                node.setResultAssertions(null);
+                node.setAssertionLogic(null);
+            }
+        });
         bundle.setDefinition(request);
         bundle.setBindings(definition.getNodes().stream().map(node -> {
             if (node.getJobName() == null || node.getJobType() == null) {

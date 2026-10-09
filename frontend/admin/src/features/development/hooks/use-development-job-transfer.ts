@@ -9,6 +9,7 @@ import {
   type JobImportValidationResponse,
   type JobResponse,
   type NotificationChannelResponse,
+  type StarRocksConnectionResponse,
   useCopyJob,
   useExportJobs,
   useImportJobs,
@@ -17,7 +18,10 @@ import {
 import { downloadBlob } from '@/shared/browser/download';
 import { getErrorMessage } from '@/lib/error-message';
 import { normalizeGroupPath } from '@/features/development/lib/job-groups';
-import { useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
+import {
+  useDevelopmentNotificationChannels,
+  useDevelopmentStarRocksConnections,
+} from '@/features/development/hooks/use-development-options';
 import { jobNameError } from '@/features/development/lib/job-name';
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
@@ -40,6 +44,7 @@ export function useDevelopmentJobTransfer({
   const [copyDraft, setCopyDraft] = useState<JobCopyRequest>({});
   const [importOpen, setImportOpen] = useState(false);
   const notificationChannels = useDevelopmentNotificationChannels(importOpen);
+  const starRocksConnectionsQuery = useDevelopmentStarRocksConnections(importOpen);
   const [importFileName, setImportFileName] = useState('');
   const [importDocument, setImportDocument] = useState<JobExportDocument | null>(null);
   const [importSourceDocument, setImportSourceDocument] = useState<JobExportDocument | null>(null);
@@ -49,6 +54,7 @@ export function useDevelopmentJobTransfer({
   const [importTargetGroup, setImportTargetGroupState] = useState('');
   const [importRuntimeMappings, setImportRuntimeMappings] = useState<Record<string, number>>({});
   const [importAlertMappings, setImportAlertMappings] = useState<Record<string, number>>({});
+  const [importStarRocksMappings, setImportStarRocksMappings] = useState<Record<string, number>>({});
   const importValidationRequestId = useRef(0);
   const alertChannels = notificationChannels.data ?? [];
 
@@ -108,6 +114,7 @@ export function useDevelopmentJobTransfer({
     setImportTargetGroupState('');
     setImportRuntimeMappings({});
     setImportAlertMappings({});
+    setImportStarRocksMappings({});
     importValidationRequestId.current += 1;
   }
 
@@ -117,12 +124,17 @@ export function useDevelopmentJobTransfer({
     targetGroup: string,
     runtimeMappings: Record<string, number>,
     alertMappings: Record<string, number>,
+    starRocksMappings: Record<string, number>,
   ) {
     const document = applyImportAlertMappings(
-      applyImportRuntimeMappings(
-        applyImportPlacement(source, mode, targetGroup),
-        runtimeMappings,
-        clusterList,
+      applyImportStarRocksMappings(
+        applyImportRuntimeMappings(
+          applyImportPlacement(source, mode, targetGroup),
+          runtimeMappings,
+          clusterList,
+        ),
+        starRocksMappings,
+        starRocksConnectionsQuery.data ?? [],
       ),
       alertMappings,
       alertChannels,
@@ -148,6 +160,7 @@ export function useDevelopmentJobTransfer({
     setImportValidation(null);
     setImportRuntimeMappings({});
     setImportAlertMappings({});
+    setImportStarRocksMappings({});
     importValidationRequestId.current += 1;
     setImportFileName(file?.name ?? '');
     if (!file) return;
@@ -158,7 +171,7 @@ export function useDevelopmentJobTransfer({
     try {
       const parsed = JSON.parse(await file.text()) as JobExportDocument;
       setImportSourceDocument(parsed);
-      await validateImportDocument(parsed, importGroupMode, importTargetGroup, {}, {});
+      await validateImportDocument(parsed, importGroupMode, importTargetGroup, {}, {}, {});
     } catch (error) {
       setImportError(getErrorMessage(error, 'JSON 文件格式不正确'));
     }
@@ -173,6 +186,7 @@ export function useDevelopmentJobTransfer({
         importTargetGroup,
         importRuntimeMappings,
         importAlertMappings,
+        importStarRocksMappings,
       );
     }
   }
@@ -187,6 +201,7 @@ export function useDevelopmentJobTransfer({
         normalized,
         importRuntimeMappings,
         importAlertMappings,
+        importStarRocksMappings,
       );
     }
   }
@@ -203,6 +218,7 @@ export function useDevelopmentJobTransfer({
         importTargetGroup,
         nextMappings,
         importAlertMappings,
+        importStarRocksMappings,
       );
     }
   }
@@ -219,12 +235,32 @@ export function useDevelopmentJobTransfer({
         importTargetGroup,
         importRuntimeMappings,
         nextMappings,
+        importStarRocksMappings,
+      );
+    }
+  }
+
+  async function setImportStarRocksMapping(sourceConnectionName: string, connectionId?: number) {
+    const nextMappings = { ...importStarRocksMappings };
+    if (connectionId) nextMappings[sourceConnectionName] = connectionId;
+    else delete nextMappings[sourceConnectionName];
+    setImportStarRocksMappings(nextMappings);
+    if (importSourceDocument) {
+      await validateImportDocument(
+        importSourceDocument,
+        importGroupMode,
+        importTargetGroup,
+        importRuntimeMappings,
+        importAlertMappings,
+        nextMappings,
       );
     }
   }
 
   const importRuntimeNames = unresolvedRuntimeNames(importSourceDocument, clusterList, importRuntimeMappings);
   const importAlertNames = unresolvedAlertNames(importSourceDocument, alertChannels, importAlertMappings);
+  const starRocksConnections = starRocksConnectionsQuery.data ?? [];
+  const importStarRocksNames = unresolvedStarRocksNames(importSourceDocument, starRocksConnections, importStarRocksMappings);
 
   async function submitImport() {
     if (!importDocument || !importValidation?.valid) return;
@@ -255,6 +291,9 @@ export function useDevelopmentJobTransfer({
     importOpen,
     importPending: importMutation.isPending,
     importAlertMappings,
+    importStarRocksMappings,
+    importStarRocksNames,
+    starRocksConnections,
     importAlertNames,
     importRuntimeMappings,
     importRuntimeNames,
@@ -269,12 +308,26 @@ export function useDevelopmentJobTransfer({
     setImportOpen,
     setImportGroupMode,
     setImportAlertMapping,
+    setImportStarRocksMapping,
     setImportRuntimeMapping,
     setImportTargetGroup,
     submitCopy,
     submitImport,
     validateImportPending: validateImportMutation.isPending,
   };
+}
+
+function unresolvedStarRocksNames(
+  document: JobExportDocument | null,
+  connections: StarRocksConnectionResponse[],
+  mappings: Record<string, number>,
+) {
+  const names = document?.jobs
+    .map((job) => job.starRocks)
+    .filter((connection) => connection?.name && !connections.some((candidate) => candidate.connectionName === connection.name))
+    .map((connection) => connection?.name)
+    .filter((name): name is string => Boolean(name)) ?? [];
+  return Array.from(new Set([...Object.keys(mappings), ...names]));
 }
 
 function unresolvedRuntimeNames(
@@ -365,6 +418,24 @@ export function applyImportAlertMappings(
         ...job,
         alertChannel: { name: target.name, type: target.type },
       };
+    }),
+  };
+}
+
+export function applyImportStarRocksMappings(
+  document: JobExportDocument,
+  mappings: Record<string, number>,
+  connections: StarRocksConnectionResponse[],
+): JobExportDocument {
+  if (!Object.keys(mappings).length) return document;
+  const connectionById = new Map(connections.map((connection) => [connection.id, connection]));
+  return {
+    ...document,
+    jobs: document.jobs.map((job) => {
+      const sourceName = job.starRocks?.name;
+      const target = sourceName ? connectionById.get(mappings[sourceName]) : undefined;
+      if (!target?.connectionName) return job;
+      return { ...job, starRocks: { name: target.connectionName } };
     }),
   };
 }

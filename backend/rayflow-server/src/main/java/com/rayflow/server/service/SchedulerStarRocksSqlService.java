@@ -35,7 +35,10 @@ public class SchedulerStarRocksSqlService {
         StarRocksConnection connection = connectionService.getRequiredForTenant(connectionId, tenantId);
         String sql = StarRocksSchedulerSql.validate(rawSql, executionMode);
         int timeoutSeconds = timeoutMinutes <= 0 ? 0 : (int) Math.min((long) timeoutMinutes * 60, Integer.MAX_VALUE);
-        try (Connection jdbcConnection = connectionService.openJdbcConnection(connection);
+        int socketTimeoutMillis = timeoutSeconds <= 0
+                ? 0
+                : (int) Math.min((long) timeoutSeconds * 1_000 + 5_000, Integer.MAX_VALUE);
+        try (Connection jdbcConnection = connectionService.openJdbcConnection(connection, socketTimeoutMillis);
             Statement statement = jdbcConnection.createStatement()) {
             if (executionKey != null) {
                 synchronized (runningStatements) {

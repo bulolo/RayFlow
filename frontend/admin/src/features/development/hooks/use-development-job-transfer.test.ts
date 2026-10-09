@@ -4,6 +4,7 @@ import {
   applyImportAlertMappings,
   applyImportPlacement,
   applyImportRuntimeMappings,
+  applyImportStarRocksMappings,
 } from './use-development-job-transfer';
 
 const document: JobExportDocument = {
@@ -64,5 +65,24 @@ describe('applyImportPlacement', () => {
       { name: 'production-wecom', type: 'wecom' },
     ]);
     expect(source.jobs.map((job) => job.alertChannel?.name)).toEqual(['test-wecom', 'test-wecom']);
+  });
+
+  it('maps StarRocks jobs to the selected connection name without changing the source document', () => {
+    const source: JobExportDocument = {
+      ...document,
+      jobs: [
+        { jobName: 'dim_check', jobType: 'STARROCKS_SQL', starRocks: { name: 'source-sr' } },
+        { jobName: 'dim_refresh', jobType: 'STARROCKS_SQL', starRocks: { name: 'source-sr' } },
+      ],
+    };
+
+    const result = applyImportStarRocksMappings(
+      source,
+      { 'source-sr': 12 },
+      [{ id: 12, connectionName: 'target-sr', feAddress: 'starrocks.internal', queryPort: 9030 }],
+    );
+
+    expect(result.jobs.map((job) => job.starRocks?.name)).toEqual(['target-sr', 'target-sr']);
+    expect(source.jobs.map((job) => job.starRocks?.name)).toEqual(['source-sr', 'source-sr']);
   });
 });

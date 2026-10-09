@@ -8,9 +8,8 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.StarRocksConnectionMapper;
 import com.rayflow.server.mapper.JobMapper;
-import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
+import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.model.entity.Job;
-import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.StarRocksConnection;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.security.SecretCipher;
@@ -35,7 +34,7 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
     private final TenantAccessService tenantAccessService;
     private final SecretCipher secretCipher;
     private final JobMapper jobMapper;
-    private final SchedulerWorkflowNodeMapper workflowNodeMapper;
+    private final JobVersionMapper jobVersionMapper;
 
     public List<StarRocksConnection> listCurrentTenantConnections() {
         return buildTenantConnectionQuery()
@@ -104,12 +103,11 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
         long jobReferences = jobMapper.selectCount(new LambdaQueryWrapper<Job>()
                 .eq(Job::getTenantId, connection.getTenantId())
                 .eq(Job::getStarrocksConnectionId, id));
-        long workflowReferences = workflowNodeMapper.selectCount(new LambdaQueryWrapper<SchedulerWorkflowNode>()
-                .eq(SchedulerWorkflowNode::getTenantId, connection.getTenantId())
-                .eq(SchedulerWorkflowNode::getStarRocksConnectionId, id));
-        if (jobReferences > 0 || workflowReferences > 0) {
+        long publishedVersionReferences = jobVersionMapper.countActiveStarRocksConnectionReferences(connection.getTenantId(), id);
+        if (jobReferences > 0 || publishedVersionReferences > 0) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
-                    "StarRocks 连接仍被 " + jobReferences + " 个作业和 " + workflowReferences + " 个调度节点引用，解除引用后才能删除");
+                    "StarRocks 连接仍被 " + jobReferences + " 个作业和 " + publishedVersionReferences
+                            + " 个已保留版本引用，解除引用或清理对应版本后才能删除");
         }
         if (!removeById(id)) {
             throw new BusinessException(ResultCode.NOT_FOUND);
@@ -137,14 +135,20 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
     }
 
     public Connection openJdbcConnection(StarRocksConnection connection) throws java.sql.SQLException {
+        return openJdbcConnection(connection, 30_000);
+    }
+
+    public Connection openJdbcConnection(StarRocksConnection connection, int socketTimeoutMillis) throws java.sql.SQLException {
         String host = connection.getFeAddress();
         if (host == null || host.isBlank()) {
             throw new java.sql.SQLException("StarRocks FE 地址不能为空");
         }
         int port = normalizePort(connection);
         String database = normalizeDatabase(connection);
+        int normalizedSocketTimeout = Math.max(socketTimeoutMillis, 0);
         String jdbcUrl = "jdbc:mysql://" + host.trim() + ":" + port + "/" + database
-                + "?connectTimeout=5000&socketTimeout=30000&useSSL=false&allowPublicKeyRetrieval=true";
+                + "?connectTimeout=5000&socketTimeout=" + normalizedSocketTimeout
+                + "&useSSL=false&allowPublicKeyRetrieval=true";
         Properties properties = new Properties();
         properties.setProperty("user", connection.getUsername() == null ? "" : connection.getUsername().trim());
         properties.setProperty("password", connection.getPassword() == null ? "" : secretCipher.decrypt(connection.getPassword()));

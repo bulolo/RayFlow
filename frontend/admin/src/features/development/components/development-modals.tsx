@@ -433,7 +433,7 @@ export function DevelopmentModals({
                   <span>作业模板</span>
                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">可选</span>
                 </div>
-                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">当前类型：{newJob.jobType === 'SHELL' ? 'Shell' : newJob.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : 'Flink SQL'}。套用模板只填充代码，不改变作业名称、目录或连接配置。</div>
+                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">当前类型：{newJob.jobType === 'SHELL' ? 'Shell' : newJob.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : 'Flink SQL'}。套用模板只填充代码，不改变作业名称、目录或连接配置。{newJob.jobType === 'STARROCKS_SQL' ? '巡检模板默认仍按查询运行；需要判定异常时，请在作业设置中选择“结果校验”并配置断言。' : ''}</div>
               </div>
             </div>
             {templatesByCategory.length ? (

@@ -320,7 +320,7 @@ export function WorkflowDesignerView({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <span className="block text-xs font-bold text-foreground">创建任务节点</span>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">拖入已发布的 Flink SQL、Flink JAR、StarRocks SQL 或 Shell 作业。</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">拖入 Flink SQL、Flink JAR、StarRocks SQL 或 Shell 作业；发布或运行工作流前需先发布对应作业。</p>
                 </div>
                 <Tooltip asChild content="收起可编排作业"><button
                   type="button"
@@ -477,7 +477,7 @@ export function WorkflowDesignerView({
                 const jobDescription = node.nodeType === 'SHELL'
                   ? `服务器：${node.serverConnectionName ?? '待配置'}`
                   : node.nodeType === 'STARROCKS_SQL'
-                    ? (node.jobId ? 'StarRocks SQL 作业 · 使用已发布版本' : '双击选择已发布作业')
+                    ? (node.jobId ? 'StarRocks SQL 作业 · 使用已发布版本' : '双击选择 StarRocks SQL 作业')
                   : node.jobDescription ?? (node.jobId ? jobDescriptionById.get(node.jobId) : '') ?? '';
                 const runtimeBadges = nodeRuntimeBadges(node);
                 const flinkUiUrl = node.nodeType === 'FLINK' && node.status === 'RUNNING' && node.jobId && node.flinkRuntimeJobId

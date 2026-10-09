@@ -570,6 +570,9 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
         importAlertNames={jobTransfer.importAlertNames}
         importRuntimeMappings={jobTransfer.importRuntimeMappings}
         importRuntimeNames={jobTransfer.importRuntimeNames}
+        importStarRocksMappings={jobTransfer.importStarRocksMappings}
+        importStarRocksNames={jobTransfer.importStarRocksNames}
+        starRocksConnections={jobTransfer.starRocksConnections}
         importTargetGroup={jobTransfer.importTargetGroup}
         importValidation={jobTransfer.importValidation}
         notificationChannels={jobTransfer.alertChannels}
@@ -581,6 +584,7 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
         onImportAlertMappingChange={jobTransfer.setImportAlertMapping}
         onImportOpenChange={jobTransfer.setImportOpen}
         onImportRuntimeMappingChange={jobTransfer.setImportRuntimeMapping}
+        onImportStarRocksMappingChange={jobTransfer.setImportStarRocksMapping}
         onImportSubmit={jobTransfer.submitImport}
         onImportTargetGroupChange={jobTransfer.setImportTargetGroup}
         validateImportPending={jobTransfer.validateImportPending}

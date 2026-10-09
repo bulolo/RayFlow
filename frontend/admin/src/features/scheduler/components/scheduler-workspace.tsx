@@ -192,7 +192,7 @@ export function SchedulerWorkspace() {
             <h1 className="text-2xl font-bold tracking-tight text-foreground">任务调度</h1>
           </div>
           <p className={`${viewMode === 'designer' ? 'hidden' : 'mt-1.5'} text-sm text-muted-foreground`}>
-            以开发与运维视图中已发布的作业为节点，支持 Flink SQL、Flink JAR、StarRocks SQL 和 Shell 作业编排。
+            以开发与运维中的作业为节点，支持 Flink SQL、Flink JAR、StarRocks SQL 和 Shell 作业编排；发布或运行工作流前需确保对应作业已有发布版本。
           </p>
         </div>
 

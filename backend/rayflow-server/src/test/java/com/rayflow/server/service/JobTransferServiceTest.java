@@ -8,6 +8,7 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.ServerConnection;
+import com.rayflow.server.model.entity.StarRocksConnection;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.request.job.JobCopyRequest;
@@ -37,6 +38,7 @@ class JobTransferServiceTest {
     private final FlinkJarResourceService flinkJarResourceService = mock(FlinkJarResourceService.class);
     private final NotificationChannelService notificationChannelService = mock(NotificationChannelService.class);
     private final ServerConnectionService serverConnectionService = mock(ServerConnectionService.class);
+    private final StarRocksConnectionService starRocksConnectionService = mock(StarRocksConnectionService.class);
     private final TenantAccessService tenantAccessService = mock(TenantAccessService.class);
     private JobTransferService service;
 
@@ -59,7 +61,7 @@ class JobTransferServiceTest {
                 flinkJarResourceService,
                 notificationChannelService,
                 serverConnectionService,
-                mock(StarRocksConnectionService.class),
+                starRocksConnectionService,
                 tenantAccessService);
     }
 
@@ -206,6 +208,46 @@ class JobTransferServiceTest {
         assertThat(exported.getShellWorkingDirectory()).isEqualTo("/opt/rayflow");
         assertThat(validation.isValid()).isTrue();
         verify(jobService).validateAndNormalizeDefinition(any(Job.class), org.mockito.ArgumentMatchers.isNull());
+    }
+
+    @Test
+    void starRocksExportAndImportPreserveSqlModeAssertionsAndMapTargetConnectionByName() {
+        Job source = job(4L, "dim_check", "STARROCKS_SQL", null);
+        source.setClusterId(null);
+        source.setStarrocksConnectionId(21L);
+        source.setStarrocksExecutionMode("CHECK");
+        source.setStarrocksResultAssertions("[{\"target\":\"ROW_COUNT\",\"operator\":\"EQ\",\"expectedValue\":\"0\"}]");
+        source.setStarrocksAssertionLogic("AND");
+        source.setContent("SELECT id FROM dim_table WHERE id IS NULL");
+        StarRocksConnection sourceConnection = starRocksConnection(21L, "source-starrocks");
+        StarRocksConnection targetConnection = starRocksConnection(31L, "target-starrocks");
+        when(jobService.listDefinitionsRequired(List.of(4L))).thenReturn(List.of(source));
+        when(flinkClusterService.listCurrentTenantClusters()).thenReturn(List.of());
+        when(flinkJarResourceService.listCurrentTenantResources()).thenReturn(List.of());
+        when(notificationChannelService.listCurrentTenantChannelEntities()).thenReturn(List.of());
+        when(serverConnectionService.listCurrentTenantConnections()).thenReturn(List.of());
+        when(starRocksConnectionService.listCurrentTenantConnections()).thenReturn(List.of(sourceConnection, targetConnection));
+        when(jobService.createJob(any(Job.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        JobExportDocument exported = service.exportJobs(List.of(4L));
+        JobExportDocument.JobDefinition definition = exported.getJobs().get(0);
+        assertThat(definition.getStarRocks().getName()).isEqualTo("source-starrocks");
+        assertThat(definition.getStarrocksExecutionMode()).isEqualTo("CHECK");
+        assertThat(definition.getStarrocksResultAssertions()).isEqualTo(source.getStarrocksResultAssertions());
+        assertThat(definition.getStarrocksAssertionLogic()).isEqualTo("AND");
+        assertThat(service.validateImport(exported).isValid()).isTrue();
+
+        definition.getStarRocks().setName("target-starrocks");
+        JobImportResponse imported = service.importJobs(exported);
+
+        assertThat(imported.getImportedCount()).isEqualTo(1);
+        verify(jobService).createJob(org.mockito.ArgumentMatchers.argThat(job ->
+                "STARROCKS_SQL".equals(job.getJobType())
+                        && Long.valueOf(31L).equals(job.getStarrocksConnectionId())
+                        && "CHECK".equals(job.getStarrocksExecutionMode())
+                        && "AND".equals(job.getStarrocksAssertionLogic())
+                        && job.getStarrocksResultAssertions().equals(source.getStarrocksResultAssertions())
+                        && job.getContent().equals(source.getContent())));
     }
 
     @Test
@@ -407,6 +449,16 @@ class JobTransferServiceTest {
         cluster.setClusterType("standalone");
         cluster.setDeploymentMode("session");
         return cluster;
+    }
+
+    private static StarRocksConnection starRocksConnection(Long id, String name) {
+        StarRocksConnection connection = new StarRocksConnection();
+        connection.setId(id);
+        connection.setConnectionName(name);
+        connection.setFeAddress("starrocks.internal");
+        connection.setQueryPort(9030);
+        connection.setTenantId(1L);
+        return connection;
     }
 
     private static JobExportDocument.JobDefinition sqlDefinition(String name, String runtimeName) {

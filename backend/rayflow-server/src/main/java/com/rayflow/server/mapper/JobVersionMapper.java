@@ -28,6 +28,17 @@ public interface JobVersionMapper extends BaseMapper<JobVersion> {
     @Select("""
             SELECT COUNT(*)
               FROM rf_job_version
+             WHERE tenant_id = #{tenantId}
+               AND deleted = 0
+               AND snapshot_json::jsonb ->> 'starrocksConnectionId' = CAST(#{connectionId} AS TEXT)
+            """)
+    long countActiveStarRocksConnectionReferences(
+            @Param("tenantId") Long tenantId,
+            @Param("connectionId") Long connectionId);
+
+    @Select("""
+            SELECT COUNT(*)
+              FROM rf_job_version
              WHERE job_id <> #{jobId}
                AND deleted = 0
                AND (image_uri = #{imageUri} OR image_digest = #{imageDigest})
