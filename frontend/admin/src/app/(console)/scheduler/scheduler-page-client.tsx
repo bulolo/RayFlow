@@ -17,8 +17,8 @@ export function SchedulerPageClient() {
     // A refresh starts with no mounted workspace. Initialize it without treating
     // the URL's workflow selection as a workspace-switch navigation.
     if (workspaceTenantSlug === null) {
-      setWorkspaceTenantSlug(selectedTenantSlug);
-      return;
+      const initializeTimer = window.setTimeout(() => setWorkspaceTenantSlug(selectedTenantSlug), 0);
+      return () => window.clearTimeout(initializeTimer);
     }
     if (workspaceTenantSlug === selectedTenantSlug) return;
 
@@ -30,7 +30,8 @@ export function SchedulerPageClient() {
       const query = params.toString();
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
     }
-    setWorkspaceTenantSlug(selectedTenantSlug);
+    const switchTimer = window.setTimeout(() => setWorkspaceTenantSlug(selectedTenantSlug), 0);
+    return () => window.clearTimeout(switchTimer);
   }, [pathname, router, searchParams, selectedTenantSlug, workspaceTenantSlug]);
 
   if (!selectedTenantSlug || workspaceTenantSlug !== selectedTenantSlug) return null;
