@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { SchedulerWorkspace } from '@/features/scheduler';
 import { useTenantStore } from '@/stores/tenant-store';
@@ -10,15 +10,15 @@ export function SchedulerPageClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
-  const initializedRef = useRef(false);
   const [workspaceTenantSlug, setWorkspaceTenantSlug] = useState<string | null>(null);
 
   useEffect(() => {
     if (!selectedTenantSlug) return;
-    if (!initializedRef.current) {
-      initializedRef.current = true;
-      const initializeTimer = window.setTimeout(() => setWorkspaceTenantSlug(selectedTenantSlug), 0);
-      return () => window.clearTimeout(initializeTimer);
+    // A refresh starts with no mounted workspace. Initialize it without treating
+    // the URL's workflow selection as a workspace-switch navigation.
+    if (workspaceTenantSlug === null) {
+      setWorkspaceTenantSlug(selectedTenantSlug);
+      return;
     }
     if (workspaceTenantSlug === selectedTenantSlug) return;
 
@@ -29,10 +29,8 @@ export function SchedulerPageClient() {
       params.delete('workflowId');
       const query = params.toString();
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-      return;
     }
-    const switchTimer = window.setTimeout(() => setWorkspaceTenantSlug(selectedTenantSlug), 0);
-    return () => window.clearTimeout(switchTimer);
+    setWorkspaceTenantSlug(selectedTenantSlug);
   }, [pathname, router, searchParams, selectedTenantSlug, workspaceTenantSlug]);
 
   if (!selectedTenantSlug || workspaceTenantSlug !== selectedTenantSlug) return null;
