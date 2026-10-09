@@ -470,10 +470,10 @@ export function VersionsPanel({
         <div className="text-[11px] font-semibold text-muted-foreground">
           {hasUnsavedChanges
             ? publishesImage
-              ? '发布时会先保存编辑器修改、记录作业定义快照，再构建 SQL 作业镜像并推送到镜像仓库。'
+              ? '发布时会先保存编辑器修改、记录作业定义快照，再构建 Flink 作业镜像并推送到镜像仓库。'
               : '发布时会先保存编辑器修改，再记录作业定义快照。'
             : publishesImage
-              ? '发布会记录当前已保存的作业定义快照，并构建 SQL 作业镜像推送到镜像仓库。'
+              ? '发布会记录当前已保存的作业定义快照，并构建 Flink 作业镜像推送到镜像仓库。'
               : '发布会记录当前已保存的作业定义快照。'}
           仅保留最近 {versionRetention} 个发布版本，版本号会持续递增。
         </div>

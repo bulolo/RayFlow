@@ -2,8 +2,8 @@
 
 ## 1. 适用范围
 
-当前 `wms-lot-origin-allocation-rayflow.sql` 使用固定 3 层 CTE，适合 MVP。
-如果需要展开到没有新批次为止，应使用独立的 Flink DataStream/Java 作业。
+当前 `wms-lot-origin-allocation-rayflow.sql` 使用最多 10 层 CTE。
+如果业务需要超过十层、一直展开到没有新批次，应评估独立的 Flink DataStream/Java 作业。
 Flink SQL 不支持 `WITH RECURSIVE`，因此不能通过 SQL 配置直接实现无限级递归。
 
 本方案不修改现有 `dwm_wms_lot_change`，最终仍写入：
@@ -186,6 +186,6 @@ DataStream 作业至少需要以下依赖；版本统一继承 RayFlow 当前版
 
 | 方案 | 层级 | 输出位置 | 适用场景 |
 |---|---:|---|---|
-| Flink SQL | 固定 3 层 | Paimon | 当前 MVP |
+| Flink SQL | 最多 10 层 | Paimon | 当前方案 |
 | StarRocks 4.1 Recursive CTE + MV | 直到无新增，带安全上限 | StarRocks MV | 查询和 StarRocks 侧持久化 |
 | Flink DataStream / Java | 直到无新增，带安全上限 | Paimon | 需要生产级无限级计算和统一数仓结果 |
