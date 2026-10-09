@@ -51,12 +51,6 @@ public class WorkspacePermissionService {
         }
     }
 
-    public void requireAnyPermission(List<String> permissionKeys) {
-        if (permissionKeys.stream().noneMatch(this::hasPermission)) {
-            throw forbidden("当前工作空间角色未授予此操作");
-        }
-    }
-
     public void requireAllPermissions(List<String> permissionKeys) {
         for (String permissionKey : permissionKeys) {
             requirePermission(permissionKey);
@@ -93,11 +87,6 @@ public class WorkspacePermissionService {
         if (!snapshot.platformAdmin() && !snapshot.workspaceAdmin()) {
             throw forbidden("该接口尚未配置工作空间权限");
         }
-    }
-
-    public boolean isWorkspaceAdmin() {
-        PermissionSnapshot snapshot = snapshot();
-        return snapshot.platformAdmin() || snapshot.workspaceAdmin();
     }
 
     private PermissionSnapshot snapshot() {
