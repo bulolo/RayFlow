@@ -8,6 +8,7 @@ import { Button, ConfirmModal, Field, Modal, SectionHeader } from '@/components/
 import { cn } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/error-message';
 import { changePermission, roleNameError } from '../lib/permission-model';
+import { hasWorkspacePermission, useWorkspacePermissions } from '@/shared/auth/workspace-permissions';
 import {
   useDeleteWorkspaceRole,
   useSaveWorkspaceRole,
@@ -20,6 +21,7 @@ type RoleDraft = { id?: number; name: string; description: string };
 
 export function Permissions() {
   const rolesQuery = useWorkspaceRoles();
+  const currentPermissions = useWorkspacePermissions();
   const catalogQuery = useWorkspacePermissionCatalog();
   const saveRole = useSaveWorkspaceRole();
   const deleteRole = useDeleteWorkspaceRole();
@@ -42,6 +44,7 @@ export function Permissions() {
     }))
     .filter((module) => module.actions.length > 0);
   const nameError = draft ? roleNameError(roles, draft.name, draft.id) : '';
+  const canManageRoles = hasWorkspacePermission(currentPermissions.data, 'permission:role');
 
   async function submitRole() {
     if (!draft || nameError) return;
@@ -100,9 +103,9 @@ export function Permissions() {
   }
 
   return <div className="space-y-5">
-    <SectionHeader title="角色与权限" description="维护工作空间角色及其权限，并在成员管理中分配角色。" action={<Button variant="primary" onClick={() => setDraft({ name: '', description: '' })}><Plus className="mr-1 h-4 w-4" />创建角色</Button>} />
+    <SectionHeader title="角色与权限" description="维护工作空间角色及其权限，并在成员管理中分配角色。" action={canManageRoles ? <Button variant="primary" onClick={() => setDraft({ name: '', description: '' })}><Plus className="mr-1 h-4 w-4" />创建角色</Button> : undefined} />
     <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs leading-6 text-muted-foreground">
-      角色和成员分配会保存到当前工作空间。预置角色不可删除；仍有成员使用的角色需先解除分配。细粒度权限尚未覆盖全部业务接口。<Link href="/config-center?tab=access&accessTab=members" className="ml-2 font-semibold text-primary underline">前往成员管理</Link>
+      角色权限由后端接口统一执行。管理员角色始终拥有全部权限且不可修改；预置角色不可删除，仍有成员使用的角色需先解除分配。<Link href="/config-center?tab=access&accessTab=members" className="ml-2 font-semibold text-primary underline">前往成员管理</Link>
     </div>
     <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="space-y-2">
@@ -118,8 +121,8 @@ export function Permissions() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
           <div><h3 className="font-semibold">{selected.name}</h3><p className="mt-1 text-xs text-muted-foreground">{selected.description || '未填写说明'}</p></div>
           <div className="flex gap-2">
-            <Button onClick={() => setDraft({ id: selected.id, name: selected.name, description: selected.description ?? '' })}><Pencil className="mr-1 h-3.5 w-3.5" />编辑</Button>
-            <Button disabled={Boolean(selected.systemKey)} title={selected.systemKey ? '预置角色不能删除' : undefined} onClick={() => setDeleting(selected)}><Trash2 className="mr-1 h-3.5 w-3.5" />删除</Button>
+            {canManageRoles && <Button disabled={selected.systemKey === 'ADMIN'} title={selected.systemKey === 'ADMIN' ? '管理员角色固定不可修改' : undefined} onClick={() => setDraft({ id: selected.id, name: selected.name, description: selected.description ?? '' })}><Pencil className="mr-1 h-3.5 w-3.5" />编辑</Button>}
+            {canManageRoles && <Button disabled={Boolean(selected.systemKey)} title={selected.systemKey ? '预置角色不能删除' : undefined} onClick={() => setDeleting(selected)}><Trash2 className="mr-1 h-3.5 w-3.5" />删除</Button>}
           </div>
         </div>
         <div className="space-y-4 p-4">
@@ -139,7 +142,7 @@ export function Permissions() {
           {visibleModules.map((module) => <fieldset key={module.key} className="rounded-lg border border-border p-3">
             <legend className="px-1 text-xs font-semibold">{module.label}</legend>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{module.actions.map((action) => <label key={action.key} className="flex cursor-pointer items-start gap-2 text-xs">
-              <input type="checkbox" aria-label={`${module.label}：${action.label}`} className="mt-0.5 accent-primary" checked={selected.permissionKeys.includes(action.key)} disabled={saveRole.isPending} onChange={(event) => void togglePermission(action.key, event.target.checked)} />
+              <input type="checkbox" aria-label={`${module.label}：${action.label}`} className="mt-0.5 accent-primary" checked={selected.permissionKeys.includes(action.key)} disabled={!canManageRoles || selected.systemKey === 'ADMIN' || saveRole.isPending} onChange={(event) => void togglePermission(action.key, event.target.checked)} />
               <span>{action.label}</span>
             </label>)}</div>
           </fieldset>)}

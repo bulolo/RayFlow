@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.resource.KafkaTopicRequest;
 import com.rayflow.server.model.request.resource.KafkaTopicConfigUpdateRequest;
@@ -27,6 +29,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/kafka/topics")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("kafka")
 public class KafkaTopicController {
 
     private final KafkaAdminService kafkaAdminService;
@@ -46,6 +49,7 @@ public class KafkaTopicController {
 
     @Operation(summary = "创建 Kafka Topic", operationId = "createKafkaTopic")
     @PostMapping
+    @RequireWorkspacePermission("kafka:topic")
     public R<Void> create(@Valid @RequestBody KafkaTopicRequest request) {
         kafkaAdminService.createTopic(request);
         return R.ok();
@@ -53,6 +57,7 @@ public class KafkaTopicController {
 
     @Operation(summary = "修改 Kafka Topic 配置", operationId = "updateKafkaTopicConfigs")
     @PutMapping("/{topicName}/configs")
+    @RequireWorkspacePermission("kafka:topic-config")
     public R<Void> updateConfigs(
             @RequestParam(name = "clusterId") Long clusterId,
             @PathVariable String topicName,
@@ -63,6 +68,7 @@ public class KafkaTopicController {
 
     @Operation(summary = "删除 Kafka Topic", operationId = "deleteKafkaTopic")
     @DeleteMapping("/{topicName}")
+    @RequireWorkspacePermission("kafka:topic")
     public R<Void> delete(@RequestParam(name = "clusterId") Long clusterId, @PathVariable String topicName) {
         kafkaAdminService.deleteTopic(clusterId, topicName);
         return R.ok();

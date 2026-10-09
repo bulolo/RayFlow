@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.resource.VariableRequest;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/variables")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("variable")
 public class VariableController {
 
     private final VariableService variableService;

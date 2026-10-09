@@ -8,6 +8,7 @@ import { Button, Modal } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
 import { apiClient } from '@/shared/api/client';
 import { useWorkspaceRoles, type WorkspaceRole } from '../api/workspace-roles';
+import { hasWorkspacePermission, useWorkspacePermissions } from '@/shared/auth/workspace-permissions';
 
 type AssignedRole = { id: number; name: string; systemKey?: string | null };
 
@@ -21,6 +22,9 @@ export function MemberRolePreview({
   workspaceRoles?: AssignedRole[];
 }) {
   const rolesQuery = useWorkspaceRoles();
+  const permissions = useWorkspacePermissions();
+  const canAssign = hasWorkspacePermission(permissions.data, 'permission:assign')
+    && hasWorkspacePermission(permissions.data, 'member:update');
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [selection, setSelection] = useState<number[]>([]);
@@ -50,10 +54,10 @@ export function MemberRolePreview({
 
   return <>
     <div className="max-w-60 text-xs text-slate-600">{workspaceRoles.map((role) => role.name).join('、') || '未分配'}</div>
-    <Button variant="ghost" className="mt-1 h-7 px-0 text-xs text-primary" disabled={rolesQuery.isLoading} onClick={() => {
+    {canAssign && <Button variant="ghost" className="mt-1 h-7 px-0 text-xs text-primary" disabled={rolesQuery.isLoading} onClick={() => {
       setSelection(workspaceRoles.map((role) => role.id));
       setOpen(true);
-    }}>分配角色</Button>
+    }}>分配角色</Button>}
     <Modal open={open} onOpenChange={setOpen} title={`分配角色 · ${username}`} description="可为成员分配多个角色，权限按并集合并。" submitLabel="保存分配" size="narrow" submitDisabled={saving} onSubmit={() => void save()}>
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>角色权限来自当前工作空间的角色配置。</span><Link href="/config-center?tab=access&accessTab=roles" className="text-primary underline">管理角色</Link></div>

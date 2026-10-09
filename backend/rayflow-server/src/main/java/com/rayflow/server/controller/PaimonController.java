@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.converter.ResourceConverter;
@@ -43,6 +45,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/paimon/catalogs")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("paimon")
 public class PaimonController {
 
     private final PaimonCatalogService paimonCatalogService;
@@ -86,6 +89,7 @@ public class PaimonController {
 
     @Operation(summary = "检查 Catalog 连通性", operationId = "checkPaimonCatalog")
     @PostMapping("/{id}:check")
+    @RequireWorkspacePermission("paimon:test")
     public R<Boolean> check(@PathVariable Long id) {
         return R.ok(paimonCatalogService.checkCatalog(id));
     }
@@ -109,6 +113,7 @@ public class PaimonController {
 
     @Operation(summary = "删除空 Paimon Database", operationId = "deletePaimonDatabase")
     @DeleteMapping("/{id}/databases/{databaseName}")
+    @RequireWorkspacePermission("paimon:delete-data")
     public R<Void> deleteDatabase(
             @PathVariable Long id,
             @PathVariable String databaseName) {
@@ -118,6 +123,7 @@ public class PaimonController {
 
     @Operation(summary = "删除 Paimon Table", operationId = "deletePaimonTable")
     @DeleteMapping("/{id}/databases/{databaseName}/tables/{tableName}")
+    @RequireWorkspacePermission("paimon:delete-data")
     public R<Void> deleteTable(
             @PathVariable Long id,
             @PathVariable String databaseName,
@@ -190,6 +196,7 @@ public class PaimonController {
 
     @Operation(summary = "预览 Paimon Table 数据", operationId = "previewPaimonTable")
     @GetMapping("/{id}/databases/{databaseName}/tables/{tableName}/preview")
+    @RequireWorkspacePermission("paimon:query")
     public R<PaimonTablePreviewResponse> previewTable(
             @PathVariable Long id,
             @PathVariable String databaseName,

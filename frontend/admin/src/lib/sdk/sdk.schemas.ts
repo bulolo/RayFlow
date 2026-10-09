@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.4.0
+ * OpenAPI spec version: 1.4.1
  */
 export interface WorkspaceRoleRequest {
   /**
@@ -72,8 +72,6 @@ export interface UserUpdateRequest {
      * @maxLength 128
      */
   email?: string;
-  /** @pattern ADMIN|MEMBER */
-  role?: string;
   status?: number;
   /**
      * @minItems 0
@@ -519,7 +517,6 @@ export interface TenantResponse {
   status?: string;
   locked?: boolean;
   description?: string;
-  tenantRole?: string;
   systemBuiltIn?: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -1195,8 +1192,6 @@ export interface UserCreateRequest {
      * @maxLength 128
      */
   email?: string;
-  /** @pattern ADMIN|MEMBER */
-  role?: string;
   status?: number;
   /**
      * @minItems 0
@@ -2011,6 +2006,12 @@ export interface Module {
   actions?: Action[];
 }
 
+export interface WorkspacePermissionResponse {
+  platformAdmin?: boolean;
+  workspaceAdmin?: boolean;
+  permissionKeys?: string[];
+}
+
 export interface Pagination {
   isPager?: number;
   page?: number;
@@ -2036,7 +2037,6 @@ export interface TenantUserResponse {
   username?: string;
   nickname?: string;
   email?: string;
-  role?: string;
   workspaceRoles?: AssignedWorkspaceRole[];
   status?: number;
   lastLoginAt?: string;
@@ -4980,6 +4980,14 @@ export type GetWorkspacePermissionCatalog404 = { [key: string]: unknown };
 export type GetWorkspacePermissionCatalog405 = { [key: string]: unknown };
 
 export type GetWorkspacePermissionCatalog500 = { [key: string]: unknown };
+
+export type Current400 = { [key: string]: unknown };
+
+export type Current404 = { [key: string]: unknown };
+
+export type Current405 = { [key: string]: unknown };
+
+export type Current500 = { [key: string]: unknown };
 
 export type ListMyTenantsParams = {
 isPager?: number;

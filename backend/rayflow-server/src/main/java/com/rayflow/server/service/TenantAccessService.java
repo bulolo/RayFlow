@@ -3,10 +3,8 @@ package com.rayflow.server.service;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.Tenant;
-import com.rayflow.server.model.entity.TenantUser;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PlatformRole;
-import com.rayflow.server.model.enums.TenantRole;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
@@ -80,18 +78,6 @@ public class TenantAccessService {
             return;
         }
         tenantUserService.getRequiredMembership(tenantId, user.getId());
-    }
-
-    public void requireCurrentTenantAdmin() {
-        User user = requireCurrentUser();
-        if (PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole())) {
-            return;
-        }
-        Tenant tenant = requireCurrentTenant();
-        TenantUser membership = tenantUserService.getRequiredMembership(tenant.getId(), user.getId());
-        if (!TenantRole.ADMIN.equalsIgnoreCase(membership.getTenantRole())) {
-            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "仅当前租户管理员可执行当前操作");
-        }
     }
 
     private static boolean isSafeMethod(String method) {

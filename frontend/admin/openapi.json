@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.4.0"
+    "version": "1.4.1"
   },
   "servers": [
     {
@@ -15229,6 +15229,66 @@
         }
       }
     },
+    "/api/workspace/permissions/current": {
+      "get": {
+        "tags": [
+          "workspace-permission-controller"
+        ],
+        "operationId": "current",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspacePermissionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tenants/my": {
       "get": {
         "tags": [
@@ -21460,10 +21520,6 @@
             "minLength": 0,
             "type": "string"
           },
-          "role": {
-            "pattern": "ADMIN|MEMBER",
-            "type": "string"
-          },
           "status": {
             "type": "integer",
             "format": "int32"
@@ -22312,9 +22368,6 @@
             "type": "boolean"
           },
           "description": {
-            "type": "string"
-          },
-          "tenantRole": {
             "type": "string"
           },
           "systemBuiltIn": {
@@ -23449,10 +23502,6 @@
           "email": {
             "maxLength": 128,
             "minLength": 0,
-            "type": "string"
-          },
-          "role": {
-            "pattern": "ADMIN|MEMBER",
             "type": "string"
           },
           "status": {
@@ -25482,6 +25531,23 @@
           }
         }
       },
+      "WorkspacePermissionResponse": {
+        "type": "object",
+        "properties": {
+          "platformAdmin": {
+            "type": "boolean"
+          },
+          "workspaceAdmin": {
+            "type": "boolean"
+          },
+          "permissionKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "PageResponseVariableResponse": {
         "type": "object",
         "properties": {
@@ -25568,9 +25634,6 @@
             "type": "string"
           },
           "email": {
-            "type": "string"
-          },
-          "role": {
             "type": "string"
           },
           "workspaceRoles": {

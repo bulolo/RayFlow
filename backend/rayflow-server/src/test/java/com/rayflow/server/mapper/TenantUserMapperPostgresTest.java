@@ -56,11 +56,11 @@ class TenantUserMapperPostgresTest {
     }
 
     @Test
-    void bootstrapPreservesRemovedMembershipsAndExistingRolesAndIsRepeatable() throws Exception {
+    void bootstrapPreservesExistingMembershipsAndIsRepeatable() throws Exception {
         String sql = String.join("\n", TenantUserMapper.class
-                .getMethod("insertBootstrapMembershipIfAbsent", Long.class, Long.class, String.class)
+                .getMethod("insertBootstrapMembershipIfAbsent", Long.class, Long.class)
                 .getAnnotation(Insert.class).value())
-                .replace("#{tenantId}", "?").replace("#{userId}", "?").replace("#{tenantRole}", "?");
+                .replace("#{tenantId}", "?").replace("#{userId}", "?");
         try (var connection = DriverManager.getConnection(System.getenv("RAYFLOW_TEST_POSTGRES_URL"))) {
             connection.setAutoCommit(false);
             try {
@@ -70,28 +70,27 @@ class TenantUserMapperPostgresTest {
                                 id BIGSERIAL PRIMARY KEY,
                                 tenant_id BIGINT NOT NULL,
                                 user_id BIGINT NOT NULL,
-                                tenant_role VARCHAR(32) NOT NULL,
                                 deleted INT NOT NULL DEFAULT 0,
                                 UNIQUE (tenant_id, user_id)
                             ) ON COMMIT DROP
                             """);
-                    statement.execute("INSERT INTO rf_tenant_user (tenant_id,user_id,tenant_role,deleted) VALUES "
-                            + "(1,5,'MEMBER',1),(1,6,'MEMBER',1),(1,7,'MEMBER',1),(1,8,'ADMIN',0)");
+                    statement.execute("INSERT INTO rf_tenant_user (tenant_id,user_id,deleted) VALUES "
+                            + "(1,5,1),(1,6,1),(1,7,1),(1,8,0)");
                 }
                 try (var insert = connection.prepareStatement(sql)) {
-                    insert.setLong(1, 1L);
-                    insert.setString(3, "MEMBER");
                     for (long userId : new long[]{5, 6, 7, 8}) {
+                        insert.setLong(1, 1L);
                         insert.setLong(2, userId);
                         assertEquals(0, insert.executeUpdate());
                     }
+                    insert.setLong(1, 1L);
                     insert.setLong(2, 9L);
                     assertEquals(1, insert.executeUpdate());
                     assertEquals(0, insert.executeUpdate());
                 }
                 try (var statement = connection.createStatement();
                      var rows = statement.executeQuery("SELECT count(*), count(*) FILTER (WHERE deleted=1), "
-                             + "count(*) FILTER (WHERE user_id=8 AND tenant_role='ADMIN') FROM rf_tenant_user")) {
+                             + "count(*) FILTER (WHERE user_id=8) FROM rf_tenant_user")) {
                     rows.next();
                     assertEquals(5, rows.getInt(1));
                     assertEquals(3, rows.getInt(2));

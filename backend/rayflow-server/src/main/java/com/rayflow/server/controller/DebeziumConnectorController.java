@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.converter.ResourceConverter;
@@ -30,6 +32,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/debezium/connectors")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("debezium")
 public class DebeziumConnectorController {
 
     private final DebeziumConnectorService debeziumConnectorService;
@@ -73,6 +76,7 @@ public class DebeziumConnectorController {
 
     @Operation(summary = "检测 Debezium 连接器", operationId = "checkDebeziumConnector")
     @PostMapping("/{id}:check")
+    @RequireWorkspacePermission("debezium:test")
     public R<Boolean> check(@PathVariable Long id) {
         return R.ok(debeziumConnectorService.checkConnector(id));
     }
@@ -85,30 +89,35 @@ public class DebeziumConnectorController {
 
     @Operation(summary = "暂停 Debezium Connect 远端连接器任务", operationId = "pauseDebeziumRemoteConnector")
     @PostMapping("/{id}/remote-connectors/{connectorName}:pause")
+    @RequireWorkspacePermission("debezium:operate")
     public R<Boolean> pauseRemoteConnector(@PathVariable Long id, @PathVariable String connectorName) {
         return R.ok(debeziumConnectorService.pauseRemoteConnector(id, connectorName));
     }
 
     @Operation(summary = "恢复 Debezium Connect 远端连接器任务", operationId = "resumeDebeziumRemoteConnector")
     @PostMapping("/{id}/remote-connectors/{connectorName}:resume")
+    @RequireWorkspacePermission("debezium:operate")
     public R<Boolean> resumeRemoteConnector(@PathVariable Long id, @PathVariable String connectorName) {
         return R.ok(debeziumConnectorService.resumeRemoteConnector(id, connectorName));
     }
 
     @Operation(summary = "重启 Debezium Connect 远端连接器任务", operationId = "restartDebeziumRemoteConnector")
     @PostMapping("/{id}/remote-connectors/{connectorName}:restart")
+    @RequireWorkspacePermission("debezium:operate")
     public R<Boolean> restartRemoteConnector(@PathVariable Long id, @PathVariable String connectorName) {
         return R.ok(debeziumConnectorService.restartRemoteConnector(id, connectorName));
     }
 
     @Operation(summary = "卸载 Debezium Connect 远端连接器任务", operationId = "deleteDebeziumRemoteConnector")
     @DeleteMapping("/{id}/remote-connectors/{connectorName}")
+    @RequireWorkspacePermission("debezium:operate")
     public R<Boolean> deleteRemoteConnector(@PathVariable Long id, @PathVariable String connectorName) {
         return R.ok(debeziumConnectorService.deleteRemoteConnector(id, connectorName));
     }
 
     @Operation(summary = "重启 Debezium Connect 远端连接器 Task", operationId = "restartDebeziumRemoteConnectorTask")
     @PostMapping("/{id}/remote-connectors/{connectorName}/tasks/{taskId}:restart")
+    @RequireWorkspacePermission("debezium:operate")
     public R<Boolean> restartRemoteConnectorTask(@PathVariable Long id, @PathVariable String connectorName, @PathVariable Integer taskId) {
         return R.ok(debeziumConnectorService.restartRemoteConnectorTask(id, connectorName, taskId));
     }

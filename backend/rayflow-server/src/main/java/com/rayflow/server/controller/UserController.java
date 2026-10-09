@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.R;
@@ -11,9 +13,9 @@ import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.response.tenant.TenantUserResponse;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
-import com.rayflow.server.security.RequireTenantAdmin;
 import com.rayflow.server.service.TenantAccessService;
 import com.rayflow.server.service.TenantUserService;
+import com.rayflow.server.service.WorkspacePermissionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -35,12 +37,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("member")
 public class UserController {
 
     private final TenantUserService tenantUserService;
     private final TenantAccessService tenantAccessService;
+    private final WorkspacePermissionService workspacePermissionService;
 
     @Operation(summary = "获取当前工作空间成员列表", operationId = "listUsers")
+    @RequireWorkspacePermission("member:read")
     @GetMapping
     public R<PageResponse<TenantUserResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,
@@ -61,9 +66,12 @@ public class UserController {
     }
 
     @Operation(summary = "添加工作空间成员", operationId = "createUser")
+    @RequireWorkspacePermission("member:create")
     @PostMapping
-    @RequireTenantAdmin
     public R<Void> create(@Valid @RequestBody UserCreateRequest request) {
+        if (request.getWorkspaceRoleIds() != null) {
+            workspacePermissionService.requirePermission("permission:assign");
+        }
         validateStatus(request.getStatus());
         User operator = tenantAccessService.requireCurrentUser();
         tenantUserService.createUser(tenantAccessService.requireCurrentTenantId(), operator, request);
@@ -71,9 +79,12 @@ public class UserController {
     }
 
     @Operation(summary = "更新工作空间成员", operationId = "updateUser")
+    @RequireWorkspacePermission("member:update")
     @PutMapping("/{id}")
-    @RequireTenantAdmin
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request) {
+        if (request.getWorkspaceRoleIds() != null) {
+            workspacePermissionService.requirePermission("permission:assign");
+        }
         validateStatus(request.getStatus());
         User operator = tenantAccessService.requireCurrentUser();
         tenantUserService.updateUser(tenantAccessService.requireCurrentTenantId(), operator, id, request);
@@ -81,8 +92,8 @@ public class UserController {
     }
 
     @Operation(summary = "重置工作空间成员密码", operationId = "resetUserPassword")
+    @RequireWorkspacePermission("member:password")
     @PostMapping("/{id}/password")
-    @RequireTenantAdmin
     public R<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody UserPasswordResetRequest request) {
         User operator = tenantAccessService.requireCurrentUser();
         tenantUserService.resetPassword(tenantAccessService.requireCurrentTenantId(), operator, id, request.getPassword());
@@ -90,8 +101,8 @@ public class UserController {
     }
 
     @Operation(summary = "移除工作空间成员", operationId = "deleteUser")
+    @RequireWorkspacePermission("member:delete")
     @DeleteMapping("/{id}")
-    @RequireTenantAdmin
     public R<Void> delete(@PathVariable Long id) {
         tenantUserService.deleteUser(tenantAccessService.requireCurrentTenantId(), id);
         return R.ok();

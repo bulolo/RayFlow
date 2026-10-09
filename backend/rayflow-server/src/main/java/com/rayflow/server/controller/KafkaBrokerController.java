@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.response.resource.KafkaBrokerResponse;
 import com.rayflow.server.model.vo.PageResponse;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/kafka/brokers")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("kafka")
 public class KafkaBrokerController {
 
     private final KafkaAdminService kafkaAdminService;

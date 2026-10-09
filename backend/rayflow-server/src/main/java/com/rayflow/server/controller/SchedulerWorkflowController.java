@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.scheduler.SchedulerWorkflowBundle;
 import com.rayflow.server.model.request.scheduler.SchedulerWorkflowImportRequest;
@@ -43,6 +45,7 @@ import java.util.List;
 @RequestMapping("/api/scheduler")
 @RequireLicenseFeature("advanced_scheduler")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("scheduler")
 public class SchedulerWorkflowController {
 
     private final SchedulerWorkflowTransferService transferService;

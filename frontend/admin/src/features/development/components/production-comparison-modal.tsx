@@ -16,9 +16,7 @@ import { ColumnFilterHeader, type ColumnFilterOption } from '@/components/data-d
 import { Button, Modal, Tooltip } from '@/components/ui';
 import { CodeMergeDiffView } from '@/features/development/components/code-merge-diff-view';
 import { getErrorMessage } from '@/lib/error-message';
-import { isPlatformSuperAdmin } from '@/shared/auth/roles';
-import { useAuthStore } from '@/stores/auth-store';
-import { useTenantStore } from '@/stores/tenant-store';
+import { useWorkspacePermissions, hasWorkspacePermission } from '@/shared/auth/workspace-permissions';
 
 type ComparisonStatus = 'CHANGED' | 'TEST_ONLY' | 'PROD_ONLY' | 'IDENTICAL';
 type DifferenceKind = 'JOB_TYPE' | 'SQL' | 'JAR' | 'PARALLELISM' | 'RUNTIME_MODE' | 'EXECUTION_MODE' | 'FLINK_RESOURCES' | 'FLINK_CONFIG';
@@ -122,11 +120,8 @@ function normalizeComparison(data: FlinkJobComparisonResponse): Comparison {
 }
 
 export function ProductionComparisonModal({ open, onOpenChange, syncMode = false }: { open: boolean; onOpenChange: (open: boolean) => void; syncMode?: boolean }) {
-  const user = useAuthStore((state) => state.user);
-  const selectedTenantRole = useTenantStore((state) => (
-    state.tenantOptions.find((tenant) => tenant.tenantSlug === state.selectedTenantSlug)?.tenantRole
-  ));
-  const canManagePlugin = isPlatformSuperAdmin(user) || selectedTenantRole?.toUpperCase() === 'ADMIN';
+  const workspacePermissions = useWorkspacePermissions();
+  const canManagePlugin = hasWorkspacePermission(workspacePermissions.data, 'plugin:manage');
   const pluginConfigHref = canManagePlugin
     ? '/config-center?tab=plugins&configure=job-difference-comparison#job-difference-comparison'
     : '/config-center?tab=plugins#job-difference-comparison';

@@ -93,7 +93,6 @@ public class StreamParkFlinkJobMigrationService {
     @Transactional
     public StreamParkMigrationResultResponse migrate(List<String> jobNames, Long clusterId) {
         pluginService.requireInstalled(BuiltinPluginService.STREAMPARK_MIGRATION);
-        tenantAccessService.requireCurrentTenantAdmin();
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long userId = tenantAccessService.requireCurrentUser().getId();
         StreamParkSourceRepository.ConnectionDetails connection = migrationSourceService.requiredConnectionDetails();

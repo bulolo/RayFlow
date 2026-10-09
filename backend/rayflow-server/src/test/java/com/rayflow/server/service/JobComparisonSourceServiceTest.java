@@ -41,7 +41,6 @@ class JobComparisonSourceServiceTest {
 
         service.clear();
 
-        verify(access).requireCurrentTenantAdmin();
         verify(mapper).deleteById(9L);
     }
 

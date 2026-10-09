@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.flink.FlinkSqlPreviewRequest;
 import com.rayflow.server.model.request.flink.FlinkSqlValidateRequest;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/flink")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("flink-job")
 public class FlinkSqlPreviewController {
 
     private final FlinkSqlPreviewService previewService;
@@ -34,12 +37,14 @@ public class FlinkSqlPreviewController {
 
     @Operation(summary = "提交 SQL 调试预览", operationId = "executeFlinkSqlPreview")
     @PostMapping("/sql:preview")
+    @RequireWorkspacePermission("flink-job:run")
     public R<FlinkSqlPreviewResponse> preview(@Valid @RequestBody FlinkSqlPreviewRequest request) {
         return R.ok(previewService.executePreview(request));
     }
 
     @Operation(summary = "读取运行中的 SQL 调试结果", operationId = "getFlinkSqlPreview")
     @GetMapping("/sql:preview/{jobId}")
+    @RequireWorkspacePermission("flink-job:run")
     public R<FlinkSqlPreviewResponse> getPreview(
             @PathVariable String jobId,
             @RequestParam Long clusterId) {
@@ -48,6 +53,7 @@ public class FlinkSqlPreviewController {
 
     @Operation(summary = "停止 SQL 调试作业", operationId = "stopFlinkSqlPreview")
     @DeleteMapping("/sql:preview/{jobId}")
+    @RequireWorkspacePermission("flink-job:run")
     public R<FlinkSqlPreviewResponse> stopPreview(
             @PathVariable String jobId,
             @RequestParam Long clusterId) {
@@ -56,6 +62,7 @@ public class FlinkSqlPreviewController {
 
     @Operation(summary = "校验 Flink SQL", operationId = "validateFlinkSql")
     @PostMapping("/sql:validate")
+    @RequireWorkspacePermission("flink-job:run")
     public R<FlinkSqlValidateResponse> validate(@Valid @RequestBody FlinkSqlValidateRequest request) {
         return R.ok(validationService.validate(request));
     }

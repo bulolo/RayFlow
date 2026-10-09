@@ -75,7 +75,7 @@ class TenantUserServiceTest {
         assertFalse(TenantUserService.hasGlobalAccountChange(user, same));
 
         UserUpdateRequest roleOnly = new UserUpdateRequest();
-        roleOnly.setRole("ADMIN");
+        roleOnly.setWorkspaceRoleIds(java.util.List.of(5L));
         assertFalse(TenantUserService.hasGlobalAccountChange(user, roleOnly));
 
         UserUpdateRequest changed = new UserUpdateRequest();

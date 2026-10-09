@@ -41,7 +41,7 @@ import {
 } from '@/shared/api';
 import { getStoredTenantSlug } from '@/shared/tenant/storage';
 import { useAuthStore } from '@/stores/auth-store';
-import { useTenantStore } from '@/stores/tenant-store';
+import { useWorkspacePermissions, hasWorkspacePermission } from '@/shared/auth/workspace-permissions';
 import { Activity, ExternalLink, MoreHorizontal, Pencil, Search, Waypoints } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '@/lib/toast';
@@ -81,12 +81,9 @@ function supportsRuntimeLogs(runtime: FlinkRuntimeResponse) {
 
 export function FlinkRuntimePanel() {
   const hasToken = useAuthStore((state) => state.authenticated);
-  const user = useAuthStore((state) => state.user);
-  const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
-  const tenantOptions = useTenantStore((state) => state.tenantOptions);
-  const selectedTenant =
-    tenantOptions.find((tenant) => tenant.tenantSlug === selectedTenantSlug) ?? tenantOptions[0];
-  const canManage = user?.role === 'SUPER_ADMIN' || selectedTenant?.tenantRole === 'ADMIN';
+  const workspacePermissions = useWorkspacePermissions();
+  const canManage = ['flink-runtime:create', 'flink-runtime:update', 'flink-runtime:delete', 'flink-runtime:session', 'flink-runtime:gateway']
+    .some((permission) => hasWorkspacePermission(workspacePermissions.data, permission));
   const runtimeSettings = useRuntimeSettings(hasToken);
   const checkFlinkRuntime = useCheckFlinkRuntime();
   const checkFlinkGateway = useCheckFlinkGateway();

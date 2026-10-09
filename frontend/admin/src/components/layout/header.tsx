@@ -48,13 +48,14 @@ import { Button, Field, Modal, Tooltip } from '@/components/ui';
 import { PlatformBrandMark } from '@/shared/platform/brand-mark';
 import { usePlatformBranding } from '@/shared/platform/branding-provider';
 import { toast } from '@/lib/toast';
+import { hasWorkspacePermission, useWorkspacePermissions } from '@/shared/auth/workspace-permissions';
 
 const navItems = [
-  { label: '总览', path: '/', icon: Gauge },
-  { label: '开发运维', path: '/development', icon: PlayCircle },
-  { label: '任务调度', path: '/scheduler', icon: Calendar },
-  { label: '资源中心', path: '/resource-center', icon: DatabaseZap },
-  { label: '配置中心', path: '/config-center', icon: Building2 },
+  { label: '总览', path: '/', icon: Gauge, allowed: (keys: string[]) => keys.includes('overview:read') },
+  { label: '开发运维', path: '/development', icon: PlayCircle, allowed: (keys: string[]) => ['flink-job', 'shell-job', 'starrocks-sql-job'].some((module) => keys.some((key) => key.startsWith(`${module}:`))) },
+  { label: '任务调度', path: '/scheduler', icon: Calendar, allowed: (keys: string[]) => keys.some((key) => key.startsWith('scheduler:')) },
+  { label: '资源中心', path: '/resource-center', icon: DatabaseZap, allowed: (keys: string[]) => ['flink-runtime', 'jar-resource', 'server', 'paimon', 'starrocks', 'kafka', 'fluss', 'debezium', 'object-storage'].some((module) => keys.some((key) => key.startsWith(`${module}:`))) },
+  { label: '配置中心', path: '/config-center', icon: Building2, allowed: (keys: string[]) => ['member', 'permission', 'defaults', 'image-registry', 'model-provider', 'alert', 'plugin', 'open-api'].some((module) => keys.some((key) => key.startsWith(`${module}:`))) },
 ];
 
 const GITHUB_REPOSITORY_URL = 'https://github.com/bulolo/RayFlow';
@@ -106,6 +107,8 @@ export function Header() {
   const setPlatformOpen = useUIStore((state) => state.setPlatformOpen);
   const { selectedOrg, selectedTenantSlug, setSelectedTenant, setTenantOptions, tenantOptions, hydrateTenantSelection } = useTenantStore();
   const { authenticated, sessionHydrated, hydrateSession, user, clearSession, setSession } = useAuthStore();
+  const workspacePermissions = useWorkspacePermissions();
+  const canReadNotifications = hasWorkspacePermission(workspacePermissions.data, 'alert:read');
 
   const currentUser = useGetCurrentUser({ query: { enabled: sessionHydrated, retry: false } });
   const myTenants = useListMyTenants(undefined, { query: { enabled: sessionHydrated && authenticated, retry: false } });
@@ -124,7 +127,7 @@ export function Header() {
     NOTIFICATION_LIST_PARAMS,
     {
       query: {
-        enabled: tenantReady,
+        enabled: tenantReady && canReadNotifications,
         refetchInterval: notificationsOpen ? 30000 : false,
         refetchOnWindowFocus: false,
       },
@@ -182,7 +185,7 @@ export function Header() {
   }, [myTenants.data, setTenantOptions]);
 
   useEffect(() => {
-    if (!tenantReady || !selectedTenantSlug) return;
+    if (!tenantReady || !selectedTenantSlug || !canReadNotifications) return;
     const params = new URLSearchParams({ channelType: IN_APP_NOTIFICATION_CHANNEL_TYPE });
     params.set('tenantSlug', selectedTenantSlug);
     const query = `?${params.toString()}`;
@@ -209,7 +212,7 @@ export function Header() {
       void refetchNotifications();
     };
     return () => source.close();
-  }, [queryClient, refetchNotifications, selectedTenantSlug, tenantReady]);
+  }, [queryClient, refetchNotifications, selectedTenantSlug, tenantReady, canReadNotifications]);
 
   useEffect(() => {
     if (!orgOpen) return;
@@ -323,7 +326,7 @@ export function Header() {
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">
-            {navItems.map((item) => {
+            {navItems.filter((item) => workspacePermissions.data?.workspaceAdmin || workspacePermissions.data?.platformAdmin || item.allowed(workspacePermissions.data?.permissionKeys ?? [])).map((item) => {
               const Icon = item.icon;
               const selected = isSelected(item.path);
               const className = cn(
@@ -389,7 +392,7 @@ export function Header() {
           </div>
           {userLoading ? (
             <HeaderSkeletonBlock className="h-9 w-9 rounded-lg" />
-          ) : authenticated ? (
+          ) : authenticated && canReadNotifications ? (
             <div ref={notificationsRef} className="relative">
               <Tooltip content="站内通知" side="bottom">
                 <button
@@ -597,7 +600,7 @@ export function Header() {
       {mobileOpen ? (
         <div className="absolute left-0 right-0 top-16 border-b border-border-subtle bg-white px-4 py-3 shadow-[0_16px_32px_rgba(15,23,42,0.12)] md:hidden">
           <nav className="grid gap-1">
-            {navItems.map((item) => {
+                  {navItems.filter((item) => workspacePermissions.data?.workspaceAdmin || workspacePermissions.data?.platformAdmin || item.allowed(workspacePermissions.data?.permissionKeys ?? [])).map((item) => {
               const Icon = item.icon;
               const selected = isSelected(item.path);
               return (

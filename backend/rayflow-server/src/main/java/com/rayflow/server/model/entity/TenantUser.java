@@ -21,8 +21,6 @@ public class TenantUser {
 
     private Long userId;
 
-    private String tenantRole;
-
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 

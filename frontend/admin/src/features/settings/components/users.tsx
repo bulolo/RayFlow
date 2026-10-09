@@ -21,6 +21,7 @@ import { Badge, Button, ConfirmModal, Field, Modal, SelectField, SectionHeader }
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { getErrorMessage } from '@/lib/error-message';
 import { MemberRolePreview } from './member-role-preview';
+import { hasWorkspacePermission, useWorkspacePermissions } from '@/shared/auth/workspace-permissions';
 
 type MemberMode = 'existing' | 'new';
 type TenantUserWithRoles = TenantUserResponse & {
@@ -29,6 +30,7 @@ type TenantUserWithRoles = TenantUserResponse & {
 
 export function Users() {
   const selectedOrg = useTenantStore((state) => state.selectedOrg);
+  const permissions = useWorkspacePermissions();
   const user = useAuthStore((state) => state.user);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -52,7 +54,6 @@ export function Users() {
     confirmPassword: '',
     nickname: '',
     email: '',
-    role: 'MEMBER',
     status: 1,
   });
   const [passwordForm, setPasswordForm] = useState<UserPasswordResetRequest & { confirmPassword: string }>({
@@ -60,6 +61,11 @@ export function Users() {
     confirmPassword: '',
   });
   const canAttachExistingUser = isPlatformSuperAdmin(user);
+  const canCreateMember = hasWorkspacePermission(permissions.data, 'member:create');
+  const canEditMember = hasWorkspacePermission(permissions.data, 'member:update');
+  const canResetPassword = hasWorkspacePermission(permissions.data, 'member:password');
+  const canDeleteMember = hasWorkspacePermission(permissions.data, 'member:delete');
+  const canAssignRoles = hasWorkspacePermission(permissions.data, 'permission:assign') && canEditMember;
 
   function openCreate() {
     setEditing(null);
@@ -70,7 +76,6 @@ export function Users() {
       confirmPassword: '',
       nickname: '',
       email: '',
-      role: 'MEMBER',
       status: 1,
     });
     setFormOpen(true);
@@ -85,7 +90,6 @@ export function Users() {
       confirmPassword: '',
       nickname: user.nickname ?? '',
       email: user.email ?? '',
-      role: user.role as 'ADMIN' | 'MEMBER',
       status: user.status ?? 1,
     });
     setFormOpen(true);
@@ -114,14 +118,12 @@ export function Users() {
         const payload: UserCreateRequest = memberMode === 'existing'
           ? {
               username: form.username.trim(),
-              role: form.role,
             }
           : {
               username: form.username.trim(),
               password: form.password,
               nickname: form.nickname,
               email: form.email,
-              role: form.role,
               status: form.status,
             };
         await createUser.mutateAsync({ data: payload });
@@ -201,11 +203,9 @@ export function Users() {
   return (
     <div className="w-full space-y-6">
         <SectionHeader
-        action={
-          <Button onClick={openCreate} variant="primary" className="h-9 px-4 text-xs font-bold shadow-sm">
-            添加成员
-          </Button>
-        }
+        action={canCreateMember ? <Button onClick={openCreate} variant="primary" className="h-9 px-4 text-xs font-bold shadow-sm">
+          添加成员
+        </Button> : undefined}
         description={`管理当前工作空间「${selectedOrg}」的成员和角色分配。跨租户添加已有账号需由平台管理员处理。`}
         title="成员管理"
       />
@@ -367,7 +367,9 @@ export function Users() {
                     </div>
                   </td>
                   <td className="px-5 py-3 text-xs font-semibold text-slate-500">{user.email || '-'}</td>
-                  <td className="px-5 py-3">{user.id ? <MemberRolePreview userId={user.id} username={user.username ?? user.nickname ?? String(user.id)} workspaceRoles={user.workspaceRoles} /> : '-'}</td>
+                  <td className="px-5 py-3">{canAssignRoles && user.id
+                    ? <MemberRolePreview userId={user.id} username={user.username ?? user.nickname ?? String(user.id)} workspaceRoles={user.workspaceRoles} />
+                    : <div className="max-w-60 text-xs text-slate-600">{user.workspaceRoles?.map((role) => role.name).join('、') || '未分配'}</div>}</td>
                   <td className="px-5 py-3">
                     <Badge tone={user.status === 1 ? 'success' : 'neutral'}>{user.status === 1 ? '启用' : '停用'}</Badge>
                   </td>
@@ -376,10 +378,10 @@ export function Users() {
                   </td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-1.5">
-                      <Button onClick={() => openEdit(user)} variant="ghost" className="h-7 w-7 p-0" title="编辑成员" aria-label="编辑成员">
+                      {canEditMember && <Button onClick={() => openEdit(user)} variant="ghost" className="h-7 w-7 p-0" title="编辑成员" aria-label="编辑成员">
                         <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
+                      </Button>}
+                      {canResetPassword && <Button
                         onClick={() => openPasswordReset(user)}
                         variant="ghost"
                         className="h-7 w-7 p-0"
@@ -387,8 +389,8 @@ export function Users() {
                         aria-label="重置密码"
                       >
                         <KeyRound className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
+                      </Button>}
+                      {canDeleteMember && <Button
                         onClick={() => setPendingDeleteUser(user)}
                         variant="ghost"
                         className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
@@ -396,7 +398,7 @@ export function Users() {
                         aria-label="移除成员"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      </Button>}
                     </div>
                   </td>
                 </tr>

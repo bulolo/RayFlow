@@ -33,7 +33,6 @@ public class StreamParkMigrationSourceService {
     @Transactional
     public StreamParkMigrationSourceResponse save(StreamParkMigrationSourceRequest request) {
         pluginService.requireInstalled(BuiltinPluginService.STREAMPARK_MIGRATION);
-        tenantAccessService.requireCurrentTenantAdmin();
         String normalizedHost = normalizeHost(request.getHost());
         String normalizedDatabase = normalizeDatabase(request.getDatabaseName());
         Long tenantId = tenantAccessService.requireCurrentTenantId();
@@ -60,7 +59,6 @@ public class StreamParkMigrationSourceService {
     @Transactional
     public void clear() {
         pluginService.requireInstalled(BuiltinPluginService.STREAMPARK_MIGRATION);
-        tenantAccessService.requireCurrentTenantAdmin();
         StreamParkMigrationSource source = entity();
         if (source != null) mapper.deleteById(source.getId());
     }

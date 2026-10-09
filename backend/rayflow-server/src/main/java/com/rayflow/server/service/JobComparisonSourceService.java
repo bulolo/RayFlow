@@ -53,7 +53,6 @@ public class JobComparisonSourceService {
     @Transactional
     public JobComparisonSourceResponse save(JobComparisonSourceRequest request) {
         pluginService.requireInstalled(BuiltinPluginService.JOB_DIFFERENCE_COMPARISON);
-        tenantAccessService.requireCurrentTenantAdmin();
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         JobComparisonSource value = entity();
         if (value == null) {
@@ -76,7 +75,6 @@ public class JobComparisonSourceService {
     @Transactional
     public void clear() {
         pluginService.requireInstalled(BuiltinPluginService.JOB_DIFFERENCE_COMPARISON);
-        tenantAccessService.requireCurrentTenantAdmin();
         JobComparisonSource value = entity();
         if (value != null) {
             mapper.deleteById(value.getId());

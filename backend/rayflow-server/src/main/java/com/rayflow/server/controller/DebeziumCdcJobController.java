@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.converter.ResourceConverter;
@@ -30,6 +32,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/debezium/jobs")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("debezium")
 public class DebeziumCdcJobController {
 
     private final DebeziumCdcJobService debeziumCdcJobService;
@@ -77,6 +80,7 @@ public class DebeziumCdcJobController {
 
     @Operation(summary = "部署 Debezium CDC 作业配置到 Kafka Connect", operationId = "deployDebeziumCdcJob")
     @PostMapping("/{id}:deploy")
+    @RequireWorkspacePermission("debezium:deploy")
     public R<Boolean> deploy(
             @PathVariable Long id,
             @RequestParam Long connectorId,
@@ -86,6 +90,7 @@ public class DebeziumCdcJobController {
 
     @Operation(summary = "重置 Debezium CDC 作业部署 offset 和 schema history", operationId = "resetDebeziumCdcJobDeployment")
     @PostMapping("/{id}:reset")
+    @RequireWorkspacePermission("debezium:operate")
     public R<Map<String, Object>> reset(
             @PathVariable Long id,
             @RequestParam Long connectorId,
@@ -95,36 +100,42 @@ public class DebeziumCdcJobController {
 
     @Operation(summary = "卸载 Debezium CDC 作业部署", operationId = "uninstallDebeziumCdcJob")
     @PostMapping("/{id}:uninstall")
+    @RequireWorkspacePermission("debezium:operate")
     public R<Boolean> uninstall(@PathVariable Long id, @RequestParam Long connectorId) {
         return R.ok(debeziumCdcJobService.uninstallJob(id, connectorId));
     }
 
     @Operation(summary = "同步 Debezium CDC 作业部署状态", operationId = "syncDebeziumCdcJobDeploymentStatus")
     @PostMapping("/{id}:sync-deployment-status")
+    @RequireWorkspacePermission("debezium:read")
     public R<DebeziumCdcJobResponse> syncDeploymentStatus(@PathVariable Long id) {
         return R.ok(debeziumCdcJobService.syncDeploymentStatus(id));
     }
 
     @Operation(summary = "同步全部 Debezium CDC 作业部署状态", operationId = "syncAllDebeziumCdcJobDeploymentStatus")
     @PostMapping("/sync-deployment-status")
+    @RequireWorkspacePermission("debezium:read")
     public R<BatchOperationResponse> syncAllDeploymentStatus() {
         return R.ok(debeziumCdcJobService.syncAllDeploymentStatus());
     }
 
     @Operation(summary = "检测 Debezium CDC 作业源表 CDC 状态", operationId = "checkDebeziumCdcJobSourceTableCdc")
     @PostMapping("/{id}/cdc-check")
+    @RequireWorkspacePermission("debezium:check")
     public R<DebeziumCdcJobResponse.CdcCheckResult> checkSourceTableCdc(@PathVariable Long id) {
         return R.ok(debeziumCdcJobService.checkSourceTableCdc(id));
     }
 
     @Operation(summary = "批量检测 Debezium CDC 作业源表 CDC 状态", operationId = "checkAllDebeziumCdcJobSourceTableCdc")
     @PostMapping("/actions/cdc-check")
+    @RequireWorkspacePermission("debezium:check")
     public R<BatchOperationResponse> checkAllSourceTableCdc() {
         return R.ok(debeziumCdcJobService.checkAllSourceTableCdc());
     }
 
     @Operation(summary = "删除 Debezium CDC 作业", operationId = "deleteDebeziumCdcJob")
     @DeleteMapping("/{id}")
+    @RequireWorkspacePermission("debezium:deploy")
     public R<Void> delete(@PathVariable Long id) {
         debeziumCdcJobService.deleteJob(id);
         return R.ok();

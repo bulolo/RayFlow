@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { settingsTabs, type SettingsTabKey } from './config';
 import { SettingsShell } from '@/components/layout/settings-shell';
+import { useWorkspacePermissions, hasWorkspacePermission } from '@/shared/auth/workspace-permissions';
 
 function SettingsPanelLoading() {
   return <div className="h-48 animate-pulse rounded-xl bg-slate-100" aria-label="配置面板加载中" />;
@@ -33,9 +34,24 @@ export function SettingsPage() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const workspacePermissions = useWorkspacePermissions();
   const activeTab = toSettingsTab(searchParams.get(TAB_PARAM));
+  const allowedTabs = settingsTabs.filter((tab) => {
+    const key = ({
+      alerts: 'alert:read', access: 'member:read', defaults: 'defaults:read',
+      'image-registry': 'image-registry:read', 'model-providers': 'model-provider:read',
+      'open-api': 'open-api:read', plugins: 'plugin:read',
+    } as const)[tab.key];
+    if (tab.key === 'access') return hasWorkspacePermission(workspacePermissions.data, 'member:read')
+      || hasWorkspacePermission(workspacePermissions.data, 'permission:read');
+    return hasWorkspacePermission(workspacePermissions.data, key);
+  });
+  const resolvedTab = allowedTabs.some((tab) => tab.key === activeTab) ? activeTab : allowedTabs[0]?.key ?? activeTab;
   const legacyAccessTab = searchParams.get(TAB_PARAM);
-  const accessTab: AccessTab = searchParams.get('accessTab') === 'roles' || legacyAccessTab === 'permissions' ? 'roles' : 'members';
+  const hasMemberRead = hasWorkspacePermission(workspacePermissions.data, 'member:read');
+  const hasPermissionRead = hasWorkspacePermission(workspacePermissions.data, 'permission:read');
+  const requestedAccessTab: AccessTab = searchParams.get('accessTab') === 'roles' || legacyAccessTab === 'permissions' ? 'roles' : 'members';
+  const accessTab: AccessTab = requestedAccessTab === 'roles' && hasPermissionRead || !hasMemberRead ? 'roles' : 'members';
 
   function setActiveTab(tab: SettingsTabKey) {
     const nextParams = new URLSearchParams(searchParams.toString());
@@ -70,32 +86,32 @@ export function SettingsPage() {
       <div className="min-h-0 flex-1">
         <SettingsShell
           mode="page"
-          activeTab={activeTab}
+          activeTab={resolvedTab}
           onActiveTabChange={setActiveTab}
-          tabs={settingsTabs}
+          tabs={allowedTabs}
         >
-          {activeTab === 'alerts' && <AlertChannels />}
-          {activeTab === 'access' && (
+          {resolvedTab === 'alerts' && <AlertChannels />}
+          {resolvedTab === 'access' && (
             <section className="space-y-5">
               <div className="flex justify-start border-b border-border-subtle pb-3">
                 <div className="inline-flex w-fit rounded-lg border border-border bg-slate-50 p-1" aria-label="用户与权限视图">
-                  <button type="button" aria-pressed={accessTab === 'members'} onClick={() => setAccessTab('members')} className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold transition ${accessTab === 'members' ? 'bg-white text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-                    <UsersIcon className="h-4 w-4" />成员
-                  </button>
-                  <button type="button" aria-pressed={accessTab === 'roles'} onClick={() => setAccessTab('roles')} className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold transition ${accessTab === 'roles' ? 'bg-white text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-                    <ShieldCheck className="h-4 w-4" />角色权限
-                  </button>
+                    {hasWorkspacePermission(workspacePermissions.data, 'member:read') && <button type="button" aria-pressed={accessTab === 'members'} onClick={() => setAccessTab('members')} className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold transition ${accessTab === 'members' ? 'bg-white text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+                      <UsersIcon className="h-4 w-4" />成员
+                    </button>}
+                    {hasWorkspacePermission(workspacePermissions.data, 'permission:read') && <button type="button" aria-pressed={accessTab === 'roles'} onClick={() => setAccessTab('roles')} className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold transition ${accessTab === 'roles' ? 'bg-white text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+                      <ShieldCheck className="h-4 w-4" />角色权限
+                    </button>}
                 </div>
               </div>
-              <div hidden={accessTab !== 'members'}><Users /></div>
-              <div hidden={accessTab !== 'roles'}><Permissions /></div>
+              {accessTab === 'members' && hasMemberRead && <Users />}
+              {accessTab === 'roles' && hasPermissionRead && <Permissions />}
             </section>
           )}
-          {activeTab === 'defaults' && <DefaultSettings />}
-          {activeTab === 'image-registry' && <ImageRegistry />}
-          {activeTab === 'model-providers' && <ModelProviders />}
-          {activeTab === 'open-api' && <OpenApiSettings />}
-          {activeTab === 'plugins' && <BuiltinPlugins scope="workspace" />}
+          {resolvedTab === 'defaults' && <DefaultSettings />}
+          {resolvedTab === 'image-registry' && <ImageRegistry />}
+          {resolvedTab === 'model-providers' && <ModelProviders />}
+          {resolvedTab === 'open-api' && <OpenApiSettings />}
+          {resolvedTab === 'plugins' && <BuiltinPlugins scope="workspace" />}
         </SettingsShell>
       </div>
     </main>

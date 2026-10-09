@@ -3,10 +3,12 @@ package com.rayflow.server.controller;
 import com.rayflow.server.security.AuthorizationInterceptor;
 import com.rayflow.server.service.EditionService;
 import com.rayflow.server.service.OpenApiService;
+import com.rayflow.server.service.JobService;
 import com.rayflow.server.service.TenantAccessService;
 import com.rayflow.server.service.TenantService;
 import com.rayflow.server.service.TenantUserService;
 import com.rayflow.server.service.UserService;
+import com.rayflow.server.service.WorkspacePermissionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -27,7 +29,8 @@ class OpenJobControllerLockTest {
         TenantUserService memberships = mock(TenantUserService.class);
         TenantAccessService access = new TenantAccessService(users, tenants, memberships);
         var mvc = MockMvcBuilders.standaloneSetup(new OpenJobController(openApiService))
-                .addInterceptors(new AuthorizationInterceptor(access, mock(EditionService.class)))
+                .addInterceptors(new AuthorizationInterceptor(access, mock(EditionService.class),
+                        mock(WorkspacePermissionService.class), mock(JobService.class)))
                 .build();
 
         mvc.perform(post("/api/open/v1/jobs/21:start")

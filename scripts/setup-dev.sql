@@ -115,21 +115,29 @@ LIMIT 1
 
 INSERT INTO rf_tenant_user (
   tenant_id,
-  user_id,
-  tenant_role
+  user_id
 )
 SELECT
   :dev_tenant_id,
-  u.id,
-  'ADMIN'
+  u.id
 FROM rf_user u
 WHERE u.username = 'admin@rayflow.cn'
   AND u.deleted = 0
 ON CONFLICT (tenant_id, user_id) DO UPDATE
 SET
-  tenant_role = 'ADMIN',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0;
+
+INSERT INTO rf_tenant_user_role (tenant_id, user_id, role_id)
+SELECT :dev_tenant_id, u.id, role.id
+FROM rf_user u
+JOIN rf_workspace_role role
+  ON role.tenant_id = :dev_tenant_id
+ AND role.system_key = 'ADMIN'
+ AND role.deleted = 0
+WHERE u.username = 'admin@rayflow.cn'
+  AND u.deleted = 0
+ON CONFLICT DO NOTHING;
 
 -- ------------------------------------------------------------------------------
 -- 工作空间插件

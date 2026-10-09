@@ -79,6 +79,10 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
     }
 
     public IPage<Job> pageJobSummaries(Page<Job> page, String keyword) {
+        return pageJobSummaries(page, keyword, null);
+    }
+
+    public IPage<Job> pageJobSummaries(Page<Job> page, String keyword, List<String> permittedJobTypes) {
         String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
         IPage<Job> result = lambdaQuery()
                 .select(Job::getId, Job::getJobName, Job::getJobGroup,
@@ -87,6 +91,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                         Job::getPublishStatus, Job::getFlinkJobId, Job::getDescription,
                         Job::getJobTags, Job::getCreatedAt, Job::getUpdatedAt)
                 .eq(Job::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .in(permittedJobTypes != null, Job::getJobType, permittedJobTypes)
                 .and(StringUtils.hasText(trimmedKeyword), wrapper -> applyJobKeywordFilter(wrapper, trimmedKeyword))
                 .orderByAsc(Job::getJobName)
                 .orderByAsc(Job::getId)
@@ -106,7 +111,23 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             String runtimeMode,
             String sort,
             String order) {
-        IPage<Job> result = buildJobQuery(keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order)
+        return pageJobs(page, keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order, null);
+    }
+
+    public IPage<Job> pageJobs(
+            Page<Job> page,
+            String keyword,
+            String jobName,
+            String jobTags,
+            String status,
+            String k8sStatus,
+            String jobType,
+            String runtimeMode,
+            String sort,
+            String order,
+            List<String> permittedJobTypes) {
+        IPage<Job> result = buildJobQuery(keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order,
+                permittedJobTypes)
                 .page(page);
         enrichJobList(result.getRecords());
         return result;
@@ -200,7 +221,8 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             String jobType,
             String runtimeMode,
             String sort,
-            String order) {
+            String order,
+            List<String> permittedJobTypes) {
         String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
         String trimmedJobName = StringUtils.hasText(jobName) ? jobName.trim() : null;
         String trimmedJobTags = StringUtils.hasText(jobTags) ? jobTags.trim() : null;
@@ -215,6 +237,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .in(statusValues.length > 0, Job::getStatus, (Object[]) statusValues)
                 .func(query -> applyK8sStatusFilter(query, k8sStatus))
                 .eq(StringUtils.hasText(jobType), Job::getJobType, jobType)
+                .in(permittedJobTypes != null, Job::getJobType, permittedJobTypes)
                 .eq(StringUtils.hasText(runtimeMode), Job::getRuntimeMode, runtimeMode)
                 .orderByAsc(sorting.isSort("jobName") && ascending, Job::getJobName)
                 .orderByDesc(sorting.isSort("jobName") && !ascending, Job::getJobName)

@@ -54,7 +54,6 @@ public class BuiltinPluginService {
 
     @Transactional
     public BuiltinPluginResponse install(String pluginKey) {
-        tenantAccessService.requireCurrentTenantAdmin();
         Definition definition = requiredDefinition(pluginKey);
         requireLicensed(definition.pluginKey());
         Long tenantId = tenantAccessService.requireCurrentTenantId();
@@ -72,7 +71,6 @@ public class BuiltinPluginService {
 
     @Transactional
     public void uninstall(String pluginKey) {
-        tenantAccessService.requireCurrentTenantAdmin();
         Definition definition = requiredDefinition(pluginKey);
         requireLicensed(definition.pluginKey());
         PluginInstallation installation = find(tenantAccessService.requireCurrentTenantId(), pluginKey);

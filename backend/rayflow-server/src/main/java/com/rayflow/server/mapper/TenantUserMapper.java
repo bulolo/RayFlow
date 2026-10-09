@@ -9,33 +9,21 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
-import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
 @Mapper
 public interface TenantUserMapper extends BaseMapper<TenantUser> {
 
-    @Update("""
-            UPDATE rf_tenant_user
-            SET tenant_role = #{tenantRole}, updated_at = CURRENT_TIMESTAMP
-            WHERE tenant_id = #{tenantId} AND user_id = #{userId} AND deleted = 0
-            """)
-    int updateMembershipRole(
-            @Param("tenantId") Long tenantId,
-            @Param("userId") Long userId,
-            @Param("tenantRole") String tenantRole);
-
-    /** Bootstrap must preserve both removed memberships and manually assigned roles. */
+    /** Bootstrap must preserve existing memberships. */
     @Insert("""
-            INSERT INTO rf_tenant_user (tenant_id, user_id, tenant_role)
-            VALUES (#{tenantId}, #{userId}, #{tenantRole})
+            INSERT INTO rf_tenant_user (tenant_id, user_id)
+            VALUES (#{tenantId}, #{userId})
             ON CONFLICT (tenant_id, user_id) DO NOTHING
             """)
     int insertBootstrapMembershipIfAbsent(
             @Param("tenantId") Long tenantId,
-            @Param("userId") Long userId,
-            @Param("tenantRole") String tenantRole);
+            @Param("userId") Long userId);
 
     @Select("""
             <script>
@@ -45,7 +33,6 @@ public interface TenantUserMapper extends BaseMapper<TenantUser> {
               u.username,
               u.nickname,
               u.email,
-              tu.tenant_role AS role,
               u.status,
               u.last_login_at AS lastLoginAt,
               u.created_at AS createdAt,
@@ -60,7 +47,6 @@ public interface TenantUserMapper extends BaseMapper<TenantUser> {
                   LOWER(u.username) LIKE CONCAT('%', LOWER(#{keyword}), '%')
                   OR LOWER(COALESCE(u.nickname, '')) LIKE CONCAT('%', LOWER(#{keyword}), '%')
                   OR LOWER(COALESCE(u.email, '')) LIKE CONCAT('%', LOWER(#{keyword}), '%')
-                  OR LOWER(COALESCE(tu.tenant_role, '')) LIKE CONCAT('%', LOWER(#{keyword}), '%')
                 )
               </if>
             ORDER BY u.created_at DESC, u.id DESC
@@ -79,7 +65,6 @@ public interface TenantUserMapper extends BaseMapper<TenantUser> {
               u.username,
               u.nickname,
               u.email,
-              tu.tenant_role AS role,
               u.status,
               u.last_login_at AS lastLoginAt,
               u.created_at AS createdAt,
@@ -94,7 +79,6 @@ public interface TenantUserMapper extends BaseMapper<TenantUser> {
                   LOWER(u.username) LIKE CONCAT('%', LOWER(#{keyword}), '%')
                   OR LOWER(COALESCE(u.nickname, '')) LIKE CONCAT('%', LOWER(#{keyword}), '%')
                   OR LOWER(COALESCE(u.email, '')) LIKE CONCAT('%', LOWER(#{keyword}), '%')
-                  OR LOWER(COALESCE(tu.tenant_role, '')) LIKE CONCAT('%', LOWER(#{keyword}), '%')
                 )
               </if>
             ORDER BY u.created_at DESC, u.id DESC

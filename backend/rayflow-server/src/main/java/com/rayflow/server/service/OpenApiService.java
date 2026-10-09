@@ -49,7 +49,6 @@ public class OpenApiService {
 
     @Transactional
     public OpenApiConfigResponse setEnabled(boolean enabled) {
-        tenantAccessService.requireCurrentTenantAdmin();
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         OpenApiConfig config = findByTenant(tenantId);
         if (config == null) {
@@ -67,7 +66,6 @@ public class OpenApiService {
 
     @Transactional
     public OpenApiKeyCreatedResponse createKey(OpenApiKeyRequest request) {
-        tenantAccessService.requireCurrentTenantAdmin();
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         OpenApiConfig config = findByTenant(tenantId);
         if (config == null || !Boolean.TRUE.equals(config.getEnabled())) {
@@ -100,7 +98,6 @@ public class OpenApiService {
 
     @Transactional
     public void revokeKey(Long keyId) {
-        tenantAccessService.requireCurrentTenantAdmin();
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         OpenApiKey key = keyMapper.selectOne(new LambdaQueryWrapper<OpenApiKey>()
                 .eq(OpenApiKey::getId, keyId)

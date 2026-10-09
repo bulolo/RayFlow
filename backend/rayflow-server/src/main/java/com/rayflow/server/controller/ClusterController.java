@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.converter.FlinkClusterConverter;
@@ -12,7 +14,6 @@ import com.rayflow.server.model.response.flink.FlinkRuntimeLogsResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
-import com.rayflow.server.security.RequireTenantAdmin;
 import com.rayflow.server.service.FlinkClusterService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -35,6 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/flink/runtimes")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("flink-runtime")
 public class ClusterController {
 
     private final FlinkClusterService clusterService;
@@ -74,7 +76,7 @@ public class ClusterController {
 
     @Operation(summary = "导出运行时保存的 Kube Config", operationId = "exportFlinkRuntimeKubeConfig")
     @PostMapping("/{id}:export-kube-config")
-    @RequireTenantAdmin
+    @RequireWorkspacePermission("flink-runtime:transfer")
     public R<java.util.Map<String, String>> exportKubeConfig(@PathVariable Long id,
             jakarta.servlet.http.HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store");
@@ -83,7 +85,6 @@ public class ClusterController {
 
     @Operation(summary = "添加运行时", operationId = "createFlinkRuntime")
     @PostMapping
-    @RequireTenantAdmin
     public R<Void> create(@Valid @RequestBody FlinkClusterRequest request) {
         clusterService.createCluster(FlinkClusterConverter.toEntity(request));
         return R.ok();
@@ -91,7 +92,6 @@ public class ClusterController {
 
     @Operation(summary = "更新运行时", operationId = "updateFlinkRuntime")
     @PutMapping("/{id}")
-    @RequireTenantAdmin
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlinkClusterRequest request) {
         clusterService.updateCluster(id, FlinkClusterConverter.toEntity(request));
         return R.ok();
@@ -99,14 +99,14 @@ public class ClusterController {
 
     @Operation(summary = "检查运行时连通性", operationId = "checkFlinkRuntime")
     @PostMapping("/{id}:check")
-    @RequireTenantAdmin
+    @RequireWorkspacePermission("flink-runtime:test")
     public R<FlinkClusterCheckResponse> check(@PathVariable Long id) {
         return R.ok(clusterService.checkCluster(id));
     }
 
     @Operation(summary = "独立检查 SQL Gateway 连通性", operationId = "checkFlinkGateway")
     @PostMapping("/{id}/gateway:check")
-    @RequireTenantAdmin
+    @RequireWorkspacePermission("flink-runtime:test")
     public R<String> checkGateway(@PathVariable Long id) {
         return R.ok(clusterService.checkGateway(id));
     }
@@ -119,35 +119,30 @@ public class ClusterController {
 
     @Operation(summary = "启动 K8s Session 运行时", operationId = "startFlinkSessionRuntime")
     @PostMapping("/{id}:start")
-    @RequireTenantAdmin
     public R<FlinkClusterCheckResponse> startSession(@PathVariable Long id) {
         return R.ok(clusterService.startSession(id));
     }
 
     @Operation(summary = "停止空闲 K8s Session 运行时", operationId = "stopFlinkSessionRuntime")
     @PostMapping("/{id}:stop")
-    @RequireTenantAdmin
     public R<FlinkClusterCheckResponse> stopSession(@PathVariable Long id) {
         return R.ok(clusterService.stopSession(id));
     }
 
     @Operation(summary = "独立启动 K8s Session SQL Gateway", operationId = "startFlinkSessionGateway")
     @PostMapping("/{id}/gateway:start")
-    @RequireTenantAdmin
     public R<FlinkClusterCheckResponse> startGateway(@PathVariable Long id) {
         return R.ok(clusterService.controlSessionGateway(id, true));
     }
 
     @Operation(summary = "独立关闭 K8s Session SQL Gateway（断开查询会话）", operationId = "stopFlinkSessionGateway")
     @PostMapping("/{id}/gateway:stop")
-    @RequireTenantAdmin
     public R<FlinkClusterCheckResponse> stopGateway(@PathVariable Long id) {
         return R.ok(clusterService.controlSessionGateway(id, false));
     }
 
     @Operation(summary = "保存 SQL Gateway 资源配置（不重启）", operationId = "updateFlinkGatewayResources")
     @PutMapping("/{id}/gateway/resources")
-    @RequireTenantAdmin
     public R<Void> updateGatewayResources(@PathVariable Long id,
             @Valid @RequestBody com.rayflow.server.model.request.flink.GatewayResourceRequest request) {
         var settings = new com.rayflow.server.model.entity.FlinkCluster();
@@ -162,14 +157,12 @@ public class ClusterController {
 
     @Operation(summary = "获取 Session 运行时日志列表", operationId = "listFlinkRuntimeLogs")
     @GetMapping("/{id}/logs")
-    @RequireTenantAdmin
     public R<FlinkRuntimeLogsResponse> logs(@PathVariable Long id) {
         return R.ok(clusterService.getRuntimeLogs(id));
     }
 
     @Operation(summary = "读取 Session 运行时日志", operationId = "getFlinkRuntimeLogContent")
     @GetMapping("/{id}/logs/content")
-    @RequireTenantAdmin
     public R<FlinkRuntimeLogContentResponse> logContent(
             @PathVariable Long id,
             @RequestParam String processType,
@@ -180,7 +173,6 @@ public class ClusterController {
 
     @Operation(summary = "删除运行时", operationId = "deleteFlinkRuntime")
     @DeleteMapping("/{id}")
-    @RequireTenantAdmin
     public R<Void> delete(@PathVariable Long id) {
         clusterService.deleteCluster(id);
         return R.ok();

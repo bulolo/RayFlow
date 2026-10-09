@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.converter.ResourceConverter;
@@ -29,6 +31,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/flink/job-templates")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("flink-job")
 public class JobTemplateController {
 
     private final JobTemplateService jobTemplateService;

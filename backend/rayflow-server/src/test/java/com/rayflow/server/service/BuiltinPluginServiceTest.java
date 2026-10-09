@@ -96,7 +96,6 @@ class BuiltinPluginServiceTest {
 
         new BuiltinPluginService(mapper, access, mock(EditionService.class)).uninstall(BuiltinPluginService.STREAMPARK_MIGRATION);
 
-        verify(access).requireCurrentTenantAdmin();
         verify(mapper).deleteById(23L);
     }
 }

@@ -52,7 +52,7 @@ class BootstrapTenantInitializerTest {
         initializer.run(null);
         initializer.run(null);
         verify(tenants).save(any(Tenant.class));
-        verify(memberships).insertBootstrapMembershipIfAbsent(1L, 2L, "ADMIN");
+        verify(memberships).insertBootstrapMembershipIfAbsent(1L, 2L);
         verify(roleProvisioner).ensureDefaults(1L);
         verify(roleAssignments).assignSystemRole(1L, 2L, WorkspaceRoleDefaults.ADMIN);
         verify(users, never()).list();

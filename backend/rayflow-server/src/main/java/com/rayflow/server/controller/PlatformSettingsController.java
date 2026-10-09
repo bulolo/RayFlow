@@ -13,11 +13,13 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.rayflow.server.security.RequirePlatformAdmin;
 
 @Tag(name = "Platform Settings")
 @RestController
 @RequestMapping("/api/platform/settings")
 @RequiredArgsConstructor
+@RequirePlatformAdmin
 public class PlatformSettingsController {
 
     private final PlatformSettingsService platformSettingsService;

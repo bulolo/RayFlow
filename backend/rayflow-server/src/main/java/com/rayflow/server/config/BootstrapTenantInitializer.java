@@ -6,7 +6,6 @@ import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PlatformRole;
 import com.rayflow.server.model.enums.ResourceStatus;
-import com.rayflow.server.model.enums.TenantRole;
 import com.rayflow.server.service.TenantService;
 import com.rayflow.server.service.UserService;
 import com.rayflow.server.service.WorkspaceRoleProvisioner;
@@ -54,7 +53,7 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
         }
         User admin = userService.findByUsername(defaultTenantAdminUsername.trim());
         if (admin != null && !isPlatformSuperAdmin(admin)) {
-            tenantUserMapper.insertBootstrapMembershipIfAbsent(tenant.getId(), admin.getId(), TenantRole.ADMIN);
+            tenantUserMapper.insertBootstrapMembershipIfAbsent(tenant.getId(), admin.getId());
             workspaceRoleAssignmentService.assignSystemRole(tenant.getId(), admin.getId(), WorkspaceRoleDefaults.ADMIN);
         }
     }

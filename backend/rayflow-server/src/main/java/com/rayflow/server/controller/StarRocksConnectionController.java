@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.converter.ResourceConverter;
@@ -41,6 +43,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/starrocks/connections")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("starrocks")
 public class StarRocksConnectionController {
 
     private final StarRocksConnectionService starRocksConnectionService;

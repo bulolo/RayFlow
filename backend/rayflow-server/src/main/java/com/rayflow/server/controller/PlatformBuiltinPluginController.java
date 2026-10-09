@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.response.system.PlatformBuiltinPluginResponse;
 import com.rayflow.server.service.BuiltinPluginService;
@@ -14,6 +16,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/platform/plugins")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("plugin")
 public class PlatformBuiltinPluginController {
     private final BuiltinPluginService service;
 

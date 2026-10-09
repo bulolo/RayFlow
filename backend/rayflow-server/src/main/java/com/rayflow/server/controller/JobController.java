@@ -11,6 +11,8 @@ import com.rayflow.server.model.request.job.JobGroupMoveRequest;
 import com.rayflow.server.model.request.job.JobGroupRequest;
 import com.rayflow.server.model.request.job.JobNameRequest;
 import com.rayflow.server.model.request.job.JobVersionRequest;
+import com.rayflow.server.security.RequireWorkspacePermission;
+import com.rayflow.server.service.WorkspacePermissionService;
 import com.rayflow.server.model.request.job.RecoverRuntimeRequest;
 import com.rayflow.server.model.request.flink.SavepointRequest;
 import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
@@ -57,6 +59,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("job")
 public class JobController {
 
     private final JobService jobService;
@@ -64,6 +67,7 @@ public class JobController {
     private final JobRuntimeService jobRuntimeService;
     private final JobVersionService jobVersionService;
     private final FlinkSavepointService flinkSavepointService;
+    private final WorkspacePermissionService workspacePermissionService;
 
     @Operation(summary = "分页查询开发目录作业摘要", operationId = "listJobSummaries")
     @GetMapping("/jobs/summaries")
@@ -72,7 +76,11 @@ public class JobController {
             @RequestParam(name = "size", defaultValue = "200") int size,
             @RequestParam(name = "keyword", required = false) String keyword) {
         PageRequestParams pagination = PageRequestParams.of(1, page, size);
-        IPage<Job> result = jobService.pageJobSummaries(pagination.toPage(), keyword);
+        List<String> permittedJobTypes = workspacePermissionService.jobTypesWithPermission("read");
+        if (permittedJobTypes.isEmpty()) {
+            return R.ok(PageResponse.fromList(List.of()));
+        }
+        IPage<Job> result = jobService.pageJobSummaries(pagination.toPage(), keyword, permittedJobTypes);
         return R.ok(PageResponse.fromPage(result, JobSummaryResponse::from));
     }
 
@@ -113,8 +121,16 @@ public class JobController {
             @RequestParam(name = "sort", defaultValue = "jobName") String sort,
             @RequestParam(name = "order", defaultValue = "asc") String order) {
         PageRequestParams pagination = PageRequestParams.of(1, page, size);
+        List<String> permittedJobTypes = workspacePermissionService.jobTypesWithPermission("read");
+        if (jobType != null && !jobType.isBlank()) {
+            workspacePermissionService.requireJobPermission(jobType, "read");
+        }
+        if (permittedJobTypes.isEmpty()) {
+            return R.ok(PageResponse.fromList(List.of()));
+        }
         IPage<Job> result = jobService.pageJobs(
-                pagination.toPage(), keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order);
+                pagination.toPage(), keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order,
+                permittedJobTypes);
         return R.ok(PageResponse.fromPage(result, JobResponse::from));
     }
 
@@ -127,6 +143,7 @@ public class JobController {
     @Operation(summary = "创建作业", operationId = "createJob")
     @PostMapping("/jobs")
     public R<JobResponse> submit(@org.springframework.validation.annotation.Validated(JobRequest.Create.class) @RequestBody JobRequest request) {
+        workspacePermissionService.requireJobPermission(request.getJobType(), "create");
         return R.ok(JobResponse.from(jobService.createJob(JobConverter.toEntity(request))));
     }
 
@@ -141,18 +158,23 @@ public class JobController {
     @Operation(summary = "导出作业", operationId = "exportJobs")
     @PostMapping("/jobs:export")
     public R<JobExportDocument> exportJobs(@Valid @RequestBody JobExportRequest request) {
+        request.getIds().stream()
+                .map(jobService::getRequired)
+                .forEach(job -> workspacePermissionService.requireJobPermission(job.getJobType(), "transfer"));
         return R.ok(jobTransferService.exportJobs(request.getIds()));
     }
 
     @Operation(summary = "校验导入作业", operationId = "validateJobImport")
     @PostMapping("/jobs:import/validate")
     public R<JobImportValidationResponse> validateImport(@Valid @RequestBody JobImportRequest request) {
+        requireImportPermissions(request.getDocument());
         return R.ok(jobTransferService.validateImport(request.getDocument()));
     }
 
     @Operation(summary = "导入作业", operationId = "importJobs")
     @PostMapping("/jobs:import")
     public R<JobImportResponse> importJobs(@Valid @RequestBody JobImportRequest request) {
+        requireImportPermissions(request.getDocument());
         return R.ok(jobTransferService.importJobs(request.getDocument()));
     }
 
@@ -249,6 +271,10 @@ public class JobController {
     @Operation(summary = "更新作业", operationId = "updateJob")
     @PutMapping("/jobs/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody JobRequest request) {
+        workspacePermissionService.requireJobPermission(jobService.getRequired(id).getJobType(), "update");
+        if (request.getJobType() != null) {
+            workspacePermissionService.requireJobPermission(request.getJobType(), "update");
+        }
         jobService.updateJob(id, JobConverter.toEntity(request));
         return R.ok();
     }
@@ -304,6 +330,11 @@ public class JobController {
     public R<Void> delete(@PathVariable Long id) {
         jobService.deleteJob(id);
         return R.ok();
+    }
+
+    private void requireImportPermissions(JobExportDocument document) {
+        document.getJobs().forEach(job ->
+                workspacePermissionService.requireJobPermission(job.getJobType(), "transfer"));
     }
 
 }

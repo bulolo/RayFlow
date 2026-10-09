@@ -17,16 +17,11 @@ public class TenantResponse {
     private String status;
     private Boolean locked;
     private String description;
-    private String tenantRole;
     private Boolean systemBuiltIn;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
     public static TenantResponse from(Tenant tenant) {
-        return from(tenant, null);
-    }
-
-    public static TenantResponse from(Tenant tenant, String tenantRole) {
         return TenantResponse.builder()
                 .id(tenant.getId())
                 .tenantName(tenant.getTenantName())
@@ -34,7 +29,6 @@ public class TenantResponse {
                 .status(tenant.getStatus())
                 .locked(Boolean.TRUE.equals(tenant.getLocked()))
                 .description(tenant.getDescription())
-                .tenantRole(tenantRole)
                 .systemBuiltIn(BuiltinResourceNames.DEFAULT_TENANT_SLUG.equals(tenant.getTenantSlug()))
                 .createdAt(tenant.getCreatedAt())
                 .updatedAt(tenant.getUpdatedAt())

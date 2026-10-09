@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.converter.ResourceConverter;
@@ -30,6 +32,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/starrocks/deployment-jobs")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("starrocks")
 public class StarRocksDeploymentJobController {
 
     private final StarRocksDeploymentJobService starRocksDeploymentJobService;
@@ -97,12 +100,14 @@ public class StarRocksDeploymentJobController {
 
     @Operation(summary = "同步 StarRocks 部署作业状态", operationId = "syncStarRocksDeploymentJobStatus")
     @PostMapping("/{id}:sync-deployment-status")
+    @RequireWorkspacePermission("starrocks:read")
     public R<StarRocksDeploymentJobResponse> syncDeploymentStatus(@PathVariable Long id) {
         return R.ok(starRocksDeploymentJobService.syncDeploymentStatus(id));
     }
 
     @Operation(summary = "同步全部 StarRocks 部署作业状态", operationId = "syncAllStarRocksDeploymentJobStatus")
     @PostMapping("/actions/sync-deployment-status")
+    @RequireWorkspacePermission("starrocks:read")
     public R<BatchOperationResponse> syncAllDeploymentStatus() {
         return R.ok(starRocksDeploymentJobService.syncAllDeploymentStatus());
     }

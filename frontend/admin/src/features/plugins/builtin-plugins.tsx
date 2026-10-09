@@ -21,6 +21,7 @@ import { getErrorMessage } from '@/lib/error-message';
 import { isPlatformSuperAdmin } from '@/shared/auth/roles';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
+import { useWorkspacePermissions, hasWorkspacePermission } from '@/shared/auth/workspace-permissions';
 import { JobDifferenceComparisonConfigModal } from './job-difference-comparison-config-modal';
 import { StreamParkMigrationConfigModal } from './streampark-migration-config-modal';
 import { StreamParkMigrationModal } from './streampark-migration-modal';
@@ -60,13 +61,11 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
   const selectedTenantSlug = useTenantStore((state) => (
     scope === 'workspace' ? state.selectedTenantSlug : null
   ));
-  const selectedTenantRole = useTenantStore((state) => (
-    scope === 'workspace'
-      ? state.tenantOptions.find((tenant) => tenant.tenantSlug === state.selectedTenantSlug)?.tenantRole
-      : null
-  ));
+  const workspacePermissions = useWorkspacePermissions();
   const user = useAuthStore((state) => state.user);
-  const canManageWorkspacePlugins = isPlatformSuperAdmin(user) || selectedTenantRole?.toUpperCase() === 'ADMIN';
+  const canManageWorkspacePlugins = scope === 'platform'
+    ? isPlatformSuperAdmin(user)
+    : hasWorkspacePermission(workspacePermissions.data, 'plugin:manage');
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setPendingUninstall(null);

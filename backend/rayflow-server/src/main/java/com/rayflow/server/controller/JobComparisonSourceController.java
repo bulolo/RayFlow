@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.job.JobComparisonSourceRequest;
 import com.rayflow.server.model.request.job.JobSourceNamesRequest;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 // Keep the published SDK module name independent of this internal Java class name.
 @Tag(name = "flink-job-comparison-source-controller")
+@RequireWorkspacePermission("flink-job")
 public class JobComparisonSourceController {
 
     private final JobComparisonSourceService service;

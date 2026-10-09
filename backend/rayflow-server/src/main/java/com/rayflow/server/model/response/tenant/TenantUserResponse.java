@@ -19,7 +19,6 @@ public class TenantUserResponse {
     private String username;
     private String nickname;
     private String email;
-    private String role;
     private List<AssignedWorkspaceRole> workspaceRoles;
     private Integer status;
     private LocalDateTime lastLoginAt;

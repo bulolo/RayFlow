@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.R;
@@ -25,11 +27,13 @@ import java.util.Map;
 @Tag(name = "Notification Records")
 @RestController
 @RequiredArgsConstructor
+@RequireWorkspacePermission("alert")
 public class NotificationRecordController {
 
     private final NotificationRecordService notificationRecordService;
 
     @Operation(summary = "查询告警投递记录", operationId = "listNotificationRecords")
+    @RequireWorkspacePermission("alert:read")
     @GetMapping("/api/notifications")
     public R<PageResponse<NotificationRecordResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,
@@ -63,12 +67,14 @@ public class NotificationRecordController {
     }
 
     @Operation(summary = "标记通知已读", operationId = "markNotificationRecordRead")
+    @RequireWorkspacePermission("alert:read")
     @PostMapping("/api/notifications/{id}:read")
     public R<NotificationRecordResponse> markRead(@PathVariable Long id) {
         return R.ok(notificationRecordService.markRead(id));
     }
 
     @Operation(summary = "标记全部通知已读", operationId = "markAllNotificationRecordsRead")
+    @RequireWorkspacePermission("alert:read")
     @PostMapping("/api/notifications:read-all")
     public R<Void> markAllRead(@RequestParam(name = "channelType", required = false) String channelType) {
         notificationRecordService.markAllRead(channelType);
@@ -76,6 +82,7 @@ public class NotificationRecordController {
     }
 
     @Hidden
+    @RequireWorkspacePermission("alert:read")
     @GetMapping(value = "/api/notifications/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(
             @RequestParam(name = "tenantSlug", required = false) String tenantSlug,

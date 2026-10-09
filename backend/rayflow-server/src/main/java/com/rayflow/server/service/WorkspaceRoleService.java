@@ -14,6 +14,7 @@ import com.rayflow.server.model.entity.TenantUserRole;
 import com.rayflow.server.model.request.tenant.WorkspaceRoleRequest;
 import com.rayflow.server.model.response.tenant.WorkspaceRoleResponse;
 import com.rayflow.server.security.WorkspacePermissionCatalog;
+import com.rayflow.server.security.WorkspaceRoleDefaults;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +36,7 @@ public class WorkspaceRoleService extends ServiceImpl<WorkspaceRoleMapper, Works
     private final WorkspaceRolePermissionMapper permissionMapper;
     private final TenantUserRoleMapper assignmentMapper;
     private final TenantAccessService tenantAccessService;
+    private final WorkspacePermissionService workspacePermissionService;
 
     public List<WorkspaceRoleResponse> listCurrentTenantRoles() {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
@@ -53,7 +55,7 @@ public class WorkspaceRoleService extends ServiceImpl<WorkspaceRoleMapper, Works
 
     @Transactional
     public WorkspaceRoleResponse createRole(WorkspaceRoleRequest request) {
-        tenantAccessService.requireCurrentTenantAdmin();
+        workspacePermissionService.requirePermission("permission:role");
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         String name = normalizeName(request.getName());
         validateUniqueName(name, tenantId, null);
@@ -72,9 +74,12 @@ public class WorkspaceRoleService extends ServiceImpl<WorkspaceRoleMapper, Works
 
     @Transactional
     public WorkspaceRoleResponse updateRole(Long id, WorkspaceRoleRequest request) {
-        tenantAccessService.requireCurrentTenantAdmin();
+        workspacePermissionService.requirePermission("permission:role");
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         WorkspaceRole role = getRequired(id, tenantId);
+        if (WorkspaceRoleDefaults.ADMIN.equals(role.getSystemKey())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "管理员角色权限固定为全部权限，不能修改");
+        }
         String name = normalizeName(request.getName());
         validateUniqueName(name, tenantId, id);
         List<String> permissionKeys = normalizePermissionKeys(request.getPermissionKeys());
@@ -91,7 +96,7 @@ public class WorkspaceRoleService extends ServiceImpl<WorkspaceRoleMapper, Works
 
     @Transactional
     public void deleteRole(Long id) {
-        tenantAccessService.requireCurrentTenantAdmin();
+        workspacePermissionService.requirePermission("permission:role");
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         WorkspaceRole role = getRequired(id, tenantId);
         if (assignmentMapper.selectCount(new LambdaQueryWrapper<TenantUserRole>()
@@ -141,7 +146,9 @@ public class WorkspaceRoleService extends ServiceImpl<WorkspaceRoleMapper, Works
                         TenantUserRole::getRoleId, java.util.stream.Collectors.summingInt(ignored -> 1)));
         return roles.stream()
                 .map(role -> toResponse(role, WorkspacePermissionCatalog.orderedKeys(
-                        permissionsByRole.getOrDefault(role.getId(), List.of())),
+                        WorkspaceRoleDefaults.ADMIN.equals(role.getSystemKey())
+                                ? WorkspacePermissionCatalog.allKeys()
+                                : permissionsByRole.getOrDefault(role.getId(), List.of())),
                         memberCounts.getOrDefault(role.getId(), 0)))
                 .toList();
     }

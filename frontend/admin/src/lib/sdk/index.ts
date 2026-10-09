@@ -42,4 +42,5 @@ export * from './system';
 export * from './tenant-management';
 export * from './variable-management';
 export * from './workspace-member-management';
+export * from './workspace-permission-controller';
 export * from './workspace-role-management';

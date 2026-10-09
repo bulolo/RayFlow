@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.response.platform.ObjectStorageContentResponse;
 import com.rayflow.server.model.response.platform.ObjectStorageListResponse;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/resources/object-storage")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("object-storage")
 public class ResourceObjectStorageController {
 
     private final ResourceObjectStorageService resourceObjectStorageService;

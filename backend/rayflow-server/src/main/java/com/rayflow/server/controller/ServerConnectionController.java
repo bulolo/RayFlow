@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.resource.ServerConnectionRequest;
 import com.rayflow.server.model.response.resource.ServerConnectionResponse;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/server-connections")
 @RequiredArgsConstructor
+@RequireWorkspacePermission("server")
 public class ServerConnectionController {
     private final ServerConnectionService serverConnectionService;
 

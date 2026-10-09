@@ -14,7 +14,6 @@ import com.rayflow.server.model.response.tenant.TenantUserResponse;
 import com.rayflow.server.model.entity.TenantUser;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PlatformRole;
-import com.rayflow.server.model.enums.TenantRole;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -82,13 +81,10 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
         TenantUser membership = new TenantUser();
         membership.setTenantId(tenantId);
         membership.setUserId(user.getId());
-        membership.setTenantRole(normalizeRole(request.getRole()));
         save(membership);
         if (request.getWorkspaceRoleIds() == null) {
-            String defaultWorkspaceRole = TenantRole.ADMIN.equalsIgnoreCase(membership.getTenantRole())
-                    ? com.rayflow.server.security.WorkspaceRoleDefaults.ADMIN
-                    : com.rayflow.server.security.WorkspaceRoleDefaults.READ_ONLY;
-            roleAssignmentService.assignSystemRole(tenantId, user.getId(), defaultWorkspaceRole);
+            roleAssignmentService.assignSystemRole(tenantId, user.getId(),
+                    com.rayflow.server.security.WorkspaceRoleDefaults.READ_ONLY);
         } else {
             roleAssignmentService.replaceAssignments(tenantId, user.getId(), request.getWorkspaceRoleIds());
         }
@@ -130,14 +126,6 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
             userService.updateById(user);
         }
 
-        if (request.getRole() != null && !request.getRole().isBlank()) {
-            if (request.getWorkspaceRoleIds() == null) {
-                String systemRole = TenantRole.ADMIN.equalsIgnoreCase(normalizeRole(request.getRole()))
-                        ? com.rayflow.server.security.WorkspaceRoleDefaults.ADMIN
-                        : com.rayflow.server.security.WorkspaceRoleDefaults.READ_ONLY;
-                roleAssignmentService.assignSystemRole(tenantId, userId, systemRole);
-            }
-        }
         if (request.getWorkspaceRoleIds() != null) {
             roleAssignmentService.replaceAssignments(tenantId, userId, request.getWorkspaceRoleIds());
         }
@@ -159,6 +147,7 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
     @Transactional
     public void deleteUser(Long tenantId, Long userId) {
         getRequiredMembership(tenantId, userId);
+        roleAssignmentService.requireNotLastAdministrator(tenantId, userId);
         User user = userService.getById(userId);
         if (user == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
@@ -239,10 +228,6 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
             return userService.findByUsernameOrEmail(identifier);
         }
         return userService.findByUsername(identifier);
-    }
-
-    private static String normalizeRole(String role) {
-        return role == null || role.isBlank() ? TenantRole.MEMBER : role.trim().toUpperCase();
     }
 
     private static String normalizeKeyword(String keyword) {

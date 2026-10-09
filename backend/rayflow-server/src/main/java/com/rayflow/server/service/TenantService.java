@@ -14,7 +14,6 @@ import com.rayflow.server.model.entity.TenantUser;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PlatformRole;
 import com.rayflow.server.model.enums.ResourceStatus;
-import com.rayflow.server.model.enums.TenantRole;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -22,9 +21,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -56,37 +53,15 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
 
     public List<TenantResponse> listMyTenantResponses(Long userId, String keyword) {
         User user = userService.getById(userId);
-        List<Tenant> tenants = buildTenantQuery(userId, keyword, user).list();
-        Map<Long, String> roles = tenantRolesForUser(userId, user, tenants);
-        return tenants.stream()
-                .map(tenant -> TenantResponse.from(tenant, roles.getOrDefault(tenant.getId(), TenantRole.MEMBER)))
+        return buildTenantQuery(userId, keyword, user).list().stream()
+                .map(TenantResponse::from)
                 .toList();
     }
 
     public IPage<TenantResponse> pageMyTenantResponses(Long userId, Page<Tenant> page, String keyword) {
         User user = userService.getById(userId);
         IPage<Tenant> tenantPage = buildTenantQuery(userId, keyword, user).page(page);
-        Map<Long, String> roles = tenantRolesForUser(userId, user, tenantPage.getRecords());
-        return tenantPage.convert(tenant -> TenantResponse.from(
-                tenant, roles.getOrDefault(tenant.getId(), TenantRole.MEMBER)));
-    }
-
-    private Map<Long, String> tenantRolesForUser(Long userId, User user, List<Tenant> tenants) {
-        if (isPlatformAdmin(user)) {
-            return tenants.stream().collect(Collectors.toMap(Tenant::getId, ignored -> TenantRole.ADMIN));
-        }
-        if (tenants.isEmpty()) {
-            return Map.of();
-        }
-        return tenantUserService.lambdaQuery()
-                .eq(TenantUser::getUserId, userId)
-                .in(TenantUser::getTenantId, tenants.stream().map(Tenant::getId).toList())
-                .list()
-                .stream()
-                .collect(Collectors.toMap(
-                        TenantUser::getTenantId,
-                        TenantUser::getTenantRole,
-                        (left, right) -> left));
+        return tenantPage.convert(TenantResponse::from);
     }
 
     public List<TenantResponse> listPlatformTenantResponses(String keyword) {
@@ -145,7 +120,6 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         TenantUser membership = new TenantUser();
         membership.setTenantId(tenant.getId());
         membership.setUserId(membershipUserId);
-        membership.setTenantRole(TenantRole.ADMIN);
         tenantUserService.save(membership);
         workspaceRoleAssignmentService.assignSystemRole(tenant.getId(), membershipUserId,
                 com.rayflow.server.security.WorkspaceRoleDefaults.ADMIN);

@@ -4,11 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.TenantUserRoleMapper;
-import com.rayflow.server.mapper.TenantUserMapper;
 import com.rayflow.server.mapper.WorkspaceRoleMapper;
 import com.rayflow.server.model.entity.TenantUserRole;
-import com.rayflow.server.model.entity.TenantUser;
-import com.rayflow.server.model.enums.TenantRole;
 import com.rayflow.server.model.entity.WorkspaceRole;
 import com.rayflow.server.model.response.tenant.TenantUserResponse;
 import com.rayflow.server.security.WorkspaceRoleDefaults;
@@ -28,7 +25,6 @@ import java.util.stream.Collectors;
 public class WorkspaceRoleAssignmentService {
 
     private final TenantUserRoleMapper assignmentMapper;
-    private final TenantUserMapper tenantUserMapper;
     private final WorkspaceRoleMapper roleMapper;
     private final WorkspaceRoleProvisioner roleProvisioner;
 
@@ -45,19 +41,18 @@ public class WorkspaceRoleAssignmentService {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "所选角色不存在或不属于当前工作空间");
             }
         }
-        boolean isWorkspaceAdmin = !roleIds.isEmpty() && roleMapper.selectCount(new LambdaQueryWrapper<WorkspaceRole>()
+        WorkspaceRole adminRole = roleMapper.selectOne(new LambdaQueryWrapper<WorkspaceRole>()
                 .eq(WorkspaceRole::getTenantId, tenantId)
-                .eq(WorkspaceRole::getSystemKey, WorkspaceRoleDefaults.ADMIN)
-                .in(WorkspaceRole::getId, roleIds)) > 0;
-        TenantUser currentMembership = tenantUserMapper.selectOne(new LambdaQueryWrapper<TenantUser>()
-                .eq(TenantUser::getTenantId, tenantId)
-                .eq(TenantUser::getUserId, userId));
-        if (currentMembership != null
-                && TenantRole.ADMIN.equalsIgnoreCase(currentMembership.getTenantRole())
-                && !isWorkspaceAdmin
-                && tenantUserMapper.selectCount(new LambdaQueryWrapper<TenantUser>()
-                        .eq(TenantUser::getTenantId, tenantId)
-                        .eq(TenantUser::getTenantRole, TenantRole.ADMIN)) <= 1) {
+                .eq(WorkspaceRole::getSystemKey, WorkspaceRoleDefaults.ADMIN));
+        boolean currentlyAdmin = adminRole != null && assignmentMapper.selectCount(new LambdaQueryWrapper<TenantUserRole>()
+                .eq(TenantUserRole::getTenantId, tenantId)
+                .eq(TenantUserRole::getUserId, userId)
+                .eq(TenantUserRole::getRoleId, adminRole.getId())) > 0;
+        boolean remainsAdmin = adminRole != null && roleIds.contains(adminRole.getId());
+        long adminCount = adminRole == null ? 0 : assignmentMapper.selectCount(new LambdaQueryWrapper<TenantUserRole>()
+                .eq(TenantUserRole::getTenantId, tenantId)
+                .eq(TenantUserRole::getRoleId, adminRole.getId()));
+        if (currentlyAdmin && !remainsAdmin && adminCount <= 1) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作空间至少需要保留一名管理员");
         }
         assignmentMapper.delete(new LambdaQueryWrapper<TenantUserRole>()
@@ -70,8 +65,6 @@ public class WorkspaceRoleAssignmentService {
             assignment.setRoleId(roleId);
             assignmentMapper.insert(assignment);
         }
-        tenantUserMapper.updateMembershipRole(tenantId, userId,
-                isWorkspaceAdmin ? TenantRole.ADMIN : TenantRole.MEMBER);
     }
 
     @Transactional
@@ -82,6 +75,23 @@ public class WorkspaceRoleAssignmentService {
                 .orElseThrow();
         WorkspaceRole role = roleProvisioner.ensureRole(tenantId, defaults);
         replaceAssignments(tenantId, userId, List.of(role.getId()));
+    }
+
+    public void requireNotLastAdministrator(Long tenantId, Long userId) {
+        WorkspaceRole adminRole = roleMapper.selectOne(new LambdaQueryWrapper<WorkspaceRole>()
+                .eq(WorkspaceRole::getTenantId, tenantId)
+                .eq(WorkspaceRole::getSystemKey, WorkspaceRoleDefaults.ADMIN));
+        if (adminRole == null) return;
+        boolean isAdmin = assignmentMapper.selectCount(new LambdaQueryWrapper<TenantUserRole>()
+                .eq(TenantUserRole::getTenantId, tenantId)
+                .eq(TenantUserRole::getUserId, userId)
+                .eq(TenantUserRole::getRoleId, adminRole.getId())) > 0;
+        long adminCount = assignmentMapper.selectCount(new LambdaQueryWrapper<TenantUserRole>()
+                .eq(TenantUserRole::getTenantId, tenantId)
+                .eq(TenantUserRole::getRoleId, adminRole.getId()));
+        if (isAdmin && adminCount <= 1) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作空间至少需要保留一名管理员");
+        }
     }
 
     public Map<Long, List<TenantUserResponse.AssignedWorkspaceRole>> assignmentsByUser(

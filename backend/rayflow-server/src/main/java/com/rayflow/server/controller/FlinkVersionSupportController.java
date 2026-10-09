@@ -1,5 +1,7 @@
 package com.rayflow.server.controller;
 
+import com.rayflow.server.security.RequireWorkspacePermission;
+
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.constants.BuiltinResourceNames;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,6 +16,7 @@ import java.util.List;
 @Tag(name = "Flink Version Support")
 @RestController
 @RequestMapping("/api/flink/version-support")
+@RequireWorkspacePermission("flink-runtime")
 public class FlinkVersionSupportController {
 
     public record ComponentVersion(String name, String version, String purpose, String status, String sourceUrl) { }
