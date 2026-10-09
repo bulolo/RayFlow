@@ -36,7 +36,8 @@ services:
           cpus: 1.5
           memory: 2g
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://localhost:3000/api/health >/dev/null || exit 1"]
+      # Run wget directly so Docker's healthcheck timeout cannot orphan a child process.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--timeout=3", "http://127.0.0.1:3000/api/health"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -125,7 +126,7 @@ services:
           cpus: 0.25
           memory: 256m
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1/api/health >/dev/null || exit 1"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--timeout=3", "http://127.0.0.1/api/health"]
       interval: 10s
       timeout: 5s
       retries: 10

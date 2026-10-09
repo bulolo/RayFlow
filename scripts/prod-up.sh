@@ -30,7 +30,7 @@ if [[ -n "$existing" ]]; then
       exit 1
     }
   done
-  echo '更新平台服务；保留 Flink、Postgres、Redis 和对象存储容器。升级前须备份数据库，详见 docs/upgrade-1.3.6-to-1.3.8.md。'
+  echo '更新平台服务；保留 Flink、Postgres、Redis 和对象存储容器。升级前须备份数据库，详见 docs/upgrade-1.3.6-to-1.4.0.md。'
   "${compose[@]}" pull backend admin worker
   "${compose[@]}" up -d --no-deps --wait backend admin worker
   # Nginx resolves upstream container addresses at startup.

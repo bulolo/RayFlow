@@ -137,7 +137,8 @@ public interface JobExecutionMapper extends BaseMapper<JobExecution> {
             UPDATE rf_job_execution
                SET status = 'RESTARTING',
                    error_log = CASE
-                       WHEN #{errorLog} IS NOT NULL AND #{errorLog} != '' THEN #{errorLog}
+                       WHEN CAST(#{errorLog,jdbcType=VARCHAR} AS TEXT) <> ''
+                       THEN CAST(#{errorLog,jdbcType=VARCHAR} AS TEXT)
                        ELSE error_log
                    END,
                    updated_at = CURRENT_TIMESTAMP
