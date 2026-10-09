@@ -5,11 +5,15 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
+import com.rayflow.server.mapper.FlinkClusterMapper;
+import com.rayflow.server.mapper.StarRocksConnectionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowEdgeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowVariableMapper;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.JobVersion;
+import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.entity.StarRocksConnection;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
@@ -50,6 +54,8 @@ public class SchedulerWorkflowDefinitionService {
     private final JobService jobService;
     private final JobMapper jobMapper;
     private final JobVersionMapper jobVersionMapper;
+    private final FlinkClusterMapper flinkClusterMapper;
+    private final StarRocksConnectionMapper starRocksConnectionMapper;
     private final JobVersionService jobVersionService;
     private final ServerConnectionService serverConnectionService;
     private final SchedulerWorkflowNodeMapper nodeMapper;
@@ -299,6 +305,10 @@ public class SchedulerWorkflowDefinitionService {
                 JobVersion latestVersion = summary.latestVersion();
                 response.setJobPublishStatus(summary.job().getPublishStatus());
                 if (!NODE_TYPE_SHELL.equals(node.getNodeType())) response.setJobRuntimeMode(summary.job().getRuntimeMode());
+                if (NODE_TYPE_FLINK.equals(node.getNodeType())) response.setJobRuntimeName(summary.runtimeName());
+                if (com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_STARROCKS_SQL.equals(node.getNodeType())) {
+                    response.setStarrocksConnectionName(summary.starrocksConnectionName());
+                }
                 response.setJobLatestVersion(latestVersion == null ? null : latestVersion.getVersionName());
                 response.setJobLatestVersionImagePublishStatus(latestVersion == null ? null : latestVersion.getImagePublishStatus());
             }
@@ -342,7 +352,8 @@ public class SchedulerWorkflowDefinitionService {
         }
         Map<Long, Job> jobsById = jobMapper.selectList(new LambdaQueryWrapper<Job>()
                         .select(Job::getId, Job::getJobName, Job::getPublishStatus,
-                                Job::getJobType, Job::getSubmitType, Job::getExecutionMode, Job::getRuntimeMode)
+                                Job::getJobType, Job::getSubmitType, Job::getExecutionMode,
+                                Job::getRuntimeMode, Job::getClusterId, Job::getStarrocksConnectionId)
                         .in(Job::getId, jobIds)
                         .eq(Job::getTenantId, tenantId))
                 .stream()
@@ -351,13 +362,51 @@ public class SchedulerWorkflowDefinitionService {
                 .selectLatestSummaries(tenantId, jobIds)
                 .stream()
                 .collect(Collectors.toMap(JobVersion::getJobId, Function.identity()));
+        List<Long> clusterIds = jobsById.values().stream()
+                .map(Job::getClusterId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, String> runtimeNamesById = clusterIds.isEmpty()
+                ? Map.of()
+                : flinkClusterMapper.selectList(new LambdaQueryWrapper<FlinkCluster>()
+                                .select(FlinkCluster::getId, FlinkCluster::getClusterName)
+                                .in(FlinkCluster::getId, clusterIds)
+                                .and(scope -> scope.eq(FlinkCluster::getTenantId, tenantId)
+                                        .or()
+                                        .eq(FlinkCluster::getClusterScope, "PLATFORM")))
+                        .stream()
+                        .collect(Collectors.toMap(FlinkCluster::getId, FlinkCluster::getClusterName));
+        List<Long> starRocksConnectionIds = jobsById.values().stream()
+                .map(Job::getStarrocksConnectionId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, String> starRocksConnectionNamesById = starRocksConnectionIds.isEmpty()
+                ? Map.of()
+                : starRocksConnectionMapper.selectList(new LambdaQueryWrapper<StarRocksConnection>()
+                                .select(StarRocksConnection::getId, StarRocksConnection::getConnectionName)
+                                .in(StarRocksConnection::getId, starRocksConnectionIds)
+                                .eq(StarRocksConnection::getTenantId, tenantId))
+                        .stream()
+                        .collect(Collectors.toMap(StarRocksConnection::getId, StarRocksConnection::getConnectionName));
         return jobsById.values().stream()
                 .collect(Collectors.toMap(
                         Job::getId,
-                        job -> new NodeJobSummary(job, latestVersionsByJobId.get(job.getId()))));
+                        job -> new NodeJobSummary(
+                                job,
+                                latestVersionsByJobId.get(job.getId()),
+                                job.getClusterId() == null ? null : runtimeNamesById.get(job.getClusterId()),
+                                job.getStarrocksConnectionId() == null
+                                        ? null
+                                        : starRocksConnectionNamesById.get(job.getStarrocksConnectionId()))));
     }
 
-    private record NodeJobSummary(Job job, JobVersion latestVersion) {
+    private record NodeJobSummary(
+            Job job,
+            JobVersion latestVersion,
+            String runtimeName,
+            String starrocksConnectionName) {
     }
 
     private SchedulerNodeRequest toNodeRequest(SchedulerWorkflowNode node) {

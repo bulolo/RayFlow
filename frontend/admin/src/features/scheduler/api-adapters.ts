@@ -23,6 +23,12 @@ export type AtomicSchedulerJob = {
   latestVersionImagePublishStatus: string;
   desc: string;
   flinkJobId: string;
+  clusterId?: number;
+  runtimeName?: string;
+  serverConnectionId?: number;
+  starrocksConnectionId?: number;
+  serverConnectionName?: string;
+  starrocksConnectionName?: string;
   group: string;
   tags: string;
 };
@@ -108,6 +114,9 @@ export function toAtomicJob(job: JobResponse | JobSummaryResponse): AtomicSchedu
     latestVersionImagePublishStatus: job.latestVersionImagePublishStatus ?? '',
     desc: job.description ?? '',
     flinkJobId: job.flinkJobId ?? '',
+    clusterId: job.jobType === 'SHELL' || job.jobType === 'STARROCKS_SQL' ? undefined : job.clusterId,
+    serverConnectionId: job.serverConnectionId,
+    starrocksConnectionId: job.starrocksConnectionId,
     group: job.jobGroup ?? '',
     tags: job.jobTags ?? '',
   };
@@ -120,6 +129,7 @@ export function toNode(response: SchedulerNodeResponse): WorkflowNode {
     serverConnectionName?: string;
     shellScript?: string;
     shellWorkingDirectory?: string;
+    starrocksConnectionName?: string;
   };
   const shell = shellResponse.nodeType === 'SHELL';
   const starRocksSql = shellResponse.nodeType === 'STARROCKS_SQL';
@@ -130,9 +140,11 @@ export function toNode(response: SchedulerNodeResponse): WorkflowNode {
     jobId: response.jobId,
     serverConnectionId: shellResponse.serverConnectionId,
     serverConnectionName: shellResponse.serverConnectionName,
+    starrocksConnectionName: shellResponse.starrocksConnectionName,
     shellScript: shellResponse.shellScript,
     shellWorkingDirectory: shellResponse.shellWorkingDirectory,
     jobRuntimeMode: shell || starRocksSql ? undefined : response.jobRuntimeMode,
+    jobRuntimeName: shell || starRocksSql ? undefined : response.jobRuntimeName,
     jobPublishStatus: response.jobPublishStatus,
     jobLatestVersion: response.jobLatestVersion,
     jobLatestVersionImagePublishStatus: response.jobLatestVersionImagePublishStatus,

@@ -44,6 +44,9 @@ export interface WorkflowNode {
   jobId?: number;
   /** Runtime Flink job id assigned for the current workflow execution. */
   flinkRuntimeJobId?: string;
+  /** Name of the Flink runtime bound to the job. */
+  jobRuntimeName?: string;
+  starrocksConnectionName?: string;
   serverConnectionId?: number;
   serverConnectionName?: string;
   shellScript?: string;

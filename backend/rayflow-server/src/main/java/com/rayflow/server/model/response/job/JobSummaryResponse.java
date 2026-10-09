@@ -19,6 +19,8 @@ public class JobSummaryResponse {
     private String submitType;
     private Integer parallelism;
     private Long clusterId;
+    private Long serverConnectionId;
+    private Long starrocksConnectionId;
     private String status;
     private String publishStatus;
     private String flinkJobId;
@@ -39,6 +41,8 @@ public class JobSummaryResponse {
                 .submitType(job.getSubmitType())
                 .parallelism(job.getParallelism())
                 .clusterId(job.getClusterId())
+                .serverConnectionId(job.getServerConnectionId())
+                .starrocksConnectionId(job.getStarrocksConnectionId())
                 .status(job.getStatus())
                 .publishStatus(job.getPublishStatus())
                 .flinkJobId(job.getFlinkJobId())

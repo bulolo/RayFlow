@@ -474,11 +474,12 @@ export function WorkflowDesignerView({
                     ? '节点依赖已存在，需先删除连接后再重新连接'
                     : '作为子依赖节点 (输入端)';
                 const outputAnchorTitle = hasOutgoingEdge ? '输出端已连接，需先删除现有连线' : '拉出连接线 (输出端)';
-                const jobDescription = node.nodeType === 'SHELL'
-                  ? `服务器：${node.serverConnectionName ?? '待配置'}`
-                  : node.nodeType === 'STARROCKS_SQL'
-                    ? (node.jobId ? 'StarRocks SQL 作业 · 使用已发布版本' : '双击选择 StarRocks SQL 作业')
-                  : node.jobDescription ?? (node.jobId ? jobDescriptionById.get(node.jobId) : '') ?? '';
+                const jobDescription = node.jobDescription ?? (node.jobId ? jobDescriptionById.get(node.jobId) : '') ?? '';
+                const executionTarget = node.nodeType === 'FLINK'
+                  ? { label: '运行时', name: node.jobRuntimeName }
+                  : node.nodeType === 'SHELL'
+                    ? { label: '服务器', name: node.serverConnectionName }
+                    : { label: '连接', name: node.starrocksConnectionName };
                 const runtimeBadges = nodeRuntimeBadges(node);
                 const flinkUiUrl = node.nodeType === 'FLINK' && node.status === 'RUNNING' && node.jobId && node.flinkRuntimeJobId
                   ? getFlinkUiUrl('', { id: node.jobId, flinkJobId: node.flinkRuntimeJobId, status: node.status })
@@ -512,6 +513,12 @@ export function WorkflowDesignerView({
                       <span className={`inline-flex h-5 items-center whitespace-nowrap rounded-md px-1.5 text-[10px] font-bold leading-none ${node.type === 'SQL' || node.type === 'STARROCKS_SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type === 'SQL' ? 'Flink SQL' : node.type === 'JAR' ? 'Flink JAR' : node.type === 'STARROCKS_SQL' ? 'StarRocks SQL' : 'Shell'}</span>
                       {node.nodeType === 'FLINK' ? <SchedulerJobModeBadge mode={node.jobRuntimeMode} /> : null}
                     </div>
+                    <Tooltip asChild content={`${node.nodeType === 'STARROCKS_SQL' ? 'StarRocks 连接' : executionTarget.label}：${executionTarget.name || '未绑定'}`}>
+                      <div className="flex min-w-0 items-center gap-1 rounded-md bg-violet-50 px-2 py-1 text-[11px] font-semibold leading-4 text-violet-700 ring-1 ring-violet-100">
+                        <span className="shrink-0">{executionTarget.label}</span>
+                        <span className="min-w-0 truncate">{executionTarget.name || '未绑定'}</span>
+                      </div>
+                    </Tooltip>
                     <div className="min-h-10">
                       <div className="flex min-w-0 items-center gap-1.5">
                         <Tooltip asChild content={node.jobName}><div className="min-w-0 flex-1 truncate text-sm font-bold leading-5 text-foreground">{node.jobName}</div></Tooltip>

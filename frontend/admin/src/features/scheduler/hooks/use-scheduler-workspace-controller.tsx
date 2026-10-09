@@ -35,6 +35,9 @@ import {
   listSchedulerExecutions,
   listSchedulerNodeExecutions,
   useCancelSchedulerExecution,
+  listFlinkRuntimes,
+  listServerConnections,
+  listStarRocksConnections,
   useListJobs,
   useListNotificationChannels,
   useRunSchedulerWorkflow,
@@ -70,12 +73,46 @@ export function useSchedulerWorkspaceController() {
         (job) => job.id,
       ),
   });
+  const flinkRuntimesQuery = useQuery({
+    queryKey: ['scheduler-flink-runtimes', tenantSlug],
+    queryFn: () =>
+      collectAllPages(
+        (page, size) => listFlinkRuntimes({ page, size }),
+        (runtime) => runtime.id,
+      ),
+  });
+  const serverConnectionsQuery = useQuery({
+    queryKey: ['scheduler-server-connections', tenantSlug],
+    queryFn: () => listServerConnections(),
+  });
+  const starRocksConnectionsQuery = useQuery({
+    queryKey: ['scheduler-starrocks-connections', tenantSlug],
+    queryFn: () => listStarRocksConnections(),
+  });
+  const runtimeNameById = useMemo(
+    () => new Map((flinkRuntimesQuery.data ?? []).map((runtime) => [runtime.id, runtime.clusterName ?? ''])),
+    [flinkRuntimesQuery.data],
+  );
+  const serverConnectionNameById = useMemo(
+    () => new Map((serverConnectionsQuery.data?.list ?? []).map((connection) => [connection.id, connection.connectionName ?? ''])),
+    [serverConnectionsQuery.data],
+  );
+  const starRocksConnectionNameById = useMemo(
+    () => new Map((starRocksConnectionsQuery.data?.list ?? []).map((connection) => [connection.id, connection.connectionName ?? ''])),
+    [starRocksConnectionsQuery.data],
+  );
   const atomicJobs = useMemo(
     () =>
       (flinkJobsQuery.data ?? [])
         .map(toAtomicJob)
-        .filter((job): job is NonNullable<typeof job> => Boolean(job)),
-    [flinkJobsQuery.data],
+        .filter((job): job is NonNullable<typeof job> => Boolean(job))
+        .map((job) => ({
+          ...job,
+          runtimeName: job.clusterId ? runtimeNameById.get(job.clusterId) : undefined,
+          serverConnectionName: job.serverConnectionId ? serverConnectionNameById.get(job.serverConnectionId) : undefined,
+          starrocksConnectionName: job.starrocksConnectionId ? starRocksConnectionNameById.get(job.starrocksConnectionId) : undefined,
+        })),
+    [flinkJobsQuery.data, runtimeNameById, serverConnectionNameById, starRocksConnectionNameById],
   );
   const atomicJobById = useMemo(() => new Map(atomicJobs.map((job) => [job.id, job])), [atomicJobs]);
   const updateDefinitionMutation = useUpdateSchedulerWorkflowDefinition();
@@ -574,8 +611,12 @@ export function useSchedulerWorkspaceController() {
         data: toDefinitionRequest(workflow, nodes, edges),
       });
       const nextWorkflow = toWorkflowFromDefinition(definition);
+      const savedNodes = (definition.nodes ?? []).map(toNode);
+      const savedEdges = (definition.edges ?? []).map(toEdge);
       if (nextWorkflow) setSelectedWorkflow(nextWorkflow);
-      setSavedDraftFingerprint(draftFingerprint(nextWorkflow ?? workflow, nodes, edges));
+      setDesignerNodes(savedNodes);
+      setDesignerEdges(savedEdges);
+      setSavedDraftFingerprint(draftFingerprint(nextWorkflow ?? workflow, savedNodes, savedEdges));
       setDraftChangedSincePublish(true);
       void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
       return nextWorkflow ?? workflow;

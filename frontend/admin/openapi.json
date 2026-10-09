@@ -22104,6 +22104,9 @@
           "shellWorkingDirectory": {
             "type": "string"
           },
+          "starrocksConnectionName": {
+            "type": "string"
+          },
           "jobName": {
             "type": "string"
           },
@@ -22111,6 +22114,9 @@
             "type": "string"
           },
           "jobRuntimeMode": {
+            "type": "string"
+          },
+          "jobRuntimeName": {
             "type": "string"
           },
           "jobPublishStatus": {
@@ -27668,6 +27674,14 @@
             "format": "int32"
           },
           "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serverConnectionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "starrocksConnectionId": {
             "type": "integer",
             "format": "int64"
           },

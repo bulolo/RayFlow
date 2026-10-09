@@ -20,9 +20,11 @@ public class SchedulerNodeResponse {
     private String serverConnectionName;
     private String shellScript;
     private String shellWorkingDirectory;
+    private String starrocksConnectionName;
     private String jobName;
     private String jobType;
     private String jobRuntimeMode;
+    private String jobRuntimeName;
     private String jobPublishStatus;
     private String jobLatestVersion;
     private String jobLatestVersionImagePublishStatus;

@@ -482,6 +482,8 @@ export function NodeConfigModal({
                   onNodeChange({
                     ...node,
                     jobId: nextJob.id,
+                    serverConnectionId: nextJob.serverConnectionId,
+                    serverConnectionName: nextJob.serverConnectionName,
                     jobRuntimeMode: nextJob.runtimeMode,
                     jobPublishStatus: nextJob.publishStatus,
                     jobLatestVersion: nextJob.latestVersion,
@@ -517,6 +519,8 @@ export function NodeConfigModal({
                 onNodeChange({
                   ...node,
                   jobId: nextJob.id,
+                  jobRuntimeName: node.nodeType === 'FLINK' ? nextJob.runtimeName : undefined,
+                  starrocksConnectionName: node.nodeType === 'STARROCKS_SQL' ? nextJob.starrocksConnectionName : undefined,
                   jobRuntimeMode: nextJob.runtimeMode,
                   jobPublishStatus: nextJob.publishStatus,
                   jobLatestVersion: nextJob.latestVersion,

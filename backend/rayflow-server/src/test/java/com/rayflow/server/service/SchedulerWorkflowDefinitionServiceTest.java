@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
+import com.rayflow.server.mapper.FlinkClusterMapper;
+import com.rayflow.server.mapper.StarRocksConnectionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowEdgeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowVariableMapper;
@@ -151,6 +153,8 @@ class SchedulerWorkflowDefinitionServiceTest {
                 mock(JobService.class),
                 mock(JobMapper.class),
                 mock(JobVersionMapper.class),
+                mock(FlinkClusterMapper.class),
+                mock(StarRocksConnectionMapper.class),
                 mock(JobVersionService.class),
                 mock(ServerConnectionService.class),
                 nodeMapper,
@@ -184,7 +188,8 @@ class SchedulerWorkflowDefinitionServiceTest {
         var variables = mock(SchedulerWorkflowVariableMapper.class);
         var jobs = mock(JobMapper.class);
         var service = new SchedulerWorkflowDefinitionService(access, mock(JobService.class), jobs,
-                mock(JobVersionMapper.class), mock(JobVersionService.class), mock(ServerConnectionService.class),
+                mock(JobVersionMapper.class), mock(FlinkClusterMapper.class), mock(StarRocksConnectionMapper.class),
+                mock(JobVersionService.class), mock(ServerConnectionService.class),
                 nodes, edges, variables, mock(SchedulerDefinitionValidator.class));
         var source = new SchedulerWorkflow(); source.setId(10L); source.setTenantId(2L);
         var target = new SchedulerWorkflow(); target.setId(11L); target.setTenantId(2L);
@@ -245,6 +250,8 @@ class SchedulerWorkflowDefinitionServiceTest {
                 jobService,
                 jobMapper,
                 versionMapper,
+                mock(FlinkClusterMapper.class),
+                mock(StarRocksConnectionMapper.class),
                 mock(JobVersionService.class),
                 mock(ServerConnectionService.class),
                 nodeMapper,

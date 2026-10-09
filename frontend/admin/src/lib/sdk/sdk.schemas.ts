@@ -363,9 +363,11 @@ export interface SchedulerNodeResponse {
   serverConnectionName?: string;
   shellScript?: string;
   shellWorkingDirectory?: string;
+  starrocksConnectionName?: string;
   jobName?: string;
   jobType?: string;
   jobRuntimeMode?: string;
+  jobRuntimeName?: string;
   jobPublishStatus?: string;
   jobLatestVersion?: string;
   jobLatestVersionImagePublishStatus?: string;
@@ -2723,6 +2725,8 @@ export interface JobSummaryResponse {
   submitType?: string;
   parallelism?: number;
   clusterId?: number;
+  serverConnectionId?: number;
+  starrocksConnectionId?: number;
   status?: string;
   publishStatus?: string;
   flinkJobId?: string;
