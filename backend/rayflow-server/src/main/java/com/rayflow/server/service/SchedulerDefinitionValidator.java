@@ -117,8 +117,6 @@ public class SchedulerDefinitionValidator {
                     : jobService.getRequiredForTenant(node.getJobId(), tenantId);
             if (!"STARROCKS_SQL".equalsIgnoreCase(job.getJobType())) {
                 errors.add("节点 " + nodeKey + " 只能绑定 StarRocks SQL 作业");
-            } else if (job.getPublishStatus() == null || !"PUBLISHED".equalsIgnoreCase(job.getPublishStatus())) {
-                errors.add("节点 " + nodeKey + " 绑定的 StarRocks SQL 作业尚未发布");
             }
         } catch (BusinessException e) {
             errors.add("节点 " + nodeKey + " 绑定的 StarRocks SQL 作业不存在或无权限访问");

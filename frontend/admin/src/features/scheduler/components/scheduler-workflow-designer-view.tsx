@@ -369,7 +369,9 @@ export function WorkflowDesignerView({
                   </div>
                 )) : (
                   <div className="rounded-lg border border-dashed border-border bg-slate-50/70 p-4 text-center text-xs font-medium text-muted-foreground">
-                    {atomicJobs.length ? '未找到匹配的作业。' : '暂无已发布作业，请先到运维开发创建并发布 Flink SQL、Flink JAR、StarRocks SQL 或 Shell 作业。'}
+                    {atomicJobs.length
+                      ? '未找到匹配的作业。'
+                      : '暂无可用作业，请先到运维开发创建 Flink SQL、Flink JAR、StarRocks SQL 或 Shell 作业。'}
                   </div>
                 )}
               </div>

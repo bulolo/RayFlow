@@ -8,6 +8,7 @@ import com.rayflow.server.mapper.SchedulerExecutionMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowVariableMapper;
 import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.model.entity.JobVersion;
 import com.rayflow.server.model.entity.SchedulerExecution;
 import com.rayflow.server.model.entity.SchedulerNodeExecution;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
@@ -52,6 +53,8 @@ import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_K
 public class SchedulerWorkflowRunner {
 
     private final JobRuntimeService jobRuntimeService;
+    private final JobService jobService;
+    private final JobVersionService jobVersionService;
     private final JobStatusSyncService jobStatusSyncService;
     private final SchedulerExecutionMapper executionMapper;
     private final SchedulerNodeExecutionMapper nodeExecutionMapper;
@@ -281,7 +284,10 @@ public class SchedulerWorkflowRunner {
             SchedulerWorkflowNode node,
             SchedulerNodeExecution nodeExecution,
             Map<String, String> workflowVariables) {
-        String executionMode = node.getExecutionMode() == null ? "CHECK" : node.getExecutionMode();
+        Job job = jobService.getRequiredForTenant(node.getJobId(), execution.getTenantId());
+        JobVersion publishedVersion = jobVersionService.latestVersionRequired(job.getId(), execution.getTenantId());
+        Job runtimeJob = jobVersionService.readSnapshot(publishedVersion, job);
+        String executionMode = runtimeJob.getStarrocksExecutionMode() == null ? "CHECK" : runtimeJob.getStarrocksExecutionMode();
         int maxRetries = "COMMAND".equals(executionMode) ? 0 : Math.max(defaultInt(node.getMaxRetries(), 0), 0);
         RuntimeException lastError = null;
         if ("COMMAND".equals(executionMode) && defaultInt(node.getMaxRetries(), 0) > 0) {
@@ -302,14 +308,14 @@ public class SchedulerWorkflowRunner {
                     attempt == 0 ? "NODE_STARROCKS_SQL_STARTED" : "NODE_RETRYING", nodeExecution.getMessage());
             try {
                 SchedulerStarRocksSqlService.QuerySummary result = schedulerStarRocksSqlService.execute(
-                        starRocksNodeExecutionKey(nodeExecution.getId()), node.getStarRocksConnectionId(), execution.getTenantId(),
-                        variableService.renderText(node.getSql(), execution.getTenantId(), workflowVariables, true),
+                        starRocksNodeExecutionKey(nodeExecution.getId()), runtimeJob.getStarrocksConnectionId(), execution.getTenantId(),
+                        variableService.renderText(runtimeJob.getContent(), execution.getTenantId(), workflowVariables, true),
                         executionMode, defaultInt(node.getTimeoutMinutes(), 0));
                 assertExecutionRunning(execution.getId());
                 SchedulerResultAssertionEvaluator.Evaluation evaluation = result.command()
                         ? new SchedulerResultAssertionEvaluator.Evaluation(true, "写入成功")
                         : "CHECK".equals(executionMode)
-                        ? SchedulerResultAssertionEvaluator.evaluate(result, node.getResultAssertions(), node.getAssertionLogic())
+                        ? SchedulerResultAssertionEvaluator.evaluate(result, runtimeJob.getStarrocksResultAssertions(), runtimeJob.getStarrocksAssertionLogic())
                         : new SchedulerResultAssertionEvaluator.Evaluation(true, "查询成功");
                 boolean failed = !evaluation.passed();
                 String countMessage = result.command()

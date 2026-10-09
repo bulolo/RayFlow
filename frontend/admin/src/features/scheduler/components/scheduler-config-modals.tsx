@@ -527,13 +527,13 @@ export function NodeConfigModal({
                 });
               }}
               options={jobOptions}
-              placeholder={jobsLoading ? '正在搜索作业...' : node.nodeType === 'STARROCKS_SQL' ? '请选择已发布 StarRocks SQL 作业' : '请选择已发布 Flink SQL 或 Flink JAR 作业'}
+              placeholder={jobsLoading ? '正在搜索作业...' : node.nodeType === 'STARROCKS_SQL' ? '请选择 StarRocks SQL 作业' : '请选择 Flink SQL 或 Flink JAR 作业'}
               searchValue={jobKeyword}
               onSearchChange={onJobSearchChange}
               searchPlaceholder={node.nodeType === 'STARROCKS_SQL' ? '搜索 StarRocks SQL 作业名称、描述或 ID' : '搜索 Flink SQL 或 Flink JAR 作业名称、描述或 ID'}
               loading={jobsLoading}
               loadingText="正在搜索原子作业..."
-              emptyText={jobKeyword.trim() ? '未找到匹配的作业' : node.nodeType === 'STARROCKS_SQL' ? '暂无已发布 StarRocks SQL 作业，请先到运维开发创建并发布' : '暂无已发布的 Flink SQL 或 Flink JAR 作业'}
+              emptyText={jobKeyword.trim() ? '未找到匹配的作业' : node.nodeType === 'STARROCKS_SQL' ? '暂无 StarRocks SQL 作业，请先到运维开发创建' : '暂无 Flink SQL 或 Flink JAR 作业'}
             />
             {(selectedJob?.desc || node.jobDescription) ? (
               <Tooltip asChild content={selectedJob?.desc ?? node.jobDescription ?? ''}><div className="mt-1.5 line-clamp-2 break-words text-xs font-medium leading-5 text-muted-foreground">
@@ -549,9 +549,7 @@ export function NodeConfigModal({
               />
             </div>
             {node.nodeType === 'STARROCKS_SQL' && <p className="mt-2 text-xs leading-5 text-muted-foreground">
-              连接、SQL 内容和结果断言由 StarRocks SQL 作业的已发布版本提供
-              {node.starrocksExecutionMode ? `；当前快照执行方式：${node.starrocksExecutionMode === 'COMMAND' ? '数据变更' : node.starrocksExecutionMode === 'CHECK' ? '结果校验' : '查询'}` : ''}。
-              在运维开发修改并重新发布后，再保存工作流以切换版本。
+              工作流只绑定作业；连接、SQL、执行方式和结果断言在每次运行时读取该作业的最新已发布版本，与 Flink 作业的调度方式一致。发布或运行工作流前，需先发布 StarRocks SQL 作业。
             </p>}
           </div>
         )}

@@ -122,14 +122,7 @@ public class SchedulerWorkflowDefinitionService {
                 if (!"STARROCKS_SQL".equalsIgnoreCase(job.getJobType())) {
                     throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 节点只能绑定 StarRocks SQL 作业");
                 }
-                JobVersion version = jobVersionService.latestVersionRequired(job.getId(), tenantId);
-                Job snapshot = jobVersionService.readSnapshot(version, job);
                 node.setJobId(job.getId());
-                node.setStarRocksConnectionId(snapshot.getStarrocksConnectionId());
-                node.setSql(snapshot.getContent());
-                node.setExecutionMode(snapshot.getStarrocksExecutionMode());
-                node.setResultAssertions(snapshot.getStarrocksResultAssertions());
-                node.setAssertionLogic(snapshot.getStarrocksAssertionLogic());
                 node.setJobName(job.getJobName());
                 node.setJobType("STARROCKS_SQL");
             } else if (NODE_TYPE_SHELL.equals(node.getNodeType())) {
