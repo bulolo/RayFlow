@@ -2,6 +2,7 @@
 
 import { Tooltip } from '@/components/ui';
 import { flinkJobSchedulePublishBadge } from '@/features/scheduler/utils';
+import { cn } from '@/lib/utils';
 
 const statusDotClasses: Record<ReturnType<typeof flinkJobSchedulePublishBadge>['tone'], string> = {
   neutral: 'bg-slate-400',
@@ -26,12 +27,15 @@ export function SchedulerRunVersionBadge({
 
   return (
     <Tooltip asChild content={`${badge.statusLabel}：${badge.title}`}>
-      <span className={`relative inline-flex shrink-0 items-center whitespace-nowrap rounded-md bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-400 ring-1 ring-slate-200 ${className}`}>
+      <span
+        aria-label={latestVersion?.trim() ? `运行版本 ${latestVersion.trim()}` : badge.label}
+        className={cn(
+          'relative inline-flex shrink-0 items-center whitespace-nowrap rounded-md bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-400 ring-1 ring-slate-200',
+          className,
+        )}
+      >
         {latestVersion?.trim() ? (
-          <>
-            <span>运行版本</span>
-            <span className="ml-1 font-bold text-slate-700">{latestVersion.trim()}</span>
-          </>
+          <span className="font-bold text-slate-700">{latestVersion.trim()}</span>
         ) : (
           <span className="font-bold text-slate-500">{badge.label}</span>
         )}

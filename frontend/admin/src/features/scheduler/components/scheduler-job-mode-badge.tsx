@@ -1,10 +1,29 @@
 import { Tooltip } from '@/components/ui';
+import { Activity, CircleHelp, Layers3 } from 'lucide-react';
 
 export function SchedulerJobModeBadge({ mode }: { mode?: string }) {
-  const label = mode === 'STREAMING' ? '流任务' : mode === 'BATCH' ? '批任务' : '模式未知';
-  const color = mode === 'STREAMING' ? 'border-violet-100 bg-violet-50 text-violet-700'
-    : mode === 'BATCH' ? 'border-cyan-100 bg-cyan-50 text-cyan-700' : 'border-slate-200 bg-slate-50 text-slate-500';
-  return <Tooltip asChild content={mode === 'STREAMING' || mode === 'BATCH' ? `Flink 作业配置：${mode}` : '作业配置或历史快照未提供运行模式'}>
-    <span className={`shrink-0 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${color}`}>{label}</span>
-  </Tooltip>;
+  const isStreaming = mode === 'STREAMING';
+  const isBatch = mode === 'BATCH';
+  const label = isStreaming ? '流任务' : isBatch ? '批任务' : '模式未知';
+  const Icon = isStreaming ? Activity : isBatch ? Layers3 : CircleHelp;
+  const color = isStreaming
+    ? 'border-sky-200 bg-sky-50 text-sky-700'
+    : isBatch
+      ? 'border-amber-200 bg-amber-50 text-amber-700'
+      : 'border-slate-200 bg-slate-50 text-slate-500';
+  const description = isStreaming || isBatch
+    ? `Flink 作业运行模式：${label}`
+    : '作业配置或历史快照未提供运行模式';
+
+  return (
+    <Tooltip asChild content={description}>
+      <span
+        aria-label={label}
+        className={`inline-flex h-5 shrink-0 items-center justify-center gap-0.5 rounded-md border px-1 text-[10px] font-bold leading-none ${color}`}
+      >
+        <Icon className="h-3 w-3" />
+        {isStreaming ? '流' : isBatch ? '批' : '?'}
+      </span>
+    </Tooltip>
+  );
 }

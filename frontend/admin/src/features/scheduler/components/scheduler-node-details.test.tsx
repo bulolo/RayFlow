@@ -5,9 +5,9 @@ import { expect, it } from 'vitest';
 import { SchedulerJobModeBadge } from './scheduler-job-mode-badge';
 import { SchedulerJobLink } from './scheduler-job-link';
 
-it('labels streaming, batch and missing configuration without guessing', () => {
+it('shows streaming and batch mode icons with accessible labels', () => {
   for (const [mode, label] of [['STREAMING', '流任务'], ['BATCH', '批任务'], [undefined, '模式未知']]) {
-    expect(renderToStaticMarkup(createElement(SchedulerJobModeBadge, { mode }))).toContain(label);
+    expect(renderToStaticMarkup(createElement(SchedulerJobModeBadge, { mode }))).toContain(`aria-label="${label}"`);
   }
 });
 

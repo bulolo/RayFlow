@@ -488,14 +488,14 @@ export function WorkflowDesignerView({
                   className={`group absolute z-10 flex min-h-[164px] w-64 cursor-pointer flex-col gap-2.5 rounded-xl border bg-white p-3.5 shadow-sm transition-all select-none ${!node.executionEnabled ? 'border-dashed border-amber-300 bg-amber-50/45 opacity-90' : node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'} ${focusedNodeId === node.id ? 'border-primary shadow-[0_0_0_2px_rgba(59,130,246,0.18),0_10px_22px_rgba(15,23,42,0.10)]' : ''}`}
 
                 >
-                  <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-start justify-between gap-3 border-b border-border-subtle pb-2 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
+                  <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-center justify-between gap-2 border-b border-border-subtle pb-2 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <Tooltip asChild content={`节点标识: ${node.id}${node.recordId ? ` · 数据库 ID: ${node.recordId}` : ' · 新节点保存后生成数据库 ID'}`}><span className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.executionEnabled ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-200'}`}>
+                      <Tooltip asChild content={`节点标识: ${node.id}${node.recordId ? ` · 数据库 ID: ${node.recordId}` : ' · 新节点保存后生成数据库 ID'}`}><span className={`inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-md px-1.5 text-[10px] font-bold leading-none ${node.executionEnabled ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-200'}`}>
                         {node.recordId != null ? `节点 ID ${node.recordId}` : '节点未保存'}{!node.executionEnabled ? ' · 禁用' : ''}
                       </span></Tooltip>
 
                     </div>
-                    <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.status === 'SUCCESS' ? 'bg-emerald-50 text-emerald-600' : node.status === 'RUNNING' ? 'bg-amber-50 text-amber-600' : node.status === 'FAILED' ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-muted-foreground/70'}`}>
+                    <span className={`inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-[10px] font-bold leading-none ${node.status === 'SUCCESS' ? 'bg-emerald-50 text-emerald-600' : node.status === 'RUNNING' ? 'bg-amber-50 text-amber-600' : node.status === 'FAILED' ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-muted-foreground/70'}`}>
                       {node.status === 'RUNNING' && <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />}
                       {node.status === 'SUCCESS' && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
                       {node.status === 'FAILED' && <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-ping" />}
@@ -503,18 +503,18 @@ export function WorkflowDesignerView({
                     </span>
                   </div>
                   <div className="flex min-h-0 flex-1 flex-col gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Tooltip asChild content={node.nodeType === 'SHELL' ? `绑定作业 ID: ${node.jobId ?? '-'}` : `绑定作业 ID: ${node.jobId || '-'}`}><span className="shrink-0 whitespace-nowrap rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-600 ring-1 ring-blue-100">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <Tooltip asChild content={node.nodeType === 'SHELL' ? `绑定作业 ID: ${node.jobId ?? '-'}` : `绑定作业 ID: ${node.jobId || '-'}`}><span className="inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-md bg-blue-50 px-1.5 text-[10px] font-bold leading-none text-blue-600 ring-1 ring-blue-100">
                         作业 ID {node.jobId || '-'}
                       </span></Tooltip>
-                      <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' || node.type === 'STARROCKS_SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type === 'SQL' ? 'Flink SQL' : node.type === 'JAR' ? 'Flink JAR' : node.type === 'STARROCKS_SQL' ? 'StarRocks SQL' : 'Shell'}</span>
+                      <span className={`inline-flex h-5 items-center whitespace-nowrap rounded-md px-1.5 text-[10px] font-bold leading-none ${node.type === 'SQL' || node.type === 'STARROCKS_SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type === 'SQL' ? 'Flink SQL' : node.type === 'JAR' ? 'Flink JAR' : node.type === 'STARROCKS_SQL' ? 'StarRocks SQL' : 'Shell'}</span>
                       {node.nodeType === 'FLINK' ? <SchedulerJobModeBadge mode={node.jobRuntimeMode} /> : null}
                     </div>
-                    <div className={jobDescription ? 'min-h-[58px]' : 'min-h-10'}>
-                      <div className="flex min-w-0 items-center gap-2">
+                    <div className="min-h-10">
+                      <div className="flex min-w-0 items-center gap-1.5">
                         <Tooltip asChild content={node.jobName}><div className="min-w-0 flex-1 truncate text-sm font-bold leading-5 text-foreground">{node.jobName}</div></Tooltip>
                         {node.nodeType !== 'SHELL' ? <SchedulerRunVersionBadge
-                          className="px-1.5 py-0.5"
+                          className="h-5 px-1.5 py-0 leading-none"
                           publishStatus={node.jobPublishStatus}
                           latestVersion={node.jobLatestVersion}
                           latestVersionImagePublishStatus={node.jobLatestVersionImagePublishStatus}
@@ -531,7 +531,7 @@ export function WorkflowDesignerView({
                         {runtimeBadges.map((badge) => (
                           <span
                             key={badge.label}
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            className={`inline-flex h-5 items-center whitespace-nowrap rounded px-1.5 text-[10px] font-bold leading-none ${
                               badge.tone === 'danger'
                                 ? 'bg-rose-50 text-rose-600 ring-1 ring-rose-100'
                                 : badge.tone === 'warning'
@@ -544,7 +544,7 @@ export function WorkflowDesignerView({
                         ))}
                       </div>
                     ) : null}
-                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-border-subtle pt-2">
+                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-border-subtle pt-1.5">
                       <div className="flex min-w-0 items-center gap-2 text-[10px] font-semibold text-muted-foreground">
                         <Tooltip asChild content={hasIncomingEdge ? '已有上游输入' : '暂无上游输入'}><span className={`inline-flex items-center gap-1 ${hasIncomingEdge ? 'text-primary' : 'text-muted-foreground/45'}`}>
                           <span className="h-1.5 w-1.5 rounded-full bg-current" />
