@@ -197,8 +197,8 @@ export function Users() {
     : !usernameError && !emailError && (memberMode === 'existing' || (!passwordError && !confirmPasswordError));
   const passwordResetDisabled = Boolean(resetPasswordError || resetConfirmPasswordError);
   const addMemberDescription = canAttachExistingUser
-    ? '可选择已有账号加入当前租户，或创建新账号后加入。'
-    : '可创建新账号并加入当前租户；跨租户添加已有账号需由平台管理员处理。';
+    ? '可选择已有账号加入当前工作空间，或创建新账号后加入。'
+    : '可创建新账号并加入当前工作空间；需要从其他工作空间添加已有账号时，请联系平台管理员。';
 
   return (
     <div className="w-full space-y-6">
@@ -206,7 +206,7 @@ export function Users() {
         action={canCreateMember ? <Button onClick={openCreate} variant="primary" className="h-9 px-4 text-xs font-bold shadow-sm">
           添加成员
         </Button> : undefined}
-        description={`管理当前工作空间「${selectedOrg}」的成员和角色分配。跨租户添加已有账号需由平台管理员处理。`}
+        description={`管理当前工作空间「${selectedOrg}」的成员和角色分配。跨工作空间添加已有账号需由平台管理员处理。`}
         title="成员管理"
       />
 
@@ -216,7 +216,7 @@ export function Users() {
           if (!open) closeForm();
         }}
         title={editing ? '编辑成员' : '添加成员'}
-        description={editing ? '编辑成员资料；角色分配可在成员列表的角色栏调整。跨租户共享账号的资料、状态和密码需由平台管理员修改。' : addMemberDescription}
+        description={editing ? '编辑成员资料；角色分配可在成员列表的角色栏调整。跨工作空间共享账号的资料、状态和密码需由平台管理员修改。' : addMemberDescription}
         submitLabel={editing ? '保存' : '添加'}
         closeDisabled={createUser.isPending || updateUser.isPending}
         submitDisabled={createUser.isPending || updateUser.isPending || !canSubmit}
@@ -289,7 +289,7 @@ export function Users() {
               <div className="rounded-lg border border-dashed border-border-subtle bg-zinc-50/70 px-4 py-3">
                 <div className="text-xs font-bold text-slate-700">加入已有账号</div>
                 <p className="mt-1 text-[11px] leading-5 text-slate-500">
-                  租户管理员不能拉取其他租户账号。需要跨租户加入已有账号时，请联系平台管理员处理。
+                  工作空间管理员不能直接添加其他工作空间的账号。需要跨工作空间加入已有账号时，请联系平台管理员处理。
                 </p>
               </div>
             )}
@@ -462,11 +462,11 @@ export function Users() {
         </div>
       </Modal>
       <ConfirmModal
-        description={`移除后，成员「${pendingDeleteUser?.username ?? ''}」将失去当前租户的控制台访问权限。`}
+        description={`移除后，成员「${pendingDeleteUser?.username ?? ''}」将失去当前工作空间的控制台访问权限。`}
         onConfirm={() => void (pendingDeleteUser ? handleDelete(pendingDeleteUser) : Promise.resolve())}
         onClose={() => setPendingDeleteUser(null)}
         open={Boolean(pendingDeleteUser)}
-        title="移除租户成员"
+        title="移除工作空间成员"
         tone="danger"
       />
     </div>

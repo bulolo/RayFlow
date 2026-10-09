@@ -6,6 +6,7 @@ import { getJobStatusMeta, InfoRow } from '@/features/development/components/job
 import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 import { executionModeLabel, submitTypeLabel } from '@/shared/domain/job-labels';
 import { statusTone } from '@/shared/ui/status-tone';
+import { formatActorName } from './job-side-panels/shared';
 
 export function JobInfoPanel({ job, clusterAddress }: { job: JobResponse | null; clusterAddress?: string }) {
   const statusMeta = getJobStatusMeta(job?.status);
@@ -25,6 +26,7 @@ export function JobInfoPanel({ job, clusterAddress }: { job: JobResponse | null;
         ) : null}
         <InfoRow label="作业名称" value={job?.jobName || '-'} />
         <InfoRow label="作业类型" value={job?.jobType === 'SQL' ? 'Flink SQL' : job?.jobType === 'JAR' ? 'Flink JAR' : job?.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : job?.jobType || '-'} />
+        <InfoRow label="创建人" value={formatActorName(job?.creatorName, job?.createdBy)} />
         {job?.jobType === 'STARROCKS_SQL' ? (
           <>
             <InfoRow label="执行引擎" value="StarRocks JDBC" />
