@@ -215,7 +215,6 @@ public class SchedulerWorkflowRunner {
         for (SchedulerWorkflowNode node : nodes) {
             nodeByKey.put(node.getNodeKey(), node);
         }
-        int successCount = 0;
         int failedCount = 0;
         int skippedCount = 0;
         List<String> executionOrder = EXECUTION_MODE_SERIAL_QUEUE.equals(workflow.getExecutionMode())
@@ -247,7 +246,6 @@ public class SchedulerWorkflowRunner {
             }
             try {
                 executeSingleNode(execution, node, nodeExecution, workflowVariables);
-                successCount++;
             } catch (RuntimeException e) {
                 failedCount++;
                 if (!FAILURE_STRATEGY_CONTINUE_NEXT.equals(workflow.getFailureStrategy())) {
@@ -255,7 +253,7 @@ public class SchedulerWorkflowRunner {
                 }
             }
         }
-        return new ExecutionOutcome(successCount, failedCount, skippedCount);
+        return new ExecutionOutcome(failedCount, skippedCount);
     }
 
     private void markNodeSkipped(SchedulerNodeExecution nodeExecution, String message) {
@@ -666,7 +664,7 @@ public class SchedulerWorkflowRunner {
         return variables;
     }
 
-    private record ExecutionOutcome(int successCount, int failedCount, int skippedCount) {
+    private record ExecutionOutcome(int failedCount, int skippedCount) {
     }
 
     static String buildFailureSummary(
@@ -679,10 +677,11 @@ public class SchedulerWorkflowRunner {
             return summary;
         }
 
-        Map<String, SchedulerWorkflowNode> nodesByKey = new HashMap<>();
-        nodes.forEach(node -> nodesByKey.put(node.getNodeKey(), node));
-        List<SchedulerNodeExecution> failedNodes = nodeExecutions.values().stream()
-                .filter(node -> EXECUTION_STATUS_FAILED.equals(node.getStatus()))
+        List<SchedulerWorkflowNode> failedNodes = nodes.stream()
+                .filter(node -> {
+                    SchedulerNodeExecution nodeExecution = nodeExecutions.get(node.getNodeKey());
+                    return nodeExecution != null && EXECUTION_STATUS_FAILED.equals(nodeExecution.getStatus());
+                })
                 .toList();
         if (failedNodes.isEmpty()) {
             return summary;
@@ -690,10 +689,10 @@ public class SchedulerWorkflowRunner {
 
         String details = failedNodes.stream()
                 .limit(5)
-                .map(nodeExecution -> {
-                    SchedulerWorkflowNode node = nodesByKey.get(nodeExecution.getNodeKey());
-                    String label = node != null && StringUtils.hasText(node.getJobName())
-                            ? node.getJobName() : nodeExecution.getNodeKey();
+                .map(node -> {
+                    SchedulerNodeExecution nodeExecution = nodeExecutions.get(node.getNodeKey());
+                    String label = StringUtils.hasText(node.getJobName())
+                            ? node.getJobName() : node.getNodeKey();
                     String message = StringUtils.hasText(nodeExecution.getMessage())
                             ? nodeExecution.getMessage().replace('\n', ' ').trim() : "节点运行失败";
                     if (message.length() > 240) {
