@@ -519,8 +519,15 @@ public class JobTransferService {
         if (document == null) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "导入文档不能为空");
         }
-        if (!Objects.equals(document.getSchemaVersion(), SCHEMA_VERSION)) {
+        Integer schemaVersion = document.getSchemaVersion();
+        if (!Objects.equals(schemaVersion, 2) && !Objects.equals(schemaVersion, SCHEMA_VERSION)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持的 schemaVersion: " + document.getSchemaVersion());
+        }
+        if (Objects.equals(schemaVersion, 2) && document.getJobs() != null) {
+            document.getJobs().stream()
+                    .filter(Objects::nonNull)
+                    .filter(job -> "CHECK".equalsIgnoreCase(job.getStarrocksStatementType()))
+                    .forEach(job -> job.setStarrocksStatementType("QUERY"));
         }
         if (!DOCUMENT_KIND.equals(document.getKind())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持的导入文档类型: " + document.getKind());

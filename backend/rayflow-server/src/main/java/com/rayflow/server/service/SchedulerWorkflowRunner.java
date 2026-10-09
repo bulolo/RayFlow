@@ -20,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -115,7 +116,8 @@ public class SchedulerWorkflowRunner {
             }
             if (outcome.failedCount() > 0) {
                 execution.setStatus(EXECUTION_STATUS_FAILED);
-                execution.setMessage("工作流运行结束，失败节点 " + outcome.failedCount() + " 个，跳过节点 " + outcome.skippedCount() + " 个");
+                execution.setMessage(buildFailureSummary(
+                        outcome.failedCount(), outcome.skippedCount(), nodes, nodeExecutions));
                 executionLogService.appendExecutionLog(execution, "ERROR", "EXECUTION_FAILED", execution.getMessage());
             } else {
                 execution.setStatus(EXECUTION_STATUS_SUCCESS);
@@ -665,5 +667,43 @@ public class SchedulerWorkflowRunner {
     }
 
     private record ExecutionOutcome(int successCount, int failedCount, int skippedCount) {
+    }
+
+    static String buildFailureSummary(
+            int failedCount,
+            int skippedCount,
+            List<SchedulerWorkflowNode> nodes,
+            Map<String, SchedulerNodeExecution> nodeExecutions) {
+        String summary = "工作流运行结束，失败节点 " + failedCount + " 个，跳过节点 " + skippedCount + " 个";
+        if (failedCount <= 0 || nodes == null || nodeExecutions == null) {
+            return summary;
+        }
+
+        Map<String, SchedulerWorkflowNode> nodesByKey = new HashMap<>();
+        nodes.forEach(node -> nodesByKey.put(node.getNodeKey(), node));
+        List<SchedulerNodeExecution> failedNodes = nodeExecutions.values().stream()
+                .filter(node -> EXECUTION_STATUS_FAILED.equals(node.getStatus()))
+                .toList();
+        if (failedNodes.isEmpty()) {
+            return summary;
+        }
+
+        String details = failedNodes.stream()
+                .limit(5)
+                .map(nodeExecution -> {
+                    SchedulerWorkflowNode node = nodesByKey.get(nodeExecution.getNodeKey());
+                    String label = node != null && StringUtils.hasText(node.getJobName())
+                            ? node.getJobName() : nodeExecution.getNodeKey();
+                    String message = StringUtils.hasText(nodeExecution.getMessage())
+                            ? nodeExecution.getMessage().replace('\n', ' ').trim() : "节点运行失败";
+                    if (message.length() > 240) {
+                        message = message.substring(0, 237) + "...";
+                    }
+                    return label + "：" + message;
+                })
+                .reduce((left, right) -> left + "；" + right)
+                .orElse("");
+        String remaining = failedNodes.size() > 5 ? "；另有 " + (failedNodes.size() - 5) + " 个失败节点，详见运行日志" : "";
+        return summary + "；失败详情：" + details + remaining;
     }
 }

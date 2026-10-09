@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.concurrent.Executor;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -74,6 +76,49 @@ class LocalJobRuntimeServiceTest {
 
         verify(starRocksSqlService).execute("job:81", 18L, 4L, "DELETE FROM staging_orders", "COMMAND", 0);
         verify(executionService).markLocalTerminalIfActive(execution, JobStatus.FINISHED.value(), "影响行数：5");
-        verify(alertService).notifyStatusChange(job, JobStatus.RUNNING.value(), JobStatus.FINISHED.value(), null);
+        verify(alertService).notifyStatusChange(
+                eq(job), eq(JobStatus.RUNNING.value()), eq(JobStatus.FINISHED.value()), isNull(), isNull());
+    }
+
+    @Test
+    void includesAssertionFailureDetailsInStarRocksFailureAlert() {
+        Job job = new Job();
+        job.setId(71L);
+        job.setTenantId(4L);
+        job.setCreatedBy(9L);
+        job.setJobType("STARROCKS_SQL");
+        job.setContent("SELECT id FROM dim_customer WHERE id IS NULL");
+        job.setStarrocksConnectionId(18L);
+        job.setStarrocksStatementType("QUERY");
+        job.setStarrocksResultAssertions("[{\"target\":\"ROW_COUNT\",\"operator\":\"EQ\",\"expectedValue\":\"0\"}]");
+        JobExecution execution = new JobExecution();
+        execution.setId(82L);
+        execution.setStatus(JobStatus.SUBMITTING.value());
+
+        when(executionService.createSubmitting(71L, null, null, 4L, 9L, null)).thenReturn(execution);
+        when(executionService.markLocalRunningIfSubmitting(execution)).thenReturn(true);
+        when(executionService.markLocalTerminalIfActive(
+                eq(execution), eq(JobStatus.FAILED.value()), contains("实际 1"))).thenReturn(true);
+        when(executionService.isCanceled(82L)).thenReturn(false);
+        when(starRocksSqlService.execute("job:82", 18L, 4L, job.getContent(), "QUERY", 0))
+                .thenReturn(new SchedulerStarRocksSqlService.QuerySummary(
+                        1, List.of("{id=null}"), false, null, false, 0));
+        when(jobMapper.selectById(71L)).thenReturn(job);
+        when(jobMapper.update(isNull(), any())).thenReturn(1);
+
+        service.startStarRocksSqlJob(job, job, 4L, null, 9L);
+
+        verify(alertService).notifyStatusChange(
+                eq(job),
+                eq(JobStatus.RUNNING.value()),
+                eq(JobStatus.FAILED.value()),
+                isNull(),
+                contains("StarRocks SQL 结果断言失败"));
+        verify(alertService).notifyStatusChange(
+                eq(job),
+                eq(JobStatus.RUNNING.value()),
+                eq(JobStatus.FAILED.value()),
+                isNull(),
+                contains("实际 1"));
     }
 }

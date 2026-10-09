@@ -18,7 +18,7 @@ export function allowedSubmitTypes(jobType: JobType, executionMode: string): Sub
 
 export function buildSubmitTypeOptions(jobType: JobType, executionMode: string) {
   return allowedSubmitTypes(jobType, executionMode).map((value) => ({
-    label: value === 'REST' ? 'REST API' : value === 'SQL_GATEWAY' ? 'SQL Gateway' : 'K8s Operator',
+    label: value === 'REST' ? 'REST API' : value === 'SQL_GATEWAY' ? 'SQL Gateway（推荐）' : 'K8s Operator',
     value,
   }));
 }

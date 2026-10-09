@@ -25,6 +25,7 @@ import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -137,6 +138,23 @@ class SchedulerWorkflowRunnerTest {
 
         assertNull(SchedulerWorkflowRunner.resolveNodeDeadline(startedAt, 0));
         assertEquals(startedAt.plusMinutes(120), SchedulerWorkflowRunner.resolveNodeDeadline(startedAt, 120));
+    }
+
+    @Test
+    void workflowFailureSummaryIncludesStarRocksAssertionDetails() {
+        SchedulerWorkflowNode node = new SchedulerWorkflowNode();
+        node.setNodeKey("dim_customer_check");
+        node.setJobName("维表空值检查");
+        SchedulerNodeExecution nodeExecution = new SchedulerNodeExecution();
+        nodeExecution.setNodeKey("dim_customer_check");
+        nodeExecution.setStatus(EXECUTION_STATUS_FAILED);
+        nodeExecution.setMessage("SQL 结果不符合断言：返回行数 = 0（实际 3，未通过）");
+
+        String summary = SchedulerWorkflowRunner.buildFailureSummary(
+                1, 0, List.of(node), Map.of(nodeExecution.getNodeKey(), nodeExecution));
+
+        assertTrue(summary.contains("维表空值检查"));
+        assertTrue(summary.contains("实际 3"));
     }
 
     @Test

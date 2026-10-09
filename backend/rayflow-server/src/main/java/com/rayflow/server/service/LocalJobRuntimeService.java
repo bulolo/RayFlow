@@ -112,7 +112,7 @@ public class LocalJobRuntimeService {
         } catch (RejectedExecutionException e) {
             String message = "StarRocks SQL 执行器繁忙，请稍后重试";
             if (jobExecutionService.markLocalTerminalIfActive(execution, JobStatus.FAILED.value(), message)) {
-                updateJobStatus(jobId, execution.getId(), JobStatus.FAILED.value());
+                updateJobStatus(jobId, execution.getId(), JobStatus.FAILED.value(), message);
             }
             log.warn("StarRocks SQL dispatch rejected: jobId={}, executionId={}", jobId, execution.getId());
         }
@@ -157,7 +157,7 @@ public class LocalJobRuntimeService {
             String error = "StarRocks SQL 执行失败："
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
             if (jobExecutionService.markLocalTerminalIfActive(execution, JobStatus.FAILED.value(), error)) {
-                updateJobStatus(jobId, execution.getId(), JobStatus.FAILED.value());
+                updateJobStatus(jobId, execution.getId(), JobStatus.FAILED.value(), error);
             }
             log.warn("StarRocks SQL execution failed: jobId={}, executionId={}", jobId, execution.getId(), e);
         }
@@ -200,6 +200,10 @@ public class LocalJobRuntimeService {
     }
 
     private void updateJobStatus(Long jobId, Long executionId, String status) {
+        updateJobStatus(jobId, executionId, status, null);
+    }
+
+    private void updateJobStatus(Long jobId, Long executionId, String status, String errorLog) {
         Job current = jobMapper.selectById(jobId);
         if (current == null || !Objects.equals(current.getCurrentExecutionId(), executionId)) {
             return;
@@ -216,7 +220,7 @@ public class LocalJobRuntimeService {
             return;
         }
         current.setStatus(status);
-        jobAlertService.notifyStatusChange(current, previousStatus, status, null);
+        jobAlertService.notifyStatusChange(current, previousStatus, status, null, errorLog);
     }
 
     private String shellSubmitPayload(Job runtimeJob, JobVersion version) {

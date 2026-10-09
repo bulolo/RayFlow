@@ -1,6 +1,7 @@
 package com.rayflow.server.model.response.job;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
@@ -87,6 +88,7 @@ public class JobExportDocument extends StrictImportNode {
         private String submitType;
         @Pattern(regexp = "standalone|k8s-session|k8s-application|remote-shell|starrocks-sql", message = "执行模式不合法")
         private String executionMode;
+        @JsonAlias("starrocksExecutionMode")
         private String starrocksStatementType;
         private String starrocksResultAssertions;
         private String starrocksAssertionLogic;
