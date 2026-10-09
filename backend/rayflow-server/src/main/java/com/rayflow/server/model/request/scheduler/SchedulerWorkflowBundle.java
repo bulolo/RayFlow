@@ -9,7 +9,7 @@ import java.util.List;
 public class SchedulerWorkflowBundle {
     @NotNull @Pattern(regexp = "rayflow-scheduler-workflow")
     private String format;
-    @NotNull @Min(1) @Max(1)
+    @NotNull @Min(2) @Max(2)
     private Integer formatVersion;
     @NotNull @Valid
     private SchedulerWorkflowRequest workflow;

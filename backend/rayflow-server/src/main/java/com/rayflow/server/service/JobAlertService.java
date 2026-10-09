@@ -168,7 +168,7 @@ public class JobAlertService {
             alertJob.setJobName(StringUtils.hasText(snapshot.getJobName()) ? snapshot.getJobName() : currentJob.getJobName());
             alertJob.setJobType(StringUtils.hasText(snapshot.getJobType()) ? snapshot.getJobType() : currentJob.getJobType());
             alertJob.setStarrocksConnectionId(snapshot.getStarrocksConnectionId());
-            alertJob.setStarrocksExecutionMode(snapshot.getStarrocksExecutionMode());
+            alertJob.setStarrocksStatementType(snapshot.getStarrocksStatementType());
             alertJob.setClusterId(snapshotNode.has("clusterId") ? snapshot.getClusterId() : currentJob.getClusterId());
             alertJob.setSubmitType(snapshotNode.has("submitType") ? snapshot.getSubmitType() : currentJob.getSubmitType());
             alertJob.setExecutionMode(snapshotNode.has("executionMode") ? snapshot.getExecutionMode() : currentJob.getExecutionMode());
@@ -221,7 +221,7 @@ public class JobAlertService {
         copy.setAlertChannelId(currentJob.getAlertChannelId());
         copy.setAlertRule(currentJob.getAlertRule());
         copy.setStarrocksConnectionId(currentJob.getStarrocksConnectionId());
-        copy.setStarrocksExecutionMode(currentJob.getStarrocksExecutionMode());
+        copy.setStarrocksStatementType(currentJob.getStarrocksStatementType());
         return copy;
     }
 
@@ -262,10 +262,10 @@ public class JobAlertService {
             String actorName) {
         if ("STARROCKS_SQL".equalsIgnoreCase(job.getJobType())) {
             return String.format(
-                    "作业名称: %s\n作业 ID: %d\n作业类型: StarRocks SQL\nStarRocks 连接 ID: %s\n执行方式: %s\n操作人: %s\n原状态: %s\n新状态: %s\n开始时间: %s\n结束时间: %s\n运行耗时: %s%s",
+                    "作业名称: %s\n作业 ID: %d\n作业类型: StarRocks SQL\nStarRocks 连接 ID: %s\nSQL 类型: %s\n操作人: %s\n原状态: %s\n新状态: %s\n开始时间: %s\n结束时间: %s\n运行耗时: %s%s",
                     job.getJobName(), job.getId(),
                     job.getStarrocksConnectionId() == null ? "未知" : job.getStarrocksConnectionId(),
-                    starRocksExecutionModeName(job.getStarrocksExecutionMode()), actorName,
+                    starRocksStatementTypeName(job.getStarrocksStatementType()), actorName,
                     StringUtils.hasText(previousStatus) ? previousStatus : "未知", currentStatus,
                     formatTime(execution == null ? null : execution.getStartTime()),
                     formatTime(execution == null ? null : execution.getEndTime()),
@@ -305,9 +305,8 @@ public class JobAlertService {
         return content;
     }
 
-    private static String starRocksExecutionModeName(String mode) {
+    private static String starRocksStatementTypeName(String mode) {
         if ("QUERY".equalsIgnoreCase(mode)) return "查询";
-        if ("CHECK".equalsIgnoreCase(mode)) return "结果校验";
         if ("COMMAND".equalsIgnoreCase(mode)) return "数据变更";
         return StringUtils.hasText(mode) ? mode : "未知";
     }

@@ -22,15 +22,6 @@ public class SchedulerWorkflowNode {
     private String nodeType;
     private Long jobId;
     private Long serverConnectionId;
-    @TableField("starrocks_connection_id")
-    private Long starRocksConnectionId;
-    private String sql;
-    @TableField("execution_mode")
-    private String executionMode;
-    @TableField("result_assertions")
-    private String resultAssertions;
-    @TableField("assertion_logic")
-    private String assertionLogic;
     private String shellScript;
     private String shellWorkingDirectory;
     private String jobName;

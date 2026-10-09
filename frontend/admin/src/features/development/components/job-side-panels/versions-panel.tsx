@@ -82,7 +82,7 @@ function formatComparable(draft: JobRequest, tab: CompareTab) {
       'executionMode',
       'clusterId',
       'starrocksConnectionId',
-      'starrocksExecutionMode',
+      'starrocksStatementType',
       'starrocksResultAssertions',
       'starrocksAssertionLogic',
       'parallelism',

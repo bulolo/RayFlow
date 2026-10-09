@@ -614,14 +614,14 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 作业必须绑定 StarRocks 连接");
             }
             starRocksConnectionService.getRequiredForTenant(job.getStarrocksConnectionId(), job.getTenantId());
-            String mode = StringUtils.hasText(job.getStarrocksExecutionMode()) ? job.getStarrocksExecutionMode().trim().toUpperCase() : "QUERY";
-            if (!Set.of("QUERY", "CHECK", "COMMAND").contains(mode)) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 执行模式不合法");
+            String statementType = StringUtils.hasText(job.getStarrocksStatementType()) ? job.getStarrocksStatementType().trim().toUpperCase() : "QUERY";
+            if (!Set.of("QUERY", "COMMAND").contains(statementType)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 类型不合法");
             }
-            job.setStarrocksExecutionMode(mode);
+            job.setStarrocksStatementType(statementType);
             job.setStarrocksAssertionLogic("OR".equalsIgnoreCase(job.getStarrocksAssertionLogic()) ? "OR" : "AND");
-            StarRocksSchedulerSql.validate(job.getContent(), mode);
-            if ("CHECK".equals(mode)) {
+            StarRocksSchedulerSql.validate(job.getContent(), statementType);
+            if ("QUERY".equals(statementType)) {
                 validateStarRocksAssertions(job);
             } else {
                 job.setStarrocksResultAssertions(null);
@@ -647,8 +647,8 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                             ? objectMapper.readValue(job.getStarrocksResultAssertions(), new com.fasterxml.jackson.core.type.TypeReference<>() {})
                             : List.of();
             if (assertions.isEmpty()) {
-                assertions = List.of(defaultStarRocksAssertion());
-                job.setStarrocksResultAssertions(objectMapper.writeValueAsString(assertions));
+                job.setStarrocksResultAssertions(null);
+                return;
             }
             if (assertions.size() > 20) throw new IllegalArgumentException("最多配置 20 条结果断言");
             for (var assertion : assertions) {
@@ -662,14 +662,6 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 结果断言无效: " + e.getMessage());
         }
-    }
-
-    private com.rayflow.server.model.request.scheduler.SchedulerResultAssertionRequest defaultStarRocksAssertion() {
-        var assertion = new com.rayflow.server.model.request.scheduler.SchedulerResultAssertionRequest();
-        assertion.setTarget("ROW_COUNT");
-        assertion.setOperator("EQ");
-        assertion.setExpectedValue("0");
-        return assertion;
     }
 
     public void updateJobGroup(Long id, String jobGroup) {

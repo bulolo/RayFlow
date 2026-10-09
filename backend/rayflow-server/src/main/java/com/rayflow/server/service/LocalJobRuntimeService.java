@@ -129,12 +129,13 @@ public class LocalJobRuntimeService {
                     runtimeJob.getStarrocksConnectionId(),
                     tenantId,
                     runtimeJob.getContent(),
-                    runtimeJob.getStarrocksExecutionMode(),
+                    runtimeJob.getStarrocksStatementType(),
                     0);
-            String details = "COMMAND".equals(runtimeJob.getStarrocksExecutionMode())
+            String details = "COMMAND".equals(runtimeJob.getStarrocksStatementType())
                     ? "影响行数：" + result.affectedRows()
                     : "返回行数：" + result.rowCount() + "\n" + String.join("\n", result.sampleRows());
-            if ("CHECK".equals(runtimeJob.getStarrocksExecutionMode())) {
+            if ("QUERY".equals(runtimeJob.getStarrocksStatementType())
+                    && StringUtils.hasText(runtimeJob.getStarrocksResultAssertions())) {
                 var evaluation = SchedulerResultAssertionEvaluator.evaluate(
                         result, runtimeJob.getStarrocksResultAssertions(), runtimeJob.getStarrocksAssertionLogic());
                 if (!evaluation.passed()) {
@@ -142,6 +143,8 @@ public class LocalJobRuntimeService {
                             "StarRocks SQL 结果断言失败：" + evaluation.message() + "\n" + details);
                 }
                 details = "断言通过：" + evaluation.message() + "\n" + details;
+            } else if ("QUERY".equals(runtimeJob.getStarrocksStatementType())) {
+                details = "SQL 执行成功，未配置结果断言\n" + details;
             }
             if (!jobExecutionService.isCanceled(execution.getId())
                     && jobExecutionService.markLocalTerminalIfActive(execution, JobStatus.FINISHED.value(), details)) {
@@ -236,7 +239,7 @@ public class LocalJobRuntimeService {
             payload.put("submitter", "STARROCKS_JDBC");
             payload.put("jobType", "STARROCKS_SQL");
             payload.put("starrocksConnectionId", runtimeJob.getStarrocksConnectionId());
-            payload.put("executionMode", runtimeJob.getStarrocksExecutionMode());
+            payload.put("starrocksStatementType", runtimeJob.getStarrocksStatementType());
             payload.put("versionName", version == null ? "草稿" : version.getVersionName());
             return objectMapper.writeValueAsString(payload);
         } catch (Exception e) {

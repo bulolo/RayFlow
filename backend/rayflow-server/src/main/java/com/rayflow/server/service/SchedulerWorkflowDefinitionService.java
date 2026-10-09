@@ -1,8 +1,6 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.JobMapper;
@@ -21,7 +19,6 @@ import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerEdgeRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerNodeRequest;
-import com.rayflow.server.model.request.scheduler.SchedulerResultAssertionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerVariableRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerEdgeResponse;
@@ -48,8 +45,6 @@ import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_A
 @Service
 @RequiredArgsConstructor
 public class SchedulerWorkflowDefinitionService {
-
-    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final TenantAccessService tenantAccessService;
     private final JobService jobService;
@@ -370,12 +365,6 @@ public class SchedulerWorkflowDefinitionService {
         request.setNodeKey(node.getNodeKey());
         request.setNodeType(node.getNodeType());
         request.setJobId(node.getJobId());
-        request.setStarRocksConnectionId(node.getStarRocksConnectionId());
-        request.setSql(node.getSql());
-        request.setExecutionMode(defaultString(node.getExecutionMode(), "CHECK"));
-        request.setResultAssertions(parseAssertions(node.getResultAssertions()));
-        if ("CHECK".equals(request.getExecutionMode()) && request.getResultAssertions() == null) request.setResultAssertions(defaultAssertions(null));
-        request.setAssertionLogic(node.getAssertionLogic());
         request.setMaxRetries(node.getMaxRetries());
         request.setRetryInterval(node.getRetryInterval());
         request.setTimeoutMinutes(node.getTimeoutMinutes());
@@ -384,38 +373,6 @@ public class SchedulerWorkflowDefinitionService {
         request.setPositionX(node.getPositionX());
         request.setPositionY(node.getPositionY());
         return request;
-    }
-
-    private static String serializeAssertions(List<SchedulerResultAssertionRequest> assertions) {
-        if (assertions == null || assertions.isEmpty()) assertions = defaultAssertions(null);
-        try {
-            return JSON.writeValueAsString(assertions);
-        } catch (java.io.IOException e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "结果断言无法保存");
-        }
-    }
-
-    private static String serializeAssertionsOrNull(List<SchedulerResultAssertionRequest> assertions) {
-        if (assertions == null || assertions.isEmpty()) return null;
-        return serializeAssertions(assertions);
-    }
-
-    private static List<SchedulerResultAssertionRequest> defaultAssertions(List<SchedulerResultAssertionRequest> assertions) {
-        if (assertions != null && !assertions.isEmpty()) return assertions;
-        SchedulerResultAssertionRequest assertion = new SchedulerResultAssertionRequest();
-        assertion.setTarget("ROW_COUNT");
-        assertion.setOperator("EQ");
-        assertion.setExpectedValue("0");
-        return List.of(assertion);
-    }
-
-    private static List<SchedulerResultAssertionRequest> parseAssertions(String json) {
-        if (json == null || json.isBlank()) return null;
-        try {
-            return JSON.readValue(json, new TypeReference<>() {});
-        } catch (java.io.IOException e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "已保存的结果断言格式无效");
-        }
     }
 
     private SchedulerEdgeRequest toEdgeRequest(SchedulerWorkflowEdge edge) {
@@ -438,12 +395,6 @@ public class SchedulerWorkflowDefinitionService {
         request.setNodeKey(node.getNodeKey());
         request.setNodeType(node.getNodeType());
         request.setJobId(node.getJobId());
-        request.setStarRocksConnectionId(node.getStarRocksConnectionId());
-        request.setSql(node.getSql());
-        request.setExecutionMode(defaultString(node.getExecutionMode(), "CHECK"));
-        request.setResultAssertions("CHECK".equals(request.getExecutionMode())
-                ? defaultAssertions(node.getResultAssertions()) : node.getResultAssertions());
-        request.setAssertionLogic(node.getAssertionLogic());
         request.setMaxRetries(node.getMaxRetries());
         request.setRetryInterval(node.getRetryInterval());
         request.setTimeoutMinutes(node.getTimeoutMinutes());

@@ -164,7 +164,7 @@ final class JobDefinitionPolicy {
 
     private static void clearStarRocksDefinition(Job job) {
         job.setStarrocksConnectionId(null);
-        job.setStarrocksExecutionMode(null);
+        job.setStarrocksStatementType(null);
         job.setStarrocksResultAssertions(null);
         job.setStarrocksAssertionLogic(null);
     }

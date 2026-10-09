@@ -11,6 +11,7 @@ export type ExecutionRuntimeSummary = {
   parallelism?: number | string;
   serverConnectionId?: number | string;
   starrocksConnectionId?: number | string;
+  starrocksStatementType?: string;
   submitter?: string;
   taskManagerCpu?: number | string;
   taskManagerMemory?: string;
@@ -112,6 +113,7 @@ export function parseExecutionRuntimeSummary(row?: JobExecutionResponse | null):
       parallelism: typeof payload.parallelism === 'number' || typeof payload.parallelism === 'string' ? payload.parallelism : undefined,
       serverConnectionId: typeof payload.serverConnectionId === 'number' || typeof payload.serverConnectionId === 'string' ? payload.serverConnectionId : undefined,
       starrocksConnectionId: typeof payload.starrocksConnectionId === 'number' || typeof payload.starrocksConnectionId === 'string' ? payload.starrocksConnectionId : undefined,
+      starrocksStatementType: typeof payload.starrocksStatementType === 'string' ? payload.starrocksStatementType : undefined,
       submitter: typeof payload.submitter === 'string' ? payload.submitter : undefined,
       taskManagerCpu: typeof payload.taskManagerCpu === 'number' || typeof payload.taskManagerCpu === 'string' ? payload.taskManagerCpu : undefined,
       taskManagerMemory: typeof payload.taskManagerMemory === 'string' ? payload.taskManagerMemory : undefined,
@@ -148,7 +150,7 @@ function buildStarRocksExecutionParameters(job?: JobResponse | null) {
   return [
     `[StarRocks SQL] executor=JDBC`,
     `[StarRocks SQL] connectionId=${job.starrocksConnectionId ?? '-'}`,
-    `[StarRocks SQL] executionMode=${normalizeText(job.starrocksExecutionMode)}`,
+    `[StarRocks SQL] statementType=${normalizeText(job.starrocksStatementType)}`,
   ];
 }
 

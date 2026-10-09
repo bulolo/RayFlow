@@ -215,7 +215,7 @@ class JobTransferServiceTest {
         Job source = job(4L, "dim_check", "STARROCKS_SQL", null);
         source.setClusterId(null);
         source.setStarrocksConnectionId(21L);
-        source.setStarrocksExecutionMode("CHECK");
+        source.setStarrocksStatementType("QUERY");
         source.setStarrocksResultAssertions("[{\"target\":\"ROW_COUNT\",\"operator\":\"EQ\",\"expectedValue\":\"0\"}]");
         source.setStarrocksAssertionLogic("AND");
         source.setContent("SELECT id FROM dim_table WHERE id IS NULL");
@@ -232,7 +232,7 @@ class JobTransferServiceTest {
         JobExportDocument exported = service.exportJobs(List.of(4L));
         JobExportDocument.JobDefinition definition = exported.getJobs().get(0);
         assertThat(definition.getStarRocks().getName()).isEqualTo("source-starrocks");
-        assertThat(definition.getStarrocksExecutionMode()).isEqualTo("CHECK");
+        assertThat(definition.getStarrocksStatementType()).isEqualTo("QUERY");
         assertThat(definition.getStarrocksResultAssertions()).isEqualTo(source.getStarrocksResultAssertions());
         assertThat(definition.getStarrocksAssertionLogic()).isEqualTo("AND");
         assertThat(service.validateImport(exported).isValid()).isTrue();
@@ -244,7 +244,7 @@ class JobTransferServiceTest {
         verify(jobService).createJob(org.mockito.ArgumentMatchers.argThat(job ->
                 "STARROCKS_SQL".equals(job.getJobType())
                         && Long.valueOf(31L).equals(job.getStarrocksConnectionId())
-                        && "CHECK".equals(job.getStarrocksExecutionMode())
+                        && "QUERY".equals(job.getStarrocksStatementType())
                         && "AND".equals(job.getStarrocksAssertionLogic())
                         && job.getStarrocksResultAssertions().equals(source.getStarrocksResultAssertions())
                         && job.getContent().equals(source.getContent())));
@@ -388,7 +388,7 @@ class JobTransferServiceTest {
     void unknownHistoryFieldsAreCapturedForStrictImportValidation() throws Exception {
         String json = """
                 {
-                  "schemaVersion": 2,
+                  "schemaVersion": 3,
                   "kind": "RayFlowFlinkJobs",
                   "jobs": [{
                     "jobName": "orders",
@@ -430,7 +430,7 @@ class JobTransferServiceTest {
 
         String json = """
                 {
-                  "schemaVersion": 2,
+                  "schemaVersion": 3,
                   "kind": "RayFlowFlinkJobs",
                   "exportedAt": "2026-08-01T10:00:00+08:00",
                   "jobs": [{"jobName": "orders", "runtime": {"name": "prod"}}]

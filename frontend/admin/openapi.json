@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.4.2"
+    "version": "1.4.3"
   },
   "servers": [
     {
@@ -21979,31 +21979,6 @@
             "type": "integer",
             "format": "int64"
           },
-          "starRocksConnectionId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "sql": {
-            "maxLength": 20000,
-            "minLength": 0,
-            "type": "string"
-          },
-          "executionMode": {
-            "pattern": "QUERY|CHECK|COMMAND",
-            "type": "string"
-          },
-          "resultAssertions": {
-            "maxItems": 20,
-            "minItems": 0,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SchedulerResultAssertionRequest"
-            }
-          },
-          "assertionLogic": {
-            "pattern": "AND|OR",
-            "type": "string"
-          },
           "maxRetries": {
             "minimum": 0,
             "type": "integer",
@@ -22035,33 +22010,6 @@
             "minimum": 0,
             "type": "integer",
             "format": "int32"
-          }
-        }
-      },
-      "SchedulerResultAssertionRequest": {
-        "required": [
-          "operator",
-          "target"
-        ],
-        "type": "object",
-        "properties": {
-          "target": {
-            "pattern": "ROW_COUNT|COLUMN",
-            "type": "string"
-          },
-          "column": {
-            "maxLength": 128,
-            "minLength": 0,
-            "type": "string"
-          },
-          "operator": {
-            "pattern": "EQ|NE|GT|GTE|LT|LTE|IS_NULL|IS_NOT_NULL",
-            "type": "string"
-          },
-          "expectedValue": {
-            "maxLength": 256,
-            "minLength": 0,
-            "type": "string"
           }
         }
       },
@@ -22146,25 +22094,6 @@
           "serverConnectionId": {
             "type": "integer",
             "format": "int64"
-          },
-          "starRocksConnectionId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "sql": {
-            "type": "string"
-          },
-          "executionMode": {
-            "type": "string"
-          },
-          "resultAssertions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SchedulerResultAssertionRequest"
-            }
-          },
-          "assertionLogic": {
-            "type": "string"
           },
           "serverConnectionName": {
             "type": "string"
@@ -22801,7 +22730,7 @@
             "type": "integer",
             "format": "int64"
           },
-          "starrocksExecutionMode": {
+          "starrocksStatementType": {
             "type": "string"
           },
           "starrocksResultAssertions": {
@@ -23938,8 +23867,8 @@
             "type": "string"
           },
           "formatVersion": {
-            "maximum": 1,
-            "minimum": 1,
+            "maximum": 2,
+            "minimum": 2,
             "type": "integer",
             "format": "int32"
           },
@@ -24227,7 +24156,7 @@
             "type": "integer",
             "format": "int64"
           },
-          "starrocksExecutionMode": {
+          "starrocksStatementType": {
             "type": "string"
           },
           "starrocksResultAssertions": {
@@ -24519,7 +24448,7 @@
             "pattern": "standalone|k8s-session|k8s-application|remote-shell|starrocks-sql",
             "type": "string"
           },
-          "starrocksExecutionMode": {
+          "starrocksStatementType": {
             "type": "string"
           },
           "starrocksResultAssertions": {

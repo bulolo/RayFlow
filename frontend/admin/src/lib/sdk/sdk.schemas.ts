@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.4.2
+ * OpenAPI spec version: 1.4.3
  */
 export interface WorkspaceRoleRequest {
   /**
@@ -299,23 +299,6 @@ export interface SchedulerWorkflowResponse {
   updatedAt?: string;
 }
 
-export interface SchedulerResultAssertionRequest {
-  /** @pattern ROW_COUNT|COLUMN */
-  target: string;
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  column?: string;
-  /** @pattern EQ|NE|GT|GTE|LT|LTE|IS_NULL|IS_NOT_NULL */
-  operator: string;
-  /**
-     * @minLength 0
-     * @maxLength 256
-     */
-  expectedValue?: string;
-}
-
 export interface SchedulerNodeRequest {
   /**
      * @minLength 0
@@ -325,21 +308,6 @@ export interface SchedulerNodeRequest {
   /** @pattern FLINK|SHELL|STARROCKS_SQL */
   nodeType?: string;
   jobId?: number;
-  starRocksConnectionId?: number;
-  /**
-     * @minLength 0
-     * @maxLength 20000
-     */
-  sql?: string;
-  /** @pattern QUERY|CHECK|COMMAND */
-  executionMode?: string;
-  /**
-     * @minItems 0
-     * @maxItems 20
-     */
-  resultAssertions?: SchedulerResultAssertionRequest[];
-  /** @pattern AND|OR */
-  assertionLogic?: string;
   /** @minimum 0 */
   maxRetries?: number;
   /** @minimum 1 */
@@ -392,11 +360,6 @@ export interface SchedulerNodeResponse {
   nodeType?: string;
   jobId?: number;
   serverConnectionId?: number;
-  starRocksConnectionId?: number;
-  sql?: string;
-  executionMode?: string;
-  resultAssertions?: SchedulerResultAssertionRequest[];
-  assertionLogic?: string;
   serverConnectionName?: string;
   shellScript?: string;
   shellWorkingDirectory?: string;
@@ -730,7 +693,7 @@ export interface JobRequest {
   clusterId?: number;
   serverConnectionId?: number;
   starrocksConnectionId?: number;
-  starrocksExecutionMode?: string;
+  starrocksStatementType?: string;
   starrocksResultAssertions?: string;
   starrocksAssertionLogic?: string;
   content?: string;
@@ -1358,8 +1321,8 @@ export interface SchedulerWorkflowBundle {
   /** @pattern rayflow-scheduler-workflow */
   format: string;
   /**
-     * @minimum 1
-     * @maximum 1
+     * @minimum 2
+     * @maximum 2
      */
   formatVersion: number;
   workflow: SchedulerWorkflowRequest;
@@ -1470,7 +1433,7 @@ export interface JobResponse {
   clusterId?: number;
   serverConnectionId?: number;
   starrocksConnectionId?: number;
-  starrocksExecutionMode?: string;
+  starrocksStatementType?: string;
   starrocksResultAssertions?: string;
   starrocksAssertionLogic?: string;
   currentExecutionId?: number;
@@ -1610,7 +1573,7 @@ export interface JobDefinition {
   submitType?: string;
   /** @pattern standalone|k8s-session|k8s-application|remote-shell|starrocks-sql */
   executionMode?: string;
-  starrocksExecutionMode?: string;
+  starrocksStatementType?: string;
   starrocksResultAssertions?: string;
   starrocksAssertionLogic?: string;
   content?: string;

@@ -32,23 +32,14 @@ public class SchedulerWorkflowTransferService {
         var definition = workflows.getDefinition(id);
         var bundle = new SchedulerWorkflowBundle();
         bundle.setFormat("rayflow-scheduler-workflow");
-        bundle.setFormatVersion(1);
+        bundle.setFormatVersion(2);
         var settings = new SchedulerWorkflowRequest();
         BeanUtils.copyProperties(source, settings);
         settings.setStatus("PAUSED");
         settings.setAlertChannelId(null);
         bundle.setWorkflow(settings);
         var request = definitions.toDefinitionRequest(definition);
-        request.getNodes().forEach(node -> {
-            node.setJobId(null);
-            if ("STARROCKS_SQL".equals(node.getNodeType())) {
-                node.setStarRocksConnectionId(null);
-                node.setSql(null);
-                node.setExecutionMode(null);
-                node.setResultAssertions(null);
-                node.setAssertionLogic(null);
-            }
-        });
+        request.getNodes().forEach(node -> node.setJobId(null));
         bundle.setDefinition(request);
         bundle.setBindings(definition.getNodes().stream().map(node -> {
             if (node.getJobName() == null || node.getJobType() == null) {

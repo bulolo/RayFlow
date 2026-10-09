@@ -32,7 +32,7 @@ import java.util.function.Function;
 @RequiredArgsConstructor
 public class JobTransferService {
 
-    public static final int SCHEMA_VERSION = 2;
+    public static final int SCHEMA_VERSION = 3;
     public static final String DOCUMENT_KIND = "RayFlowFlinkJobs";
 
     private final JobService jobService;
@@ -287,7 +287,7 @@ public class JobTransferService {
                 .runtimeMode(job.getRuntimeMode())
                 .submitType(job.getSubmitType())
                 .executionMode(job.getExecutionMode())
-                .starrocksExecutionMode(job.getStarrocksExecutionMode())
+                .starrocksStatementType(job.getStarrocksStatementType())
                 .starrocksResultAssertions(job.getStarrocksResultAssertions())
                 .starrocksAssertionLogic(job.getStarrocksAssertionLogic())
                 .content(job.getContent())
@@ -338,7 +338,7 @@ public class JobTransferService {
         job.setClusterId(cluster == null ? null : cluster.getId());
         job.setServerConnectionId(server == null ? null : server.getId());
         job.setStarrocksConnectionId(starRocks == null ? null : starRocks.getId());
-        job.setStarrocksExecutionMode(definition.getStarrocksExecutionMode());
+        job.setStarrocksStatementType(definition.getStarrocksStatementType());
         job.setStarrocksResultAssertions(definition.getStarrocksResultAssertions());
         job.setStarrocksAssertionLogic(definition.getStarrocksAssertionLogic());
         job.setContent(definition.getContent());
@@ -384,7 +384,7 @@ public class JobTransferService {
         copy.setClusterId(source.getClusterId());
         copy.setServerConnectionId(source.getServerConnectionId());
         copy.setStarrocksConnectionId(source.getStarrocksConnectionId());
-        copy.setStarrocksExecutionMode(source.getStarrocksExecutionMode());
+        copy.setStarrocksStatementType(source.getStarrocksStatementType());
         copy.setStarrocksResultAssertions(source.getStarrocksResultAssertions());
         copy.setStarrocksAssertionLogic(source.getStarrocksAssertionLogic());
         copy.setAlertChannelId(source.getAlertChannelId());

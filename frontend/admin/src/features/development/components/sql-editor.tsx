@@ -84,7 +84,7 @@ interface SqlEditorProps {
   showPreview?: boolean;
   showRunDebug?: boolean;
   showValidate?: boolean;
-  starRocksExecutionMode?: 'QUERY' | 'CHECK' | 'COMMAND' | string;
+  starRocksStatementType?: 'QUERY' | 'COMMAND' | string;
   starRocksSql?: boolean;
   sqlSchema?: SqlSchemaMap;
   validateDisabled: boolean;
@@ -125,7 +125,7 @@ export function SqlEditor({
   showPreview = true,
   showRunDebug = true,
   showValidate = true,
-  starRocksExecutionMode,
+  starRocksStatementType,
   starRocksSql = false,
   sqlSchema = {},
   validateDisabled,
@@ -321,11 +321,9 @@ export function SqlEditor({
                     <span className="block text-xs font-semibold">{starRocksSql ? '运行 StarRocks SQL 草稿' : '正常运行草稿'}</span>
                     <span className="block text-[10px] text-muted-foreground">
                       {starRocksSql
-                        ? starRocksExecutionMode === 'COMMAND'
+                        ? starRocksStatementType === 'COMMAND'
                           ? '直接执行数据变更 SQL，目标为右侧配置的 StarRocks 连接。'
-                          : starRocksExecutionMode === 'CHECK'
-                            ? '执行 SQL 并按右侧结果断言判定成功或失败。'
-                            : '直接在右侧配置的 StarRocks 连接上运行查询。'
+                          : '执行 StarRocks 查询；配置结果断言后会按断言判定成功或失败。'
                         : '执行真实 Sink，写入目标表'}
                     </span>
                   </span>

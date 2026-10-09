@@ -25,7 +25,7 @@ public class JobResponse {
     private Long clusterId;
     private Long serverConnectionId;
     private Long starrocksConnectionId;
-    private String starrocksExecutionMode;
+    private String starrocksStatementType;
     private String starrocksResultAssertions;
     private String starrocksAssertionLogic;
     private Long currentExecutionId;
@@ -75,7 +75,7 @@ public class JobResponse {
                 .clusterId(job.getClusterId())
                 .serverConnectionId(job.getServerConnectionId())
                 .starrocksConnectionId(job.getStarrocksConnectionId())
-                .starrocksExecutionMode(job.getStarrocksExecutionMode())
+                .starrocksStatementType(job.getStarrocksStatementType())
                 .starrocksResultAssertions(job.getStarrocksResultAssertions())
                 .starrocksAssertionLogic(job.getStarrocksAssertionLogic())
                 .currentExecutionId(job.getCurrentExecutionId())

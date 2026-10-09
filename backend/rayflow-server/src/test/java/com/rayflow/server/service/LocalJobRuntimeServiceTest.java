@@ -1,6 +1,9 @@
 package com.rayflow.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.JobExecution;
@@ -19,6 +22,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class LocalJobRuntimeServiceTest {
+
+    static {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), Job.class);
+    }
 
     private final JobMapper jobMapper = mock(JobMapper.class);
     private final JobExecutionService executionService = mock(JobExecutionService.class);
@@ -48,7 +55,7 @@ class LocalJobRuntimeServiceTest {
         job.setJobType("STARROCKS_SQL");
         job.setContent("DELETE FROM staging_orders");
         job.setStarrocksConnectionId(18L);
-        job.setStarrocksExecutionMode("COMMAND");
+        job.setStarrocksStatementType("COMMAND");
         JobExecution execution = new JobExecution();
         execution.setId(81L);
         execution.setStatus(JobStatus.SUBMITTING.value());

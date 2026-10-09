@@ -28,7 +28,7 @@ export function JobInfoPanel({ job, clusterAddress }: { job: JobResponse | null;
         {job?.jobType === 'STARROCKS_SQL' ? (
           <>
             <InfoRow label="执行引擎" value="StarRocks JDBC" />
-            <InfoRow label="执行方式" value={job.starrocksExecutionMode === 'COMMAND' ? '数据变更' : job.starrocksExecutionMode === 'CHECK' ? '结果校验' : '查询'} />
+            <InfoRow label="SQL 类型" value={job.starrocksStatementType === 'COMMAND' ? '数据变更 SQL' : '查询 SQL'} />
           </>
         ) : (
           <>

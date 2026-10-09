@@ -506,7 +506,7 @@ export function useDevelopmentJobActions({
       toast.info('没有可运行的已发布作业');
       return;
     }
-    const commandJobs = runnable.filter((job) => job.jobType === 'STARROCKS_SQL' && job.starrocksExecutionMode === 'COMMAND');
+    const commandJobs = runnable.filter((job) => job.jobType === 'STARROCKS_SQL' && job.starrocksStatementType === 'COMMAND');
     setConfirmDialog({
       title: '批量运行作业',
       description: `确认运行 ${runnable.length} 个已发布作业？${commandJobs.length

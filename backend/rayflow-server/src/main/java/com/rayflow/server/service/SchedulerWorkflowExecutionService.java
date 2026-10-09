@@ -671,15 +671,6 @@ public class SchedulerWorkflowExecutionService {
         node.setNodeType(response.getNodeType());
         node.setJobId(response.getJobId());
         node.setServerConnectionId(response.getServerConnectionId());
-        node.setStarRocksConnectionId(response.getStarRocksConnectionId());
-        node.setSql(response.getSql());
-        node.setExecutionMode(response.getExecutionMode());
-        try {
-            node.setResultAssertions(objectMapper.writeValueAsString(response.getResultAssertions()));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new IllegalStateException("工作流节点断言快照无法序列化", e);
-        }
-        node.setAssertionLogic(response.getAssertionLogic());
         node.setShellScript(response.getShellScript());
         node.setShellWorkingDirectory(response.getShellWorkingDirectory());
         node.setJobName(response.getJobName());

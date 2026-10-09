@@ -87,7 +87,7 @@ public class JobExportDocument extends StrictImportNode {
         private String submitType;
         @Pattern(regexp = "standalone|k8s-session|k8s-application|remote-shell|starrocks-sql", message = "执行模式不合法")
         private String executionMode;
-        private String starrocksExecutionMode;
+        private String starrocksStatementType;
         private String starrocksResultAssertions;
         private String starrocksAssertionLogic;
         private String content;

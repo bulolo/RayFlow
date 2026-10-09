@@ -4,8 +4,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import jakarta.validation.Valid;
-import java.util.List;
 import lombok.Data;
 
 import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_ALARM_ONLY;
@@ -25,21 +23,6 @@ public class SchedulerNodeRequest {
     private String nodeType = NODE_TYPE_FLINK;
 
     private Long jobId;
-
-    private Long starRocksConnectionId;
-
-    @Size(max = 20000, message = "SQL 不能超过 20000 字符")
-    private String sql;
-
-    @Pattern(regexp = "QUERY|CHECK|COMMAND", message = "SQL 执行方式不合法")
-    private String executionMode = "CHECK";
-
-    @Valid
-    @Size(max = 20, message = "最多配置 20 条结果断言")
-    private List<SchedulerResultAssertionRequest> resultAssertions;
-
-    @Pattern(regexp = "AND|OR", message = "断言组合方式不合法")
-    private String assertionLogic = "AND";
 
     @Min(value = 0, message = "最大重试次数不能小于 0")
     private Integer maxRetries = 0;

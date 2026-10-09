@@ -711,7 +711,7 @@ export function DevelopmentMainContent({
                   runVersionTooltip={runVersionTooltip}
                   saveDisabled={!selectedJob || saveDisabled}
                   showValidate={!isStarRocksSql}
-                  starRocksExecutionMode={draft.starrocksExecutionMode}
+                  starRocksStatementType={draft.starrocksStatementType}
                   starRocksSql={isStarRocksSql}
                   showRunDebug={!k8sApplicationDraft}
                   validateDisabled={isStarRocksSql || !selectedJob || validatingSql}

@@ -39,7 +39,7 @@ export function useSchedulerWorkflowTransfer(showToast: (message: string) => voi
     try {
       if (file.size > 2 * 1024 * 1024) throw new Error('文件不能超过 2 MB');
       const data = JSON.parse(await file.text()) as SchedulerWorkflowBundle;
-      if (data?.format !== 'rayflow-scheduler-workflow' || data.formatVersion !== 1) throw new Error('不支持的工作流文件格式或版本');
+      if (data?.format !== 'rayflow-scheduler-workflow' || data.formatVersion !== 2) throw new Error('不支持的工作流文件格式或版本');
       const result = await previewSchedulerWorkflowImport(data);
       const next: Record<string, number> = Object.create(null);
       for (const binding of data.bindings) {

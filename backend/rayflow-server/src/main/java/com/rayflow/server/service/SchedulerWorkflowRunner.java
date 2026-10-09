@@ -289,10 +289,10 @@ public class SchedulerWorkflowRunner {
         Job runtimeJob = jobVersionService.readSnapshot(publishedVersion, job);
         executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_STARROCKS_SQL_VERSION",
                 "使用作业已发布版本 " + publishedVersion.getVersionName() + "（版本 ID " + publishedVersion.getId() + "）");
-        String executionMode = runtimeJob.getStarrocksExecutionMode() == null ? "CHECK" : runtimeJob.getStarrocksExecutionMode();
-        int maxRetries = "COMMAND".equals(executionMode) ? 0 : Math.max(defaultInt(node.getMaxRetries(), 0), 0);
+        String statementType = runtimeJob.getStarrocksStatementType() == null ? "QUERY" : runtimeJob.getStarrocksStatementType();
+        int maxRetries = "COMMAND".equals(statementType) ? 0 : Math.max(defaultInt(node.getMaxRetries(), 0), 0);
         RuntimeException lastError = null;
-        if ("COMMAND".equals(executionMode) && defaultInt(node.getMaxRetries(), 0) > 0) {
+        if ("COMMAND".equals(statementType) && defaultInt(node.getMaxRetries(), 0) > 0) {
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_RETRY_DISABLED",
                     "StarRocks 数据变更命令不自动重试，以免数据库已提交但客户端超时后重复写入");
         }
@@ -300,9 +300,9 @@ public class SchedulerWorkflowRunner {
             assertExecutionRunning(execution.getId());
             nodeExecution.setRetryIndex(attempt);
             nodeExecution.setStatus(EXECUTION_STATUS_RUNNING);
-            String startMessage = "COMMAND".equals(executionMode)
+            String startMessage = "COMMAND".equals(statementType)
                     ? "开始执行 StarRocks 数据变更 SQL"
-                    : "CHECK".equals(executionMode) ? "开始执行 StarRocks SQL 结果校验" : "开始执行 StarRocks SQL 查询";
+                    : "开始执行 StarRocks SQL 查询";
             nodeExecution.setMessage(attempt == 0 ? startMessage : "开始第 " + attempt + " 次重试：" + startMessage);
             nodeExecution.setStartedAt(LocalDateTime.now());
             nodeExecutionMapper.updateById(nodeExecution);
@@ -312,13 +312,13 @@ public class SchedulerWorkflowRunner {
                 SchedulerStarRocksSqlService.QuerySummary result = schedulerStarRocksSqlService.execute(
                         starRocksNodeExecutionKey(nodeExecution.getId()), runtimeJob.getStarrocksConnectionId(), execution.getTenantId(),
                         variableService.renderText(runtimeJob.getContent(), execution.getTenantId(), workflowVariables, true),
-                        executionMode, defaultInt(node.getTimeoutMinutes(), 0));
+                        statementType, defaultInt(node.getTimeoutMinutes(), 0));
                 assertExecutionRunning(execution.getId());
                 SchedulerResultAssertionEvaluator.Evaluation evaluation = result.command()
                         ? new SchedulerResultAssertionEvaluator.Evaluation(true, "写入成功")
-                        : "CHECK".equals(executionMode)
+                        : org.springframework.util.StringUtils.hasText(runtimeJob.getStarrocksResultAssertions())
                         ? SchedulerResultAssertionEvaluator.evaluate(result, runtimeJob.getStarrocksResultAssertions(), runtimeJob.getStarrocksAssertionLogic())
-                        : new SchedulerResultAssertionEvaluator.Evaluation(true, "查询成功");
+                        : new SchedulerResultAssertionEvaluator.Evaluation(true, "查询成功，未配置结果断言");
                 boolean failed = !evaluation.passed();
                 String countMessage = result.command()
                         ? "StarRocks 写入语句执行完成，影响 " + result.affectedRows() + " 行"

@@ -21,9 +21,9 @@ const defaultAssertion: ResultAssertion = {
 function parseAssertions(value: string | undefined): ResultAssertion[] {
   try {
     const parsed: unknown = JSON.parse(value ?? '[]');
-    return Array.isArray(parsed) && parsed.length ? parsed as ResultAssertion[] : [defaultAssertion];
+    return Array.isArray(parsed) ? parsed as ResultAssertion[] : [];
   } catch {
-    return [defaultAssertion];
+    return [];
   }
 }
 
@@ -46,12 +46,12 @@ function AssertionEditor({
     <div className="space-y-2 rounded-lg border border-border-subtle bg-slate-50/60 p-3">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <div className="text-xs font-bold text-foreground">结果断言</div>
+          <div className="text-xs font-bold text-foreground">结果断言（可选）</div>
           <div className="mt-0.5 text-[11px] text-muted-foreground">
-            条件满足时作业成功；异常明细通常设为“返回行数 = 0”。
+            {assertions.length ? '断言满足时作业成功，不满足时作业失败并触发告警。' : '未配置时，SQL 执行成功即作业成功；添加断言后才会按查询结果判定成功或失败。'}
           </div>
         </div>
-        <SelectField
+        {assertions.length > 1 ? <SelectField
           label="组合"
           value={logic}
           onValueChange={onLogicChange}
@@ -59,7 +59,7 @@ function AssertionEditor({
             { label: '全部满足', value: 'AND' },
             { label: '任一满足', value: 'OR' },
           ]}
-        />
+        /> : null}
       </div>
       {assertions.map((assertion, index) => {
         const patchAssertion = (patch: Partial<ResultAssertion>) => onChange(
@@ -112,7 +112,6 @@ function AssertionEditor({
                 type="button"
                 size="sm"
                 variant="ghost"
-                disabled={assertions.length === 1}
                 onClick={() => onChange(assertions.filter((_, itemIndex) => itemIndex !== index))}
               >
                 删除条件
@@ -137,7 +136,7 @@ export function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: Set
   const assertions = parseAssertions(draft.starrocksResultAssertions);
   const connections = useDevelopmentStarRocksConnections(true);
   const setAssertions = (next: ResultAssertion[]) => updateJob(draft, onChange, {
-    starrocksResultAssertions: JSON.stringify(next),
+    starrocksResultAssertions: next.length ? JSON.stringify(next) : undefined,
   });
 
   return (
@@ -173,16 +172,15 @@ export function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: Set
             hint="连接在资源中心 → StarRocks 中维护。"
           />
           <SelectField
-            label="执行方式"
-            value={draft.starrocksExecutionMode ?? 'QUERY'}
-            onValueChange={(value) => updateJob(draft, onChange, { starrocksExecutionMode: value })}
+            label="SQL 类型"
+            value={draft.starrocksStatementType ?? 'QUERY'}
+            onValueChange={(value) => updateJob(draft, onChange, { starrocksStatementType: value })}
             options={[
-              { label: '查询 · SELECT', value: 'QUERY' },
-              { label: '结果校验 · 按条件判定', value: 'CHECK' },
+              { label: '查询 · SELECT / WITH', value: 'QUERY' },
               { label: '数据变更 · INSERT / UPDATE / DELETE', value: 'COMMAND' },
             ]}
           />
-          {draft.starrocksExecutionMode === 'CHECK' ? (
+          {draft.starrocksStatementType === 'QUERY' ? (
             <AssertionEditor
               assertions={assertions}
               logic={draft.starrocksAssertionLogic ?? 'AND'}
@@ -191,7 +189,7 @@ export function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: Set
             />
           ) : null}
           <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-medium leading-5 text-emerald-800">
-            保存并发布后，任务调度节点通过作业 ID 引用该版本。修改连接、SQL 或断言后需重新发布，再在工作流中保存以切换版本。
+            保存并发布后，任务调度节点通过作业 ID 使用该版本。修改连接、SQL 或断言后需重新发布，再在工作流中保存以切换版本。
           </p>
         </section>
       </div>

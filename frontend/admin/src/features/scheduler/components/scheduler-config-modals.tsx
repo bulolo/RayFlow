@@ -549,7 +549,7 @@ export function NodeConfigModal({
               />
             </div>
             {node.nodeType === 'STARROCKS_SQL' && <p className="mt-2 text-xs leading-5 text-muted-foreground">
-              工作流只绑定作业；连接、SQL、执行方式和结果断言在每次运行时读取该作业的最新已发布版本，与 Flink 作业的调度方式一致。发布或运行工作流前，需先发布 StarRocks SQL 作业。
+              工作流只绑定作业；连接、SQL 类型和可选结果断言均从该作业的最新已发布版本读取。SQL 执行错误或结果断言不满足时，节点失败并按工作流告警配置通知。
             </p>}
           </div>
         )}
@@ -602,7 +602,7 @@ export function NodeConfigModal({
             </div>}
           </div>
           {node.nodeType === 'STARROCKS_SQL' ? (
-            <p className="-mt-2 text-[11px] leading-5 text-muted-foreground">StarRocks 数据变更命令不会自动重试，避免超时或连接中断后重复写入；查询和结果校验仍按配置重试。</p>
+            <p className="-mt-2 text-[11px] leading-5 text-muted-foreground">数据变更 SQL 不会自动重试，避免超时或连接中断后重复写入；查询 SQL 按节点配置重试，断言不满足会使节点失败。</p>
           ) : null}
       </div>
     </Modal>

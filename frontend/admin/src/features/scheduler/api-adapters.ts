@@ -138,7 +138,6 @@ export function toNode(response: SchedulerNodeResponse): WorkflowNode {
     jobLatestVersionImagePublishStatus: response.jobLatestVersionImagePublishStatus,
     jobName: response.jobName ?? '',
     type: shell ? 'SHELL' : starRocksSql ? 'STARROCKS_SQL' : response.jobType === 'JAR' ? 'JAR' : 'SQL',
-    starrocksExecutionMode: starRocksSql ? response.executionMode : undefined,
     status: 'IDLE',
     duration: '-',
     x: response.positionX ?? 40,

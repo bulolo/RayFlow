@@ -29,7 +29,7 @@ function Harness() {
   return transfer.importModal;
 }
 function bundle(): SchedulerWorkflowBundle {
-  return { format: 'rayflow-scheduler-workflow', formatVersion: 1, workflow: { workflowName: 'source' }, definition: { nodes: [{ nodeKey: 'one' }, { nodeKey: 'two' }], edges: [], variables: [] }, bindings: [{ nodeKey: 'one', jobName: 'first', jobType: 'SQL', runtimeMode: 'BATCH' }, { nodeKey: 'two', jobName: 'second', jobType: 'SQL', runtimeMode: 'BATCH' }] };
+  return { format: 'rayflow-scheduler-workflow', formatVersion: 2, workflow: { workflowName: 'source' }, definition: { nodes: [{ nodeKey: 'one' }, { nodeKey: 'two' }], edges: [], variables: [] }, bindings: [{ nodeKey: 'one', jobName: 'first', jobType: 'SQL', runtimeMode: 'BATCH' }, { nodeKey: 'two', jobName: 'second', jobType: 'SQL', runtimeMode: 'BATCH' }] };
 }
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

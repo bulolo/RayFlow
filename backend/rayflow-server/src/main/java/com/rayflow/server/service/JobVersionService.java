@@ -336,7 +336,7 @@ public class JobVersionService {
             job.setClusterId(snapshot.getClusterId());
             job.setServerConnectionId(snapshot.getServerConnectionId());
             job.setStarrocksConnectionId(snapshot.getStarrocksConnectionId());
-            job.setStarrocksExecutionMode(snapshot.getStarrocksExecutionMode());
+            job.setStarrocksStatementType(snapshot.getStarrocksStatementType());
             job.setStarrocksResultAssertions(snapshot.getStarrocksResultAssertions());
             job.setStarrocksAssertionLogic(snapshot.getStarrocksAssertionLogic());
             job.setAlertChannelId(snapshot.getAlertChannelId());
@@ -569,7 +569,7 @@ public class JobVersionService {
                 && Objects.equals(current.getClusterId(), snapshot.getClusterId())
                 && Objects.equals(current.getServerConnectionId(), snapshot.getServerConnectionId())
                 && Objects.equals(current.getStarrocksConnectionId(), snapshot.getStarrocksConnectionId())
-                && Objects.equals(current.getStarrocksExecutionMode(), snapshot.getStarrocksExecutionMode())
+                && Objects.equals(current.getStarrocksStatementType(), snapshot.getStarrocksStatementType())
                 && Objects.equals(current.getStarrocksResultAssertions(), snapshot.getStarrocksResultAssertions())
                 && Objects.equals(current.getStarrocksAssertionLogic(), snapshot.getStarrocksAssertionLogic())
                 && Objects.equals(current.getAlertChannelId(), snapshot.getAlertChannelId())

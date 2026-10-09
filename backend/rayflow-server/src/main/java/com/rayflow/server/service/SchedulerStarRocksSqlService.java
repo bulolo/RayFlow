@@ -31,9 +31,9 @@ public class SchedulerStarRocksSqlService {
     private final ConcurrentMap<String, Statement> runningStatements = new ConcurrentHashMap<>();
     private final Set<String> cancellationRequests = ConcurrentHashMap.newKeySet();
 
-    public QuerySummary execute(String executionKey, Long connectionId, Long tenantId, String rawSql, String executionMode, int timeoutMinutes) {
+    public QuerySummary execute(String executionKey, Long connectionId, Long tenantId, String rawSql, String statementType, int timeoutMinutes) {
         StarRocksConnection connection = connectionService.getRequiredForTenant(connectionId, tenantId);
-        String sql = StarRocksSchedulerSql.validate(rawSql, executionMode);
+        String sql = StarRocksSchedulerSql.validate(rawSql, statementType);
         int timeoutSeconds = timeoutMinutes <= 0 ? 0 : (int) Math.min((long) timeoutMinutes * 60, Integer.MAX_VALUE);
         int socketTimeoutMillis = timeoutSeconds <= 0
                 ? 0
@@ -51,7 +51,7 @@ public class SchedulerStarRocksSqlService {
             if (timeoutSeconds > 0) {
                 statement.setQueryTimeout(timeoutSeconds);
             }
-            if ("COMMAND".equals(executionMode)) {
+            if ("COMMAND".equals(statementType)) {
                 boolean hasResultSet = statement.execute(sql);
                 if (hasResultSet) {
                     throw new IllegalStateException("写入语句返回了查询结果，请检查 SQL");

@@ -5,13 +5,13 @@ import com.rayflow.common.result.ResultCode;
 
 import java.util.Locale;
 
-/** Validates the single statement allowed for each StarRocks SQL job mode. */
+/** Validates the single SQL statement allowed for each StarRocks SQL statement type. */
 public final class StarRocksSchedulerSql {
 
     private StarRocksSchedulerSql() {
     }
 
-    public static String validate(String rawSql, String executionMode) {
+    public static String validate(String rawSql, String statementType) {
         String sql = rawSql == null ? "" : rawSql.trim();
         if (sql.isBlank()) throw invalid("SQL 不能为空");
         if (sql.length() > 20_000) throw invalid("SQL 不能超过 20000 字符");
@@ -22,10 +22,10 @@ public final class StarRocksSchedulerSql {
                 .replaceAll("(?m)--.*$", " ")
                 .replaceAll("(?m)#.*$", " ")
                 .stripLeading().toUpperCase(Locale.ROOT);
-        if ("QUERY".equals(executionMode) || "CHECK".equals(executionMode)) {
+        if ("QUERY".equals(statementType)) {
             return StarRocksReadOnlySql.validate(sql);
         }
-        if ("COMMAND".equals(executionMode)) {
+        if ("COMMAND".equals(statementType)) {
             if (!(normalized.matches("(?s)^INSERT\\b.*")
                     || normalized.matches("(?s)^UPDATE\\b.*")
                     || normalized.matches("(?s)^DELETE\\b.*"))) {
@@ -33,7 +33,7 @@ public final class StarRocksSchedulerSql {
             }
             return sql;
         }
-        throw invalid("SQL 执行方式无效");
+        throw invalid("StarRocks SQL 类型无效");
     }
 
     private static BusinessException invalid(String message) {

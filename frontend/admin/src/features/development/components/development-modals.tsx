@@ -297,7 +297,7 @@ export function DevelopmentModals({
                 executionMode: value === 'SHELL' ? 'remote-shell' : (newJob.executionMode === 'remote-shell' ? 'standalone' : (newJob.executionMode ?? 'standalone')),
                 jobType: value,
                 runtimeMode: value === 'SQL' || value === 'JAR' ? (newJob.runtimeMode || 'STREAMING') : undefined,
-                starrocksExecutionMode: value === 'STARROCKS_SQL' ? (newJob.starrocksExecutionMode ?? 'QUERY') : undefined,
+                starrocksStatementType: value === 'STARROCKS_SQL' ? (newJob.starrocksStatementType ?? 'QUERY') : undefined,
                 starrocksAssertionLogic: value === 'STARROCKS_SQL' ? (newJob.starrocksAssertionLogic ?? 'AND') : undefined,
                 submitType: value === 'SHELL' ? 'SSH' : normalizeSubmitType(value, newJob.executionMode ?? 'standalone', newJob.submitType),
                 clusterId: value === 'SQL' || value === 'JAR' ? newJob.clusterId : undefined,
@@ -433,7 +433,7 @@ export function DevelopmentModals({
                   <span>作业模板</span>
                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">可选</span>
                 </div>
-                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">当前类型：{newJob.jobType === 'SHELL' ? 'Shell' : newJob.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : 'Flink SQL'}。套用模板只填充代码，不改变作业名称、目录或连接配置。{newJob.jobType === 'STARROCKS_SQL' ? '巡检模板默认仍按查询运行；需要判定异常时，请在作业设置中选择“结果校验”并配置断言。' : ''}</div>
+                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">当前类型：{newJob.jobType === 'SHELL' ? 'Shell' : newJob.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : 'Flink SQL'}。套用模板只填充代码，不改变作业名称、目录或连接配置。{newJob.jobType === 'STARROCKS_SQL' ? '查询成功即作业成功；如需按数据结果判定，请在作业设置中添加结果断言。' : ''}</div>
               </div>
             </div>
             {templatesByCategory.length ? (
@@ -617,7 +617,7 @@ export function DevelopmentModals({
       <Modal
         open={Boolean(runJob)}
         onOpenChange={onRunJobOpenChange}
-        submitLabel={runSubmitting ? '正在启动…' : runJob?.jobType === 'STARROCKS_SQL' && runJob.starrocksExecutionMode === 'COMMAND' ? '确认执行变更' : '启动作业'}
+        submitLabel={runSubmitting ? '正在启动…' : runJob?.jobType === 'STARROCKS_SQL' && runJob.starrocksStatementType === 'COMMAND' ? '确认执行变更' : '启动作业'}
         submitLoading={runSubmitting}
         title={`${runJob?.jobType === 'STARROCKS_SQL' ? '运行 StarRocks SQL 作业' : runJob?.jobType === 'SHELL' ? '运行 Shell 作业' : '启动 Flink 作业'} · ${runJob?.jobName ?? ''}`}
         onSubmit={onRunJobSubmit}
@@ -653,8 +653,8 @@ export function DevelopmentModals({
               {!runSavepointPath ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium leading-5 text-amber-800">作业将从空状态启动，不恢复之前的计算状态。</p> : null}
             </>
           ) : runJob?.jobType === 'STARROCKS_SQL' ? (
-            <div className={`rounded-lg px-3 py-2.5 text-xs leading-5 ${runJob.starrocksExecutionMode === 'COMMAND' ? 'border border-amber-200 bg-amber-50 text-amber-900' : 'border border-slate-200 bg-slate-50 text-slate-600'}`}>
-              {runJob.starrocksExecutionMode === 'COMMAND'
+            <div className={`rounded-lg px-3 py-2.5 text-xs leading-5 ${runJob.starrocksStatementType === 'COMMAND' ? 'border border-amber-200 bg-amber-50 text-amber-900' : 'border border-slate-200 bg-slate-50 text-slate-600'}`}>
+              {runJob.starrocksStatementType === 'COMMAND'
                 ? '此发布版本会直接执行 INSERT、UPDATE 或 DELETE，确认后将真实修改数据。'
                 : 'StarRocks SQL 直接连接数据库运行；当前没有配置自动超时，运行中可使用停止操作取消。'}
             </div>

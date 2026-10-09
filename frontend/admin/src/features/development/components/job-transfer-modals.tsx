@@ -128,7 +128,7 @@ export function JobTransferModals({
         onOpenChange={onImportOpenChange}
         onSubmit={onImportSubmit}
         title="导入作业"
-        description="支持 RayFlowFlinkJobs schemaVersion 2，单次最多 100 个作业、2 MB。"
+        description="支持 RayFlowFlinkJobs schemaVersion 3，单次最多 100 个作业、2 MB。"
         submitLabel="确认导入"
         disabled={importPending}
         submitDisabled={importPending || validateImportPending || !importValidation?.valid}

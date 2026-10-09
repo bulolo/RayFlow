@@ -129,7 +129,7 @@ class SchedulerWorkflowTransferServiceTest {
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             var beanValidator = factory.getValidator();
             assertTrue(beanValidator.validate(bundle()).isEmpty());
-            var invalid = bundle(); invalid.setFormatVersion(2);
+            var invalid = bundle(); invalid.setFormatVersion(3);
             assertFalse(beanValidator.validate(invalid).isEmpty());
             invalid = bundle(); invalid.getBindings().get(0).setJobType("unknown");
             assertFalse(beanValidator.validate(invalid).isEmpty());
@@ -158,19 +158,16 @@ class SchedulerWorkflowTransferServiceTest {
     }
 
     @Test
-    void starRocksWorkflowExportKeepsOnlyTheJobBindingAndDropsLegacySqlSnapshotFields() {
+    void starRocksWorkflowExportKeepsOnlyTheJobBindingAndDropsLegacySqlSnapshotFields() throws Exception {
         var source = new SchedulerWorkflow(); source.setId(2L); source.setWorkflowName("starrocks-source");
         when(workflows.getRequired(2L)).thenReturn(source);
         var node = SchedulerNodeResponse.builder().nodeKey("sr").nodeType("STARROCKS_SQL")
                 .jobId(900L).jobName("source-check").jobType("STARROCKS_SQL")
-                .starRocksConnectionId(41L).sql("SELECT old_snapshot")
-                .executionMode("CHECK").resultAssertions(List.of()).assertionLogic("OR").build();
+                .build();
         var response = SchedulerDefinitionResponse.builder().nodes(List.of(node)).edges(List.of()).variables(List.of()).build();
         when(workflows.getDefinition(2L)).thenReturn(response);
         var definition = new SchedulerDefinitionRequest();
         var importedNode = new SchedulerNodeRequest(); importedNode.setNodeKey("sr"); importedNode.setNodeType("STARROCKS_SQL");
-        importedNode.setStarRocksConnectionId(41L); importedNode.setSql("SELECT old_snapshot");
-        importedNode.setExecutionMode("CHECK"); importedNode.setResultAssertions(List.of()); importedNode.setAssertionLogic("OR");
         definition.setNodes(List.of(importedNode)); definition.setEdges(List.of()); definition.setVariables(List.of());
         when(definitions.toDefinitionRequest(response)).thenReturn(definition);
 
@@ -178,13 +175,12 @@ class SchedulerWorkflowTransferServiceTest {
 
         var exportedNode = exported.getDefinition().getNodes().get(0);
         assertNull(exportedNode.getJobId());
-        assertNull(exportedNode.getStarRocksConnectionId());
-        assertNull(exportedNode.getSql());
-        assertNull(exportedNode.getExecutionMode());
-        assertNull(exportedNode.getResultAssertions());
-        assertNull(exportedNode.getAssertionLogic());
         assertEquals("source-check", exported.getBindings().get(0).getJobName());
         assertEquals("STARROCKS_SQL", exported.getBindings().get(0).getJobType());
+        String json = new ObjectMapper().writeValueAsString(exported);
+        assertFalse(json.contains("starRocksConnectionId"));
+        assertFalse(json.contains("old_snapshot"));
+        assertFalse(json.contains("resultAssertions"));
     }
 
     private static SchedulerWorkflowImportRequest request() {
@@ -196,7 +192,7 @@ class SchedulerWorkflowTransferServiceTest {
         job.setRuntimeMode("STREAMING"); job.setTenantId(7L); return job;
     }
     private static SchedulerWorkflowBundle bundle() {
-        var bundle = new SchedulerWorkflowBundle(); bundle.setFormat("rayflow-scheduler-workflow"); bundle.setFormatVersion(1);
+        var bundle = new SchedulerWorkflowBundle(); bundle.setFormat("rayflow-scheduler-workflow"); bundle.setFormatVersion(2);
         var settings = new SchedulerWorkflowRequest(); settings.setWorkflowName("source"); settings.setStatus("ACTIVE"); settings.setAlertChannelId(999L);
         bundle.setWorkflow(settings);
         var definition = new SchedulerDefinitionRequest();

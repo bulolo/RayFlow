@@ -52,7 +52,6 @@ export interface WorkflowNode {
   jobPublishStatus?: 'PUBLISHED' | 'UNPUBLISHED' | 'OUTDATED' | 'BUILDING' | 'FAILED' | string;
   jobLatestVersion?: string;
   jobLatestVersionImagePublishStatus?: string;
-  starrocksExecutionMode?: 'QUERY' | 'CHECK' | 'COMMAND' | string;
   jobName: string;
   jobDescription?: string;
   type: 'SQL' | 'JAR' | 'SHELL' | 'STARROCKS_SQL';

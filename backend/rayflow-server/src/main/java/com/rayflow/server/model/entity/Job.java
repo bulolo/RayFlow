@@ -43,8 +43,8 @@ public class Job {
     /** StarRocks SQL 作业连接 ID */
     private Long starrocksConnectionId;
 
-    /** StarRocks SQL 执行模式: QUERY / CHECK / COMMAND */
-    private String starrocksExecutionMode;
+    /** StarRocks SQL 语句类型: QUERY / COMMAND */
+    private String starrocksStatementType;
 
     /** StarRocks SQL 结果断言 JSON */
     private String starrocksResultAssertions;

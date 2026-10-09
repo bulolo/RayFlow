@@ -97,7 +97,7 @@ public class JobRuntimeSnapshotBuilder {
         runtime.setClusterId(source.getClusterId());
         runtime.setServerConnectionId(source.getServerConnectionId());
         runtime.setStarrocksConnectionId(source.getStarrocksConnectionId());
-        runtime.setStarrocksExecutionMode(source.getStarrocksExecutionMode());
+        runtime.setStarrocksStatementType(source.getStarrocksStatementType());
         runtime.setStarrocksResultAssertions(source.getStarrocksResultAssertions());
         runtime.setStarrocksAssertionLogic(source.getStarrocksAssertionLogic());
         runtime.setAlertChannelId(source.getAlertChannelId());
