@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rayflow.server.mapper.WorkspaceRoleMapper;
 import com.rayflow.server.mapper.WorkspaceRolePermissionMapper;
 import com.rayflow.server.model.entity.WorkspaceRole;
-import com.rayflow.server.model.entity.WorkspaceRolePermission;
 import com.rayflow.server.security.WorkspaceRoleDefaults;
 import com.rayflow.server.mapper.TenantMapper;
 import lombok.RequiredArgsConstructor;
@@ -51,11 +50,7 @@ public class WorkspaceRoleProvisioner implements ApplicationRunner {
         }
         if (!Boolean.TRUE.equals(role.getPermissionsInitialized())) {
             for (String permissionKey : defaults.permissionKeys()) {
-                WorkspaceRolePermission permission = new WorkspaceRolePermission();
-                permission.setTenantId(tenantId);
-                permission.setRoleId(role.getId());
-                permission.setPermissionKey(permissionKey);
-                permissionMapper.insert(permission);
+                permissionMapper.insertIfAbsent(tenantId, role.getId(), permissionKey);
             }
             role.setPermissionsInitialized(true);
             roleMapper.updateById(role);
