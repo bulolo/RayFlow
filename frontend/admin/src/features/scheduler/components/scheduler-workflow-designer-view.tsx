@@ -514,7 +514,7 @@ export function WorkflowDesignerView({
                       {node.nodeType === 'FLINK' ? <SchedulerJobModeBadge mode={node.jobRuntimeMode} /> : null}
                     </div>
                     <Tooltip asChild content={`${node.nodeType === 'STARROCKS_SQL' ? 'StarRocks 连接' : executionTarget.label}：${executionTarget.name || '未绑定'}`}>
-                      <div className="flex min-w-0 items-center gap-1 rounded-md bg-violet-50 px-2 py-1 text-[11px] font-semibold leading-4 text-violet-700 ring-1 ring-violet-100">
+                      <div className="box-border flex w-full min-w-0 max-w-full items-center gap-1 rounded-md bg-violet-50 px-2 py-1 text-[11px] font-semibold leading-4 text-violet-700 ring-1 ring-violet-100">
                         <span className="shrink-0">{executionTarget.label}</span>
                         <span className="min-w-0 truncate">{executionTarget.name || '未绑定'}</span>
                       </div>
