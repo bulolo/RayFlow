@@ -315,8 +315,13 @@ export function useDevelopmentWorkspaceController({
     query: { enabled: hasToken && viewMode === 'develop' && Boolean(selectedJobSummary?.id) },
   });
   const selectedJob = useMemo(
-    () =>
-      selectedJobQuery.data ? { ...selectedJobQuery.data, ...selectedJobSummary } : null,
+    () => selectedJobQuery.data
+      ? {
+          ...selectedJobQuery.data,
+          ...selectedJobSummary,
+          serverConnectionId: selectedJobSummary?.serverConnectionId ?? selectedJobQuery.data.serverConnectionId,
+        }
+      : null,
     [selectedJobQuery.data, selectedJobSummary],
   );
   const currentJobIds = useMemo(

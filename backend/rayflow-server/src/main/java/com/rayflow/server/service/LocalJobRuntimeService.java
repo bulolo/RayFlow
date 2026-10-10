@@ -184,7 +184,8 @@ public class LocalJobRuntimeService {
             String terminalStatus = result.exitCode() == 0
                     ? JobStatus.FINISHED.value() : JobStatus.FAILED.value();
             if (jobExecutionService.markLocalTerminalIfActive(execution, terminalStatus, output)) {
-                updateJobStatus(jobId, execution.getId(), terminalStatus);
+                updateJobStatus(jobId, execution.getId(), terminalStatus,
+                        JobStatus.FAILED.is(terminalStatus) ? output : null);
             }
         } catch (Exception e) {
             if (jobExecutionService.isCanceled(execution.getId())) {
@@ -193,7 +194,7 @@ public class LocalJobRuntimeService {
             String error = "远程 Shell 执行失败: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
             if (jobExecutionService.markLocalTerminalIfActive(execution, JobStatus.FAILED.value(), error)) {
-                updateJobStatus(jobId, execution.getId(), JobStatus.FAILED.value());
+                updateJobStatus(jobId, execution.getId(), JobStatus.FAILED.value(), error);
             }
             log.warn("Shell job execution failed: jobId={}, executionId={}", jobId, execution.getId(), e);
         }

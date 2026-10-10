@@ -65,7 +65,8 @@ public class JobAlertService {
         Job alertJob = resolveAlertJob(job, execution);
         String eventName = eventName(currentStatus);
         boolean starRocksSql = "STARROCKS_SQL".equalsIgnoreCase(alertJob.getJobType());
-        String title = String.format(starRocksSql ? "[StarRocks SQL 作业] %s" : "[Flink作业] %s", eventName);
+        boolean shell = "SHELL".equalsIgnoreCase(alertJob.getJobType());
+        String title = String.format(starRocksSql ? "[StarRocks SQL 作业] %s" : shell ? "[Shell 作业] %s" : "[Flink作业] %s", eventName);
         String content = buildContent(alertJob, execution, previousStatus, currentStatus, flinkJobId, errorLog, actorName(resolveActorUserId(job, execution, operatorUserId)));
 
         if (alertJob.getAlertChannelId() != null) {
@@ -77,7 +78,7 @@ public class JobAlertService {
                         alertJob.getAlertChannelId(),
                         title,
                         content,
-                        starRocksSql ? "STARROCKS_SQL_JOB" : "FLINK_JOB",
+                        starRocksSql ? "STARROCKS_SQL_JOB" : shell ? "SHELL_JOB" : "FLINK_JOB",
                         job.getId(),
                         alertJob.getJobName());
             } catch (Exception e) {
@@ -116,7 +117,8 @@ public class JobAlertService {
         if (alertJob.getAlertChannelId() == null || !rules(alertJob).contains(JobStatus.FAILED.value())) {
             return;
         }
-        String title = "[Flink作业] 自动重启告警";
+        boolean shell = "SHELL".equalsIgnoreCase(alertJob.getJobType());
+        String title = shell ? "[Shell 作业] 自动重启告警" : "[Flink作业] 自动重启告警";
         String content = buildContent(
                 alertJob,
                 execution,
@@ -130,7 +132,7 @@ public class JobAlertService {
                     alertJob.getAlertChannelId(),
                     title,
                     content,
-                    "FLINK_JOB",
+                    shell ? "SHELL_JOB" : "FLINK_JOB",
                     job.getId(),
                     alertJob.getJobName());
         } catch (Exception e) {
@@ -169,6 +171,8 @@ public class JobAlertService {
             alertJob.setJobType(StringUtils.hasText(snapshot.getJobType()) ? snapshot.getJobType() : currentJob.getJobType());
             alertJob.setStarrocksConnectionId(snapshot.getStarrocksConnectionId());
             alertJob.setStarrocksStatementType(snapshot.getStarrocksStatementType());
+            alertJob.setServerConnectionId(snapshotNode.has("serverConnectionId")
+                    ? snapshot.getServerConnectionId() : currentJob.getServerConnectionId());
             alertJob.setClusterId(snapshotNode.has("clusterId") ? snapshot.getClusterId() : currentJob.getClusterId());
             alertJob.setSubmitType(snapshotNode.has("submitType") ? snapshot.getSubmitType() : currentJob.getSubmitType());
             alertJob.setExecutionMode(snapshotNode.has("executionMode") ? snapshot.getExecutionMode() : currentJob.getExecutionMode());
@@ -222,6 +226,7 @@ public class JobAlertService {
         copy.setAlertRule(currentJob.getAlertRule());
         copy.setStarrocksConnectionId(currentJob.getStarrocksConnectionId());
         copy.setStarrocksStatementType(currentJob.getStarrocksStatementType());
+        copy.setServerConnectionId(currentJob.getServerConnectionId());
         return copy;
     }
 
@@ -271,6 +276,21 @@ public class JobAlertService {
                     formatTime(execution == null ? null : execution.getEndTime()),
                     formatDuration(execution), StringUtils.hasText(errorLog)
                             ? "\n错误信息: " + abbreviate(errorLog.trim(), 1200) : "");
+        }
+        if ("SHELL".equalsIgnoreCase(job.getJobType())) {
+            String content = String.format(
+                    "作业名称: %s\n作业 ID: %d\n作业类型: Shell\n目标服务器 ID: %s\n执行模式: 远程 Shell\n提交方式: SSH\n操作人: %s\n原状态: %s\n新状态: %s\n开始时间: %s\n结束时间: %s\n运行耗时: %s",
+                    job.getJobName(), job.getId(),
+                    job.getServerConnectionId() == null ? "未知" : job.getServerConnectionId(),
+                    actorName,
+                    StringUtils.hasText(previousStatus) ? previousStatus : "未知", currentStatus,
+                    formatTime(execution == null ? null : execution.getStartTime()),
+                    formatTime(execution == null ? null : execution.getEndTime()),
+                    formatDuration(execution));
+            if (StringUtils.hasText(errorLog)) {
+                content += "\n错误信息: " + abbreviate(errorLog.trim(), 1200);
+            }
+            return content;
         }
         FlinkCluster runtime = resolveRuntime(job);
         String content = String.format(
