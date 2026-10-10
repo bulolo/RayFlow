@@ -9,6 +9,7 @@ import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.JobExecution;
+import com.rayflow.server.model.response.flink.FlinkClusterResponse;
 import com.rayflow.server.security.SecretCipher;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import com.rayflow.server.service.submit.K8sSessionRuntimeService;
@@ -19,6 +20,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 class FlinkClusterSessionLifecycleTest {
@@ -45,6 +47,7 @@ class FlinkClusterSessionLifecycleTest {
         cluster.setClusterScope("TENANT");
         cluster.setClusterType("kubernetes");
         cluster.setDeploymentMode("session");
+        cluster.setImage("flink:2.2.1");
         cluster.setStatus("STOPPED");
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
         doReturn(cluster).when(service).getRequired(1L);
@@ -170,6 +173,8 @@ class FlinkClusterSessionLifecycleTest {
         existing.setAddress("http://flink-session:8081");
         existing.setGatewayAddress("http://flink-gateway:8083");
         existing.setGatewayStatus("RUNNING");
+        existing.setNamespaceName("old-namespace");
+        existing.setKubeConfigRef("encrypted-old-kubeconfig");
         when(executions.selectCount(any())).thenReturn(1L);
 
         var edited = new FlinkCluster();
@@ -179,6 +184,8 @@ class FlinkClusterSessionLifecycleTest {
         edited.setDefaultTaskManagerCpu(8.0);
         edited.setDefaultTaskManagerMemory("10Gi");
         edited.setGatewayAutoStart(false);
+        edited.setNamespaceName("new-namespace");
+        edited.setKubeConfigRef(FlinkClusterResponse.SECRET_MASK);
         service.updateCluster(1L, edited);
 
         assertEquals("RUNNING", edited.getStatus());
@@ -187,9 +194,65 @@ class FlinkClusterSessionLifecycleTest {
         assertEquals("RUNNING", edited.getGatewayStatus());
         assertEquals(8.0, edited.getDefaultTaskManagerCpu());
         assertEquals("10Gi", edited.getDefaultTaskManagerMemory());
+        assertTrue(edited.getPendingRestart());
+        assertEquals("old-namespace", edited.getPendingRestartNamespaceName());
+        assertEquals("encrypted-old-kubeconfig", edited.getPendingRestartKubeConfigRef());
         verify(executions, never()).selectCount(any());
         verify(runtime, never()).stop(any());
         verify(runtime, never()).start(any());
+    }
+
+    @Test
+    void metadataOnlyEditDoesNotSetPendingRestart() {
+        var existing = cluster();
+        existing.setStatus("RUNNING");
+        existing.setAddress("http://flink-session:8081");
+        var edited = new FlinkCluster();
+        edited.setClusterType("kubernetes");
+        edited.setDeploymentMode("session");
+        edited.setImage("flink:2.2.1");
+        edited.setClusterName("renamed");
+        edited.setDescription("updated description");
+
+        service.updateCluster(1L, edited);
+
+        assertFalse(edited.getPendingRestart());
+        assertEquals("RUNNING", edited.getStatus());
+        assertEquals("http://flink-session:8081", edited.getAddress());
+    }
+
+    @Test
+    void startingWithPendingConfigurationClearsMarkOnlyAfterResourcesAreCreated() {
+        var existing = cluster();
+        existing.setPendingRestart(true);
+        when(runtime.start(existing)).thenReturn(true);
+        when(runtime.status(existing)).thenReturn(new K8sSessionRuntimeService.SessionStatus(
+                "STARTING", null, "NOT_CONFIGURED", null, "starting"));
+
+        service.startSession(1L);
+
+        assertFalse(existing.getPendingRestart());
+    }
+
+    @Test
+    void pendingRestartStopAndStatusUsePreviousNamespaceAndCredentials() {
+        var existing = cluster();
+        existing.setStatus("RUNNING");
+        existing.setPendingRestart(true);
+        existing.setNamespaceName("desired-namespace");
+        existing.setKubeConfigRef("encrypted-desired-kubeconfig");
+        existing.setPendingRestartNamespaceName("active-namespace");
+        existing.setPendingRestartKubeConfigRef("encrypted-active-kubeconfig");
+        when(runtime.status(any())).thenReturn(new K8sSessionRuntimeService.SessionStatus(
+                "STOPPED", null, "NOT_CONFIGURED", null, "stopped"));
+
+        service.stopSession(1L);
+
+        verify(runtime).stop(argThat(context -> "active-namespace".equals(context.getNamespaceName())
+                && "encrypted-active-kubeconfig".equals(context.getKubeConfigRef())));
+        verify(runtime).status(argThat(context -> "active-namespace".equals(context.getNamespaceName())
+                && "encrypted-active-kubeconfig".equals(context.getKubeConfigRef())));
+        assertTrue(existing.getPendingRestart());
     }
 
     @Test

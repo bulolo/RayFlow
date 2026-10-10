@@ -27963,6 +27963,9 @@
           "status": {
             "type": "string"
           },
+          "pendingRestart": {
+            "type": "boolean"
+          },
           "flinkVersion": {
             "type": "string"
           },

@@ -86,9 +86,9 @@ function hasRuntimeConfigurationChanges(runtime: FlinkRuntimeResponse, data: Fli
     'clusterType', 'deploymentMode', 'namespaceName', 'serviceAccount', 'image', 'imagePullPolicy',
     'serviceExposureType', 'gatewayAutoStart', 'gatewayCpuRequest', 'gatewayCpuLimit',
     'gatewayMemoryRequestMiB', 'gatewayMemoryLimitMiB', 'gatewayHeapMiB', 'kubeConfigRef',
-    'podTemplate', 'flinkConfig', 'defaultParallelism', 'defaultJobManagerMemory',
+    'podTemplate', 'flinkConfig', 'defaultJobManagerMemory',
     'defaultJobManagerCpu', 'defaultTaskManagerMemory', 'defaultTaskManagerCpu', 'defaultTaskSlots',
-    'maxTaskManagers', 'checkpointDir', 'savepointDir',
+    'maxTaskManagers',
   ];
   return configurationKeys.some((key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null));
 }
@@ -208,7 +208,7 @@ export function FlinkRuntimePanel() {
         hasRuntimeConfigurationChanges(runtime, data)
       ) {
         if (runtime.status === 'RUNNING') {
-          toast.warning(`Flink 运行时「${data.clusterName}」配置已保存，重启 Session 后生效；重启会中断正在运行的作业`);
+          toast.warning(`Flink 运行时「${data.clusterName}」配置已保存并标记待重启；重启会中断正在运行的作业`);
         } else if (runtime.status === 'STOPPED') {
           toast.info(`Flink 运行时「${data.clusterName}」配置已保存，下次启动 Session 时生效`);
         } else {
@@ -607,7 +607,10 @@ function FlinkRuntimeContent({
                     </div>
                     <span className="min-w-0 break-words text-slate-600">{runtime.flinkVersion ?? '-'}</span>
                     <span className="text-right">
-                      <ConnectionStatusBadge status={connectionStatusLabel(runtime.status)} />
+                      <span className="inline-flex items-center justify-end gap-2">
+                        <ConnectionStatusBadge status={connectionStatusLabel(runtime.status)} />
+                        {runtime.pendingRestart ? <Badge tone="warning">待重启</Badge> : null}
+                      </span>
                     </span>
                     <span className="flex justify-end gap-2">
                       {supportsRuntimeLogs(runtime) ? (
@@ -862,6 +865,7 @@ function FlinkRuntimeContent({
         open={Boolean(editingRuntime)}
         submitLabel="保存"
         title={`编辑 ${editingRuntime?.clusterName ?? ''}`}
+        notice={editingRuntime?.pendingRestart ? '该 Session 的资源或部署配置待重启。请先停止 Session 并等待资源清理完成，再启动以应用新配置。' : undefined}
       />
       <Modal
         title="SQL Gateway 资源配置"

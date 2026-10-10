@@ -60,14 +60,15 @@ public class K8sSessionRuntimeService {
         try (var client = client(cluster)) { return resource(client, cluster) != null || K8sSessionGateway.resourcesPresent(client, cluster); }
     }
 
-    public void start(FlinkCluster cluster) {
+    public boolean start(FlinkCluster cluster) {
         preflightService.preflight(cluster);
         try (var client = client(cluster)) {
             var existing = resource(client, cluster);
             if (existing != null) {
                 if (existing.getMetadata().getDeletionTimestamp() != null) throw invalid("Session 正在停止，请等待资源清理完成");
+                if (Boolean.TRUE.equals(cluster.getPendingRestart())) throw invalid("Session 配置已修改待重启，请先停止 Session 并等待资源清理完成，再启动以应用新配置");
                 if (!Boolean.FALSE.equals(cluster.getGatewayAutoStart())) K8sSessionGateway.ensure(client, cluster, existing);
-                return; // Idempotent start must never replace a running shared cluster.
+                return false; // Idempotent start must never replace a running shared cluster.
             }
             if (K8sSessionGateway.resourcesPresent(client, cluster)) throw invalid("同名 SQL Gateway 资源尚未清理，请等待清理完成再启动 Session");
             String manifest = manifestBuilder.buildSession(cluster, deploymentName(cluster));
@@ -76,6 +77,7 @@ public class K8sSessionRuntimeService {
             var created = resource(client, cluster);
             if (created == null) throw invalid("Session 资源尚未可见，请重试启动以补建 SQL Gateway");
             if (!Boolean.FALSE.equals(cluster.getGatewayAutoStart())) K8sSessionGateway.ensure(client, cluster, created);
+            return true;
         }
     }
 

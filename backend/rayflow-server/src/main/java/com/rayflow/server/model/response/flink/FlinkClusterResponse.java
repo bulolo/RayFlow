@@ -20,6 +20,7 @@ public class FlinkClusterResponse {
     private String deploymentMode;
     private String address;
     private String status;
+    private Boolean pendingRestart;
     private String flinkVersion;
     private String description;
     private String gatewayAddress;
@@ -63,6 +64,7 @@ public class FlinkClusterResponse {
                 .deploymentMode(cluster.getDeploymentMode())
                 .address(cluster.getAddress())
                 .status(cluster.getStatus())
+                .pendingRestart(Boolean.TRUE.equals(cluster.getPendingRestart()))
                 .flinkVersion(cluster.getFlinkVersion())
                 .description(cluster.getDescription())
                 .gatewayAddress(cluster.getGatewayAddress())

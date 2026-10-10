@@ -27,6 +27,7 @@ import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Flink 运行时服务
@@ -136,6 +138,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         encryptKubeConfig(cluster);
         cluster.setTenantId(tenantAccessService.requireCurrentTenantId());
         cluster.setClusterScope(SCOPE_TENANT);
+        cluster.setPendingRestart(false);
         if (cluster.getGatewayAutoStart() == null) cluster.setGatewayAutoStart(true);
         if (FlinkK8sMode.isSession(cluster)) {
             cluster.setStatus(ResourceStatus.STOPPED.value());
@@ -175,6 +178,21 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             encryptKubeConfig(cluster);
         }
         if (FlinkK8sMode.isSession(cluster)) {
+            boolean restartRequired = hasSessionConfigurationChanges(existing, cluster);
+            boolean alreadyPending = Boolean.TRUE.equals(existing.getPendingRestart());
+            boolean pending = alreadyPending
+                    || (restartRequired && !ResourceStatus.STOPPED.value().equals(existing.getStatus()));
+            cluster.setPendingRestart(pending);
+            if (pending && alreadyPending) {
+                cluster.setPendingRestartNamespaceName(existing.getPendingRestartNamespaceName());
+                cluster.setPendingRestartKubeConfigRef(existing.getPendingRestartKubeConfigRef());
+            } else if (pending) {
+                cluster.setPendingRestartNamespaceName(existing.getNamespaceName());
+                cluster.setPendingRestartKubeConfigRef(existing.getKubeConfigRef());
+            } else {
+                cluster.setPendingRestartNamespaceName(null);
+                cluster.setPendingRestartKubeConfigRef(null);
+            }
             // Session settings are desired state for the next restart. Preserve the
             // currently observed runtime state and endpoints while it keeps running.
             cluster.setAddress(existing.getAddress());
@@ -213,11 +231,64 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                     .set(cluster.getCheckpointDir() == null, FlinkCluster::getCheckpointDir, null)
                     .set(cluster.getSavepointDir() == null, FlinkCluster::getSavepointDir, null)
                     .set(cluster.getServiceAccount() == null, FlinkCluster::getServiceAccount, null)
+                    .set(cluster.getPendingRestartNamespaceName() == null, FlinkCluster::getPendingRestartNamespaceName, null)
+                    .set(cluster.getPendingRestartKubeConfigRef() == null, FlinkCluster::getPendingRestartKubeConfigRef, null)
                     .set(cluster.getDescription() == null, FlinkCluster::getDescription, null)
                     .update(cluster);
         } else {
             updateById(cluster);
         }
+    }
+
+    private boolean hasSessionConfigurationChanges(FlinkCluster current, FlinkCluster requested) {
+        FlinkCluster before = new FlinkCluster();
+        FlinkCluster after = new FlinkCluster();
+        BeanUtils.copyProperties(current, before);
+        BeanUtils.copyProperties(requested, after);
+        // Normalize legacy rows so saving their implicit defaults does not look like a change.
+        FlinkClusterRuntimePolicy.normalizeRuntimeFields(before);
+        FlinkClusterRuntimePolicy.normalizeRuntimeFields(after);
+        boolean gatewayChanged = !Objects.equals(!Boolean.FALSE.equals(before.getGatewayAutoStart()),
+                !Boolean.FALSE.equals(after.getGatewayAutoStart()));
+        if (!gatewayChanged && !Boolean.FALSE.equals(after.getGatewayAutoStart())) {
+            try {
+                gatewayChanged = !GatewayResourcePolicy.resolve(before).equals(GatewayResourcePolicy.resolve(after));
+            } catch (BusinessException invalidSavedGatewaySettings) {
+                gatewayChanged = true;
+            }
+        } else if (!gatewayChanged) {
+            gatewayChanged = !Objects.equals(before.getGatewayCpuRequest(), after.getGatewayCpuRequest())
+                    || !Objects.equals(before.getGatewayCpuLimit(), after.getGatewayCpuLimit())
+                    || !Objects.equals(before.getGatewayMemoryRequestMiB(), after.getGatewayMemoryRequestMiB())
+                    || !Objects.equals(before.getGatewayMemoryLimitMiB(), after.getGatewayMemoryLimitMiB())
+                    || !Objects.equals(before.getGatewayHeapMiB(), after.getGatewayHeapMiB());
+        }
+        return !Objects.equals(before.getClusterType(), after.getClusterType())
+                || !Objects.equals(before.getDeploymentMode(), after.getDeploymentMode())
+                || !Objects.equals(before.getNamespaceName(), after.getNamespaceName())
+                || !Objects.equals(before.getServiceAccount(), after.getServiceAccount())
+                || !Objects.equals(before.getImage(), after.getImage())
+                || !Objects.equals(before.getImagePullPolicy(), after.getImagePullPolicy())
+                || !Objects.equals(before.getServiceExposureType(), after.getServiceExposureType())
+                || gatewayChanged
+                || !Objects.equals(before.getKubeConfigRef(), after.getKubeConfigRef())
+                || !Objects.equals(before.getPodTemplate(), after.getPodTemplate())
+                || !Objects.equals(before.getFlinkConfig(), after.getFlinkConfig())
+                || !Objects.equals(before.getDefaultJobManagerMemory(), after.getDefaultJobManagerMemory())
+                || !Objects.equals(before.getDefaultJobManagerCpu(), after.getDefaultJobManagerCpu())
+                || !Objects.equals(before.getDefaultTaskManagerMemory(), after.getDefaultTaskManagerMemory())
+                || !Objects.equals(before.getDefaultTaskManagerCpu(), after.getDefaultTaskManagerCpu())
+                || !Objects.equals(before.getDefaultTaskSlots(), after.getDefaultTaskSlots())
+                || !Objects.equals(before.getMaxTaskManagers(), after.getMaxTaskManagers());
+    }
+
+    private FlinkCluster activeSessionContext(FlinkCluster cluster) {
+        if (!Boolean.TRUE.equals(cluster.getPendingRestart())) return cluster;
+        FlinkCluster active = new FlinkCluster();
+        BeanUtils.copyProperties(cluster, active);
+        active.setNamespaceName(cluster.getPendingRestartNamespaceName());
+        active.setKubeConfigRef(cluster.getPendingRestartKubeConfigRef());
+        return active;
     }
 
     public IPage<Job> listRuntimeReferences(Long id, int page, int size, String keyword) {
@@ -425,7 +496,20 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         ensureTenantManaged(cluster);
         if (!FlinkK8sMode.isSession(cluster)) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "仅 K8s Session 支持启动共享运行时");
         cluster = lockSession(cluster);
-        sessionRuntimeService.start(cluster);
+        if (Boolean.TRUE.equals(cluster.getPendingRestart())
+                && sessionRuntimeService.exists(activeSessionContext(cluster))) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Session 旧资源仍在运行或清理中，请等待停止完成后再启动以应用待重启配置");
+        }
+        boolean created = sessionRuntimeService.start(cluster);
+        if (created && Boolean.TRUE.equals(cluster.getPendingRestart())) {
+            cluster.setPendingRestart(false);
+            cluster.setPendingRestartNamespaceName(null);
+            cluster.setPendingRestartKubeConfigRef(null);
+            lambdaUpdate().eq(FlinkCluster::getId, cluster.getId())
+                    .set(FlinkCluster::getPendingRestart, false)
+                    .set(FlinkCluster::getPendingRestartNamespaceName, null)
+                    .set(FlinkCluster::getPendingRestartKubeConfigRef, null).update();
+        }
         return checkSession(cluster);
     }
 
@@ -436,13 +520,13 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         if (!FlinkK8sMode.isSession(cluster)) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "仅 K8s Session 支持停止共享运行时");
         cluster = lockSession(cluster);
         assertNoSessionExecutions(cluster);
-        sessionRuntimeService.stop(cluster);
+        sessionRuntimeService.stop(activeSessionContext(cluster));
         return checkSession(cluster);
     }
 
     private FlinkClusterCheckResponse checkSession(FlinkCluster cluster) {
         K8sSessionRuntimeService.SessionStatus status;
-        try { status = sessionRuntimeService.status(cluster); }
+        try { status = sessionRuntimeService.status(activeSessionContext(cluster)); }
         catch (Exception e) { status = new K8sSessionRuntimeService.SessionStatus("UNREACHABLE", null, e.getMessage()); }
         cluster.setStatus(status.status());
         cluster.setAddress(status.address());
@@ -462,6 +546,9 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         ensureTenantManaged(cluster);
         if (!FlinkK8sMode.isSession(cluster)) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "仅 K8s Session 支持独立控制 SQL Gateway");
         cluster = lockSession(cluster);
+        if (start && Boolean.TRUE.equals(cluster.getPendingRestart())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Session 配置待重启，请先停止并重新启动 Session 后再启动 Gateway");
+        }
         // Same runtime lock as submission: never race with an in-flight submit.
         if (!start) {
             long submitting = jobMapper.selectCount(Wrappers.<Job>lambdaQuery().eq(Job::getClusterId, cluster.getId())
@@ -470,7 +557,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                     .eq(JobExecution::getRuntimeClusterId, cluster.getId()).eq(JobExecution::getStatus, "SUBMITTING"));
             if (submitting > 0 || executions > 0) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Session 有正在提交的作业，请等待提交完成后关闭 Gateway");
         }
-        sessionRuntimeService.controlGateway(cluster, start);
+        sessionRuntimeService.controlGateway(activeSessionContext(cluster), start);
         return checkSession(cluster);
     }
 

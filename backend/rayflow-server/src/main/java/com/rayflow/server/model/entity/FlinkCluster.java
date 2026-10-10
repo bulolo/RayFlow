@@ -30,6 +30,12 @@ public class FlinkCluster {
     /** 运行时状态: RUNNING / STOPPED / UNREACHABLE */
     private String status;
 
+    /** K8s Session saved resource/deployment configuration awaits a stop and start. */
+    private Boolean pendingRestart;
+    /** K8s location/credential used by the current Session while desired settings await restart. */
+    private String pendingRestartNamespaceName;
+    private String pendingRestartKubeConfigRef;
+
     /** Flink 版本 */
     private String flinkVersion;
 

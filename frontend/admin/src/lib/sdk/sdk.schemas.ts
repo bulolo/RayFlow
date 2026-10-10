@@ -2823,6 +2823,7 @@ export interface FlinkRuntimeResponse {
   deploymentMode?: string;
   address?: string;
   status?: string;
+  pendingRestart?: boolean;
   flinkVersion?: string;
   description?: string;
   gatewayAddress?: string;
