@@ -288,7 +288,9 @@ public class JobAlertService {
                     formatTime(execution == null ? null : execution.getEndTime()),
                     formatDuration(execution));
             if (StringUtils.hasText(errorLog)) {
-                content += "\n错误信息: " + abbreviate(errorLog.trim(), 1200);
+                String outputLabel = JobStatus.FINISHED.is(currentStatus) ? "巡检结果" : "错误信息";
+                String output = String.join("\n  • ", abbreviate(errorLog.trim(), 1200).lines().toList());
+                content += "\n" + outputLabel + ":\n  • " + output;
             }
             return content;
         }

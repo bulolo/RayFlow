@@ -184,8 +184,7 @@ public class LocalJobRuntimeService {
             String terminalStatus = result.exitCode() == 0
                     ? JobStatus.FINISHED.value() : JobStatus.FAILED.value();
             if (jobExecutionService.markLocalTerminalIfActive(execution, terminalStatus, output)) {
-                updateJobStatus(jobId, execution.getId(), terminalStatus,
-                        JobStatus.FAILED.is(terminalStatus) ? output : null);
+                updateJobStatus(jobId, execution.getId(), terminalStatus, output);
             }
         } catch (Exception e) {
             if (jobExecutionService.isCanceled(execution.getId())) {
