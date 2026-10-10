@@ -79,6 +79,20 @@ function supportsRuntimeLogs(runtime: FlinkRuntimeResponse) {
   return runtime.deploymentMode === 'session' && Boolean(runtime.address) && runtime.status === 'RUNNING';
 }
 
+function hasRuntimeConfigurationChanges(runtime: FlinkRuntimeResponse, data: FlinkRuntimeRequest) {
+  const before = normalizeFlinkRuntimeForm(formFromFlinkRuntime(runtime), runtime);
+  const after = normalizeFlinkRuntimeForm(data, runtime);
+  const configurationKeys: (keyof FlinkRuntimeRequest)[] = [
+    'clusterType', 'deploymentMode', 'namespaceName', 'serviceAccount', 'image', 'imagePullPolicy',
+    'serviceExposureType', 'gatewayAutoStart', 'gatewayCpuRequest', 'gatewayCpuLimit',
+    'gatewayMemoryRequestMiB', 'gatewayMemoryLimitMiB', 'gatewayHeapMiB', 'kubeConfigRef',
+    'podTemplate', 'flinkConfig', 'defaultParallelism', 'defaultJobManagerMemory',
+    'defaultJobManagerCpu', 'defaultTaskManagerMemory', 'defaultTaskManagerCpu', 'defaultTaskSlots',
+    'maxTaskManagers', 'checkpointDir', 'savepointDir',
+  ];
+  return configurationKeys.some((key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null));
+}
+
 export function FlinkRuntimePanel() {
   const hasToken = useAuthStore((state) => state.authenticated);
   const workspacePermissions = useWorkspacePermissions();
@@ -189,7 +203,20 @@ export function FlinkRuntimePanel() {
     try {
       await updateFlinkRuntime.mutateAsync({ id: runtime.id, data });
       await runtimeSettings.runtimes.refetch();
-      toast.success(`Flink 运行时「${data.clusterName}」已更新`);
+      if (
+        runtime.clusterType === 'kubernetes' && runtime.deploymentMode === 'session' &&
+        hasRuntimeConfigurationChanges(runtime, data)
+      ) {
+        if (runtime.status === 'RUNNING') {
+          toast.warning(`Flink 运行时「${data.clusterName}」配置已保存，重启 Session 后生效；重启会中断正在运行的作业`);
+        } else if (runtime.status === 'STOPPED') {
+          toast.info(`Flink 运行时「${data.clusterName}」配置已保存，下次启动 Session 时生效`);
+        } else {
+          toast.warning(`Flink 运行时「${data.clusterName}」配置已保存；请确认 Session 状态，并在运行时重启后应用新配置`);
+        }
+      } else {
+        toast.success(`Flink 运行时「${data.clusterName}」已更新`);
+      }
       return true;
     } catch (error) {
       toast.error(getErrorMessage(error, '更新 Flink 运行时失败'));
@@ -549,6 +576,11 @@ function FlinkRuntimeContent({
                   >
                     <div className="min-w-0">
                       <div className="break-words font-bold text-slate-900">
+                        {runtime.id != null ? (
+                          <span className="mr-2 inline-flex align-middle rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                            ID {runtime.id}
+                          </span>
+                        ) : null}
                         {runtime.clusterName}
                         {runtime.clusterScope === 'PLATFORM' ? (
                           <Badge tone="info" className="ml-2 shrink-0 text-[10px]">

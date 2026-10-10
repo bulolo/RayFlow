@@ -154,10 +154,6 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不能将已有运行时切换为或切出 K8s Session，请新建运行时");
             }
             existing = lockSession(existing);
-            assertNoSessionExecutions(existing);
-            if (sessionRuntimeService.exists(existing)) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请先停止 Session 并等待资源清理完成，再修改运行时配置");
-            }
         }
         cluster.setId(existing.getId());
         if (cluster.getFlinkConfig() == null) cluster.setFlinkConfig(existing.getFlinkConfig());
@@ -179,8 +175,12 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             encryptKubeConfig(cluster);
         }
         if (FlinkK8sMode.isSession(cluster)) {
-            cluster.setAddress(null);
-            cluster.setStatus(ResourceStatus.STOPPED.value());
+            // Session settings are desired state for the next restart. Preserve the
+            // currently observed runtime state and endpoints while it keeps running.
+            cluster.setAddress(existing.getAddress());
+            cluster.setStatus(existing.getStatus());
+            cluster.setGatewayAddress(existing.getGatewayAddress());
+            cluster.setGatewayStatus(existing.getGatewayStatus());
         } else if (FlinkClusterRuntimePolicy.isKubernetesApplication(cluster)) {
             // K8s Application: no REST address to probe; track image changes instead
             cluster.setStatus(existing.getStatus());
@@ -207,7 +207,6 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             // MyBatis skips null entity fields by default. Explicitly clear optional
             // Session settings so removing a template/credential/directory really works.
             lambdaUpdate().eq(FlinkCluster::getId, cluster.getId())
-                    .set(FlinkCluster::getAddress, null).set(FlinkCluster::getGatewayAddress, null)
                     .set(cluster.getMaxTaskManagers() == null, FlinkCluster::getMaxTaskManagers, null)
                     .set(cluster.getPodTemplate() == null, FlinkCluster::getPodTemplate, null)
                     .set(cluster.getKubeConfigRef() == null, FlinkCluster::getKubeConfigRef, null)

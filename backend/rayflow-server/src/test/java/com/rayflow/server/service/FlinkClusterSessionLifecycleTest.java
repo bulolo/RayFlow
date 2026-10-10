@@ -164,6 +164,35 @@ class FlinkClusterSessionLifecycleTest {
     }
 
     @Test
+    void runningSessionResourceChangesSaveForNextRestartWithoutChangingLiveState() {
+        var existing = cluster();
+        existing.setStatus("RUNNING");
+        existing.setAddress("http://flink-session:8081");
+        existing.setGatewayAddress("http://flink-gateway:8083");
+        existing.setGatewayStatus("RUNNING");
+        when(executions.selectCount(any())).thenReturn(1L);
+
+        var edited = new FlinkCluster();
+        edited.setClusterType("kubernetes");
+        edited.setDeploymentMode("session");
+        edited.setImage("flink:2.2.1");
+        edited.setDefaultTaskManagerCpu(8.0);
+        edited.setDefaultTaskManagerMemory("10Gi");
+        edited.setGatewayAutoStart(false);
+        service.updateCluster(1L, edited);
+
+        assertEquals("RUNNING", edited.getStatus());
+        assertEquals("http://flink-session:8081", edited.getAddress());
+        assertEquals("http://flink-gateway:8083", edited.getGatewayAddress());
+        assertEquals("RUNNING", edited.getGatewayStatus());
+        assertEquals(8.0, edited.getDefaultTaskManagerCpu());
+        assertEquals("10Gi", edited.getDefaultTaskManagerMemory());
+        verify(executions, never()).selectCount(any());
+        verify(runtime, never()).stop(any());
+        verify(runtime, never()).start(any());
+    }
+
+    @Test
     void savingGatewayResourcesNeverTouchesRunningSessionOrGateway() {
         cluster();
         var fields = TableInfoHelper.getTableInfo(FlinkCluster.class).getFieldList();
