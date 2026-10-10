@@ -20,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +28,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.time.Duration;
+import java.time.LocalDateTime;
 
 /**
  * Flink Savepoint 服务
@@ -46,6 +49,8 @@ public class FlinkSavepointService {
     private final RayflowFlinkProperties flinkProperties;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+    @Value("${rayflow.flink.savepoint-pending-timeout-ms:7200000}")
+    private long savepointPendingTimeoutMs;
 
     @Transactional
     public FlinkSavepointResponse trigger(Long jobId, String targetDirectory, boolean cancelJob) {
@@ -60,6 +65,9 @@ public class FlinkSavepointService {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
         job = lockedJob;
+        FlinkCluster cluster = resolveRuntimeCluster(job);
+        if (FlinkK8sMode.isApplication(cluster)) syncLatestK8sSavepoint(job, cluster);
+        else syncStandaloneSavepoints(job, cluster);
         Long pendingCount = flinkSavepointMapper.selectCount(
                 com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkSavepoint>lambdaQuery()
                         .eq(FlinkSavepoint::getJobId, job.getId())
@@ -68,7 +76,6 @@ public class FlinkSavepointService {
         if (pendingCount != null && pendingCount > 0) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前作业已有正在执行的 Savepoint，请等待完成后重试");
         }
-        FlinkCluster cluster = resolveRuntimeCluster(job);
         Map<String, Object> response;
         if (FlinkK8sMode.isApplication(cluster)) {
             targetDirectory = null;
@@ -173,24 +180,31 @@ public class FlinkSavepointService {
                 k8sOperatorSavepointService.getLatestSavepoint(
                         cluster, deploymentName, pending.getRequestId(), Boolean.TRUE.equals(pending.getCancelJob()));
         if (status == null) {
+            expirePendingSavepoint(pending);
             return;
         }
         if (status.requestId() != null
                 && !status.requestId().isBlank()
                 && pending.getRequestId() != null
                 && !status.requestId().equals(pending.getRequestId())) {
+            expirePendingSavepoint(pending);
             return;
         }
-        if ("COMPLETED".equalsIgnoreCase(status.status())
-                && status.location() != null
-                && !status.location().isBlank()) {
+        if (isSuccessfulSavepointStatus(status.status())) {
+            if (status.location() == null || status.location().isBlank()) {
+                pending.setStatus("FAILED");
+                pending.setTriggerMessage("Operator Savepoint completed without a location");
+                flinkSavepointMapper.updateById(pending);
+                return;
+            }
             pending.setLocation(status.location());
             pending.setStatus("COMPLETED");
             pending.setTriggerMessage("Operator Savepoint completed");
-        } else if ("FAILED".equalsIgnoreCase(status.status())) {
+        } else if (isFailedSavepointStatus(status.status())) {
             pending.setStatus("FAILED");
-            pending.setTriggerMessage("Operator Savepoint failed");
+            pending.setTriggerMessage("Operator Savepoint ended with status: " + status.status());
         } else {
+            expirePendingSavepoint(pending);
             return;
         }
         flinkSavepointMapper.updateById(pending);
@@ -208,6 +222,7 @@ public class FlinkSavepointService {
         FlinkRestClient client = new FlinkRestClient(
                 cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
         for (FlinkSavepoint savepoint : pending) {
+            if (expirePendingSavepoint(savepoint)) continue;
             if (savepoint.getFlinkJobId() == null || savepoint.getRequestId() == null) continue;
             try {
                 Map<String, Object> response = client.getSavepointStatus(savepoint.getFlinkJobId(), savepoint.getRequestId());
@@ -233,6 +248,35 @@ public class FlinkSavepointService {
                         job.getId(), savepoint.getRequestId(), e.getMessage());
             }
         }
+    }
+
+    private boolean expirePendingSavepoint(FlinkSavepoint savepoint) {
+        if (!isSavepointPendingExpired(savepoint.getCreatedAt(), LocalDateTime.now(), savepointPendingTimeoutMs)) {
+            return false;
+        }
+        savepoint.setStatus("FAILED");
+        savepoint.setTriggerMessage("Savepoint request timed out after "
+                + Duration.ofMillis(savepointPendingTimeoutMs).toHours() + " hours; no terminal result was received");
+        flinkSavepointMapper.updateById(savepoint);
+        log.warn("Savepoint request timed out: jobId={}, requestId={}, createdAt={}",
+                savepoint.getJobId(), savepoint.getRequestId(), savepoint.getCreatedAt());
+        return true;
+    }
+
+    static boolean isSavepointPendingExpired(LocalDateTime createdAt, LocalDateTime now, long timeoutMs) {
+        return createdAt != null && timeoutMs > 0 && !createdAt.isAfter(now)
+                && Duration.between(createdAt, now).toMillis() >= timeoutMs;
+    }
+
+    static boolean isSuccessfulSavepointStatus(String status) {
+        return "COMPLETED".equalsIgnoreCase(status) || "SUCCEEDED".equalsIgnoreCase(status);
+    }
+
+    static boolean isFailedSavepointStatus(String status) {
+        return status != null && switch (status.trim().toUpperCase(java.util.Locale.ROOT)) {
+            case "FAILED", "ERROR", "CANCELED", "CANCELLED", "ABORTED", "REJECTED" -> true;
+            default -> false;
+        };
     }
 
     private void pruneByJob(Long jobId, Long tenantId, int retention) {
