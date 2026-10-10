@@ -18,9 +18,8 @@ import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import com.rayflow.server.service.submit.K8sOperatorSavepointService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,8 +27,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.time.Duration;
-import java.time.LocalDateTime;
 
 /**
  * Flink Savepoint 服务
@@ -49,8 +46,6 @@ public class FlinkSavepointService {
     private final RayflowFlinkProperties flinkProperties;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
-    @Value("${rayflow.flink.savepoint-pending-timeout-ms:7200000}")
-    private long savepointPendingTimeoutMs;
 
     @Transactional
     public FlinkSavepointResponse trigger(Long jobId, String targetDirectory, boolean cancelJob) {
@@ -180,14 +175,12 @@ public class FlinkSavepointService {
                 k8sOperatorSavepointService.getLatestSavepoint(
                         cluster, deploymentName, pending.getRequestId(), Boolean.TRUE.equals(pending.getCancelJob()));
         if (status == null) {
-            expirePendingSavepoint(pending);
             return;
         }
         if (status.requestId() != null
                 && !status.requestId().isBlank()
                 && pending.getRequestId() != null
                 && !status.requestId().equals(pending.getRequestId())) {
-            expirePendingSavepoint(pending);
             return;
         }
         if (isSuccessfulSavepointStatus(status.status())) {
@@ -204,7 +197,6 @@ public class FlinkSavepointService {
             pending.setStatus("FAILED");
             pending.setTriggerMessage("Operator Savepoint ended with status: " + status.status());
         } else {
-            expirePendingSavepoint(pending);
             return;
         }
         flinkSavepointMapper.updateById(pending);
@@ -222,7 +214,6 @@ public class FlinkSavepointService {
         FlinkRestClient client = new FlinkRestClient(
                 cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
         for (FlinkSavepoint savepoint : pending) {
-            if (expirePendingSavepoint(savepoint)) continue;
             if (savepoint.getFlinkJobId() == null || savepoint.getRequestId() == null) continue;
             try {
                 Map<String, Object> response = client.getSavepointStatus(savepoint.getFlinkJobId(), savepoint.getRequestId());
@@ -248,24 +239,6 @@ public class FlinkSavepointService {
                         job.getId(), savepoint.getRequestId(), e.getMessage());
             }
         }
-    }
-
-    private boolean expirePendingSavepoint(FlinkSavepoint savepoint) {
-        if (!isSavepointPendingExpired(savepoint.getCreatedAt(), LocalDateTime.now(), savepointPendingTimeoutMs)) {
-            return false;
-        }
-        savepoint.setStatus("FAILED");
-        savepoint.setTriggerMessage("Savepoint request timed out after "
-                + Duration.ofMillis(savepointPendingTimeoutMs).toHours() + " hours; no terminal result was received");
-        flinkSavepointMapper.updateById(savepoint);
-        log.warn("Savepoint request timed out: jobId={}, requestId={}, createdAt={}",
-                savepoint.getJobId(), savepoint.getRequestId(), savepoint.getCreatedAt());
-        return true;
-    }
-
-    static boolean isSavepointPendingExpired(LocalDateTime createdAt, LocalDateTime now, long timeoutMs) {
-        return createdAt != null && timeoutMs > 0 && !createdAt.isAfter(now)
-                && Duration.between(createdAt, now).toMillis() >= timeoutMs;
     }
 
     static boolean isSuccessfulSavepointStatus(String status) {

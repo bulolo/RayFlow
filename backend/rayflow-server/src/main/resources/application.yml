@@ -100,7 +100,6 @@ rayflow:
   flink:
     default-parallelism: 1
     savepoint-dir: /tmp/rayflow/savepoints
-    savepoint-pending-timeout-ms: ${RAYFLOW_FLINK_SAVEPOINT_PENDING_TIMEOUT_MS:7200000}
     rest-connect-timeout-ms: ${RAYFLOW_FLINK_REST_CONNECT_TIMEOUT_MS:3000}
     rest-read-timeout-ms: ${RAYFLOW_FLINK_REST_READ_TIMEOUT_MS:120000}
     rest-submit-read-timeout-ms: ${RAYFLOW_FLINK_REST_SUBMIT_READ_TIMEOUT_MS:300000}
