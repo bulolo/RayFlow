@@ -266,6 +266,13 @@ public class JobAlertService {
             String errorLog,
             String actorName) {
         if ("STARROCKS_SQL".equalsIgnoreCase(job.getJobType())) {
+            String outputLabel = JobStatus.FINISHED.is(currentStatus)
+                    ? ("QUERY".equalsIgnoreCase(job.getStarrocksStatementType()) ? "查询结果" : "执行结果")
+                    : "错误信息";
+            String output = StringUtils.hasText(errorLog)
+                    ? "\n" + outputLabel + ":\n  • "
+                            + String.join("\n  • ", abbreviate(errorLog.trim(), 1200).lines().toList())
+                    : "";
             return String.format(
                     "作业名称: %s\n作业 ID: %d\n作业类型: StarRocks SQL\nStarRocks 连接 ID: %s\nSQL 类型: %s\n操作人: %s\n原状态: %s\n新状态: %s\n开始时间: %s\n结束时间: %s\n运行耗时: %s%s",
                     job.getJobName(), job.getId(),
@@ -274,8 +281,7 @@ public class JobAlertService {
                     StringUtils.hasText(previousStatus) ? previousStatus : "未知", currentStatus,
                     formatTime(execution == null ? null : execution.getStartTime()),
                     formatTime(execution == null ? null : execution.getEndTime()),
-                    formatDuration(execution), StringUtils.hasText(errorLog)
-                            ? "\n错误信息: " + abbreviate(errorLog.trim(), 1200) : "");
+                    formatDuration(execution), output);
         }
         if ("SHELL".equalsIgnoreCase(job.getJobType())) {
             String content = String.format(

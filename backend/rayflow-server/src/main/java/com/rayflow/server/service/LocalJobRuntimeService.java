@@ -148,7 +148,7 @@ public class LocalJobRuntimeService {
             }
             if (!jobExecutionService.isCanceled(execution.getId())
                     && jobExecutionService.markLocalTerminalIfActive(execution, JobStatus.FINISHED.value(), details)) {
-                updateJobStatus(jobId, execution.getId(), JobStatus.FINISHED.value());
+                updateJobStatus(jobId, execution.getId(), JobStatus.FINISHED.value(), details);
             }
         } catch (Exception e) {
             if (jobExecutionService.isCanceled(execution.getId())) {

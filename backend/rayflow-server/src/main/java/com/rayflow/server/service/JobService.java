@@ -87,7 +87,8 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         IPage<Job> result = lambdaQuery()
                 .select(Job::getId, Job::getJobName, Job::getJobGroup,
                         Job::getJobType, Job::getRuntimeMode, Job::getSubmitType,
-                        Job::getParallelism, Job::getClusterId, Job::getServerConnectionId, Job::getStatus,
+                        Job::getParallelism, Job::getClusterId, Job::getServerConnectionId,
+                        Job::getStarrocksConnectionId, Job::getStatus,
                         Job::getPublishStatus, Job::getFlinkJobId, Job::getDescription,
                         Job::getJobTags, Job::getCreatedAt, Job::getUpdatedAt)
                 .eq(Job::getTenantId, tenantAccessService.requireCurrentTenantId())

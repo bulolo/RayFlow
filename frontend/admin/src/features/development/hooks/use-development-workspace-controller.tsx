@@ -320,6 +320,7 @@ export function useDevelopmentWorkspaceController({
           ...selectedJobQuery.data,
           ...selectedJobSummary,
           serverConnectionId: selectedJobSummary?.serverConnectionId ?? selectedJobQuery.data.serverConnectionId,
+          starrocksConnectionId: selectedJobSummary?.starrocksConnectionId ?? selectedJobQuery.data.starrocksConnectionId,
         }
       : null,
     [selectedJobQuery.data, selectedJobSummary],
