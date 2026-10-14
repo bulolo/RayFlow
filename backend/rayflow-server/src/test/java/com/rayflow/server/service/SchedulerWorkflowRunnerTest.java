@@ -43,8 +43,8 @@ class SchedulerWorkflowRunnerTest {
         SchedulerNodeExecutionMapper nodeExecutionMapper = mock(SchedulerNodeExecutionMapper.class);
         RemoteShellExecutionService shellService = mock(RemoteShellExecutionService.class);
         SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
-                mock(JobRuntimeService.class), mock(JobService.class), mock(JobVersionService.class), mock(JobStatusSyncService.class), executionMapper,
-                nodeExecutionMapper, mock(SchedulerWorkflowVariableMapper.class), mock(SchedulerExecutionLogService.class),
+                mock(JobRuntimeService.class), mock(JobService.class), mock(JobVersionService.class), mock(JobStatusSyncService.class),
+                mock(JobAlertService.class), executionMapper, nodeExecutionMapper, mock(SchedulerWorkflowVariableMapper.class), mock(SchedulerExecutionLogService.class),
                 new SchedulerWorkflowGraphPolicy(), mock(SchedulerWorkflowAlertService.class), shellService,
                 mock(SchedulerStarRocksSqlService.class), mock(VariableService.class));
         SchedulerWorkflow workflow = new SchedulerWorkflow();
@@ -86,6 +86,7 @@ class SchedulerWorkflowRunnerTest {
                 mock(JobService.class),
                 mock(JobVersionService.class),
                 mock(JobStatusSyncService.class),
+                mock(JobAlertService.class),
                 executionMapper,
                 nodeExecutionMapper,
                 workflowVariableMapper,
@@ -165,6 +166,7 @@ class SchedulerWorkflowRunnerTest {
                 mock(JobService.class),
                 mock(JobVersionService.class),
                 mock(JobStatusSyncService.class),
+                mock(JobAlertService.class),
                 executionMapper,
                 mock(SchedulerNodeExecutionMapper.class),
                 mock(SchedulerWorkflowVariableMapper.class),
@@ -197,6 +199,7 @@ class SchedulerWorkflowRunnerTest {
                 mock(JobService.class),
                 mock(JobVersionService.class),
                 mock(JobStatusSyncService.class),
+                mock(JobAlertService.class),
                 executionMapper,
                 nodeExecutionMapper,
                 mock(SchedulerWorkflowVariableMapper.class),
@@ -253,6 +256,7 @@ class SchedulerWorkflowRunnerTest {
                 mock(JobService.class),
                 mock(JobVersionService.class),
                 mock(JobStatusSyncService.class),
+                mock(JobAlertService.class),
                 executionMapper,
                 nodeExecutionMapper,
                 workflowVariableMapper,
