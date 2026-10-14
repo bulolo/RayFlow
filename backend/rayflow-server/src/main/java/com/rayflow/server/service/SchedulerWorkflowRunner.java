@@ -15,6 +15,7 @@ import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.SchedulerWorkflowVariable;
+import com.rayflow.server.model.enums.JobStatus;
 import com.rayflow.server.support.ThreadSleeper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -57,6 +58,7 @@ public class SchedulerWorkflowRunner {
     private final JobService jobService;
     private final JobVersionService jobVersionService;
     private final JobStatusSyncService jobStatusSyncService;
+    private final JobAlertService jobAlertService;
     private final SchedulerExecutionMapper executionMapper;
     private final SchedulerNodeExecutionMapper nodeExecutionMapper;
     private final SchedulerWorkflowVariableMapper workflowVariableMapper;
@@ -452,8 +454,13 @@ public class SchedulerWorkflowRunner {
             Map<String, String> workflowVariables) {
         int maxRetries = Math.max(defaultInt(node.getMaxRetries(), 0), 0);
         RuntimeException lastError = null;
+        LocalDateTime alertStartedAt = null;
+        String alertOutput = null;
         for (int attempt = 0; attempt <= maxRetries; attempt++) {
             assertExecutionRunning(execution.getId());
+            if (alertStartedAt == null) {
+                alertStartedAt = LocalDateTime.now();
+            }
             nodeExecution.setRetryIndex(attempt);
             nodeExecution.setStatus(EXECUTION_STATUS_RUNNING);
             nodeExecution.setMessage(attempt == 0 ? "开始执行远程 Shell 脚本" : "开始第 " + attempt + " 次重试执行远程 Shell 脚本");
@@ -469,6 +476,7 @@ public class SchedulerWorkflowRunner {
                         defaultInt(node.getTimeoutMinutes(), 0));
                 appendShellOutput(execution, nodeExecution, "STDOUT", result.stdout(), result.stdoutTruncated());
                 appendShellOutput(execution, nodeExecution, "STDERR", result.stderr(), result.stderrTruncated());
+                alertOutput = shellAlertOutput(result.stdout(), result.stderr());
                 assertExecutionRunning(execution.getId());
                 if (result.exitCode() == 0) {
                     nodeExecution.setStatus(EXECUTION_STATUS_SUCCESS);
@@ -476,16 +484,23 @@ public class SchedulerWorkflowRunner {
                     nodeExecution.setFinishedAt(LocalDateTime.now());
                     nodeExecutionMapper.updateById(nodeExecution);
                     executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_SUCCESS", nodeExecution.getMessage());
+                    notifyShellJobAlert(node, execution, JobStatus.FINISHED.value(), alertOutput,
+                            alertStartedAt, nodeExecution.getFinishedAt());
                     return;
                 }
                 lastError = new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                         "节点 " + node.getJobName() + " Shell 脚本执行失败，退出码 " + result.exitCode());
             } catch (RuntimeException e) {
                 lastError = e;
+                alertOutput = e.getMessage();
             }
 
             String currentStatus = executionStatus(execution.getId());
             if (!EXECUTION_STATUS_RUNNING.equals(currentStatus)) {
+                if (EXECUTION_STATUS_CANCELED.equals(currentStatus)) {
+                    notifyShellJobAlert(node, execution, JobStatus.CANCELED.value(), alertOutput,
+                            alertStartedAt, LocalDateTime.now());
+                }
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                         EXECUTION_STATUS_CANCELED.equals(currentStatus) ? "工作流运行已取消" : "工作流运行状态已结束");
             }
@@ -501,8 +516,36 @@ public class SchedulerWorkflowRunner {
                 ThreadSleeper.sleepOrThrow(retryInterval * 1000L, "调度运行被中断");
             }
         }
+        notifyShellJobAlert(node, execution, JobStatus.FAILED.value(),
+                StringUtils.hasText(alertOutput) ? alertOutput : (lastError == null ? null : lastError.getMessage()),
+                alertStartedAt, LocalDateTime.now());
         throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                 lastError == null ? "节点 " + node.getJobName() + " 运行失败" : lastError.getMessage());
+    }
+
+    private void notifyShellJobAlert(
+            SchedulerWorkflowNode node,
+            SchedulerExecution execution,
+            String status,
+            String output,
+            LocalDateTime startTime,
+            LocalDateTime endTime) {
+        try {
+            Job job = jobService.getRequiredForTenant(node.getJobId(), execution.getTenantId());
+            jobAlertService.notifySchedulerShellStatusChange(
+                    job, status, output, startTime, endTime, execution.getCreatedBy());
+        } catch (Exception e) {
+            log.warn("Failed to send scheduler Shell job alert: workflowId={}, jobId={}, status={}, error={}",
+                    execution.getWorkflowId(), node.getJobId(), status, e.getMessage());
+        }
+    }
+
+    private static String shellAlertOutput(String stdout, String stderr) {
+        String output = StringUtils.hasText(stdout) ? stdout.trim() : "";
+        if (StringUtils.hasText(stderr)) {
+            output = output.isEmpty() ? stderr.trim() : output + "\n" + stderr.trim();
+        }
+        return output.isEmpty() ? null : output;
     }
 
     private void appendShellOutput(

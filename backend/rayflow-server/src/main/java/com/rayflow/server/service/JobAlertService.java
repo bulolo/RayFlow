@@ -63,29 +63,68 @@ public class JobAlertService {
             return;
         }
         Job alertJob = resolveAlertJob(job, execution);
-        String eventName = eventName(currentStatus);
+        sendStatusAlert(job, alertJob, execution, previousStatus, currentStatus, flinkJobId, errorLog,
+                actorName(resolveActorUserId(job, execution, operatorUserId)));
+    }
+
+    /** Sends the job's configured alert for a Shell job executed as a scheduler node. */
+    public void notifySchedulerShellStatusChange(
+            Job job,
+            String currentStatus,
+            String output,
+            LocalDateTime startTime,
+            LocalDateTime endTime,
+            Long operatorUserId) {
+        if (job == null || !"SHELL".equalsIgnoreCase(job.getJobType()) || !isAlertStatus(currentStatus)) {
+            return;
+        }
+
+        JobExecution execution = new JobExecution();
+        execution.setStartTime(startTime);
+        execution.setEndTime(endTime);
+        execution.setCreatedBy(operatorUserId);
+
+        Job alertJob = job;
+        JobVersion version = jobVersionMapper.selectOne(new LambdaQueryWrapper<JobVersion>()
+                .eq(JobVersion::getJobId, job.getId())
+                .eq(JobVersion::getTenantId, job.getTenantId())
+                .orderByDesc(JobVersion::getVersionNo)
+                .last("LIMIT 1"));
+        if (version != null) {
+            execution.setVersionId(version.getId());
+            alertJob = resolveAlertJob(job, execution);
+        }
+
+        sendStatusAlert(job, alertJob, execution, JobStatus.RUNNING.value(), currentStatus, null, output,
+                actorName(operatorUserId != null ? operatorUserId : job.getCreatedBy()));
+    }
+
+    private void sendStatusAlert(
+            Job job,
+            Job alertJob,
+            JobExecution execution,
+            String previousStatus,
+            String currentStatus,
+            String flinkJobId,
+            String errorLog,
+            String actorName) {
+        if (alertJob == null || alertJob.getAlertChannelId() == null
+                || !rules(alertJob).contains(normalize(currentStatus))) {
+            return;
+        }
         boolean starRocksSql = "STARROCKS_SQL".equalsIgnoreCase(alertJob.getJobType());
         boolean shell = "SHELL".equalsIgnoreCase(alertJob.getJobType());
-        String title = String.format(starRocksSql ? "[StarRocks SQL 作业] %s" : shell ? "[Shell 作业] %s" : "[Flink作业] %s", eventName);
-        String content = buildContent(alertJob, execution, previousStatus, currentStatus, flinkJobId, errorLog, actorName(resolveActorUserId(job, execution, operatorUserId)));
-
-        if (alertJob.getAlertChannelId() != null) {
-            if (!rules(alertJob).contains(normalize(currentStatus))) {
-                return;
-            }
-            try {
-                notificationChannelService.sendAlert(
-                        alertJob.getAlertChannelId(),
-                        title,
-                        content,
-                        starRocksSql ? "STARROCKS_SQL_JOB" : shell ? "SHELL_JOB" : "FLINK_JOB",
-                        job.getId(),
-                        alertJob.getJobName());
-            } catch (Exception e) {
-                log.error("[JobAlertService] failed to send job alert: jobId={}, channelId={}, status={}, error={}",
-                        job.getId(), alertJob.getAlertChannelId(), currentStatus, e.getMessage());
-            }
-            return;
+        String title = String.format(starRocksSql ? "[StarRocks SQL 作业] %s" : shell ? "[Shell 作业] %s" : "[Flink作业] %s",
+                eventName(currentStatus));
+        String content = buildContent(alertJob, execution, previousStatus, currentStatus, flinkJobId, errorLog, actorName);
+        try {
+            notificationChannelService.sendAlert(
+                    alertJob.getAlertChannelId(), title, content,
+                    starRocksSql ? "STARROCKS_SQL_JOB" : shell ? "SHELL_JOB" : "FLINK_JOB",
+                    job.getId(), alertJob.getJobName());
+        } catch (Exception e) {
+            log.error("[JobAlertService] failed to send job alert: jobId={}, channelId={}, status={}, error={}",
+                    job.getId(), alertJob.getAlertChannelId(), currentStatus, e.getMessage());
         }
     }
 
