@@ -4,6 +4,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
 import {
+  getGetJobQueryKey,
   getListJobVersionsQueryKey,
   getListFlinkSavepointsQueryKey,
   listFlinkSavepoints,
@@ -291,6 +292,7 @@ export function useDevelopmentJobActions({
     try {
       await updateJob.mutateAsync({ id: selectedJob.id, data: toWritableJobRequest(draft) });
       onDraftSaved?.(selectedJob.id, draft);
+      await queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(selectedJob.id), exact: true });
       await jobsRefetch();
       toast.success(selectedJob.status === 'RUNNING' || selectedJob.status === 'SUBMITTING'
         ? `作业「${draft.jobName}」草稿已保存，当前运行实例不受影响`
