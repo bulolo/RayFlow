@@ -13,7 +13,7 @@ import {
   useListJobVersions,
   executeFlinkSqlPreview,
 } from '@/shared/api';
-import { Button, Field, Modal, Tooltip } from '@/components/ui';
+import { Button, Modal, Tooltip } from '@/components/ui';
 import { DevelopmentSettingsSidebar } from '@/features/development/components/development-settings-sidebar';
 import {
   JarConfigPanel,
@@ -31,7 +31,10 @@ import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/us
 import { EDITOR_SHORTCUTS } from '@/features/development/lib/editor-shortcuts';
 import { publishActionTooltip, publishAttentionTone } from '@/features/development/lib/publish-status';
 import { ShellEditor } from '@/features/development/components/shell-editor';
+import { EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
 import { CODE_EDITOR_BASIC_SETUP, CODE_EDITOR_VISUAL_EXTENSIONS } from '@/features/development/components/code-editor-config';
+import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
+import { ACTION_TOOLTIP_CLASS_NAME } from '@/features/development/lib/publish-status';
 
 const editorSkeletonRows = Array.from({ length: 13 });
 const settingsSkeletonRows = Array.from({ length: 6 });
@@ -352,6 +355,7 @@ export function DevelopmentMainContent({
   };
   const isShell = draft.jobType === 'SHELL';
   const isUdf = draft.jobType === 'FLINK_UDF';
+  const udfStatusMeta = isUdf ? getJobStatusMeta(status) : null;
   const [udfDebugOpen, setUdfDebugOpen] = useState(false);
   const [udfDebugSql, setUdfDebugSql] = useState('');
   const [udfDebugResult, setUdfDebugResult] = useState<unknown>(null);
@@ -750,16 +754,32 @@ export function DevelopmentMainContent({
                 />
               ) : isUdf ? (
                 <div className="flex h-full min-h-0 flex-col bg-white">
-                  <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
-                    <FileCode2 className="h-4 w-4 text-violet-600" />
-                    <input aria-label="SQL 函数名" className="h-8 w-44 rounded-md border border-slate-200 bg-white px-2 text-xs" placeholder="SQL 函数名" value={draft.udfFunctionName ?? ''} onChange={(event) => onChangeDraft({ ...draft, udfFunctionName: event.target.value })} />
-                    <input aria-label="Java 类全名" className="h-8 min-w-56 flex-1 rounded-md border border-slate-200 bg-white px-2 text-xs" placeholder="Java 类全名" value={draft.mainClass ?? ''} onChange={(event) => onChangeDraft({ ...draft, mainClass: event.target.value })} />
-                    <Button size="sm" variant="secondary" onClick={() => void onSave()} disabled={!selectedJob || saveDisabled}><Save className="h-3.5 w-3.5" />保存</Button>
-                    <Button size="sm" variant="primary" onClick={() => { setRightPanelTab('versions'); onPublish(); }} disabled={publishDisabled} title={publishTooltip}>
-                      {publishPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
-                      {publishPending ? '编译中…' : saving ? '保存中…' : '发布'}
-                    </Button>
-                    <Button size="sm" variant="secondary" onClick={() => {
+                  <div className="flex min-h-[44px] min-w-0 shrink-0 items-center justify-between overflow-hidden border-b border-slate-100 bg-zinc-50/50 px-4 py-1.5 font-sans">
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-violet-200 bg-violet-50">
+                        <FileCode2 className="h-3.5 w-3.5 text-violet-700" />
+                      </div>
+                      <span className="shrink-0 rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-violet-700">Flink UDF</span>
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <Tooltip content={draft.jobName || '未命名作业'} className="min-w-0 max-w-[40%] shrink">
+                          <span className="block min-w-0 truncate text-[13px] font-semibold leading-5 text-slate-900">{draft.jobName || '未命名作业'}</span>
+                        </Tooltip>
+                        {jobDescription ? <><span className="shrink-0 text-slate-300">/</span><Tooltip content={jobDescription} className="min-w-0 flex-1"><span className="min-w-0 flex-1 truncate text-[11px] leading-4 text-slate-500">{jobDescription}</span></Tooltip></> : <span className="min-w-0 flex-1 truncate text-[11px] leading-4 text-slate-400">暂无描述</span>}
+                        {udfStatusMeta ? <span className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[9px] font-bold ${udfStatusMeta.badgeClass}`}><span className={`h-1.5 w-1.5 rounded-full ${isActiveJobStatus(status) ? 'animate-pulse' : ''} ${udfStatusMeta.dotClass}`} />{udfStatusMeta.label}</span> : null}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex min-h-[38px] shrink-0 items-center justify-between gap-3 border-b border-border bg-slate-50/50 px-3 py-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <EditorToolButton onClick={() => void onSave()} disabled={!selectedJob || saveDisabled} className="flex h-7 w-7 items-center justify-center p-0 text-slate-500 transition-all hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30" tooltip={editorShortcutTooltip('保存', 'save')}>
+                        <Save className="h-4 w-4" />
+                      </EditorToolButton>
+                      <div className="mx-1 h-3 w-px bg-slate-200" />
+                      <EditorToolButton onClick={() => { setRightPanelTab('versions'); onPublish(); }} disabled={publishDisabled} className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 transition-all hover:bg-violet-50 hover:text-violet-700 disabled:opacity-30" statusDot={publishStatusDot} tooltip={publishTooltip} tooltipClassName={ACTION_TOOLTIP_CLASS_NAME}>
+                        {publishPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />}
+                      </EditorToolButton>
+                      <div className="relative inline-flex">
+                        <EditorToolButton onClick={() => {
                       const functionName = draft.udfFunctionName || 'my_function';
                       const functionArgs = functionName === 'learning_text_transform'
                         ? "'TRIM', '  RayFlow  '"
@@ -768,7 +788,11 @@ export function DevelopmentMainContent({
                       setUdfDebugResult(null);
                       setUdfDebugError('');
                       setUdfDebugOpen(true);
-                    }} disabled={selectedJob?.publishStatus !== 'PUBLISHED' || dirtyJobIds.has(selectedJob?.id ?? -1) || !draft.dependencyRefs} title="发布当前源码后才能试运行"><Play className="h-3.5 w-3.5" />试运行</Button>
+                        }} disabled={selectedJob?.publishStatus !== 'PUBLISHED' || dirtyJobIds.has(selectedJob?.id ?? -1) || !draft.dependencyRefs} className="flex h-7 w-7 items-center justify-center p-0 text-green-600 transition-all hover:bg-green-50 hover:text-green-700 disabled:opacity-30" tooltip="试运行 UDF SQL" tooltipClassName={ACTION_TOOLTIP_CLASS_NAME}>
+                          <Play className="h-4 w-4" />
+                        </EditorToolButton>
+                      </div>
+                    </div>
                   </div>
                   {isUdf && (publishPending || saving) ? (
                     <div role="status" className="flex shrink-0 items-center gap-2 border-b border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-800">

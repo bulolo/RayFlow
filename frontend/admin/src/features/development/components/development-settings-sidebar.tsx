@@ -80,7 +80,10 @@ export function DevelopmentSettingsSidebar({
   publishTooltip,
 }: DevelopmentSettingsSidebarProps) {
   const nonFlinkJob = draft.jobType === 'SHELL' || draft.jobType === 'STARROCKS_SQL';
-  const allowedTabs: RightPanelTab[] = nonFlinkJob
+  const udfJob = draft.jobType === 'FLINK_UDF';
+  const allowedTabs: RightPanelTab[] = udfJob
+    ? ['config', 'versions', 'history', 'info']
+    : nonFlinkJob
     ? ['config', 'alerts', 'versions', 'history', 'info']
     : ['config', 'alerts', 'command', 'versions', 'savepoints', 'history', 'info'];
   const visibleTab = allowedTabs.includes(rightPanelTab) ? rightPanelTab : 'config';
@@ -123,7 +126,7 @@ export function DevelopmentSettingsSidebar({
               />
             ) : null}
             {visibleTab === 'history' ? <HistoryPanel job={selectedJob} /> : null}
-            {visibleTab === 'info' ? <JobInfoPanel job={selectedJob} clusterAddress={clusterAddress} /> : null}
+            {visibleTab === 'info' ? <JobInfoPanel job={selectedJob} clusterAddress={clusterAddress} runtimeName={clusterList.find((cluster) => cluster.id === selectedJob?.clusterId)?.clusterName} /> : null}
           </div>
         </div>
       ) : null}

@@ -19,22 +19,35 @@ public class FlinkUdfBuildService {
 
     private static final int MAX_SOURCE_CHARS = 256_000;
     private static final Pattern CLASS_NAME = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+");
+    private static final Pattern FUNCTION_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]{0,127}");
+    private static final Pattern VERSION = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,63}");
     private static final Pattern ARTIFACT_NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,127}");
 
     private final FlinkClusterService flinkClusterService;
     private final FlinkJarResourceService jarResourceService;
     private final ImageBuildWorkerClient workerClient;
+    private final TenantAccessService tenantAccessService;
 
     public FlinkJarResource build(FlinkUdfBuildRequest request) {
-        String name = request.getUdfName().trim();
-        String version = request.getUdfVersion().trim();
-        String className = request.getClassName().trim();
+        if (request == null || request.getClusterId() == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请选择 Flink 运行时");
+        }
+        String name = trim(request.getUdfName());
+        String version = trim(request.getUdfVersion());
+        String className = trim(request.getClassName());
         String source = request.getSourceCode();
-        String artifactName = request.getArtifactName();
+        String artifactName = trim(request.getArtifactName());
+        if (name == null || !FUNCTION_NAME.matcher(name).matches()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 函数名只能包含 1 到 128 位字母、数字和下划线，且不能以数字开头");
+        }
+        if (version == null || !VERSION.matcher(version).matches()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "UDF 版本标识不合法");
+        }
         if (artifactName == null || !ARTIFACT_NAME.matcher(artifactName).matches()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "UDF JAR 资源标识不合法");
         }
-        FlinkCluster cluster = flinkClusterService.getRequired(request.getClusterId());
+        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(
+                request.getClusterId(), tenantAccessService.requireCurrentTenantId());
         String flinkVersion = cluster.getFlinkVersion();
         if (flinkVersion == null || !flinkVersion.matches("2\\.[0-9]+\\.[0-9]+")) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
@@ -45,7 +58,7 @@ public class FlinkUdfBuildService {
                 || source.getBytes(StandardCharsets.UTF_8).length > MAX_SOURCE_CHARS) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "UDF 源码不能为空且不能超过 256 KB");
         }
-        if (!CLASS_NAME.matcher(className).matches()) {
+        if (className == null || !CLASS_NAME.matcher(className).matches()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Java 类名必须是完整包名，例如 com.example.MyFunction");
         }
 
@@ -59,5 +72,9 @@ public class FlinkUdfBuildService {
         jar.setLoadTarget(FlinkJarLoadTarget.USER_LIB.name());
         jar.setPluginDirectory(null);
         return jarResourceService.uploadGeneratedResource(jarBytes, jar);
+    }
+
+    private static String trim(String value) {
+        return value == null ? null : value.trim();
     }
 }

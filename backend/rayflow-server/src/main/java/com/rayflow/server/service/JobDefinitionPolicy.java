@@ -93,6 +93,12 @@ final class JobDefinitionPolicy {
             return;
         }
         if ("FLINK_UDF".equals(jobType)) {
+            if (!StringUtils.hasText(job.getUdfFunctionName())
+                    || !job.getUdfFunctionName().trim().matches("[A-Za-z_][A-Za-z0-9_]{0,127}")) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "SQL 函数名只能包含 1 到 128 位字母、数字和下划线，且不能以数字开头");
+            }
+            job.setUdfFunctionName(job.getUdfFunctionName().trim());
             job.setJobType(jobType);
             job.setRuntimeMode(null);
             job.setSubmitType(null);

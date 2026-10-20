@@ -68,7 +68,7 @@ public class SchedulerWorkflowTransferService {
         var result = new SchedulerWorkflowImportPreview();
         result.setJobs(jobs.selectList(Wrappers.<Job>lambdaQuery()
                 .select(Job::getId, Job::getJobName, Job::getJobType, Job::getRuntimeMode)
-                .eq(Job::getTenantId, tenant).orderByAsc(Job::getJobName)).stream()
+                .eq(Job::getTenantId, tenant).ne(Job::getJobType, "FLINK_UDF").orderByAsc(Job::getJobName)).stream()
                 .map(j -> new SchedulerWorkflowImportPreview.JobOption(j.getId(), j.getJobName(), j.getJobType(), j.getRuntimeMode())).toList());
         result.setChannels(channels.selectList(Wrappers.<NotificationChannel>lambdaQuery()
                 .select(NotificationChannel::getId, NotificationChannel::getName, NotificationChannel::getType)
@@ -138,9 +138,10 @@ public class SchedulerWorkflowTransferService {
         for (var node : definition.getNodes()) {
             var binding = bindings.get(node.getNodeKey());
             if (!keys.add(node.getNodeKey()) || binding == null ||
+                    "FLINK_UDF".equals(binding.getJobType()) ||
                     ("STARROCKS_SQL".equals(node.getNodeType()) != "STARROCKS_SQL".equals(binding.getJobType())) ||
                     ("SHELL".equals(node.getNodeType()) != "SHELL".equals(binding.getJobType())) ||
-                    ("FLINK".equals(node.getNodeType()) && "STARROCKS_SQL".equals(binding.getJobType()))) {
+                    ("FLINK".equals(node.getNodeType()) && !Set.of("SQL", "JAR").contains(binding.getJobType()))) {
                 throw new BusinessException("节点与作业绑定不一致");
             }
         }

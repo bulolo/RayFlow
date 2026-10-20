@@ -76,7 +76,7 @@ BEGIN
                         WHEN d.has_release THEN 'PUBLISHED' ELSE 'UNPUBLISHED' END,
                    d.source_code, d.class_name, d.udf_name,
                    d.jar_resource_id::text,
-                   '从旧版 UDF 资源迁移', 'udf,migrated', 'FAILED',
+                   NULL, 'udf', 'FAILED',
                    d.tenant_id, d.created_at, d.created_at
             FROM job_data d
             WHERE NOT EXISTS (
@@ -115,7 +115,7 @@ BEGIN
                        'alertRule', 'FAILED', 'createdAt', r.created_at,
                        'updatedAt', r.updated_at
                    )::text,
-                   '迁移旧版 UDF 版本 ' || r.udf_version,
+                   '历史版本 ' || r.udf_version,
                    r.tenant_id, NULL, r.created_at, r.updated_at
             FROM ranked_resources r
             JOIN rf_job j ON j.tenant_id = r.tenant_id
@@ -176,6 +176,14 @@ DO UPDATE SET description = EXCLUDED.description, job_tags = EXCLUDED.job_tags,
               udf_function_name = EXCLUDED.udf_function_name,
               sort_order = EXCLUDED.sort_order, status = EXCLUDED.status,
               updated_at = CURRENT_TIMESTAMP;
+
+UPDATE rf_job
+SET description = '已绑定 Learning UDF JAR。先查看 SQL 中的函数注册语句，再运行示例；自定义 UDF 先发布并在 SQL 作业配置中添加 JAR 依赖，然后注册和调用函数。'
+WHERE job_type = 'SQL' AND job_name = 'learning-flink-udf-preview' AND deleted = 0;
+
+UPDATE rf_job
+SET description = '已绑定 Learning UDF JAR；通过 SQL Gateway 注册并调用函数，将处理结果写入 Paimon 表 learning.udf_demo_results。'
+WHERE job_type = 'SQL' AND job_name = 'learning-flink-udf-write' AND deleted = 0;
 
 INSERT INTO rf_job_template (
     job_type, template_name, template_category, description, job_tags, content,

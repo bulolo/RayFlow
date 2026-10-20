@@ -181,7 +181,7 @@ $job$;
   UPDATE rf_job
   SET content = v_udf_preview_sql,
       dependency_refs = v_udf_jar_resource_id::text,
-      description = '学习示例 - 单个 Java Scalar UDF 通过 UPPER、LOWER、TRIM、NORMALIZE 参数执行不同字符串处理。',
+      description = '已绑定 Learning UDF JAR。先查看 SQL 中的函数注册语句，再运行示例；自定义 UDF 先发布并在 SQL 作业配置中添加 JAR 依赖，然后注册和调用函数。',
       updated_at = CURRENT_TIMESTAMP
   WHERE tenant_id = v_tenant_id
     AND job_name = 'learning-flink-udf-preview'
@@ -676,7 +676,7 @@ $job$;
     v_cluster_id, 'CREATED', 'PUBLISHED', v_udf_preview_sql, '',
     '{"table.exec.resource.default-parallelism":"1"}', 1,
     v_udf_jar_resource_id::text,
-    '学习示例 - 单个 Java Scalar UDF 通过 UPPER、LOWER、TRIM、NORMALIZE 参数执行不同字符串处理。',
+    '已绑定 Learning UDF JAR。先查看 SQL 中的函数注册语句，再运行示例；自定义 UDF 先发布并在 SQL 作业配置中添加 JAR 依赖，然后注册和调用函数。',
     'learning,flink,udf,preview', v_channel_id, 'FAILED', v_tenant_id, v_user_id
   WHERE NOT EXISTS (
     SELECT 1 FROM rf_job
@@ -693,7 +693,7 @@ $job$;
     v_cluster_id, 'CREATED', 'PUBLISHED', v_udf_job_sql, '',
     '{"table.exec.resource.default-parallelism":"1"}', 1,
     v_udf_jar_resource_id::text,
-    '学习示例 - Java Scalar UDF：将函数结果写入 Paimon 表 learning.udf_demo_results。',
+    '已绑定 Learning UDF JAR；通过 SQL Gateway 注册并调用函数，将处理结果写入 Paimon 表 learning.udf_demo_results。',
     'learning,flink,udf,paimon,batch', v_channel_id, 'FAILED', v_tenant_id, v_user_id
   WHERE NOT EXISTS (
     SELECT 1 FROM rf_job

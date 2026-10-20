@@ -127,6 +127,7 @@ public class JobRuntimeService {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         Job job = getRequiredForTenantForUpdate(id, tenantId);
+        rejectUdfExecution(job);
         if (!PublishStatus.PUBLISHED.value().equals(job.getPublishStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请先发布最新版本后再运行");
         }
@@ -198,6 +199,7 @@ public class JobRuntimeService {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         Job job = getRequiredForTenantForUpdate(id, tenantId);
+        rejectUdfExecution(job);
         JobVersion version = jobVersionService.getVersionRequired(job.getId(), versionId, job.getTenantId());
         return startJob(job, tenantId, version, Map.of(), operatorId, savepointPath);
     }
@@ -231,6 +233,7 @@ public class JobRuntimeService {
     @Transactional(noRollbackFor = BusinessException.class)
     public Job startJobForTenant(Long id, Long tenantId, Map<String, String> variableOverrides, Long operatorId) {
         Job job = getRequiredForTenantForUpdate(id, tenantId);
+        rejectUdfExecution(job);
         if (!PublishStatus.PUBLISHED.value().equals(job.getPublishStatus())) {
             String message = PublishStatus.UNPUBLISHED.value().equals(job.getPublishStatus())
                     ? "作业还没有发布版本，请先发布后再运行"
@@ -244,6 +247,7 @@ public class JobRuntimeService {
     @Transactional(noRollbackFor = BusinessException.class)
     public Job startLatestPublishedJobForTenant(Long id, Long tenantId, Map<String, String> variableOverrides, Long operatorId) {
         Job job = getRequiredForTenantForUpdate(id, tenantId);
+        rejectUdfExecution(job);
         JobVersion version = jobVersionService.latestVersionRequired(job.getId(), tenantId);
         return startJob(job, tenantId, version, variableOverrides, operatorId, null);
     }
@@ -400,6 +404,7 @@ public class JobRuntimeService {
             Long operatorId,
             String savepointPath,
             JobExecution existingExecution) {
+        rejectUdfExecution(job);
         boolean nonFlinkJob = "SHELL".equalsIgnoreCase(job.getJobType()) || "STARROCKS_SQL".equalsIgnoreCase(job.getJobType());
         if (existingExecution == null && !nonFlinkJob && JobStatus.isActive(job.getStatus())) {
             job = jobStatusSyncService.syncJobStatusForTenant(job, tenantId);
@@ -526,6 +531,13 @@ public class JobRuntimeService {
         log.info("Job submitted successfully: id={}, name={}, flinkJobId={}, k8sDeploymentName={}, status={}",
                 job.getId(), job.getJobName(), job.getFlinkJobId(), job.getK8sDeploymentName(), job.getStatus());
         return job;
+    }
+
+    private static void rejectUdfExecution(Job job) {
+        if (job != null && "FLINK_UDF".equalsIgnoreCase(job.getJobType())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "Flink UDF 不能作为独立作业运行，请在 UDF 编辑器中通过 SQL Gateway 试运行");
+        }
     }
 
     private void applyCheckpointRetention(Job runtimeJob, Long tenantId) {

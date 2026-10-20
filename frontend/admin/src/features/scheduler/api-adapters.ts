@@ -103,7 +103,7 @@ export function toWorkflowFromDefinition(definition: SchedulerDefinitionResponse
 }
 
 export function toAtomicJob(job: JobResponse | JobSummaryResponse): AtomicSchedulerJob | null {
-  if (!job.id || !job.jobName) return null;
+  if (!job.id || !job.jobName || job.jobType === 'FLINK_UDF') return null;
   return {
     id: job.id,
     name: job.jobName,

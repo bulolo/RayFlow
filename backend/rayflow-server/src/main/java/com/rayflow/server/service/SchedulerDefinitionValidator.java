@@ -84,10 +84,11 @@ public class SchedulerDefinitionValidator {
                 errors.add("节点 " + nodeKey + " 未绑定 Flink 作业");
             } else {
                 try {
-                    if (tenantId == null) {
-                        jobService.getRequired(node.getJobId());
-                    } else {
-                        jobService.getRequiredForTenant(node.getJobId(), tenantId);
+                    Job job = tenantId == null
+                            ? jobService.getRequired(node.getJobId())
+                            : jobService.getRequiredForTenant(node.getJobId(), tenantId);
+                    if ("FLINK_UDF".equalsIgnoreCase(job.getJobType())) {
+                        errors.add("节点 " + nodeKey + " 不能绑定 Flink UDF；UDF 仅用于 SQL 函数试运行");
                     }
                 } catch (BusinessException e) {
                     if (e.getCode() == ResultCode.NOT_FOUND.getCode()

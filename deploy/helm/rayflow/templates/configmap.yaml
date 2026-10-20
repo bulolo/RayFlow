@@ -132,9 +132,10 @@ data:
             add_header Cache-Control "no-store, no-cache, must-revalidate, max-age=0" always;
         }
 
-        # UDF compilation synchronously invokes Maven in the worker.
-        location = /api/flink/udf-resources {
-            client_max_body_size 1m;
+        # UDF publishing synchronously compiles source in the worker.
+        # Keep the proxy open past the worker's three-minute build deadline.
+        location ~ ^/api/jobs/[0-9]+:publish$ {
+            client_max_body_size 260m;
             proxy_pass http://{{ include "rayflow.fullname" . }}-backend:{{ .Values.backend.service.port }};
             proxy_http_version 1.1;
             proxy_set_header Host $http_host;
