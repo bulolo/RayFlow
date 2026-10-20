@@ -16,6 +16,7 @@ DECLARE
   v_paimon_warehouse TEXT;
   v_word_count_jar_uri TEXT;
   v_udf_jar_resource_id BIGINT;
+  v_udf_version TEXT := '1.0.0';
   v_udf_source_code TEXT;
   v_udf_preview_sql TEXT;
   v_udf_job_sql TEXT;
@@ -115,7 +116,7 @@ BEGIN
   FROM rf_flink_jar_resource
   WHERE resource_scope = 'PLATFORM'
     AND resource_name = 'flink-learning-udf'
-    AND resource_version = '2.2.1'
+    AND resource_version = v_udf_version
     AND status = 'ACTIVE'
     AND deleted = 0
   LIMIT 1;
@@ -159,12 +160,13 @@ $java$;
       FROM rf_flink_udf_resource current_resource
       WHERE current_resource.tenant_id = legacy.tenant_id
         AND current_resource.udf_name = 'learning_text_transform'
-        AND current_resource.udf_version = legacy.udf_version
+        AND current_resource.udf_version = v_udf_version
         AND current_resource.deleted = 0
     );
 
   UPDATE rf_flink_udf_resource
   SET udf_name = 'learning_text_transform',
+      udf_version = v_udf_version,
       class_name = 'com.rayflow.learning.udf.TextTransformFunction',
       source_code = v_udf_source_code,
       build_log = '内置学习示例：一个 Scalar UDF 支持 UPPER、LOWER、TRIM、NORMALIZE。',
@@ -174,8 +176,8 @@ $java$;
       updated_at = CURRENT_TIMESTAMP,
       deleted = 0
   WHERE tenant_id = v_tenant_id
-    AND udf_name IN ('learning_normalize', 'learning_text_transform')
-    AND udf_version = '2.2.1'
+    AND ((udf_name = 'learning_normalize' AND udf_version = '2.2.1')
+      OR (udf_name = 'learning_text_transform' AND udf_version = v_udf_version))
     AND deleted = 0;
 
   INSERT INTO rf_flink_udf_resource (
@@ -183,14 +185,14 @@ $java$;
     compatible_flink_version, build_log, jar_resource_id, tenant_id, system_built_in
   )
   SELECT
-    'learning_text_transform', '2.2.1', 'com.rayflow.learning.udf.TextTransformFunction', 'SCALAR',
+    'learning_text_transform', v_udf_version, 'com.rayflow.learning.udf.TextTransformFunction', 'SCALAR',
     v_udf_source_code,
     '2.2.x', '一个 Scalar UDF 支持 UPPER、LOWER、TRIM、NORMALIZE。', v_udf_jar_resource_id, v_tenant_id, TRUE
   WHERE NOT EXISTS (
     SELECT 1 FROM rf_flink_udf_resource
     WHERE tenant_id = v_tenant_id
       AND udf_name = 'learning_text_transform'
-      AND udf_version = '2.2.1'
+      AND udf_version = v_udf_version
       AND deleted = 0
   );
 

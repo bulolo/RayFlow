@@ -604,7 +604,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
                 .select(Job::getId, Job::getJobName, Job::getDependencyRefs, Job::getJarUri)
                 .eq(SCOPE_TENANT.equals(resource.getResourceScope()), Job::getTenantId, resource.getTenantId()));
         for (Job job : jobs) {
-            if (parseDependencyRefs(job.getDependencyRefs()).contains(resource.getId())
+            if (referencesResourceId(job.getDependencyRefs(), resource.getId())
                     || resource.getStorageUri().equals(job.getJarUri())) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 资源已被作业引用，不能删除: " + job.getJobName());
             }
@@ -629,12 +629,21 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         try {
             JsonNode snapshot = objectMapper.readTree(snapshotJson);
             return resource.getStorageUri().equals(snapshot.path("jarUri").asText())
-                    || parseDependencyRefs(snapshot.path("dependencyRefs").asText()).contains(resource.getId());
+                    || referencesResourceId(snapshot.path("dependencyRefs").asText(), resource.getId());
         } catch (BusinessException exception) {
             throw exception;
         } catch (Exception exception) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业版本快照解析失败，无法安全删除 JAR 资源");
         }
+    }
+
+    private static boolean referencesResourceId(String dependencyRefs, Long resourceId) {
+        if (!StringUtils.hasText(dependencyRefs) || resourceId == null) return false;
+        String expectedId = resourceId.toString();
+        for (String part : dependencyRefs.split(",")) {
+            if (expectedId.equals(part.trim())) return true;
+        }
+        return false;
     }
 
     private RayflowArtifactProperties.S3 artifactS3() {

@@ -132,6 +132,22 @@ data:
             add_header Cache-Control "no-store, no-cache, must-revalidate, max-age=0" always;
         }
 
+        # UDF compilation synchronously invokes Maven in the worker.
+        location = /api/flink/udf-resources {
+            client_max_body_size 1m;
+            proxy_pass http://{{ include "rayflow.fullname" . }}-backend:{{ .Values.backend.service.port }};
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+            proxy_set_header X-Forwarded-Host $http_host;
+            proxy_set_header X-Forwarded-Port $server_port;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $rayflow_forwarded_proto;
+            proxy_connect_timeout 10s;
+            proxy_read_timeout 300s;
+            proxy_send_timeout 300s;
+        }
+
         location /api/ {
             client_max_body_size 260m;
             proxy_pass http://{{ include "rayflow.fullname" . }}-backend:{{ .Values.backend.service.port }}/api/;

@@ -44,6 +44,7 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
             FlinkJarLoadTarget.USER_LIB,
             "示例作业主包",
             "6e05f6c61960f9738fc292667ca6fe87e94d507d85154869b72376bf0c731eb7",
+            null,
             "bootstrap/artifacts/" + BuiltinResourceNames.FLINK_WORD_COUNT_JAR_FILENAME);
     private static final BuiltinJarSpec FLINK_LEARNING_UDF_JAR = new BuiltinJarSpec(
             BuiltinResourceNames.FLINK_LEARNING_UDF_RESOURCE,
@@ -52,6 +53,7 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
             FlinkJarLoadTarget.USER_LIB,
             "Flink Java Scalar UDF 学习示例",
             "42b72cf963138c4127df51bd067bb5d06d9ccc649f9dba97db0dcd3fd4d95765",
+            "2.2.1",
             "bootstrap/artifacts/" + BuiltinResourceNames.FLINK_LEARNING_UDF_FILENAME);
     // External dependencies are prepared in S3 by the dependency manager. Startup only
     // seeds the packaged demo; it must never require host-mounted extension JARs.
@@ -78,9 +80,28 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
                 .eq(FlinkJarResource::getResourceVersion, spec.resourceVersion())
                 .last("LIMIT 1")
                 .one();
+        boolean legacyResource = false;
+        if (resource == null && StringUtils.hasText(spec.legacyVersion())) {
+            resource = flinkJarResourceService.lambdaQuery()
+                    .eq(FlinkJarResource::getResourceScope, PLATFORM_SCOPE)
+                    .eq(FlinkJarResource::getResourceName, spec.resourceName())
+                    .eq(FlinkJarResource::getResourceVersion, spec.legacyVersion())
+                    .last("LIMIT 1")
+                    .one();
+            legacyResource = resource != null;
+        }
         String storageUri = "s3://" + artifactProperties.s3().bucket() + "/" + spec.objectKey();
-        boolean existingObject = objectExists(client, spec.objectKey());
+        String objectKey = spec.objectKey();
+        if (legacyResource && StringUtils.hasText(resource.getStorageUri())) {
+            String bucketPrefix = "s3://" + artifactProperties.s3().bucket() + "/";
+            if (resource.getStorageUri().startsWith(bucketPrefix)) {
+                storageUri = resource.getStorageUri();
+                objectKey = storageUri.substring(bucketPrefix.length());
+            }
+        }
+        boolean existingObject = objectExists(client, objectKey);
         if (resource != null
+                && spec.resourceVersion().equals(resource.getResourceVersion())
                 && ResourceStatus.ACTIVE.value().equals(resource.getStatus())
                 && storageUri.equals(resource.getStorageUri())
                 && BuiltinResourceNames.FLINK_LINE.equals(resource.getCompatibleFlinkVersion())
@@ -94,12 +115,13 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
 
         if (!existingObject) {
             uploadJar(client, spec);
+            storageUri = "s3://" + artifactProperties.s3().bucket() + "/" + spec.objectKey();
         }
         if (resource == null) {
             resource = new FlinkJarResource();
             resource.setResourceName(spec.resourceName());
-            resource.setResourceVersion(spec.resourceVersion());
         }
+        resource.setResourceVersion(spec.resourceVersion());
 
         resource.setResourceScope(PLATFORM_SCOPE);
         resource.setTenantId(null);
@@ -245,6 +267,7 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
             FlinkJarLoadTarget loadTarget,
             String purpose,
             String checksum,
+            String legacyVersion,
             String classpath) {
     }
 

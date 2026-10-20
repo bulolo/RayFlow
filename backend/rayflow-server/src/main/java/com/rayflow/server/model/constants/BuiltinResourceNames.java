@@ -46,8 +46,8 @@ public final class BuiltinResourceNames {
     public static final String FLINK_WORD_COUNT_JAR_FILENAME = FLINK_WORD_COUNT_JAR_RESOURCE + "-" + FLINK_WORD_COUNT_JAR_VERSION + ".jar";
     public static final String FLINK_WORD_COUNT_JAR_OBJECT_KEY = SYSTEM_JAR_OBJECT_PREFIX + FLINK_WORD_COUNT_JAR_FILENAME;
     public static final String FLINK_LEARNING_UDF_RESOURCE = "flink-learning-udf";
-    public static final String FLINK_LEARNING_UDF_VERSION = FLINK_VERSION;
-    public static final String FLINK_LEARNING_UDF_FILENAME = FLINK_LEARNING_UDF_RESOURCE + "-" + FLINK_LEARNING_UDF_VERSION + "-multi-mode.jar";
+    public static final String FLINK_LEARNING_UDF_VERSION = "1.0.0";
+    public static final String FLINK_LEARNING_UDF_FILENAME = FLINK_LEARNING_UDF_RESOURCE + "-" + FLINK_LEARNING_UDF_VERSION + ".jar";
     public static final String FLINK_LEARNING_UDF_OBJECT_KEY = SYSTEM_JAR_OBJECT_PREFIX + FLINK_LEARNING_UDF_FILENAME;
 
     public static String versionedJarFilename(String resourceName, String resourceVersion) {
