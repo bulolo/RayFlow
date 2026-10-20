@@ -92,7 +92,7 @@ K8s Application 会在运行时的 checkpoint/savepoint 根目录后追加 `<规
 | `RAYFLOW_FLINK_REST_SUBMIT_READ_TIMEOUT_MS` | `300000` | 作业提交读取超时。 |
 | `RAYFLOW_FLINK_SQL_RUNNER_JAR` | 自动定位 | SQL Gateway 执行 SQL 时使用的 Runner JAR；仅在自定义运行时布局无法自动定位时覆盖。 |
 | `RAYFLOW_FLINK_SQL_GATEWAY_DDL_WAIT_TIMEOUT_MS` | `30000` | SQL Gateway DDL 等待上限。 |
-| `RAYFLOW_FLINK_SQL_GATEWAY_DML_WAIT_TIMEOUT_MS` | `60000` | SQL Gateway DML 返回 Job ID 的等待上限。 |
+| `RAYFLOW_FLINK_SQL_GATEWAY_DML_WAIT_TIMEOUT_MS` | `180000` | SQL Gateway DML 返回 Job ID 的等待上限。 |
 | `RAYFLOW_FLINK_SQL_GATEWAY_MAINTENANCE_WAIT_TIMEOUT_MS` | `1800000` | SQL Gateway 维护操作等待上限。 |
 | `RAYFLOW_FLINK_WATCHER_INTERVAL_SECONDS` | `5` | K8s Application 与 Flink REST 作业状态同步周期。 |
 | `RAYFLOW_FLINK_K8S_FINISHED_RETENTION_SECONDS` | `300` | K8s Application 正常完成后保留 FlinkDeployment 和诊断现场的秒数。 |
