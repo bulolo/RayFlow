@@ -7,6 +7,7 @@ import lombok.Data;
 
 @Data
 public class FlinkUdfDraftRequest {
+    private Long id;
     @NotBlank @Size(max = 128) @Pattern(regexp = "[A-Za-z_][A-Za-z0-9_]*")
     private String udfName;
     @NotBlank @Size(max = 256) @Pattern(regexp = "[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+")

@@ -59,12 +59,19 @@ public class FlinkUdfResourceService extends ServiceImpl<FlinkUdfResourceMapper,
     public FlinkUdfDraftResponse saveDraft(FlinkUdfDraftRequest request) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         String name = request.getUdfName().trim();
-        FlinkUdfDraft draft = draftMapper.selectOne(Wrappers.<FlinkUdfDraft>lambdaQuery()
+        FlinkUdfDraft draft = request.getId() == null ? null : draftMapper.selectOne(Wrappers.<FlinkUdfDraft>lambdaQuery()
+                .eq(FlinkUdfDraft::getId, request.getId())
+                .eq(FlinkUdfDraft::getTenantId, tenantId)
+                .last("LIMIT 1"));
+        if (request.getId() != null && draft == null) throw new BusinessException(ResultCode.NOT_FOUND);
+        FlinkUdfDraft nameConflict = draftMapper.selectOne(Wrappers.<FlinkUdfDraft>lambdaQuery()
                 .eq(FlinkUdfDraft::getTenantId, tenantId)
                 .apply("LOWER(udf_name) = {0}", name.toLowerCase(Locale.ROOT))
+                .ne(draft != null, FlinkUdfDraft::getId, draft == null ? -1L : draft.getId())
                 .last("LIMIT 1"));
-        if (draft == null) {
-            draft = new FlinkUdfDraft();
+        if (nameConflict != null) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该函数名已有草稿，请打开现有草稿继续编辑");
+        if (draft == null) draft = new FlinkUdfDraft();
+        if (draft.getId() == null) {
             draft.setTenantId(tenantId);
         }
         draft.setUdfName(name);

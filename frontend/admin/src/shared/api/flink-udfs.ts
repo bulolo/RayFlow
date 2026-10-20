@@ -32,6 +32,7 @@ export interface FlinkUdfDraft {
 }
 
 export interface FlinkUdfDraftRequest {
+  id?: number;
   udfName: string;
   className: string;
   sourceCode: string;

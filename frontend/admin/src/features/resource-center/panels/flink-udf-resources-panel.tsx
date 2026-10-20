@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Braces, Copy, LoaderCircle, Pencil, Play, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { Button, Field } from '@/components/ui';
 import { buildFlinkUdfResource, deleteFlinkUdfDraft, deleteFlinkUdfResource, executeFlinkSqlPreview, listFlinkUdfDrafts, listFlinkUdfResources, saveFlinkUdfDraft, useListFlinkRuntimes, type FlinkUdfDraft, type FlinkUdfResource } from '@/shared/api';
@@ -18,6 +18,7 @@ type PreviewResult = {
 };
 
 type UdfDraft = { name: string; version: string; className: string; sourceCode: string };
+type UdfSideTab = 'versions' | 'debug' | 'info';
 
 const starterSource = `package com.example;
 
@@ -57,6 +58,11 @@ export function FlinkUdfResourcesPanel() {
   const [preview, setPreview] = useState<PreviewResult | string | null>(null);
   const [previewSql, setPreviewSql] = useState('');
   const [previewing, setPreviewing] = useState(false);
+  const [sideTab, setSideTab] = useState<UdfSideTab>('versions');
+  const [leftWidth, setLeftWidth] = useState(250);
+  const [rightWidth, setRightWidth] = useState(280);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const layoutRef = useRef<HTMLDivElement>(null);
   const initialDraft = useRef<UdfDraft>({ name: 'my_text_transform', version: '1.0.0', className: 'com.example.TextTransformFunction', sourceCode: starterSource });
   const clusters = useListFlinkRuntimes(undefined, { query: { enabled: true } });
 
@@ -94,9 +100,14 @@ export function FlinkUdfResourcesPanel() {
     setBuildElapsedSeconds(0);
     setBuilding(true);
     try {
+      const savedDraft = await saveFlinkUdfDraft({ id: draftId ?? undefined, udfName, className, sourceCode });
+      setDraftId(savedDraft.id);
       const created = await buildFlinkUdfResource({ udfName, udfVersion, className, sourceCode, clusterId: Number(clusterId) });
       setSelected(created); setEditorMode(null); setDraftId(null); setPreviewSql(createPreviewSql(created)); await reload(); toast.success(`已发布 ${created.udfName}:${created.udfVersion}，作业引用的旧版本保持不变`);
-    } catch (error) { toast.error(getErrorMessage(error, 'UDF 编译失败')); }
+    } catch (error) {
+      await reload();
+      toast.error(getErrorMessage(error, 'UDF 编译失败'));
+    }
     finally { setBuilding(false); }
   }
 
@@ -104,6 +115,7 @@ export function FlinkUdfResourcesPanel() {
     if (editorMode && isDraftDirty() && !confirmDiscardDraft()) return;
     setSelected(null);
     setEditorMode('create');
+    setSideTab('info');
     setDraftId(null);
     initialDraft.current = { name: 'my_text_transform', version: '1.0.0', className: 'com.example.TextTransformFunction', sourceCode: starterSource };
     setUdfName('my_text_transform');
@@ -118,6 +130,7 @@ export function FlinkUdfResourcesPanel() {
     const latest = latestVersionOf(item);
     setSelected(latest);
     setEditorMode('edit');
+    setSideTab('info');
     const draft = drafts.find((entry) => entry.udfName.toLowerCase() === latest.udfName.toLowerCase());
     setDraftId(draft?.id ?? null);
     setUdfName(latest.udfName);
@@ -157,6 +170,7 @@ export function FlinkUdfResourcesPanel() {
     const targetVersion = latestVersion ? nextPatchVersion(latestVersion) : '1.0.0';
     setSelected(null);
     setEditorMode('edit');
+    setSideTab('info');
     setDraftId(draft.id);
     setUdfName(draft.udfName);
     setUdfVersion(targetVersion);
@@ -169,20 +183,23 @@ export function FlinkUdfResourcesPanel() {
 
   async function saveDraft() {
     try {
-      const saved = await saveFlinkUdfDraft({ udfName, className, sourceCode });
+      const saved = await saveFlinkUdfDraft({ id: draftId ?? undefined, udfName, className, sourceCode });
       setDraftId(saved.id);
       initialDraft.current = { name: udfName, version: udfVersion, className, sourceCode };
       await reload();
-      toast.success('草稿已保存；它不会影响已发布版本和现有作业');
+      setSideTab('versions');
+      toast.success('草稿已保存，有新版本待发布；当前作业仍使用原发布版本');
     } catch (error) { toast.error(getErrorMessage(error, '保存 UDF 草稿失败')); }
   }
 
-  async function removeDraft() {
-    if (draftId == null || !window.confirm(`删除 ${udfName} 草稿？`)) return;
+  async function removeDraft(draft: FlinkUdfDraft) {
+    if (!window.confirm(`删除 ${draft.udfName} 草稿？`)) return;
     try {
-      await deleteFlinkUdfDraft(draftId);
-      setDraftId(null);
-      setEditorMode(null);
+      await deleteFlinkUdfDraft(draft.id);
+      if (draftId === draft.id) {
+        setDraftId(null);
+        setEditorMode(null);
+      }
       await reload();
       toast.success('草稿已删除');
     } catch (error) { toast.error(getErrorMessage(error, '删除草稿失败')); }
@@ -238,13 +255,54 @@ export function FlinkUdfResourcesPanel() {
   }, new Map<string, { name: string; versions: UdfResource[] }>()).values())
     .map((group) => ({ ...group, versions: group.versions.sort(compareVersions) }))
     .sort((a, b) => a.name.localeCompare(b.name));
+  const functionEntries = Array.from(new Set([
+    ...resourceGroups.map((group) => group.name.toLowerCase()),
+    ...drafts.map((draft) => draft.udfName.toLowerCase()),
+  ])).map((key) => {
+    const group = resourceGroups.find((entry) => entry.name.toLowerCase() === key);
+    const draft = drafts.find((entry) => entry.udfName.toLowerCase() === key);
+    return { name: group?.name ?? draft!.udfName, versions: group?.versions ?? [], draft };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+  const activeUdfName = editorMode ? udfName : selected?.udfName ?? '';
+  const activeVersions = resourceGroups.find((group) => group.name.toLowerCase() === activeUdfName.toLowerCase())?.versions ?? [];
+
+  function resizePanel(side: 'left' | 'right', event: ReactPointerEvent<HTMLDivElement>) {
+    event.preventDefault();
+    const onMove = (moveEvent: PointerEvent) => {
+      const bounds = layoutRef.current?.getBoundingClientRect();
+      if (!bounds) return;
+      if (side === 'left') setLeftWidth(Math.max(190, Math.min(420, moveEvent.clientX - bounds.left)));
+      else {
+        setRightCollapsed(false);
+        setRightWidth(Math.max(230, Math.min(440, bounds.right - moveEvent.clientX)));
+      }
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  function resizePanelByKeyboard(side: 'left' | 'right', event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const delta = event.key === 'ArrowRight' ? 16 : -16;
+    if (side === 'left') setLeftWidth((width) => Math.max(190, Math.min(420, width + delta)));
+    else {
+      setRightCollapsed(false);
+      setRightWidth((width) => Math.max(230, Math.min(440, width - delta)));
+    }
+  }
+
   return <div className="space-y-4">
     <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm leading-5 text-blue-950">
       此 UDF 草稿、发布版本和生成的 JAR 都归属当前工作空间。生成的 JAR 在「资源中心 → Flink JAR」管理；「工作空间文件」用于浏览 RustFS 中的普通文件，不展示编译生成的依赖资源。
     </div>
-    <div className="grid gap-5 xl:grid-cols-[280px_minmax(0,1fr)]">
+    <div ref={layoutRef} className="grid grid-cols-1 gap-y-5 xl:grid-cols-[minmax(0,var(--udf-left-width))_8px_minmax(420px,1fr)_8px_minmax(0,var(--udf-right-width))] xl:gap-x-0" style={{ '--udf-left-width': `${leftWidth}px`, '--udf-right-width': `${rightCollapsed ? 60 : rightWidth}px` } as CSSProperties}>
     <aside className="min-w-0">
-      <section className="rounded-xl border border-border bg-white p-4 xl:sticky xl:top-4">
+      <section className="flex min-h-0 flex-col rounded-xl border border-border bg-white p-3 xl:sticky xl:top-4 xl:h-[calc(100vh-20rem)] xl:min-h-[420px] xl:overflow-hidden">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">UDF 列表</h2>
           <div className="flex items-center gap-1">
@@ -252,56 +310,43 @@ export function FlinkUdfResourcesPanel() {
             <Button size="icon" variant="secondary" onClick={startNewUdf} disabled={building || previewing} title="新建 UDF" aria-label="新建 UDF"><Plus className="h-4 w-4" /></Button>
           </div>
         </div>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">同一函数名下管理草稿和多个发布版本；作业固定引用具体版本。</p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">函数、草稿与发布版本</p>
 
-        {drafts.length > 0 && <div className="mt-4">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">草稿</h3>
-          <div className="space-y-2">{drafts.map((draft) => <button key={draft.id} onClick={() => openDraft(draft)} className={`w-full rounded-lg border p-3 text-left ${draftId === draft.id && editorMode ? 'border-amber-400 bg-amber-50' : 'border-amber-200 bg-amber-50/50 hover:bg-amber-50'}`}>
-            <span className="flex items-center justify-between gap-2"><span className="break-all text-sm font-medium">{draft.udfName}</span><span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800">草稿</span></span>
-            <span className="mt-1 block break-all text-[11px] text-muted-foreground">{draft.className}</span>
-          </button>)}</div>
-        </div>}
-
-        <div className="mt-4">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">已发布版本</h3>
-
-        <div className="mt-3 space-y-2">
+        <div className="mt-4 min-h-0 space-y-2 overflow-y-auto overscroll-contain xl:flex-1">
           {loading ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-muted-foreground">加载中…</p>
             : loadError ? <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">列表加载失败，请点击上方刷新。</p>
-            : resources.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">暂无 UDF 资源</p>
-              : resourceGroups.map((group) => {
-                const latest = group.versions[0];
-                return <div key={group.name.toLowerCase()} className="overflow-hidden rounded-lg border border-border">
-                  <button className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-slate-50 disabled:cursor-not-allowed ${selected && group.versions.some((item) => item.id === selected.id) ? 'bg-primary/5' : ''}`} disabled={building || previewing} onClick={() => {
+            : functionEntries.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">暂无 UDF 资源</p>
+              : functionEntries.map((entry) => {
+                const active = activeUdfName.toLowerCase() === entry.name.toLowerCase();
+                const latest = entry.versions[0];
+                const selectedVersion = selected && entry.versions.some((item) => item.id === selected.id) ? selected : latest;
+                return <div key={entry.name.toLowerCase()} className={`flex min-w-0 items-center gap-1 rounded-lg border p-1.5 transition-colors ${active ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'border-border hover:border-slate-300'}`}>
+                  <button onClick={() => {
                     if (editorMode && isDraftDirty() && !confirmDiscardDraft()) return;
+                    if (entry.draft) { openDraft(entry.draft); return; }
+                    if (!latest) return;
                     setSelected(latest);
                     setEditorMode(null);
                     setPreview(null);
                     setPreviewSql(createPreviewSql(latest));
-                  }}>
-                    <span className="break-all text-sm font-semibold">{group.name}</span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">{group.versions.length} 个版本</span>
+                    setSideTab('info');
+                  }} className="min-w-0 flex-1 p-1 text-left">
+                  <span className="flex items-center justify-between gap-2"><span className="break-all text-sm font-semibold">{entry.name}</span>{entry.draft && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800">待发布</span>}</span>
+                    <span className="mt-1 block text-[11px] text-muted-foreground">{entry.versions.length ? `${entry.versions.length} 个发布版本 · 最新 ${entry.versions[0].udfVersion}` : '尚未发布'}</span>
                   </button>
-                  <div className="border-t border-border bg-slate-50/70 p-2">
-                    {group.versions.map((item) => <button key={item.id} className={`mb-1 flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left last:mb-0 hover:bg-white ${selected?.id === item.id ? 'bg-white text-primary ring-1 ring-primary/20' : ''}`} disabled={building || previewing} onClick={() => {
-                      if (editorMode && isDraftDirty() && !confirmDiscardDraft()) return;
-                      setSelected(item);
-                      setEditorMode(null);
-                      setPreview(null);
-                      setPreviewSql(createPreviewSql(item));
-                    }}>
-                      <span className="text-xs font-medium">{item.udfVersion}{item.id === latest.id ? ' · 最新' : ''}</span>
-                      {item.systemBuiltIn && <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">Learning</span>}
-                    </button>)}
+                  <div className="flex shrink-0 items-center">
+                    {entry.draft && <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground" onClick={() => void removeDraft(entry.draft!)} disabled={building || previewing} title={`删除 ${entry.name} 草稿`} aria-label={`删除 ${entry.name} 草稿`}><X className="h-4 w-4" /></Button>}
+                    {selectedVersion && !selectedVersion.systemBuiltIn && <Button size="icon" variant="ghost" className="h-8 w-8 text-red-600 hover:text-red-700" onClick={() => void remove(selectedVersion)} disabled={building || previewing} title={`删除 ${selectedVersion.udfVersion} 版本`} aria-label={`删除 ${selectedVersion.udfVersion} 版本`}><Trash2 className="h-4 w-4" /></Button>}
                   </div>
                 </div>;
               })}
         </div>
-        </div>
       </section>
     </aside>
 
-    <div className="min-w-0 space-y-5">
+    <div role="separator" aria-label="调整 UDF 列表宽度" aria-orientation="vertical" aria-valuemin={190} aria-valuemax={420} aria-valuenow={leftWidth} tabIndex={0} onPointerDown={(event) => resizePanel('left', event)} onKeyDown={(event) => resizePanelByKeyboard('left', event)} className="group hidden cursor-col-resize touch-none items-center justify-center outline-none xl:flex"><span className="h-12 w-1 rounded-full bg-slate-200 transition-colors group-hover:bg-primary/50 group-focus:bg-primary" /></div>
+
+    <div className="min-w-0 space-y-5 xl:sticky xl:top-4 xl:h-[calc(100vh-20rem)] xl:min-h-[420px] xl:overflow-y-auto xl:overscroll-contain">
       {editorMode ? <section className="min-w-0 rounded-xl border border-border bg-white p-5">
         <div className="mb-5">
           <div className="flex items-start justify-between gap-3">
@@ -313,13 +358,7 @@ export function FlinkUdfResourcesPanel() {
           </div>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-[1fr_1fr_1.5fr]">
-          <Field label="SQL 函数名" value={udfName} onChange={(e) => setUdfName(e.target.value)} required disabled={building} />
-          <Field label="发布版本" value={udfVersion} onChange={(e) => setUdfVersion(e.target.value)} required disabled={building} />
-          <Field label="Java 类全名" value={className} onChange={(e) => setClassName(e.target.value)} required disabled={building} />
-        </div>
-
-        <label className="mt-4 block text-sm font-medium">
+        <label className="mt-2 block text-sm font-medium">
           Java 源码
           <textarea
             className="mt-1.5 min-h-[360px] w-full rounded-lg border border-border bg-slate-950 p-4 font-mono text-xs leading-5 text-slate-100 outline-none focus:ring-2 focus:ring-primary/30"
@@ -339,82 +378,121 @@ export function FlinkUdfResourcesPanel() {
         </div>}
 
         <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-border pt-4">
-          {draftId != null && <Button variant="ghost" onClick={() => void removeDraft()} disabled={building}><Trash2 className="h-4 w-4" />删除草稿</Button>}
           <Button variant="secondary" onClick={() => void saveDraft()} disabled={building}><Plus className="h-4 w-4" />保存草稿</Button>
         </div>
 
-        <div className="mt-4 grid gap-4 border-t border-border pt-4 md:grid-cols-[minmax(0,1fr)_9rem] md:items-start">
-          <div className="min-w-0">
-            <label className="text-sm font-medium" htmlFor="udf-build-runtime">编译目标 Flink 运行时</label>
-            <select id="udf-build-runtime" className="mt-1.5 h-10 w-full rounded-md border border-border bg-white px-3 text-sm" value={clusterId} onChange={(e) => setClusterId(e.target.value)} disabled={building}>
-              <option value="">选择运行时版本</option>
-              {runtimeList.map((item) => <option key={item.id} value={item.id}>{item.clusterName ?? item.name ?? item.id} · Flink {item.flinkVersion ?? '版本未知'}</option>)}
-            </select>
-            <p className="mt-1.5 text-xs leading-5 text-muted-foreground">Worker 使用该运行时的 Flink Table API 和 Java 17 编译。平台依赖管理单独管理 Connector，不决定编译版本；构建只编译源码，不执行 UDF。</p>
-          </div>
-          <Button className="mt-0 h-10 w-full whitespace-nowrap md:mt-[26px]" onClick={() => void build()} disabled={building || !clusterId}>
-            {building ? <><LoaderCircle className="h-4 w-4 animate-spin" />编译中…</> : <><Play className="h-4 w-4" />发布版本</>}
-          </Button>
-        </div>
+        <p className="mt-3 text-xs leading-5 text-muted-foreground">在右侧「基础信息」页签修改函数名和 Java 类；保存草稿不会影响已发布版本。</p>
       </section> : selected ? <section className="min-w-0 rounded-xl border border-border bg-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{selected.systemBuiltIn ? 'Learning 内置示例' : 'UDF 版本'}</p>
-            <h1 className="mt-1 break-all text-xl font-semibold">{selected.udfName}<span className="ml-1 font-normal text-muted-foreground">:{selected.udfVersion}</span></h1>
-            <p className="mt-1 break-all text-sm text-muted-foreground">{selected.className} · 兼容 Flink {selected.compatibleFlinkVersion}</p>
-          </div>
+          <div className="min-w-0"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">已发布源码</p><h1 className="mt-1 break-all text-xl font-semibold">{selected.udfName}<span className="ml-1 font-normal text-muted-foreground">:{selected.udfVersion}</span></h1></div>
           <div className="flex items-center gap-1">
-            {!selected.systemBuiltIn && <>
-                <Button size="icon" variant="secondary" onClick={() => editResource(selected)} disabled={previewing} title="基于最新版本编辑草稿" aria-label="基于最新版本编辑草稿"><Pencil className="h-4 w-4" /></Button>
-                <Button size="icon" variant="ghost" className="text-red-600 hover:text-red-700" onClick={() => void remove(selected)} disabled={previewing} title="删除此版本" aria-label="删除此版本"><Trash2 className="h-4 w-4" /></Button>
-              </>}
+            {!selected.systemBuiltIn && <Button size="icon" variant="secondary" onClick={() => editResource(selected)} disabled={previewing} title="基于最新版本编辑草稿" aria-label="基于最新版本编辑草稿"><Pencil className="h-4 w-4" /></Button>}
+            <Button size="icon" variant="secondary" onClick={() => {
+              void navigator.clipboard.writeText(`ADD JAR '${selected.jarStorageUri.replaceAll("'", "''")}';\nCREATE TEMPORARY FUNCTION ${selected.udfName} AS '${selected.className}';`);
+              toast.success('已复制完整注册 SQL');
+            }} title="复制注册 SQL" aria-label="复制注册 SQL"><Copy className="h-4 w-4" /></Button>
           </div>
         </div>
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <p className="text-sm font-medium">注册 SQL</p>
-          <Button size="icon" variant="secondary" onClick={() => {
-            void navigator.clipboard.writeText(`ADD JAR '${selected.jarStorageUri.replaceAll("'", "''")}';\nCREATE TEMPORARY FUNCTION ${selected.udfName} AS '${selected.className}';`);
-            toast.success('已复制完整注册 SQL');
-          }} title="复制注册 SQL" aria-label="复制注册 SQL"><Copy className="h-4 w-4" /></Button>
-        </div>
-        <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-950 p-3 text-xs leading-5 text-slate-100"><code>{`ADD JAR '${selected.jarStorageUri}';\nCREATE TEMPORARY FUNCTION ${selected.udfName} AS '${selected.className}';`}</code></pre>
-
-        <div className="mt-5 grid gap-4 border-t border-border pt-4 md:grid-cols-[minmax(0,1fr)_9rem] md:items-start">
-          <div className="min-w-0">
-            <label className="text-sm font-medium" htmlFor="udf-preview-runtime">试运行目标 Flink 运行时</label>
-            <select id="udf-preview-runtime" className="mt-1.5 h-10 w-full rounded-md border border-border bg-white px-3 text-sm" value={clusterId} onChange={(e) => setClusterId(e.target.value)} disabled={previewing}>
-              <option value="">选择运行时版本</option>
-              {runtimeList.map((item) => <option key={item.id} value={item.id}>{item.clusterName ?? item.name ?? item.id} · Flink {item.flinkVersion ?? '版本未知'}</option>)}
-            </select>
-          </div>
-          <Button className="mt-0 h-10 w-full whitespace-nowrap md:mt-[26px]" onClick={() => void runPreview()} disabled={previewing || !clusterId}>
-            {previewing ? <><LoaderCircle className="h-4 w-4 animate-spin" />运行中…</> : <><Play className="h-4 w-4" />试运行</>}
-          </Button>
-        </div>
-
-        <label className="mt-4 block text-sm font-medium" htmlFor="udf-preview-sql">试运行 SQL <span className="font-normal text-muted-foreground">（按 eval 参数签名调整）</span></label>
-        <textarea id="udf-preview-sql" className="mt-1.5 min-h-36 w-full rounded-lg border border-border bg-slate-950 p-4 font-mono text-xs leading-5 text-slate-100 outline-none focus:ring-2 focus:ring-primary/30" value={previewSql} onChange={(event) => { setPreviewSql(event.target.value); setPreview(null); }} disabled={previewing} spellCheck={false} />
-
-        {preview && <div className="mt-4 overflow-hidden rounded-lg border border-border">
-          {typeof preview === 'string' ? <pre className="max-h-64 overflow-auto bg-red-50 p-4 text-sm leading-5 text-red-700">{preview}</pre>
-            : <>
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-left text-sm">
-                  <thead className="bg-slate-50"><tr>{(preview.columns ?? []).map((column, index) => <th key={`${column.name}-${index}`} className="px-4 py-3 font-medium">{column.name}<span className="ml-1 text-xs font-normal text-muted-foreground">{column.type}</span></th>)}</tr></thead>
-                  <tbody>{(preview.data ?? []).map((row, rowIndex) => <tr key={rowIndex} className="border-t border-border">{(preview.columns ?? []).map((column, columnIndex) => <td key={`${column.name}-${columnIndex}`} className="max-w-[28rem] break-words px-4 py-3">{row[column.name] === null ? 'NULL' : String(row[column.name] ?? '')}</td>)}</tr>)}</tbody>
-                </table>
-              </div>
-              {!preview.data?.length && <p className="p-4 text-sm text-muted-foreground">试运行成功，没有返回数据行。</p>}
-              {preview.truncated && <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">结果已按预览行数限制截断。</p>}
-            </>}
-        </div>}
+        <label className="mt-5 block text-sm font-medium">Java 源码</label>
+        <pre className="mt-2 max-h-[70vh] min-h-[480px] overflow-auto rounded-lg bg-slate-950 p-4 font-mono text-xs leading-5 text-slate-100"><code>{selected.sourceCode}</code></pre>
       </section> : <section className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-white p-8 text-center">
         <Braces className="h-8 w-8 text-muted-foreground" />
         <h1 className="mt-3 text-lg font-semibold">管理 Flink UDF</h1>
         <p className="mt-1 max-w-md text-sm text-muted-foreground">从左侧按函数名查看和管理发布版本，或新建 UDF。</p>
       </section>}
     </div>
+
+    <div role="separator" aria-label="调整版本面板宽度" aria-orientation="vertical" aria-valuemin={230} aria-valuemax={440} aria-valuenow={rightWidth} tabIndex={0} onPointerDown={(event) => resizePanel('right', event)} onKeyDown={(event) => resizePanelByKeyboard('right', event)} className="group hidden cursor-col-resize touch-none items-center justify-center outline-none xl:flex"><span className="h-12 w-1 rounded-full bg-slate-200 transition-colors group-hover:bg-primary/50 group-focus:bg-primary" /></div>
+
+    <aside className="min-w-0">
+      <section className="flex min-w-0 flex-col rounded-xl border border-border bg-white p-2 xl:sticky xl:top-4 xl:h-[calc(100vh-20rem)] xl:min-h-[420px] xl:overflow-hidden">
+        <div className="flex min-h-0 flex-1 gap-2">
+          {!rightCollapsed && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-2">
+
+        {sideTab === 'versions' && <div className="pt-4">
+          <h2 className="text-base font-semibold">版本管理</h2>
+          {activeUdfName ? <>
+            <p className="mt-1 break-all text-xs text-muted-foreground">{activeUdfName}</p>
+            {drafts.find((draft) => draft.udfName.toLowerCase() === activeUdfName.toLowerCase()) && <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">草稿已保存，有新版本待发布。发布后才会生成新 JAR；当前作业仍引用原版本。</div>}
+            <div className="mt-3 space-y-1">
+              {activeVersions.map((item, index) => <button key={item.id} className={`flex w-full items-center justify-between rounded-md border px-3 py-2 text-left text-sm ${selected?.id === item.id && !editorMode ? 'border-primary bg-primary/5 text-primary' : 'border-transparent hover:bg-slate-50'}`} onClick={() => {
+                if (editorMode && isDraftDirty() && !confirmDiscardDraft()) return;
+                setSelected(item);
+                setEditorMode(null);
+                setDraftId(null);
+                setPreview(null);
+                setPreviewSql(createPreviewSql(item));
+              }}><span>{item.udfVersion}</span>{index === 0 && <span className="text-[10px] text-muted-foreground">最新</span>}</button>)}
+              {activeVersions.length === 0 && <p className="rounded-md bg-slate-50 px-3 py-2 text-xs text-muted-foreground">尚无已发布版本</p>}
+            </div>
+            {drafts.find((draft) => draft.udfName.toLowerCase() === activeUdfName.toLowerCase()) && !editorMode && <Button className="mt-3 w-full" variant="secondary" onClick={() => {
+              const draft = drafts.find((entry) => entry.udfName.toLowerCase() === activeUdfName.toLowerCase());
+              if (draft) openDraft(draft);
+            }}><Pencil className="h-4 w-4" />继续编辑草稿</Button>}
+            {editorMode && <div className="mt-4 space-y-3 border-t border-border pt-4">
+              <Field label="待发布版本" value={udfVersion} onChange={(event) => setUdfVersion(event.target.value)} required disabled={building} />
+              <label className="block text-xs font-medium" htmlFor="udf-build-runtime">编译目标 Flink 运行时</label>
+              <select id="udf-build-runtime" className="h-10 w-full rounded-md border border-border bg-white px-3 text-sm" value={clusterId} onChange={(event) => setClusterId(event.target.value)} disabled={building}>
+                <option value="">选择运行时版本</option>
+                {runtimeList.map((item) => <option key={item.id} value={item.id}>{item.clusterName ?? item.name ?? item.id} · Flink {item.flinkVersion ?? '版本未知'}</option>)}
+              </select>
+              <p className="text-[11px] leading-4 text-muted-foreground">Worker 使用所选运行时的 Flink Table API 和 Java 17 编译。</p>
+              <Button className="w-full" onClick={() => void build()} disabled={building || !clusterId}>
+                {building ? <><LoaderCircle className="h-4 w-4 animate-spin" />编译中…</> : <><Play className="h-4 w-4" />{activeVersions.length ? '发布新版本' : '发布首个版本'}</>}
+              </Button>
+            </div>}
+          </> : <p className="mt-3 text-sm text-muted-foreground">选择或新建 UDF 后管理版本。</p>}
+        </div>}
+
+        {sideTab === 'debug' && <div className="pt-4">
+          <h2 className="text-base font-semibold">调试已发布版本</h2>
+          {selected && !editorMode ? <>
+            <p className="mt-1 break-all text-xs text-muted-foreground">{selected.udfName}:{selected.udfVersion}</p>
+            <label className="mt-4 block text-xs font-medium" htmlFor="udf-preview-runtime">SQL Gateway 运行时</label>
+            <select id="udf-preview-runtime" className="mt-1.5 h-10 w-full rounded-md border border-border bg-white px-2 text-xs" value={clusterId} onChange={(event) => setClusterId(event.target.value)} disabled={previewing}>
+              <option value="">选择运行时版本</option>
+              {runtimeList.map((item) => <option key={item.id} value={item.id}>{item.clusterName ?? item.name ?? item.id} · Flink {item.flinkVersion ?? '未知'}</option>)}
+            </select>
+            <label className="mt-4 block text-xs font-medium" htmlFor="udf-preview-sql">SQL（按 eval 签名调整）</label>
+            <textarea id="udf-preview-sql" className="mt-1.5 min-h-56 w-full rounded-lg border border-border bg-slate-950 p-3 font-mono text-[11px] leading-4 text-slate-100 outline-none focus:ring-2 focus:ring-primary/30" value={previewSql} onChange={(event) => { setPreviewSql(event.target.value); setPreview(null); }} disabled={previewing} spellCheck={false} />
+            <Button className="mt-3 w-full" onClick={() => void runPreview()} disabled={previewing || !clusterId}>
+              {previewing ? <><LoaderCircle className="h-4 w-4 animate-spin" />运行中…</> : <><Play className="h-4 w-4" />试运行</>}
+            </Button>
+            {preview && <pre className={`mt-3 max-h-64 overflow-auto rounded-lg p-3 text-[11px] leading-4 ${typeof preview === 'string' ? 'bg-red-50 text-red-700' : 'bg-slate-50 text-slate-800'}`}>{typeof preview === 'string' ? preview : JSON.stringify(preview, null, 2)}</pre>}
+          </> : <p className="mt-3 text-sm text-muted-foreground">先选择一个已发布版本，再试运行 SQL。</p>}
+        </div>}
+
+        {sideTab === 'info' && <div className="pt-4">
+          <h2 className="text-base font-semibold">基础信息</h2>
+          {activeUdfName ? editorMode ? <div className="mt-3 space-y-3">
+            <Field label="SQL 函数名" value={udfName} onChange={(event) => setUdfName(event.target.value)} required disabled={building} />
+            <Field label="Java 类全名" value={className} onChange={(event) => setClassName(event.target.value)} required disabled={building} />
+            <div className="rounded-md bg-slate-50 p-3 text-xs leading-5 text-muted-foreground">这些信息属于当前草稿。发布后会形成不可变版本，旧版本信息保持不变。</div>
+            {draftId != null && <p className="text-xs font-medium text-amber-700">草稿尚未发布</p>}
+          </div> : <>
+            <dl className="mt-3 space-y-3 text-sm">
+              <div><dt className="text-xs text-muted-foreground">SQL 函数名</dt><dd className="mt-0.5 break-all font-medium">{activeUdfName}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">Java 类全名</dt><dd className="mt-0.5 break-all">{selected?.className ?? '—'}</dd></div>
+              {selected && <>
+                <div><dt className="text-xs text-muted-foreground">当前版本</dt><dd className="mt-0.5">{selected.udfVersion}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">兼容 Flink</dt><dd className="mt-0.5">{selected.compatibleFlinkVersion}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">JAR 资源 ID</dt><dd className="mt-0.5">{selected.jarResourceId}</dd></div>
+              </>}
+            </dl>
+            {selected && !selected.systemBuiltIn && <Button className="mt-4 w-full" variant="secondary" onClick={() => editResource(selected)}><Pencil className="h-4 w-4" />编辑基础信息和源码</Button>}
+          </> : <p className="mt-3 text-sm text-muted-foreground">选择或新建 UDF 后显示。</p>}
+        </div>}
+          </div>}
+          <div className={`flex shrink-0 flex-col gap-1 ${rightCollapsed ? '' : 'border-l border-border pl-2'}`} role="tablist" aria-label="UDF 侧边面板" aria-orientation="vertical">
+            {([['info', '基础信息'], ['versions', '版本'], ['debug', '调试']] as const).map(([key, label]) => <button key={key} role="tab" aria-selected={sideTab === key} title={rightCollapsed ? `展开${label}` : sideTab === key ? `收起${label}` : `切换到${label}`} className={`relative flex h-20 w-7 items-center justify-center rounded-md text-xs font-medium ${sideTab === key ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-slate-50 hover:text-foreground'}`} onClick={() => {
+              if (rightCollapsed) { setSideTab(key); setRightCollapsed(false); }
+              else if (sideTab === key) setRightCollapsed(true);
+              else setSideTab(key);
+            }}><span style={{ writingMode: 'vertical-rl' }}>{label}</span>{key === 'versions' && drafts.some((draft) => draft.udfName.toLowerCase() === activeUdfName.toLowerCase()) && <span className="absolute right-0.5 top-1 h-1.5 w-1.5 rounded-full bg-amber-500" aria-label="有新版本待发布" />}</button>)}
+          </div>
+        </div>
+      </section>
+    </aside>
     </div>
   </div>;
 }
