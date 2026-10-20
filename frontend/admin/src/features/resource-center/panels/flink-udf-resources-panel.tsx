@@ -115,17 +115,18 @@ export function FlinkUdfResourcesPanel() {
   }
 
   function editResource(item: UdfResource) {
-    setSelected(item);
+    const latest = latestVersionOf(item);
+    setSelected(latest);
     setEditorMode('edit');
-    const draft = drafts.find((entry) => entry.udfName.toLowerCase() === item.udfName.toLowerCase());
+    const draft = drafts.find((entry) => entry.udfName.toLowerCase() === latest.udfName.toLowerCase());
     setDraftId(draft?.id ?? null);
-    setUdfName(item.udfName);
-    setUdfVersion(nextPatchVersion(item.udfVersion));
-    setClassName(draft?.className ?? item.className);
-    setSourceCode(draft?.sourceCode ?? item.sourceCode);
-    initialDraft.current = { name: item.udfName, version: nextPatchVersion(item.udfVersion), className: draft?.className ?? item.className, sourceCode: draft?.sourceCode ?? item.sourceCode };
+    setUdfName(latest.udfName);
+    setUdfVersion(nextPatchVersion(latest.udfVersion));
+    setClassName(draft?.className ?? latest.className);
+    setSourceCode(draft?.sourceCode ?? latest.sourceCode);
+    initialDraft.current = { name: latest.udfName, version: nextPatchVersion(latest.udfVersion), className: draft?.className ?? latest.className, sourceCode: draft?.sourceCode ?? latest.sourceCode };
     setPreview(null);
-    setPreviewSql(createPreviewSql(item));
+    setPreviewSql(createPreviewSql(latest));
   }
 
   function nextPatchVersion(version: string) {
@@ -133,11 +134,27 @@ export function FlinkUdfResourcesPanel() {
     return match ? `${match[1]}.${match[2]}.${Number(match[3]) + 1}` : `${version}-next`;
   }
 
+  function compareVersions(a: UdfResource, b: UdfResource) {
+    const aParts = a.udfVersion.match(/^(\d+)\.(\d+)\.(\d+)$/)?.slice(1).map(Number);
+    const bParts = b.udfVersion.match(/^(\d+)\.(\d+)\.(\d+)$/)?.slice(1).map(Number);
+    if (aParts && bParts) {
+      for (let index = 0; index < 3; index += 1) {
+        if (aParts[index] !== bParts[index]) return bParts[index] - aParts[index];
+      }
+    }
+    return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
+  }
+
+  function latestVersionOf(item: UdfResource) {
+    return resources.filter((resource) => resource.udfName.toLowerCase() === item.udfName.toLowerCase())
+      .sort(compareVersions)[0] ?? item;
+  }
+
   function openDraft(draft: FlinkUdfDraft) {
     if (editorMode && isDraftDirty() && !confirmDiscardDraft()) return;
     const latestVersion = resources.filter((item) => item.udfName.toLowerCase() === draft.udfName.toLowerCase())
-      .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))[0]?.udfVersion ?? '1.0.0';
-    const targetVersion = nextPatchVersion(latestVersion);
+      .sort(compareVersions)[0]?.udfVersion;
+    const targetVersion = latestVersion ? nextPatchVersion(latestVersion) : '1.0.0';
     setSelected(null);
     setEditorMode('edit');
     setDraftId(draft.id);
@@ -212,6 +229,15 @@ export function FlinkUdfResourcesPanel() {
   }
 
   const runtimeList = (clusters.data as { list?: Array<{ id?: number; clusterName?: string; name?: string; flinkVersion?: string }> } | undefined)?.list ?? [];
+  const resourceGroups = Array.from(resources.reduce((groups, item) => {
+    const key = item.udfName.toLowerCase();
+    const group = groups.get(key) ?? { name: item.udfName, versions: [] as UdfResource[] };
+    group.versions.push(item);
+    groups.set(key, group);
+    return groups;
+  }, new Map<string, { name: string; versions: UdfResource[] }>()).values())
+    .map((group) => ({ ...group, versions: group.versions.sort(compareVersions) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   return <div className="space-y-4">
     <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm leading-5 text-blue-950">
       此 UDF 草稿、发布版本和生成的 JAR 都归属当前工作空间。生成的 JAR 在「资源中心 → Flink JAR」管理；「工作空间文件」用于浏览 RustFS 中的普通文件，不展示编译生成的依赖资源。
@@ -226,7 +252,7 @@ export function FlinkUdfResourcesPanel() {
             <Button size="icon" variant="secondary" onClick={startNewUdf} disabled={building || previewing} title="新建 UDF" aria-label="新建 UDF"><Plus className="h-4 w-4" /></Button>
           </div>
         </div>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">草稿可继续编辑；发布版本供作业固定引用。</p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">同一函数名下管理草稿和多个发布版本；作业固定引用具体版本。</p>
 
         {drafts.length > 0 && <div className="mt-4">
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">草稿</h3>
@@ -243,22 +269,33 @@ export function FlinkUdfResourcesPanel() {
           {loading ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-muted-foreground">加载中…</p>
             : loadError ? <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">列表加载失败，请点击上方刷新。</p>
             : resources.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">暂无 UDF 资源</p>
-              : resources.map((item) => <div key={item.id} className={`min-w-0 rounded-lg border p-3 transition-colors ${selected?.id === item.id ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'border-border hover:border-slate-300'}`}>
-                <button className="w-full min-w-0 text-left disabled:cursor-not-allowed" disabled={building || previewing} onClick={() => {
-                  if (editorMode && isDraftDirty() && !confirmDiscardDraft()) return;
-                  setSelected(item);
-                  setEditorMode(null);
-                  setPreview(null);
-                  setPreviewSql(createPreviewSql(item));
-                }}>
-                  <span className="flex min-w-0 items-start justify-between gap-2">
-                    <span className="min-w-0 break-all text-sm font-semibold">{item.udfName}<span className="ml-1 font-normal text-muted-foreground">:{item.udfVersion}</span></span>
-                    {item.systemBuiltIn && <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">Learning</span>}
-                  </span>
-                  <span className="mt-2 block break-all text-[11px] leading-4 text-muted-foreground">{item.className}</span>
-                  <span className="mt-1 block text-[11px] text-muted-foreground">Flink {item.compatibleFlinkVersion}</span>
-                </button>
-              </div>)}
+              : resourceGroups.map((group) => {
+                const latest = group.versions[0];
+                return <div key={group.name.toLowerCase()} className="overflow-hidden rounded-lg border border-border">
+                  <button className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-slate-50 disabled:cursor-not-allowed ${selected && group.versions.some((item) => item.id === selected.id) ? 'bg-primary/5' : ''}`} disabled={building || previewing} onClick={() => {
+                    if (editorMode && isDraftDirty() && !confirmDiscardDraft()) return;
+                    setSelected(latest);
+                    setEditorMode(null);
+                    setPreview(null);
+                    setPreviewSql(createPreviewSql(latest));
+                  }}>
+                    <span className="break-all text-sm font-semibold">{group.name}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">{group.versions.length} 个版本</span>
+                  </button>
+                  <div className="border-t border-border bg-slate-50/70 p-2">
+                    {group.versions.map((item) => <button key={item.id} className={`mb-1 flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left last:mb-0 hover:bg-white ${selected?.id === item.id ? 'bg-white text-primary ring-1 ring-primary/20' : ''}`} disabled={building || previewing} onClick={() => {
+                      if (editorMode && isDraftDirty() && !confirmDiscardDraft()) return;
+                      setSelected(item);
+                      setEditorMode(null);
+                      setPreview(null);
+                      setPreviewSql(createPreviewSql(item));
+                    }}>
+                      <span className="text-xs font-medium">{item.udfVersion}{item.id === latest.id ? ' · 最新' : ''}</span>
+                      {item.systemBuiltIn && <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">Learning</span>}
+                    </button>)}
+                  </div>
+                </div>;
+              })}
         </div>
         </div>
       </section>
@@ -328,7 +365,7 @@ export function FlinkUdfResourcesPanel() {
           </div>
           <div className="flex items-center gap-1">
             {!selected.systemBuiltIn && <>
-                <Button size="icon" variant="secondary" onClick={() => editResource(selected)} disabled={previewing} title="编辑并保存为新版本" aria-label="编辑并保存为新版本"><Pencil className="h-4 w-4" /></Button>
+                <Button size="icon" variant="secondary" onClick={() => editResource(selected)} disabled={previewing} title="基于最新版本编辑草稿" aria-label="基于最新版本编辑草稿"><Pencil className="h-4 w-4" /></Button>
                 <Button size="icon" variant="ghost" className="text-red-600 hover:text-red-700" onClick={() => void remove(selected)} disabled={previewing} title="删除此版本" aria-label="删除此版本"><Trash2 className="h-4 w-4" /></Button>
               </>}
           </div>
@@ -375,7 +412,7 @@ export function FlinkUdfResourcesPanel() {
       </section> : <section className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-white p-8 text-center">
         <Braces className="h-8 w-8 text-muted-foreground" />
         <h1 className="mt-3 text-lg font-semibold">管理 Flink UDF</h1>
-        <p className="mt-1 max-w-md text-sm text-muted-foreground">从左侧选择一个版本查看详情，或新建 UDF。系统内置 Learning 示例可以复制后修改。</p>
+        <p className="mt-1 max-w-md text-sm text-muted-foreground">从左侧按函数名查看和管理发布版本，或新建 UDF。</p>
       </section>}
     </div>
     </div>
