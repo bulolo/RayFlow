@@ -1,11 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { Braces, Copy, LoaderCircle, Pencil, Play, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { Braces, Copy, FileCode2, LoaderCircle, Pencil, Play, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
+import { StreamLanguage } from '@codemirror/language';
+import { java } from '@codemirror/legacy-modes/mode/clike';
+import CodeMirror from '@uiw/react-codemirror';
 import { Button, Field } from '@/components/ui';
 import { buildFlinkUdfResource, deleteFlinkUdfDraft, deleteFlinkUdfResource, executeFlinkSqlPreview, listFlinkUdfDrafts, listFlinkUdfResources, saveFlinkUdfDraft, useListFlinkRuntimes, type FlinkUdfDraft, type FlinkUdfResource } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { toast } from '@/lib/toast';
+import { CODE_EDITOR_BASIC_SETUP, CODE_EDITOR_VISUAL_EXTENSIONS } from '@/features/development/components/code-editor-config';
+import { useDevelopmentEditorShortcuts } from '@/features/development/hooks/use-development-editor-shortcuts';
+import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
+import { EditorToolButton } from '@/features/development/components/job-editor-shared';
 
 type UdfResource = FlinkUdfResource;
 
@@ -63,8 +70,12 @@ export function FlinkUdfResourcesPanel() {
   const [rightWidth, setRightWidth] = useState(280);
   const [rightCollapsed, setRightCollapsed] = useState(false);
   const layoutRef = useRef<HTMLDivElement>(null);
-  const initialDraft = useRef<UdfDraft>({ name: 'my_text_transform', version: '1.0.0', className: 'com.example.TextTransformFunction', sourceCode: starterSource });
+  const [initialDraft, setInitialDraft] = useState<UdfDraft>({ name: 'my_text_transform', version: '1.0.0', className: 'com.example.TextTransformFunction', sourceCode: starterSource });
   const clusters = useListFlinkRuntimes(undefined, { query: { enabled: true } });
+
+  useDevelopmentEditorShortcuts({
+    save: { run: () => void saveDraft(), disabled: !editorMode || building },
+  });
 
   useEffect(() => {
     if (!building) return;
@@ -117,7 +128,7 @@ export function FlinkUdfResourcesPanel() {
     setEditorMode('create');
     setSideTab('info');
     setDraftId(null);
-    initialDraft.current = { name: 'my_text_transform', version: '1.0.0', className: 'com.example.TextTransformFunction', sourceCode: starterSource };
+    setInitialDraft({ name: 'my_text_transform', version: '1.0.0', className: 'com.example.TextTransformFunction', sourceCode: starterSource });
     setUdfName('my_text_transform');
     setUdfVersion('1.0.0');
     setClassName('com.example.TextTransformFunction');
@@ -137,7 +148,7 @@ export function FlinkUdfResourcesPanel() {
     setUdfVersion(nextPatchVersion(latest.udfVersion));
     setClassName(draft?.className ?? latest.className);
     setSourceCode(draft?.sourceCode ?? latest.sourceCode);
-    initialDraft.current = { name: latest.udfName, version: nextPatchVersion(latest.udfVersion), className: draft?.className ?? latest.className, sourceCode: draft?.sourceCode ?? latest.sourceCode };
+    setInitialDraft({ name: latest.udfName, version: nextPatchVersion(latest.udfVersion), className: draft?.className ?? latest.className, sourceCode: draft?.sourceCode ?? latest.sourceCode });
     setPreview(null);
     setPreviewSql(createPreviewSql(latest));
   }
@@ -176,7 +187,7 @@ export function FlinkUdfResourcesPanel() {
     setUdfVersion(targetVersion);
     setClassName(draft.className);
     setSourceCode(draft.sourceCode);
-    initialDraft.current = { name: draft.udfName, version: targetVersion, className: draft.className, sourceCode: draft.sourceCode };
+    setInitialDraft({ name: draft.udfName, version: targetVersion, className: draft.className, sourceCode: draft.sourceCode });
     setPreview(null);
     setPreviewSql('');
   }
@@ -185,7 +196,7 @@ export function FlinkUdfResourcesPanel() {
     try {
       const saved = await saveFlinkUdfDraft({ id: draftId ?? undefined, udfName, className, sourceCode });
       setDraftId(saved.id);
-      initialDraft.current = { name: udfName, version: udfVersion, className, sourceCode };
+      setInitialDraft({ name: udfName, version: udfVersion, className, sourceCode });
       await reload();
       setSideTab('versions');
       toast.success('草稿已保存，有新版本待发布；当前作业仍使用原发布版本');
@@ -216,7 +227,7 @@ export function FlinkUdfResourcesPanel() {
   }
 
   function isDraftDirty() {
-    const initial = initialDraft.current;
+    const initial = initialDraft;
     return udfName !== initial.name || udfVersion !== initial.version || className !== initial.className || sourceCode !== initial.sourceCode;
   }
 
@@ -265,6 +276,8 @@ export function FlinkUdfResourcesPanel() {
   }).sort((a, b) => a.name.localeCompare(b.name));
   const activeUdfName = editorMode ? udfName : selected?.udfName ?? '';
   const activeVersions = resourceGroups.find((group) => group.name.toLowerCase() === activeUdfName.toLowerCase())?.versions ?? [];
+  const draftDirty = udfName !== initialDraft.name || udfVersion !== initialDraft.version || className !== initialDraft.className || sourceCode !== initialDraft.sourceCode;
+  const draftStatus = draftDirty ? '有未保存更改' : draftId != null ? '草稿已保存' : '尚未保存草稿';
 
   function resizePanel(side: 'left' | 'right', event: ReactPointerEvent<HTMLDivElement>) {
     event.preventDefault();
@@ -347,41 +360,45 @@ export function FlinkUdfResourcesPanel() {
     <div role="separator" aria-label="调整 UDF 列表宽度" aria-orientation="vertical" aria-valuemin={190} aria-valuemax={420} aria-valuenow={leftWidth} tabIndex={0} onPointerDown={(event) => resizePanel('left', event)} onKeyDown={(event) => resizePanelByKeyboard('left', event)} className="group hidden cursor-col-resize touch-none items-center justify-center outline-none xl:flex"><span className="h-12 w-1 rounded-full bg-slate-200 transition-colors group-hover:bg-primary/50 group-focus:bg-primary" /></div>
 
     <div className="min-w-0 space-y-5 xl:sticky xl:top-4 xl:h-[calc(100vh-20rem)] xl:min-h-[420px] xl:overflow-y-auto xl:overscroll-contain">
-      {editorMode ? <section className="min-w-0 rounded-xl border border-border bg-white p-5">
-        <div className="mb-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h1 className="flex items-center gap-2 text-lg font-semibold"><Braces className="h-5 w-5 text-primary" />{editorMode === 'edit' ? `编辑 ${udfName}` : '新建 Java Scalar UDF'}</h1>
-              <p className="mt-1 text-sm text-muted-foreground">先保存草稿；发布时才编译并生成不可变版本 {udfVersion}。已有发布版本和引用它的作业不受影响。</p>
-            </div>
+      {editorMode ? <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-white xl:h-full">
+        <div className="flex min-h-[44px] shrink-0 items-center justify-between gap-3 border-b border-slate-100 bg-zinc-50/70 px-4 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-primary/10 bg-primary/5"><FileCode2 className="h-3.5 w-3.5 text-primary" /></span>
+            <span className="shrink-0 rounded-md border border-primary/20 bg-primary/5 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-primary">Java</span>
+            <span className="truncate text-[13px] font-semibold text-slate-900">{className.split('.').at(-1) || 'UDF'}.java</span>
+            <span className="hidden truncate text-[11px] text-slate-500 sm:inline">{udfName} · {editorMode === 'edit' ? '编辑草稿' : '新建 UDF'}</span>
+          </div>
+          <span className={`shrink-0 text-[11px] ${draftDirty || draftId == null ? 'text-amber-700' : 'text-emerald-700'}`}>{draftStatus}</span>
+        </div>
+        <div className="flex min-h-[38px] shrink-0 items-center justify-between gap-3 border-b border-border bg-slate-50/50 px-3 py-1">
+          <div className="flex items-center gap-1">
+            <EditorToolButton onClick={() => void saveDraft()} disabled={building} className="flex h-7 w-7 items-center justify-center p-0 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30" tooltip={editorShortcutTooltip('保存草稿', 'save')}>
+              {building ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            </EditorToolButton>
+            <span className="ml-1 text-[11px] text-muted-foreground">保存草稿</span>
+          </div>
+          <div className="flex items-center gap-1">
+            {building && <span className="mr-2 text-[11px] text-primary">编译中 {Math.floor(buildElapsedSeconds / 60)}:{String(buildElapsedSeconds % 60).padStart(2, '0')}</span>}
             <Button size="icon" variant="ghost" onClick={cancelEditing} disabled={building} title="取消编辑" aria-label="取消编辑"><X className="h-4 w-4" /></Button>
           </div>
         </div>
-
-        <label className="mt-2 block text-sm font-medium">
-          Java 源码
-          <textarea
-            className="mt-1.5 min-h-[360px] w-full rounded-lg border border-border bg-slate-950 p-4 font-mono text-xs leading-5 text-slate-100 outline-none focus:ring-2 focus:ring-primary/30"
+        <div className="min-h-[360px] flex-1 overflow-hidden bg-slate-950">
+          <CodeMirror
+            className="h-full"
             value={sourceCode}
-            onChange={(e) => setSourceCode(e.target.value)}
-            disabled={building}
-            spellCheck={false}
+            height="100%"
+            onChange={setSourceCode}
+            basicSetup={CODE_EDITOR_BASIC_SETUP}
+            extensions={[StreamLanguage.define(java), ...CODE_EDITOR_VISUAL_EXTENSIONS]}
+            editable={!building}
+            aria-label="Java UDF 源码"
           />
-        </label>
-
-        {building && <div className="mt-4 flex items-start gap-3 rounded-lg border border-primary/20 bg-primary/5 p-3" role="status" aria-live="polite">
-          <LoaderCircle className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-primary" />
-          <div>
-            <p className="text-sm font-medium">正在编译并保存 JAR</p>
-            <p className="mt-1 text-xs text-muted-foreground">已等待 {Math.floor(buildElapsedSeconds / 60)} 分 {buildElapsedSeconds % 60} 秒。当前接口不提供实时 Maven 日志；失败时会显示错误详情。</p>
-          </div>
-        </div>}
-
-        <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-border pt-4">
-          <Button variant="secondary" onClick={() => void saveDraft()} disabled={building}><Plus className="h-4 w-4" />保存草稿</Button>
         </div>
-
-        <p className="mt-3 text-xs leading-5 text-muted-foreground">在右侧「基础信息」页签修改函数名和 Java 类；保存草稿不会影响已发布版本。</p>
+        <div className="flex h-7 shrink-0 items-center justify-between border-t border-slate-700 bg-slate-900 px-3 text-[10px] text-slate-300">
+          <span>Java · {sourceCode.split('\n').length} 行</span>
+          <span>先保存草稿，再从右侧版本页签发布 · Ctrl/⌘+S 保存</span>
+        </div>
+        {building && <p className="sr-only" role="status" aria-live="polite">正在编译并保存 JAR</p>}
       </section> : selected ? <section className="min-w-0 rounded-xl border border-border bg-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">已发布源码</p><h1 className="mt-1 break-all text-xl font-semibold">{selected.udfName}<span className="ml-1 font-normal text-muted-foreground">:{selected.udfVersion}</span></h1></div>
