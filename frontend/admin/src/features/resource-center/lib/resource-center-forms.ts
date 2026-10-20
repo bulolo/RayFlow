@@ -13,7 +13,7 @@ import type {
 } from '@/shared/api';
 import { gatewayResourceError } from './gateway-resources';
 
-export type ConnectionTab = 'paimon' | 'fluss' | 'kafka' | 'starrocks' | 'debezium' | 'flink' | 'flink-jars' | 'servers';
+export type ConnectionTab = 'paimon' | 'fluss' | 'kafka' | 'starrocks' | 'debezium' | 'flink' | 'flink-jars' | 'flink-udfs' | 'servers';
 
 export type DebeziumConnectorFormState = {
   connectorName: string;

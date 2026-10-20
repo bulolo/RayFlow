@@ -29,6 +29,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
+import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
@@ -189,6 +190,33 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         return resource;
     }
 
+    public FlinkJarResource uploadGeneratedResource(byte[] jarBytes, FlinkJarResource resource) {
+        if (jarBytes == null || jarBytes.length == 0 || jarBytes.length > MAX_UPLOAD_BYTES) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生成的 JAR 为空或超过 256 MB");
+        }
+        String resourceName = StringUtils.hasText(resource.getResourceName()) ? resource.getResourceName().trim() : "flink-udf";
+        String resourceVersion = StringUtils.hasText(resource.getResourceVersion()) ? resource.getResourceVersion().trim() : "1.0.0";
+        String filename = resourceName + "-" + resourceVersion + ".jar";
+        validateJarArchive(jarBytes);
+        normalizeUploadResource(resource, filename);
+        assertMutableName(resource);
+        validateUnique(resource, null);
+        Tenant tenant = tenantAccessService.requireCurrentTenant();
+        String objectKey = buildObjectKey(tenant.getTenantSlug(), resource);
+        String checksum = uploadJarObject(jarBytes, objectKey);
+        resource.setTenantId(tenant.getId());
+        resource.setResourceScope(SCOPE_TENANT);
+        resource.setStorageUri("s3://" + artifactS3().bucket() + "/" + objectKey);
+        resource.setChecksum(checksum);
+        try {
+            save(resource);
+        } catch (RuntimeException e) {
+            deleteUploadedObject(resource);
+            throw e;
+        }
+        return resource;
+    }
+
     public List<String> resolveActiveStorageUrisForTenant(String dependencyRefs, Long tenantId) {
         return resolveActiveResourcesForTenant(dependencyRefs, tenantId).stream()
                 .map(FlinkJarResource::getStorageUri)
@@ -311,6 +339,27 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         }
     }
 
+    private String uploadJarObject(byte[] bytes, String objectKey) {
+        try {
+            RayflowArtifactProperties.S3 s3 = artifactS3();
+            MinioClient client = MinioClient.builder()
+                    .endpoint(s3.endpoint())
+                    .credentials(s3.accessKey(), s3.secretKey())
+                    .region(s3.region())
+                    .build();
+            boolean bucketExists = client.bucketExists(BucketExistsArgs.builder().bucket(s3.bucket()).build());
+            if (!bucketExists) client.makeBucket(MakeBucketArgs.builder().bucket(s3.bucket()).build());
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (DigestInputStream input = new DigestInputStream(new ByteArrayInputStream(bytes), digest)) {
+                client.putObject(PutObjectArgs.builder().bucket(s3.bucket()).object(objectKey)
+                        .stream(input, bytes.length, -1).contentType("application/java-archive").build());
+            }
+            return "sha256:" + HexFormat.of().formatHex(digest.digest());
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "上传生成的 UDF JAR 到 S3 失败: " + e.getMessage());
+        }
+    }
+
     static void validateJarArchive(MultipartFile file) {
         try (JarInputStream input = new JarInputStream(file.getInputStream())) {
             boolean hasEntry = false;
@@ -336,6 +385,18 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
             throw e;
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 文件损坏或格式不合法");
+        }
+    }
+
+    static void validateJarArchive(byte[] bytes) {
+        try (JarInputStream input = new JarInputStream(new ByteArrayInputStream(bytes))) {
+            if (input.getNextJarEntry() == null) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生成的 JAR 不是有效的 Java Archive");
+            }
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生成的 JAR 损坏或格式不合法");
         }
     }
 

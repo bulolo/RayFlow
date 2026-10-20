@@ -31,6 +31,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.ArrayList;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
@@ -42,6 +43,8 @@ public class FlinkSqlPreviewService {
     private static final long TERMINAL_PREVIEW_RETENTION_MS = TimeUnit.MINUTES.toMillis(10);
     private static final String SQL_RUNNER_MAIN_CLASS = "com.rayflow.flink.sqlrunner.RayFlowSqlRunner";
     private static final String PREVIEW_ACCUMULATOR_NAME = "rayflow.preview.result";
+    private static final Pattern TEMPORARY_FUNCTION_DDL = Pattern.compile(
+            "(?is)^CREATE\\s+TEMPORARY(?:\\s+SYSTEM)?\\s+FUNCTION\\b");
 
     private final FlinkClusterService flinkClusterService;
     private final VariableService variableService;
@@ -92,10 +95,13 @@ public class FlinkSqlPreviewService {
 
         int limit = normalizeLimit(request.getLimit());
         String lastStmt = analysis.statements().get(analysis.statements().size() - 1);
-        if (analysis.hasInsert() || isRunnerPreviewQueryLike(lastStmt)) {
+        boolean temporaryFunctionPreview = !analysis.hasInsert()
+                && isRunnerPreviewQueryLike(lastStmt)
+                && analysis.statements().stream().anyMatch(statement -> TEMPORARY_FUNCTION_DDL.matcher(statement).find());
+        if (analysis.hasInsert() || (isRunnerPreviewQueryLike(lastStmt) && !temporaryFunctionPreview)) {
             return executeRunnerPreview(cluster, request, analysis, limit, dependencies);
         }
-        if (isGatewayPreviewQueryLike(lastStmt)) {
+        if (isGatewayPreviewQueryLike(lastStmt) || temporaryFunctionPreview) {
             return flinkSqlGatewayPreviewService.execute(cluster, analysis, limit, dependencies, previewTimeoutMs(request));
         }
         throw new BusinessException(

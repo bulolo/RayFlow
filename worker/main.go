@@ -1,6 +1,9 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -12,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -52,6 +56,11 @@ type DependencyJar struct {
 	Checksum        string `json:"checksum"`
 }
 
+type UdfBuildRequest struct {
+	ClassName  string `json:"className"`
+	SourceCode string `json:"sourceCode"`
+}
+
 type TaskStatus struct {
 	TaskID      string `json:"taskId"`
 	Status      string `json:"status"` // PENDING | RUNNING | SUCCEEDED | FAILED
@@ -76,12 +85,16 @@ const (
 	maxBuildLogBytes           = 512 * 1024
 )
 
+var javaClassNamePattern = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)+$`)
+var safeFlinkVersionPattern = regexp.MustCompile(`^2\.[0-9]+\.[0-9]+$`)
+
 // ──────────────────────────────────────────────
 // In-memory task store
 // ──────────────────────────────────────────────
 
 var tasks sync.Map // taskId -> *TaskStatus
 var buildSlots = make(chan struct{}, positiveEnvInt("WORKER_BUILD_CONCURRENCY", 1))
+var udfBuildSlots = make(chan struct{}, positiveEnvInt("WORKER_UDF_BUILD_CONCURRENCY", 1))
 var queuedBuilds atomic.Int64
 var dockerAuthMu sync.Mutex
 var dockerdMu sync.Mutex
@@ -363,6 +376,111 @@ func handleBuild(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusAccepted)
 	snapshot := snapshotTask(task)
 	_ = json.NewEncoder(w).Encode(snapshot)
+}
+
+func handleUdfBuild(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, 512*1024+1))
+	if err != nil || len(body) > 512*1024 {
+		http.Error(w, "UDF build request exceeds 512 KiB", http.StatusRequestEntityTooLarge)
+		return
+	}
+	var req UdfBuildRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		http.Error(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if len(req.ClassName) > 240 || !javaClassNamePattern.MatchString(req.ClassName) || strings.TrimSpace(req.SourceCode) == "" || len(req.SourceCode) > 256*1024 {
+		http.Error(w, "className must be fully qualified and sourceCode must be non-empty and at most 256 KiB", http.StatusBadRequest)
+		return
+	}
+	select {
+	case udfBuildSlots <- struct{}{}:
+		defer func() { <-udfBuildSlots }()
+	default:
+		http.Error(w, "UDF build capacity is full; retry later", http.StatusTooManyRequests)
+		return
+	}
+	jar, buildLog, err := compileUdf(req)
+	if err != nil {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = io.WriteString(w, buildLog)
+		return
+	}
+	w.Header().Set("Content-Type", "application/java-archive")
+	w.Header().Set("Content-Disposition", "attachment; filename=udf.jar")
+	_, _ = w.Write(jar)
+}
+
+func compileUdf(req UdfBuildRequest) ([]byte, string, error) {
+	workDir, err := os.MkdirTemp("", "rayflow-udf-")
+	if err != nil {
+		return nil, "failed to create build directory: " + err.Error(), err
+	}
+	defer os.RemoveAll(workDir)
+	classParts := strings.Split(req.ClassName, ".")
+	className := classParts[len(classParts)-1]
+	packageName := strings.Join(classParts[:len(classParts)-1], ".")
+	sourceDir := filepath.Join(workDir, "src", "main", "java", filepath.FromSlash(strings.ReplaceAll(packageName, ".", "/")))
+	if err := os.MkdirAll(sourceDir, 0700); err != nil {
+		return nil, "failed to create source directory: " + err.Error(), err
+	}
+	sourcePath := filepath.Join(sourceDir, className+".java")
+	if err := os.WriteFile(sourcePath, []byte(req.SourceCode), 0600); err != nil {
+		return nil, "failed to write source file: " + err.Error(), err
+	}
+	flinkVersion := strings.TrimSpace(os.Getenv("WORKER_UDF_FLINK_VERSION"))
+	if flinkVersion == "" {
+		flinkVersion = "2.2.1"
+	}
+	if !safeFlinkVersionPattern.MatchString(flinkVersion) {
+		return nil, "invalid WORKER_UDF_FLINK_VERSION", fmt.Errorf("invalid Flink version")
+	}
+	pom := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion><groupId>com.rayflow.udf</groupId><artifactId>user-udf</artifactId><version>1.0.0</version>
+  <properties><maven.compiler.release>17</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+  <dependencies><dependency><groupId>org.apache.flink</groupId><artifactId>flink-table-common</artifactId><version>%s</version><scope>provided</scope></dependency></dependencies>
+  <build><plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version><configuration><release>17</release><proc>none</proc></configuration></plugin><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><version>3.4.2</version></plugin></plugins></build>
+</project>`, flinkVersion)
+	if err := os.WriteFile(filepath.Join(workDir, "pom.xml"), []byte(pom), 0600); err != nil {
+		return nil, "failed to write Maven project: " + err.Error(), err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	args := []string{"run", "--rm", "--network", "bridge", "--memory", "768m", "--cpus", "1", "--pids-limit", "128", "--security-opt", "no-new-privileges", "--cap-drop", "ALL", "-v", workDir + ":/workspace", "-w", "/workspace", "maven:3.9.9-eclipse-temurin-17-alpine", "mvn", "-B", "-ntp", "-q", "-DskipTests", "package"}
+	cmd := exec.CommandContext(ctx, "docker", args...)
+	output, err := cmd.CombinedOutput()
+	buildLog := truncateLog(string(output), maxBuildLogBytes)
+	if err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			buildLog += "\nUDF compilation exceeded the 3 minute limit."
+		}
+		return nil, buildLog, fmt.Errorf("UDF compilation failed: %w", err)
+	}
+	jarPath := filepath.Join(workDir, "target", "user-udf-1.0.0.jar")
+	jar, err := os.ReadFile(jarPath)
+	if err != nil {
+		return nil, buildLog + "\ncompiled JAR artifact was not found", err
+	}
+	if len(jar) == 0 || len(jar) > 64*1024*1024 {
+		return nil, buildLog + "\ncompiled JAR is empty or exceeds 64 MiB", fmt.Errorf("invalid UDF JAR size")
+	}
+	expectedClass := strings.ReplaceAll(req.ClassName, ".", "/") + ".class"
+	archive, err := zip.NewReader(bytes.NewReader(jar), int64(len(jar)))
+	if err != nil {
+		return nil, buildLog + "\ncompiled JAR is not a valid ZIP archive", err
+	}
+	for _, entry := range archive.File {
+		if entry.Name == expectedClass {
+			return jar, buildLog, nil
+		}
+	}
+	return nil, buildLog + "\ncompiled source does not define the requested class " + req.ClassName, fmt.Errorf("requested class not found in artifact")
 }
 
 func handleGetTask(w http.ResponseWriter, r *http.Request) {
@@ -1074,6 +1192,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", handleHealth)
 	mux.HandleFunc("/api/build", handleBuild)
+	mux.HandleFunc("/api/udf/build", handleUdfBuild)
 	mux.HandleFunc("/api/tasks/", handleGetTask)
 	log.Printf("rayflow-worker listening on :%s", port)
 	if err := http.ListenAndServe(":"+port, mux); err != nil {

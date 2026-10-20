@@ -45,9 +45,17 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
             "示例作业主包",
             "6e05f6c61960f9738fc292667ca6fe87e94d507d85154869b72376bf0c731eb7",
             "bootstrap/artifacts/" + BuiltinResourceNames.FLINK_WORD_COUNT_JAR_FILENAME);
+    private static final BuiltinJarSpec FLINK_LEARNING_UDF_JAR = new BuiltinJarSpec(
+            BuiltinResourceNames.FLINK_LEARNING_UDF_RESOURCE,
+            BuiltinResourceNames.FLINK_LEARNING_UDF_VERSION,
+            BuiltinResourceNames.FLINK_LEARNING_UDF_OBJECT_KEY,
+            FlinkJarLoadTarget.USER_LIB,
+            "Flink Java Scalar UDF 学习示例",
+            "aecec66492f06eaa25c3b127e1fb92c00f8c91b715cd40183cc127a9bc63252e",
+            "bootstrap/artifacts/" + BuiltinResourceNames.FLINK_LEARNING_UDF_FILENAME);
     // External dependencies are prepared in S3 by the dependency manager. Startup only
     // seeds the packaged demo; it must never require host-mounted extension JARs.
-    private static final BuiltinJarSpec[] BUILTIN_JARS = { FLINK_WORD_COUNT_JAR };
+    private static final BuiltinJarSpec[] BUILTIN_JARS = { FLINK_WORD_COUNT_JAR, FLINK_LEARNING_UDF_JAR };
 
     private final FlinkJarResourceService flinkJarResourceService;
     private final RayflowArtifactProperties artifactProperties;

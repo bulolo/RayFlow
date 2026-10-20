@@ -95,6 +95,35 @@ public class ImageBuildWorkerClient {
         }
     }
 
+    public byte[] buildJavaUdf(String className, String sourceCode) {
+        try {
+            String body = objectMapper.writeValueAsString(Map.of("className", className, "sourceCode", sourceCode));
+            HttpClient client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(10))
+                    .build();
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(workerProperties.url() + "/api/udf/build"))
+                    .timeout(Duration.ofMinutes(4))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                    .build();
+            HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() != 200) {
+                String details = new String(response.body(), StandardCharsets.UTF_8).trim();
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "UDF 编译失败: " + (details.isBlank() ? "Worker HTTP " + response.statusCode() : details));
+            }
+            if (response.body().length == 0 || response.body().length > 64 * 1024 * 1024) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Worker 返回的 UDF JAR 为空或超过 64 MiB");
+            }
+            return response.body();
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "无法完成隔离式 UDF 编译: " + e.getMessage(), e);
+        }
+    }
+
     /**
      * 查询构建任务状态。
      */

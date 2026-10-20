@@ -15,6 +15,9 @@ DECLARE
   v_dws_job_id BIGINT;
   v_paimon_warehouse TEXT;
   v_word_count_jar_uri TEXT;
+  v_udf_jar_resource_id BIGINT;
+  v_udf_preview_sql TEXT;
+  v_udf_job_sql TEXT;
   v_word_count_output_uri TEXT;
   v_quickstart_sql TEXT;
   v_overwrite_sql TEXT;
@@ -106,6 +109,69 @@ BEGIN
   IF v_word_count_jar_uri IS NULL THEN
     RAISE EXCEPTION 'flink-word-count 示例 JAR 资源不存在，无法初始化 JAR 学习示例';
   END IF;
+
+  SELECT id INTO v_udf_jar_resource_id
+  FROM rf_flink_jar_resource
+  WHERE resource_scope = 'PLATFORM'
+    AND resource_name = 'flink-learning-udf'
+    AND resource_version = '2.2.1'
+    AND status = 'ACTIVE'
+    AND deleted = 0
+  LIMIT 1;
+
+  IF v_udf_jar_resource_id IS NULL THEN
+    RAISE EXCEPTION 'flink-learning-udf 示例 JAR 资源不存在，无法初始化 UDF 学习示例';
+  END IF;
+
+  INSERT INTO rf_flink_udf_resource (
+    udf_name, udf_version, class_name, function_kind, source_code,
+    compatible_flink_version, build_log, jar_resource_id, tenant_id, system_built_in
+  )
+  SELECT
+    'learning_normalize', '2.2.1', 'com.rayflow.learning.udf.NormalizeFunction', 'SCALAR',
+    $java$
+package com.rayflow.learning.udf;
+
+import org.apache.flink.table.functions.ScalarFunction;
+import java.util.Locale;
+
+public final class NormalizeFunction extends ScalarFunction {
+    public String eval(String value) {
+        return value == null ? null : value.trim().toLowerCase(Locale.ROOT);
+    }
+}
+$java$,
+    '2.2.x', '内置学习示例；预编译 JAR 已随 RayFlow 初始化。', v_udf_jar_resource_id, v_tenant_id, TRUE
+  WHERE NOT EXISTS (
+    SELECT 1 FROM rf_flink_udf_resource
+    WHERE tenant_id = v_tenant_id
+      AND udf_name = 'learning_normalize'
+      AND udf_version = '2.2.1'
+      AND deleted = 0
+  );
+
+  v_udf_preview_sql := $job$
+CREATE TEMPORARY FUNCTION learning_normalize AS 'com.rayflow.learning.udf.NormalizeFunction';
+SELECT learning_normalize('  RayFlow UDF  ') AS normalized_value;
+$job$;
+
+  v_udf_job_sql := $job$
+SET 'execution.runtime-mode' = 'batch';
+${rayflow-paimon-catalog}
+
+CREATE TEMPORARY FUNCTION learning_normalize AS 'com.rayflow.learning.udf.NormalizeFunction';
+CREATE DATABASE IF NOT EXISTS learning;
+CREATE TABLE IF NOT EXISTS learning.udf_demo_results (
+  demo_id BIGINT,
+  normalized_value STRING,
+  PRIMARY KEY (demo_id) NOT ENFORCED
+) WITH (
+  'bucket' = '1',
+  'file.format' = 'parquet'
+);
+INSERT INTO learning.udf_demo_results
+SELECT 1, learning_normalize('  RayFlow UDF  ');
+$job$;
 
   v_word_count_output_uri := regexp_replace(
     v_word_count_jar_uri,
@@ -574,6 +640,40 @@ $job$;
     FROM rf_job
     WHERE tenant_id = v_tenant_id
       AND job_name = 'learning-paimon-quickstart'
+  );
+
+  INSERT INTO rf_job (
+    job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
+    cluster_id, status, publish_status, content, args, flink_config, parallelism,
+    dependency_refs, description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
+  )
+  SELECT
+    'learning-flink-udf-preview', 'learning/flink-udf', 'SQL', 'BATCH', 'SQL_GATEWAY', 'standalone',
+    v_cluster_id, 'CREATED', 'PUBLISHED', v_udf_preview_sql, '',
+    '{"table.exec.resource.default-parallelism":"1"}', 1,
+    v_udf_jar_resource_id::text,
+    '学习示例 - Java Scalar UDF：注册 learning_normalize 并调试预览结果。',
+    'learning,flink,udf,preview', v_channel_id, 'FAILED', v_tenant_id, v_user_id
+  WHERE NOT EXISTS (
+    SELECT 1 FROM rf_job
+    WHERE tenant_id = v_tenant_id AND job_name = 'learning-flink-udf-preview'
+  );
+
+  INSERT INTO rf_job (
+    job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
+    cluster_id, status, publish_status, content, args, flink_config, parallelism,
+    dependency_refs, description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
+  )
+  SELECT
+    'learning-flink-udf-write', 'learning/flink-udf', 'SQL', 'BATCH', 'SQL_GATEWAY', 'standalone',
+    v_cluster_id, 'CREATED', 'PUBLISHED', v_udf_job_sql, '',
+    '{"table.exec.resource.default-parallelism":"1"}', 1,
+    v_udf_jar_resource_id::text,
+    '学习示例 - Java Scalar UDF：将函数结果写入 Paimon 表 learning.udf_demo_results。',
+    'learning,flink,udf,paimon,batch', v_channel_id, 'FAILED', v_tenant_id, v_user_id
+  WHERE NOT EXISTS (
+    SELECT 1 FROM rf_job
+    WHERE tenant_id = v_tenant_id AND job_name = 'learning-flink-udf-write'
   );
 
   INSERT INTO rf_job (
