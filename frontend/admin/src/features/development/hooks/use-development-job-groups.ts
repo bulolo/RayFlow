@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
 import type {
   DevelopmentConfirmDialogState,
@@ -16,6 +17,7 @@ import {
 import { getErrorMessage } from '@/lib/error-message';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
 import type { JobResponse } from '@/shared/api';
+import { createJobGroup, deleteJobGroup, listJobGroups } from '@/shared/api';
 import { useTenantStore } from '@/stores/tenant-store';
 
 type UpdateJobGroupInput = {
@@ -85,10 +87,16 @@ export function useDevelopmentJobGroups({
 }: UseDevelopmentJobGroupsOptions) {
   const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
   const customGroupStorageKey = customGroupsStorageKey(selectedTenantSlug);
+  const queryClient = useQueryClient();
+  const groupsQueryKey = useMemo(() => ['listJobGroups', selectedTenantSlug || 'default'], [selectedTenantSlug]);
+  const groupsQuery = useQuery({
+    queryKey: groupsQueryKey,
+    queryFn: listJobGroups,
+    refetchInterval: 15000,
+  });
+  const customGroups = groupsQuery.data ?? [];
+  const migratedTenantKey = useRef<string | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
-  // Keep the server render and the browser's first render identical. Restore
-  // browser-only directory state after hydration instead of in the initializer.
-  const [customGroups, setCustomGroups] = useState<string[]>([]);
   const [draggingGroupKey, setDraggingGroupKey] = useState<string | null>(null);
   const [draggingJobId, setDraggingJobId] = useState<number | null>(null);
   const [dragOverGroupKey, setDragOverGroupKey] = useState<string | null>(null);
@@ -103,9 +111,19 @@ export function useDevelopmentJobGroups({
   const [editGroupName, setEditGroupName] = useState('');
   const [editGroupParent, setEditGroupParent] = useState('');
   useEffect(() => {
-    const restoreTimer = window.setTimeout(() => setCustomGroups(loadStoredCustomGroups(customGroupStorageKey)), 0);
-    return () => window.clearTimeout(restoreTimer);
-  }, [customGroupStorageKey]);
+    if (!groupsQuery.isSuccess || migratedTenantKey.current === customGroupStorageKey) return;
+    migratedTenantKey.current = customGroupStorageKey;
+    const legacyGroups = loadStoredCustomGroups(customGroupStorageKey);
+    if (!legacyGroups.length) return;
+    void Promise.all(legacyGroups.map((jobGroup) => createJobGroup({ jobGroup })))
+      .then(async () => {
+        window.localStorage.removeItem(customGroupStorageKey);
+        await queryClient.invalidateQueries({ queryKey: groupsQueryKey });
+      })
+      .catch(() => {
+        migratedTenantKey.current = null;
+      });
+  }, [customGroupStorageKey, groupsQuery.isSuccess, groupsQueryKey, queryClient]);
 
   useEffect(() => {
     if (!jobContextMenu && !groupContextMenu) return;
@@ -121,11 +139,8 @@ export function useDevelopmentJobGroups({
     };
   }, [groupContextMenu, jobContextMenu]);
 
-  function persistCustomGroups(groups: string[]) {
-    setCustomGroups(groups);
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(customGroupStorageKey, JSON.stringify(groups));
-    }
+  async function refreshCustomGroups() {
+    await queryClient.invalidateQueries({ queryKey: groupsQueryKey });
   }
 
   function resetDragState() {
@@ -194,7 +209,7 @@ export function useDevelopmentJobGroups({
     setEditGroupOpen(true);
   }
 
-  function handleCreateGroup() {
+  async function handleCreateGroup() {
     const groupName = normalizeGroupPath(newGroupName);
     if (!groupName) {
       toast.error('目录名称不能为空');
@@ -216,10 +231,13 @@ export function useDevelopmentJobGroups({
       return;
     }
 
-    const nextGroups = Array.from(new Set([...customGroups, parentGroup, fullGroupName].filter(Boolean))).sort((a, b) =>
-      a.localeCompare(b),
-    );
-    persistCustomGroups(nextGroups);
+    try {
+      await createJobGroup({ jobGroup: fullGroupName });
+      await refreshCustomGroups();
+    } catch (error) {
+      toast.error(getErrorMessage(error, '创建目录失败'));
+      return;
+    }
     setCollapsedGroups((prev) => {
       const next = { ...prev };
       for (const key of groupPathChain(fullGroupName)) {
@@ -302,11 +320,7 @@ export function useDevelopmentJobGroups({
         return next;
       });
 
-      persistCustomGroups(
-        Array.from(
-          new Set(customGroups.map((group) => remapGroupPath(group, normalizedSource, destinationRoot)).filter(Boolean)),
-        ).sort((a, b) => a.localeCompare(b)),
-      );
+      await refreshCustomGroups();
 
       setCollapsedGroups((prev) => {
         const next: Record<string, boolean> = {};
@@ -366,11 +380,7 @@ export function useDevelopmentJobGroups({
         return next;
       });
 
-      persistCustomGroups(
-        Array.from(
-          new Set(customGroups.map((group) => remapGroupPath(group, normalizedSource, destinationRoot)).filter(Boolean)),
-        ).sort((a, b) => a.localeCompare(b)),
-      );
+      await refreshCustomGroups();
 
       setCollapsedGroups((prev) => {
         const next: Record<string, boolean> = {};
@@ -452,11 +462,7 @@ export function useDevelopmentJobGroups({
         return next;
       });
 
-      persistCustomGroups(
-        Array.from(
-          new Set(customGroups.map((group) => remapGroupPath(group, sourceGroup, targetGroup)).filter(Boolean)),
-        ).sort((a, b) => a.localeCompare(b)),
-      );
+      await refreshCustomGroups();
 
       setCollapsedGroups((prev) => {
         const next: Record<string, boolean> = {};
@@ -557,7 +563,8 @@ export function useDevelopmentJobGroups({
             return next;
           });
           if (failedResults.length === 0) {
-            persistCustomGroups(customGroups.filter((item) => item !== group && !item.startsWith(`${group}/`)));
+            await deleteJobGroup({ jobGroup: group });
+            await refreshCustomGroups();
             setCollapsedGroups((prev) => {
               const next = { ...prev };
               for (const key of Object.keys(next)) {

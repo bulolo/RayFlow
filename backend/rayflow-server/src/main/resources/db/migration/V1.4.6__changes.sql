@@ -1,5 +1,32 @@
 ALTER TABLE rf_job ADD COLUMN IF NOT EXISTS udf_function_name VARCHAR(128);
 
+-- Persist development job directories independently of jobs so empty directories
+-- are shared by every member of the workspace.
+CREATE TABLE IF NOT EXISTS rf_job_group (
+    id BIGSERIAL PRIMARY KEY,
+    tenant_id BIGINT NOT NULL REFERENCES rf_tenant(id),
+    group_path VARCHAR(128) NOT NULL,
+    created_by BIGINT REFERENCES rf_user(id),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_rf_job_group_tenant_path UNIQUE (tenant_id, group_path)
+);
+
+CREATE INDEX IF NOT EXISTS idx_rf_job_group_tenant ON rf_job_group(tenant_id);
+
+-- Seed the shared directory tree from existing job paths.
+INSERT INTO rf_job_group (tenant_id, group_path)
+SELECT DISTINCT j.tenant_id,
+       array_to_string((string_to_array(trim(both '/' from j.job_group), '/'))[1:depth.level], '/')
+FROM rf_job j
+CROSS JOIN LATERAL generate_series(
+    1,
+    cardinality(string_to_array(trim(both '/' from j.job_group), '/'))
+) AS depth(level)
+WHERE j.tenant_id IS NOT NULL
+  AND NULLIF(trim(both '/' from j.job_group), '') IS NOT NULL
+ON CONFLICT (tenant_id, group_path) DO NOTHING;
+
 DO $$
 BEGIN
     IF to_regclass('rf_flink_job_template') IS NOT NULL

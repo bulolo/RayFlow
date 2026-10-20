@@ -1802,6 +1802,14 @@ export interface JobCopyRequest {
   jobTags?: string;
 }
 
+export interface JobGroupPathRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  jobGroup: string;
+}
+
 export interface FlinkSqlValidateRequest {
   clusterId: number;
   sql: string;
@@ -4536,6 +4544,34 @@ export type CreateJobTemplate404 = { [key: string]: unknown };
 export type CreateJobTemplate405 = { [key: string]: unknown };
 
 export type CreateJobTemplate500 = { [key: string]: unknown };
+
+export type ListJobGroups400 = { [key: string]: unknown };
+
+export type ListJobGroups404 = { [key: string]: unknown };
+
+export type ListJobGroups405 = { [key: string]: unknown };
+
+export type ListJobGroups500 = { [key: string]: unknown };
+
+export type CreateJobGroup200 = { [key: string]: unknown };
+
+export type CreateJobGroup400 = { [key: string]: unknown };
+
+export type CreateJobGroup404 = { [key: string]: unknown };
+
+export type CreateJobGroup405 = { [key: string]: unknown };
+
+export type CreateJobGroup500 = { [key: string]: unknown };
+
+export type DeleteJobGroup200 = { [key: string]: unknown };
+
+export type DeleteJobGroup400 = { [key: string]: unknown };
+
+export type DeleteJobGroup404 = { [key: string]: unknown };
+
+export type DeleteJobGroup405 = { [key: string]: unknown };
+
+export type DeleteJobGroup500 = { [key: string]: unknown };
 
 export type TestImageRegistryConfig400 = { [key: string]: unknown };
 

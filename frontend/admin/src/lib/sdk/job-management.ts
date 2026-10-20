@@ -38,6 +38,11 @@ import type {
   CreateJob404,
   CreateJob405,
   CreateJob500,
+  CreateJobGroup200,
+  CreateJobGroup400,
+  CreateJobGroup404,
+  CreateJobGroup405,
+  CreateJobGroup500,
   DebugJob400,
   DebugJob404,
   DebugJob405,
@@ -47,6 +52,11 @@ import type {
   DeleteJob404,
   DeleteJob405,
   DeleteJob500,
+  DeleteJobGroup200,
+  DeleteJobGroup400,
+  DeleteJobGroup404,
+  DeleteJobGroup405,
+  DeleteJobGroup500,
   DeleteJobVersion200,
   DeleteJobVersion400,
   DeleteJobVersion404,
@@ -100,6 +110,7 @@ import type {
   JobExportDocument,
   JobExportRequest,
   JobGroupMoveRequest,
+  JobGroupPathRequest,
   JobGroupRequest,
   JobImportRequest,
   JobImportResponse,
@@ -118,6 +129,10 @@ import type {
   ListJobExecutions404,
   ListJobExecutions405,
   ListJobExecutions500,
+  ListJobGroups400,
+  ListJobGroups404,
+  ListJobGroups405,
+  ListJobGroups500,
   ListJobSummaries400,
   ListJobSummaries404,
   ListJobSummaries405,
@@ -1862,6 +1877,246 @@ export const useRetryJobVersionImageBuild = <TError = RetryJobVersionImageBuild4
         TContext
       > => {
       return useMutation(getRetryJobVersionImageBuildMutationOptions(options), queryClient);
+    }
+    export const getListJobGroupsUrl = () => {
+
+
+
+
+  return `/api/jobs/groups`
+}
+
+/**
+ * @summary 查询工作空间作业目录
+ */
+export const listJobGroups = async ( options?: RequestInit): Promise<string[]> => {
+
+  return customFetch<string[]>(getListJobGroupsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListJobGroupsQueryKey = () => {
+    return [
+    `/api/jobs/groups`
+    ] as const;
+    }
+
+
+export const getListJobGroupsQueryOptions = <TData = Awaited<ReturnType<typeof listJobGroups>>, TError = ListJobGroups400 | ListJobGroups404 | ListJobGroups405 | ListJobGroups500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobGroups>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListJobGroupsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listJobGroups>>> = ({ signal }) => listJobGroups({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listJobGroups>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListJobGroupsQueryResult = NonNullable<Awaited<ReturnType<typeof listJobGroups>>>
+export type ListJobGroupsQueryError = ListJobGroups400 | ListJobGroups404 | ListJobGroups405 | ListJobGroups500
+
+
+export function useListJobGroups<TData = Awaited<ReturnType<typeof listJobGroups>>, TError = ListJobGroups400 | ListJobGroups404 | ListJobGroups405 | ListJobGroups500>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobGroups>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJobGroups>>,
+          TError,
+          Awaited<ReturnType<typeof listJobGroups>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListJobGroups<TData = Awaited<ReturnType<typeof listJobGroups>>, TError = ListJobGroups400 | ListJobGroups404 | ListJobGroups405 | ListJobGroups500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobGroups>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJobGroups>>,
+          TError,
+          Awaited<ReturnType<typeof listJobGroups>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListJobGroups<TData = Awaited<ReturnType<typeof listJobGroups>>, TError = ListJobGroups400 | ListJobGroups404 | ListJobGroups405 | ListJobGroups500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobGroups>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 查询工作空间作业目录
+ */
+
+export function useListJobGroups<TData = Awaited<ReturnType<typeof listJobGroups>>, TError = ListJobGroups400 | ListJobGroups404 | ListJobGroups405 | ListJobGroups500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobGroups>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListJobGroupsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getCreateJobGroupUrl = () => {
+
+
+
+
+  return `/api/jobs/groups`
+}
+
+/**
+ * @summary 创建工作空间作业目录
+ */
+export const createJobGroup = async (jobGroupPathRequest: JobGroupPathRequest, options?: RequestInit): Promise<CreateJobGroup200> => {
+
+  return customFetch<CreateJobGroup200>(getCreateJobGroupUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(jobGroupPathRequest)
+  }
+);}
+
+
+
+
+
+export const getCreateJobGroupMutationOptions = <TError = CreateJobGroup400 | CreateJobGroup404 | CreateJobGroup405 | CreateJobGroup500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createJobGroup>>, TError,{data: JobGroupPathRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createJobGroup>>, TError,{data: JobGroupPathRequest}, TContext> => {
+
+const mutationKey = ['createJobGroup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createJobGroup>>, {data: JobGroupPathRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createJobGroup(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateJobGroupMutationResult = NonNullable<Awaited<ReturnType<typeof createJobGroup>>>
+    export type CreateJobGroupMutationBody = JobGroupPathRequest
+    export type CreateJobGroupMutationError = CreateJobGroup400 | CreateJobGroup404 | CreateJobGroup405 | CreateJobGroup500
+
+    /**
+ * @summary 创建工作空间作业目录
+ */
+export const useCreateJobGroup = <TError = CreateJobGroup400 | CreateJobGroup404 | CreateJobGroup405 | CreateJobGroup500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createJobGroup>>, TError,{data: JobGroupPathRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createJobGroup>>,
+        TError,
+        {data: JobGroupPathRequest},
+        TContext
+      > => {
+      return useMutation(getCreateJobGroupMutationOptions(options), queryClient);
+    }
+    export const getDeleteJobGroupUrl = () => {
+
+
+
+
+  return `/api/jobs/groups`
+}
+
+/**
+ * @summary 删除工作空间作业目录
+ */
+export const deleteJobGroup = async (jobGroupPathRequest: JobGroupPathRequest, options?: RequestInit): Promise<DeleteJobGroup200> => {
+
+  return customFetch<DeleteJobGroup200>(getDeleteJobGroupUrl(),
+  {
+    ...options,
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(jobGroupPathRequest)
+  }
+);}
+
+
+
+
+
+export const getDeleteJobGroupMutationOptions = <TError = DeleteJobGroup400 | DeleteJobGroup404 | DeleteJobGroup405 | DeleteJobGroup500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteJobGroup>>, TError,{data: JobGroupPathRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteJobGroup>>, TError,{data: JobGroupPathRequest}, TContext> => {
+
+const mutationKey = ['deleteJobGroup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteJobGroup>>, {data: JobGroupPathRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  deleteJobGroup(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteJobGroupMutationResult = NonNullable<Awaited<ReturnType<typeof deleteJobGroup>>>
+    export type DeleteJobGroupMutationBody = JobGroupPathRequest
+    export type DeleteJobGroupMutationError = DeleteJobGroup400 | DeleteJobGroup404 | DeleteJobGroup405 | DeleteJobGroup500
+
+    /**
+ * @summary 删除工作空间作业目录
+ */
+export const useDeleteJobGroup = <TError = DeleteJobGroup400 | DeleteJobGroup404 | DeleteJobGroup405 | DeleteJobGroup500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteJobGroup>>, TError,{data: JobGroupPathRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteJobGroup>>,
+        TError,
+        {data: JobGroupPathRequest},
+        TContext
+      > => {
+      return useMutation(getDeleteJobGroupMutationOptions(options), queryClient);
     }
     export const getListJobVersionsUrl = (id: number,) => {
 

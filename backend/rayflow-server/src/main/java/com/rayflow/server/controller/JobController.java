@@ -8,6 +8,7 @@ import com.rayflow.server.model.request.job.JobCopyRequest;
 import com.rayflow.server.model.request.job.JobExportRequest;
 import com.rayflow.server.model.request.job.JobImportRequest;
 import com.rayflow.server.model.request.job.JobGroupMoveRequest;
+import com.rayflow.server.model.request.job.JobGroupPathRequest;
 import com.rayflow.server.model.request.job.JobGroupRequest;
 import com.rayflow.server.model.request.job.JobNameRequest;
 import com.rayflow.server.model.request.job.JobVersionRequest;
@@ -33,6 +34,7 @@ import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.FlinkSavepointService;
 import com.rayflow.server.service.JobService;
+import com.rayflow.server.service.JobGroupService;
 import com.rayflow.server.service.JobTransferService;
 import com.rayflow.server.service.JobRuntimeService;
 import com.rayflow.server.service.JobVersionService;
@@ -49,6 +51,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -63,6 +66,7 @@ import java.util.List;
 public class JobController {
 
     private final JobService jobService;
+    private final JobGroupService jobGroupService;
     private final JobTransferService jobTransferService;
     private final JobRuntimeService jobRuntimeService;
     private final JobVersionService jobVersionService;
@@ -100,8 +104,30 @@ public class JobController {
 
     @Operation(summary = "移动作业目录", operationId = "moveJobGroup")
     @PutMapping("/jobs/groups:move")
+    @Transactional
     public R<Void> moveJobGroup(@Valid @RequestBody JobGroupMoveRequest request) {
+        jobGroupService.moveGroup(request.getSourceGroup(), request.getTargetGroup());
         jobService.moveJobGroup(request.getSourceGroup(), request.getTargetGroup());
+        return R.ok();
+    }
+
+    @Operation(summary = "查询工作空间作业目录", operationId = "listJobGroups")
+    @GetMapping("/jobs/groups")
+    public R<List<String>> listJobGroups() {
+        return R.ok(jobGroupService.listCurrentTenantGroups());
+    }
+
+    @Operation(summary = "创建工作空间作业目录", operationId = "createJobGroup")
+    @PostMapping("/jobs/groups")
+    public R<Void> createJobGroup(@Valid @RequestBody JobGroupPathRequest request) {
+        jobGroupService.createGroup(request.getJobGroup());
+        return R.ok();
+    }
+
+    @Operation(summary = "删除工作空间作业目录", operationId = "deleteJobGroup")
+    @DeleteMapping("/jobs/groups")
+    public R<Void> deleteJobGroup(@Valid @RequestBody JobGroupPathRequest request) {
+        jobGroupService.deleteGroup(request.getJobGroup());
         return R.ok();
     }
 
