@@ -51,7 +51,7 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
             BuiltinResourceNames.FLINK_LEARNING_UDF_OBJECT_KEY,
             FlinkJarLoadTarget.USER_LIB,
             "Flink Java Scalar UDF 学习示例",
-            "aecec66492f06eaa25c3b127e1fb92c00f8c91b715cd40183cc127a9bc63252e",
+            "42b72cf963138c4127df51bd067bb5d06d9ccc649f9dba97db0dcd3fd4d95765",
             "bootstrap/artifacts/" + BuiltinResourceNames.FLINK_LEARNING_UDF_FILENAME);
     // External dependencies are prepared in S3 by the dependency manager. Startup only
     // seeds the packaged demo; it must never require host-mounted extension JARs.

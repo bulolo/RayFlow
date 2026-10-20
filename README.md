@@ -271,6 +271,18 @@ make dev-init
 
 该命令会从 [backend/.env.example](./backend/.env.example) 生成 `backend/.env`，并填充开发环境默认值。已有 `backend/.env` 时不会覆盖。
 
+Maven UDF 构建镜像默认使用 `linux/amd64`，因此 Apple Silicon Mac 可通过模拟运行编译，Rocky Linux `x86_64` 则原生运行。其他架构可在 `backend/.env` 覆盖该平台。设置或修改后重建 Worker：
+
+```dotenv
+RAYFLOW_WORKER_UDF_BUILD_PLATFORM=linux/amd64
+```
+
+```bash
+docker compose --env-file backend/.env -f docker-compose.dev.yml up -d --build worker
+```
+
+生产 x86_64 环境无需设置。
+
 ### 3. 运行依赖
 
 无需提前下载本地 JAR。平台启动后，平台管理员在“平台设置 → 依赖管理”执行“准备并发布”。内置 Flink 自动从 S3 安装并启动；未发布时等待，不阻塞网页。

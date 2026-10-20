@@ -50,6 +50,7 @@ public class FlinkSqlPreviewService {
     private final VariableService variableService;
     private final FlinkSqlGatewayPreviewService flinkSqlGatewayPreviewService;
     private final JobDependencyValidator dependencyValidator;
+    private final FlinkJarResourceService flinkJarResourceService;
     private final TenantAccessService tenantAccessService;
     private final SystemDefaultsService systemDefaultsService;
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
@@ -86,18 +87,18 @@ public class FlinkSqlPreviewService {
         FlinkCluster cluster = flinkClusterService.getRequired(request.getClusterId());
         request.setSql(variableService.renderSqlForCurrentTenant(request.getSql()));
         validatePreviewRuntimeMode(request);
-        List<FlinkJarResource> dependencies = resolvePreviewDependencies(request, cluster);
-
         FlinkSqlStatementInspector.SqlAnalysis analysis = FlinkSqlStatementInspector.analyze(request.getSql());
         if (analysis.statements().isEmpty()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 内容不能为空");
         }
 
-        int limit = normalizeLimit(request.getLimit());
         String lastStmt = analysis.statements().get(analysis.statements().size() - 1);
         boolean temporaryFunctionPreview = !analysis.hasInsert()
                 && isRunnerPreviewQueryLike(lastStmt)
                 && analysis.statements().stream().anyMatch(statement -> TEMPORARY_FUNCTION_DDL.matcher(statement).find());
+        List<FlinkJarResource> dependencies = resolvePreviewDependencies(request, cluster, temporaryFunctionPreview);
+
+        int limit = normalizeLimit(request.getLimit());
         if (analysis.hasInsert() || (isRunnerPreviewQueryLike(lastStmt) && !temporaryFunctionPreview)) {
             return executeRunnerPreview(cluster, request, analysis, limit, dependencies);
         }
@@ -229,13 +230,19 @@ public class FlinkSqlPreviewService {
     }
 
     private List<FlinkJarResource> resolvePreviewDependencies(
-            FlinkSqlPreviewRequest request, FlinkCluster cluster) {
+            FlinkSqlPreviewRequest request, FlinkCluster cluster, boolean temporaryFunctionPreview) {
         Job previewJob = new Job();
         previewJob.setJobType("SQL");
         previewJob.setJobName(request.getJobName());
         previewJob.setContent(request.getSql());
         previewJob.setDependencyRefs(request.getDependencyRefs());
         previewJob.setTenantId(tenantAccessService.requireCurrentTenantId());
+        if (temporaryFunctionPreview && "RUNTIME_MANAGED".equalsIgnoreCase(cluster.getJarBaseline())) {
+            List<FlinkJarResource> resources = flinkJarResourceService.resolveActiveResourcesForTenant(
+                    previewJob.getDependencyRefs(), previewJob.getTenantId());
+            flinkJarResourceService.validateFlinkCompatibility(resources, cluster.getFlinkVersion());
+            return resources;
+        }
         return dependencyValidator.validateStandaloneJobResources(previewJob, cluster);
     }
 

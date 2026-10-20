@@ -16,6 +16,7 @@ DECLARE
   v_paimon_warehouse TEXT;
   v_word_count_jar_uri TEXT;
   v_udf_jar_resource_id BIGINT;
+  v_udf_source_code TEXT;
   v_udf_preview_sql TEXT;
   v_udf_job_sql TEXT;
   v_word_count_output_uri TEXT;
@@ -123,43 +124,90 @@ BEGIN
     RAISE EXCEPTION 'flink-learning-udf 示例 JAR 资源不存在，无法初始化 UDF 学习示例';
   END IF;
 
-  INSERT INTO rf_flink_udf_resource (
-    udf_name, udf_version, class_name, function_kind, source_code,
-    compatible_flink_version, build_log, jar_resource_id, tenant_id, system_built_in
-  )
-  SELECT
-    'learning_normalize', '2.2.1', 'com.rayflow.learning.udf.NormalizeFunction', 'SCALAR',
-    $java$
+  v_udf_source_code := $java$
 package com.rayflow.learning.udf;
 
 import org.apache.flink.table.functions.ScalarFunction;
 import java.util.Locale;
 
-public final class NormalizeFunction extends ScalarFunction {
+public final class TextTransformFunction extends ScalarFunction {
+    public String eval(String operation, String value) {
+        if (value == null) return null;
+        if (operation == null) throw new IllegalArgumentException("operation must not be null");
+        return switch (operation.toUpperCase(Locale.ROOT)) {
+            case "UPPER" -> value.toUpperCase(Locale.ROOT);
+            case "LOWER" -> value.toLowerCase(Locale.ROOT);
+            case "TRIM" -> value.trim();
+            case "NORMALIZE" -> value.trim().toLowerCase(Locale.ROOT);
+            default -> throw new IllegalArgumentException("Unsupported operation: " + operation);
+        };
+    }
+
+    // Retained for the original learning SQL examples.
     public String eval(String value) {
-        return value == null ? null : value.trim().toLowerCase(Locale.ROOT);
+        return eval("NORMALIZE", value);
     }
 }
-$java$,
-    '2.2.x', '内置学习示例；预编译 JAR 已随 RayFlow 初始化。', v_udf_jar_resource_id, v_tenant_id, TRUE
+$java$;
+
+  UPDATE rf_flink_udf_resource legacy
+  SET deleted = 1
+  WHERE legacy.tenant_id = v_tenant_id
+    AND legacy.udf_name = 'learning_normalize'
+    AND EXISTS (
+      SELECT 1
+      FROM rf_flink_udf_resource current_resource
+      WHERE current_resource.tenant_id = legacy.tenant_id
+        AND current_resource.udf_name = 'learning_text_transform'
+        AND current_resource.udf_version = legacy.udf_version
+        AND current_resource.deleted = 0
+    );
+
+  UPDATE rf_flink_udf_resource
+  SET udf_name = 'learning_text_transform',
+      class_name = 'com.rayflow.learning.udf.TextTransformFunction',
+      source_code = v_udf_source_code,
+      build_log = '内置学习示例：一个 Scalar UDF 支持 UPPER、LOWER、TRIM、NORMALIZE。',
+      jar_resource_id = v_udf_jar_resource_id,
+      compatible_flink_version = '2.2.x',
+      system_built_in = TRUE,
+      updated_at = CURRENT_TIMESTAMP,
+      deleted = 0
+  WHERE tenant_id = v_tenant_id
+    AND udf_name IN ('learning_normalize', 'learning_text_transform')
+    AND udf_version = '2.2.1'
+    AND deleted = 0;
+
+  INSERT INTO rf_flink_udf_resource (
+    udf_name, udf_version, class_name, function_kind, source_code,
+    compatible_flink_version, build_log, jar_resource_id, tenant_id, system_built_in
+  )
+  SELECT
+    'learning_text_transform', '2.2.1', 'com.rayflow.learning.udf.TextTransformFunction', 'SCALAR',
+    v_udf_source_code,
+    '2.2.x', '一个 Scalar UDF 支持 UPPER、LOWER、TRIM、NORMALIZE。', v_udf_jar_resource_id, v_tenant_id, TRUE
   WHERE NOT EXISTS (
     SELECT 1 FROM rf_flink_udf_resource
     WHERE tenant_id = v_tenant_id
-      AND udf_name = 'learning_normalize'
+      AND udf_name = 'learning_text_transform'
       AND udf_version = '2.2.1'
       AND deleted = 0
   );
 
   v_udf_preview_sql := $job$
-CREATE TEMPORARY FUNCTION learning_normalize AS 'com.rayflow.learning.udf.NormalizeFunction';
-SELECT learning_normalize('  RayFlow UDF  ') AS normalized_value;
+CREATE TEMPORARY FUNCTION learning_text_transform AS 'com.rayflow.learning.udf.TextTransformFunction';
+SELECT
+  learning_text_transform('UPPER', '  RayFlow UDF  ') AS uppercase_value,
+  learning_text_transform('LOWER', '  RayFlow UDF  ') AS lowercase_value,
+  learning_text_transform('TRIM', '  RayFlow UDF  ') AS trimmed_value,
+  learning_text_transform('NORMALIZE', '  RayFlow UDF  ') AS normalized_value;
 $job$;
 
   v_udf_job_sql := $job$
 SET 'execution.runtime-mode' = 'batch';
 ${rayflow-paimon-catalog}
 
-CREATE TEMPORARY FUNCTION learning_normalize AS 'com.rayflow.learning.udf.NormalizeFunction';
+CREATE TEMPORARY FUNCTION learning_text_transform AS 'com.rayflow.learning.udf.TextTransformFunction';
 CREATE DATABASE IF NOT EXISTS learning;
 CREATE TABLE IF NOT EXISTS learning.udf_demo_results (
   demo_id BIGINT,
@@ -170,8 +218,27 @@ CREATE TABLE IF NOT EXISTS learning.udf_demo_results (
   'file.format' = 'parquet'
 );
 INSERT INTO learning.udf_demo_results
-SELECT 1, learning_normalize('  RayFlow UDF  ');
+SELECT 1, learning_text_transform('  RayFlow UDF  ');
 $job$;
+
+  UPDATE rf_job
+  SET content = v_udf_preview_sql,
+      dependency_refs = v_udf_jar_resource_id::text,
+      description = '学习示例 - 单个 Java Scalar UDF 通过 UPPER、LOWER、TRIM、NORMALIZE 参数执行不同字符串处理。',
+      updated_at = CURRENT_TIMESTAMP
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-flink-udf-preview'
+    AND job_tags = 'learning,flink,udf,preview'
+    AND content LIKE '%CREATE TEMPORARY FUNCTION learning_normalize AS ''com.rayflow.learning.udf.NormalizeFunction'';%';
+
+  UPDATE rf_job
+  SET content = v_udf_job_sql,
+      dependency_refs = v_udf_jar_resource_id::text,
+      updated_at = CURRENT_TIMESTAMP
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-flink-udf-write'
+    AND job_tags = 'learning,flink,udf,paimon,batch'
+    AND content LIKE '%CREATE TEMPORARY FUNCTION learning_normalize AS ''com.rayflow.learning.udf.NormalizeFunction'';%';
 
   v_word_count_output_uri := regexp_replace(
     v_word_count_jar_uri,
@@ -652,7 +719,7 @@ $job$;
     v_cluster_id, 'CREATED', 'PUBLISHED', v_udf_preview_sql, '',
     '{"table.exec.resource.default-parallelism":"1"}', 1,
     v_udf_jar_resource_id::text,
-    '学习示例 - Java Scalar UDF：注册 learning_normalize 并调试预览结果。',
+    '学习示例 - 单个 Java Scalar UDF 通过 UPPER、LOWER、TRIM、NORMALIZE 参数执行不同字符串处理。',
     'learning,flink,udf,preview', v_channel_id, 'FAILED', v_tenant_id, v_user_id
   WHERE NOT EXISTS (
     SELECT 1 FROM rf_job

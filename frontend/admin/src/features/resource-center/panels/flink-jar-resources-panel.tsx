@@ -24,6 +24,7 @@ import {
   normalizeFlinkJarForm,
 } from '@/features/resource-center/lib/resource-center-forms';
 import { FLINK_JAR_USAGE_OPTIONS } from '@/shared/domain/flink-jar-usage';
+import { formatBackendUtcDateTime } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
@@ -258,8 +259,11 @@ export function FlinkJarResourcesPanel() {
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                     )}
                     >
-                    <span className="flex min-w-0 items-center gap-2 font-bold text-slate-900">
-                      <span className="min-w-0 break-all">{row.resourceScope === 'PLATFORM' ? displayPlatformJarName(row.storageUri, row.resourceName) : row.resourceName}</span>
+                    <span className="flex min-w-0 flex-col gap-1">
+                      <span className="flex min-w-0 items-center gap-2 font-bold text-slate-900">
+                        <span className="min-w-0 break-all">{row.resourceScope === 'PLATFORM' ? displayPlatformJarName(row.storageUri, row.resourceName) : row.resourceName}</span>
+                      </span>
+                      <span className="text-xs font-normal text-slate-500">创建时间：{formatBackendUtcDateTime(row.createdAt)}</span>
                     </span>
                     <span>{row.resourceScope === 'PLATFORM' ? <Badge tone="info" className="text-[10px]">系统</Badge> : <span className="text-slate-500">工作空间</span>}</span>
                     <span className="min-w-0 break-words text-slate-600">{row.resourceVersion}</span>

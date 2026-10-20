@@ -16,6 +16,8 @@ make dev-up
 
 首次启动前先执行 `make dev-init`，从 `backend/.env.example` 生成并补齐本地配置。
 
+Maven UDF 构建镜像默认使用 `linux/amd64`：Apple Silicon Mac 通过模拟运行，x86_64 主机原生运行。其他架构可在 `backend/.env` 设置 `RAYFLOW_WORKER_UDF_BUILD_PLATFORM` 覆盖；设置或修改后运行 `docker compose --env-file backend/.env -f docker-compose.dev.yml up -d --build worker` 重建 Worker。
+
 开发 Compose 内置轻量资源上限，9 个服务合计约 `7.6C/14.9G`；生产 Compose
 使用独立的生产标准。两套固定值分别维护在各自 Compose 文件中。开发容器
 使用固定的 `json-file` 日志轮转：单文件最大 `10m`，保留 `3` 个文件；所有

@@ -95,9 +95,12 @@ public class ImageBuildWorkerClient {
         }
     }
 
-    public byte[] buildJavaUdf(String className, String sourceCode) {
+    public byte[] buildJavaUdf(String className, String sourceCode, String flinkVersion) {
         try {
-            String body = objectMapper.writeValueAsString(Map.of("className", className, "sourceCode", sourceCode));
+            String body = objectMapper.writeValueAsString(Map.of(
+                    "className", className,
+                    "sourceCode", sourceCode,
+                    "flinkVersion", flinkVersion));
             HttpClient client = HttpClient.newBuilder()
                     .connectTimeout(Duration.ofSeconds(10))
                     .build();

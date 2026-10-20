@@ -89,6 +89,12 @@ JAR 资源用于管理作业主包和 SQL 作业依赖。
 
 受控外部集群请按[外部 Standalone JAR 规范](./flink-standalone-jars)安装，并把运行时的“Standalone 依赖处理方式”设为匹配实际部署的选项。已全局安装作业需要的公共依赖时选择“运行时级”；不确定是否完成安装时保持“作业级”，RayFlow 将按作业提交所选依赖。
 
+## Flink Java UDF
+
+新建 UDF 时先选择编译目标 Flink 运行时。Worker 按该运行时的精确版本解析 `flink-table-common` 编译依赖，资源会记录对应的兼容版本线；试运行也使用同一运行时。一个已编译 UDF 不能自动改成兼容另一条 Flink 版本线，切换运行时后应为目标版本重新编译并登记新版本。
+
+平台设置中的 Flink 依赖管理负责 Connector 等运行时 JAR 的准备与发布，不会切换 Flink 镜像，也不会更改 UDF 编译版本。升级内置 Flink 时，需要同时部署目标版本镜像、选择并发布匹配的依赖 profile，再为目标运行时重新编译 UDF。当前 `flink-2.3.x` profile 的组件清单尚不完整，发布前应先补齐并核对目标版本所需组件。
+
 ## Fluss 集群
 
 Fluss 作为实时数据通道资源入口，提供集群登记、连接检测、Topic 列表与统计，以及 Topic 的创建、修改和删除。当前边界不包含 Schema Registry、细粒度 ACL 和消费链路监控；这些能力仍由外部 Fluss 配套系统负责。

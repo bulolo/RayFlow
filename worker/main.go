@@ -57,8 +57,9 @@ type DependencyJar struct {
 }
 
 type UdfBuildRequest struct {
-	ClassName  string `json:"className"`
-	SourceCode string `json:"sourceCode"`
+	ClassName    string `json:"className"`
+	SourceCode   string `json:"sourceCode"`
+	FlinkVersion string `json:"flinkVersion"`
 }
 
 type TaskStatus struct {
@@ -433,7 +434,10 @@ func compileUdf(req UdfBuildRequest) ([]byte, string, error) {
 	if err := os.WriteFile(sourcePath, []byte(req.SourceCode), 0600); err != nil {
 		return nil, "failed to write source file: " + err.Error(), err
 	}
-	flinkVersion := strings.TrimSpace(os.Getenv("WORKER_UDF_FLINK_VERSION"))
+	flinkVersion := strings.TrimSpace(req.FlinkVersion)
+	if flinkVersion == "" {
+		flinkVersion = strings.TrimSpace(os.Getenv("WORKER_UDF_FLINK_VERSION"))
+	}
 	if flinkVersion == "" {
 		flinkVersion = "2.2.1"
 	}
@@ -452,7 +456,13 @@ func compileUdf(req UdfBuildRequest) ([]byte, string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	args := []string{"run", "--rm", "--network", "bridge", "--memory", "768m", "--cpus", "1", "--pids-limit", "128", "--security-opt", "no-new-privileges", "--cap-drop", "ALL", "-v", workDir + ":/workspace", "-w", "/workspace", "maven:3.9.9-eclipse-temurin-17-alpine", "mvn", "-B", "-ntp", "-q", "-DskipTests", "package"}
+	args := []string{"run", "--rm"}
+	platform := strings.TrimSpace(os.Getenv("WORKER_UDF_BUILD_PLATFORM"))
+	if platform == "" {
+		platform = "linux/amd64"
+	}
+	args = append(args, "--platform", platform)
+	args = append(args, "--network", "bridge", "--memory", "768m", "--cpus", "1", "--pids-limit", "128", "--security-opt", "no-new-privileges", "--cap-drop", "ALL", "-v", workDir+":/workspace", "-w", "/workspace", "maven:3.9.9-eclipse-temurin-17-alpine", "mvn", "-B", "-ntp", "-q", "-DskipTests", "package")
 	cmd := exec.CommandContext(ctx, "docker", args...)
 	output, err := cmd.CombinedOutput()
 	buildLog := truncateLog(string(output), maxBuildLogBytes)
