@@ -61,6 +61,10 @@ export function buildStarRocksMaterializedViewCancelSql(catalogName: string, dat
   return `CANCEL REFRESH MATERIALIZED VIEW ${qualifyStarRocksObject(catalogName, databaseName, objectName)};`;
 }
 
+export function buildStarRocksMaterializedViewStatusSql(databaseName: string, objectName: string, status: 'ACTIVE' | 'INACTIVE') {
+  return `ALTER MATERIALIZED VIEW ${quoteSqlIdentifier(databaseName)}.${quoteSqlIdentifier(objectName)} ${status};`;
+}
+
 export function buildStarRocksMaterializedViewDropSql(catalogName: string, databaseName: string, objectName: string) {
   return `DROP MATERIALIZED VIEW ${qualifyStarRocksObject(catalogName, databaseName, objectName)};`;
 }

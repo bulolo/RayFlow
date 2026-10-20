@@ -9,6 +9,7 @@ import {
   buildStarRocksMaterializedViewDropSql,
   buildStarRocksMaterializedViewPartitionRefreshSql,
   buildStarRocksMaterializedViewRefreshSql,
+  buildStarRocksMaterializedViewStatusSql,
   buildStarRocksExternalTableRefreshSql,
   objectTypeLabel,
   parseStarRocksPartitions,
@@ -25,7 +26,7 @@ export function StarRocksObjectOperationsPanel({ catalogName, catalogType, datab
   objectType?: string | null;
   partitionsLoading: boolean;
   partitionRows: Array<Record<string, unknown>>;
-  quickAction?: 'truncate' | 'drop' | null;
+  quickAction?: 'truncate' | 'drop' | 'pause-refresh' | null;
   onQuickActionHandled?: () => void;
   onExecute: (sql: string, successMessage: string) => void;
 }) {
@@ -43,9 +44,13 @@ export function StarRocksObjectOperationsPanel({ catalogName, catalogType, datab
   const dropSql = isMaterializedView
     ? buildStarRocksMaterializedViewDropSql(catalogName, databaseName, objectName)
     : isView ? `DROP VIEW ${qualifiedName};` : `DROP TABLE ${qualifiedName};`;
+  const pauseRefreshSql = buildStarRocksMaterializedViewStatusSql(databaseName, objectName, 'INACTIVE');
+  const resumeRefreshSql = buildStarRocksMaterializedViewStatusSql(databaseName, objectName, 'ACTIVE');
 
   const quickPendingDanger = quickAction === 'truncate' && !isView
     ? { label: '确认清空表', sql: `TRUNCATE TABLE ${qualifiedName};`, successMessage: '表数据已清空' }
+    : quickAction === 'pause-refresh' && isMaterializedView
+      ? { label: '确认暂停物化视图刷新', sql: pauseRefreshSql, successMessage: '物化视图刷新已暂停' }
     : quickAction === 'drop'
       ? { label: '确认删除对象', sql: dropSql, successMessage: '对象已删除' }
       : null;
@@ -63,28 +68,36 @@ export function StarRocksObjectOperationsPanel({ catalogName, catalogType, datab
     setPartitionEnd(partition.end);
   }
 
-  return <div className="space-y-4">
-    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 shadow-sm">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-black text-slate-950">{objectName}</span>
-          <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600">{readableObjectType}</span>
-        </div>
-        <Tooltip asChild content={qualifiedName}><div className="max-w-[55%] truncate rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-slate-100 shadow-inner">{qualifiedName}</div></Tooltip>
-      </div>
-    </div>
-
-    <OperationSection eyebrow="物化视图"
-      description={isMaterializedView ? '物化视图刷新相关维护操作集中在这里。' : '当前对象不是物化视图，刷新维护不可用。'}
-      tone={isMaterializedView ? 'primary' : 'muted'} title="刷新维护">
+  return <div className="mx-auto max-w-6xl space-y-4 pb-2">
+    {isMaterializedView ? <OperationSection eyebrow="STARROCKS MATERIALIZED VIEW"
+      description="管理刷新任务、自动刷新状态和分区刷新。悬停操作按钮可查看实际执行的 SQL。"
+      tone="primary" title="刷新控制">
       <div className="grid gap-3">
-        <div className="grid gap-3 md:grid-cols-3">
-          <OperationCard title="常规刷新" description={isMaterializedView ? '由 StarRocks 判断并刷新需要更新的分区。' : '仅物化视图支持。'} actionLabel="刷新" featured
-            disabled={disabled || !isMaterializedView} onAction={() => executeSafe(buildStarRocksMaterializedViewRefreshSql(catalogName, databaseName, objectName), '物化视图刷新已提交')} />
-          <OperationCard title="全量刷新" description={isMaterializedView ? '忽略变化判断，强制刷新全部分区。' : '仅物化视图支持。'} actionLabel="全量刷新"
-            disabled={disabled || !isMaterializedView} onAction={() => executeSafe(buildStarRocksMaterializedViewRefreshSql(catalogName, databaseName, objectName, true), '物化视图全量刷新已提交')} />
-          <OperationCard title="取消刷新" description={isMaterializedView ? '取消当前物化视图刷新任务。' : '仅物化视图支持。'} actionLabel="取消刷新"
-            disabled={disabled || !isMaterializedView} onAction={() => executeSafe(buildStarRocksMaterializedViewCancelSql(catalogName, databaseName, objectName), '物化视图刷新已取消')} />
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <OperationCard title="常规刷新" description="由 StarRocks 判断并刷新需要更新的分区。" actionLabel="刷新" actionTooltip={buildStarRocksMaterializedViewRefreshSql(catalogName, databaseName, objectName)} featured
+            disabled={disabled} onAction={() => executeSafe(buildStarRocksMaterializedViewRefreshSql(catalogName, databaseName, objectName), '物化视图刷新已提交')} />
+          <OperationCard title="全量刷新" description="忽略变化判断，强制刷新全部分区。" actionLabel="全量刷新" actionTooltip={buildStarRocksMaterializedViewRefreshSql(catalogName, databaseName, objectName, true)}
+            disabled={disabled} onAction={() => executeSafe(buildStarRocksMaterializedViewRefreshSql(catalogName, databaseName, objectName, true), '物化视图全量刷新已提交')} />
+          <OperationCard title="取消刷新" description="只取消当前运行中的刷新任务，不会暂停后续自动刷新。" actionLabel="取消刷新" actionTooltip={buildStarRocksMaterializedViewCancelSql(catalogName, databaseName, objectName)}
+            disabled={disabled} onAction={() => executeSafe(buildStarRocksMaterializedViewCancelSql(catalogName, databaseName, objectName), '物化视图刷新已取消')} />
+        </div>
+        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-3xl">
+            <div className="text-xs font-black text-amber-950">自动刷新状态</div>
+            <div className="mt-1 text-xs font-semibold leading-5 text-amber-800">暂停会将物化视图设为 INACTIVE，停止刷新并关闭查询改写；物化视图仍可被直接查询。恢复会重新设为 ACTIVE。</div>
+            </div>
+            <div className="grid shrink-0 grid-cols-2 gap-2">
+              <Tooltip asChild content={<code>{pauseRefreshSql}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
+                <span><Button size="sm" variant="ghost" className="text-rose-700 hover:bg-rose-100" disabled={disabled}
+                  onClick={() => setPendingDanger({ label: '确认暂停物化视图刷新', sql: pauseRefreshSql, successMessage: '物化视图刷新已暂停' })}>暂停刷新</Button></span>
+              </Tooltip>
+              <Tooltip asChild content={<code>{resumeRefreshSql}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
+                <span><Button size="sm" variant="primary" disabled={disabled}
+                  onClick={() => executeSafe(resumeRefreshSql, '物化视图刷新已恢复')}>恢复刷新</Button></span>
+              </Tooltip>
+            </div>
+          </div>
         </div>
         <div className="grid gap-3 rounded-xl border border-sky-100 bg-sky-50/60 p-3 shadow-sm xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0 rounded-lg border border-white/70 bg-white/80 p-2">
@@ -118,36 +131,40 @@ export function StarRocksObjectOperationsPanel({ catalogName, catalogType, datab
             <div className="grid gap-3">
               <Field label="START" value={partitionStart} onChange={(event) => setPartitionStart(event.target.value)} placeholder="2026-01-01" />
               <Field label="END" value={partitionEnd} onChange={(event) => setPartitionEnd(event.target.value)} placeholder="2026-01-02" />
-              <Button size="sm" variant="primary" className="h-8 whitespace-nowrap"
-                disabled={disabled || !isMaterializedView || !partitionStart.trim() || !partitionEnd.trim()}
-                onClick={() => executeSafe(buildStarRocksMaterializedViewPartitionRefreshSql(catalogName, databaseName, objectName, partitionStart, partitionEnd), '物化视图分区刷新已提交')}>执行刷新</Button>
+              <Tooltip asChild content={<code>{buildStarRocksMaterializedViewPartitionRefreshSql(catalogName, databaseName, objectName, partitionStart, partitionEnd)}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
+                <span className="block"><Button size="sm" variant="primary" className="h-8 w-full whitespace-nowrap"
+                  disabled={disabled || !isMaterializedView || !partitionStart.trim() || !partitionEnd.trim()}
+                  onClick={() => executeSafe(buildStarRocksMaterializedViewPartitionRefreshSql(catalogName, databaseName, objectName, partitionStart, partitionEnd), '物化视图分区刷新已提交')}>执行刷新</Button></span>
+              </Tooltip>
             </div>
           </div>
         </div>
       </div>
-    </OperationSection>
+    </OperationSection> : null}
 
-    <OperationSection eyebrow="Paimon Catalog" description={isPaimonExternalTable ? '刷新 StarRocks 缓存的 Paimon 外部表元数据。' : '仅 Paimon Catalog 下的普通外部表支持此操作。'} tone={isPaimonExternalTable ? 'primary' : 'muted'} title="外部表元数据">
+    {isPaimonExternalTable ? <OperationSection eyebrow="PAIMON CATALOG" description="重新读取当前 Paimon 外部表的元数据缓存。" tone="default" title="刷新外部表元数据">
       <OperationCard
-        title="刷新外部表元数据"
-        description={isPaimonExternalTable ? '表结构或 Paimon 数据变更后，重新读取当前外部表元数据。' : '当前对象不是可刷新的 Paimon 外部表。'}
+        title="同步元数据缓存"
+        description="表结构或 Paimon 数据变更后，可执行此操作同步 StarRocks 缓存。"
         actionLabel="刷新元数据"
+        actionTooltip={buildStarRocksExternalTableRefreshSql(catalogName, databaseName, objectName)}
         featured
-        disabled={disabled || !isPaimonExternalTable}
+        disabled={disabled}
         onAction={() => executeSafe(buildStarRocksExternalTableRefreshSql(catalogName, databaseName, objectName), 'Paimon 外部表元数据刷新已提交')}
       />
-    </OperationSection>
+    </OperationSection> : null}
 
-    <OperationSection eyebrow="维护操作" description="数据维护和删除操作分开展示，避免把清空数据和删除对象混在同一层级。" tone="danger" title="维护与危险操作">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <OperationCard title="清空表" description={isView ? '视图无数据可清空。' : '清空当前表或物化视图的全部数据。'}
-          actionLabel="准备清空" tone="danger" disabled={disabled || isView}
+    <OperationSection eyebrow="DATA MAINTENANCE" description="执行前会再次展示目标 SQL 供确认。" tone="danger" title="数据维护">
+      <div className="grid gap-3 md:grid-cols-2">
+        {!isView ? <OperationCard title="清空数据" description="删除当前对象中的全部数据，保留对象定义。"
+          actionLabel="准备清空" actionTooltip={`TRUNCATE TABLE ${qualifiedName};`} tone="danger" disabled={disabled}
           onAction={() => setPendingDanger({ label: '确认清空表', sql: `TRUNCATE TABLE ${qualifiedName};`, successMessage: '表数据已清空' })} />
-        <OperationCard title={`删除${readableObjectType}`} description="删除当前对象定义及相关数据。该操作不可撤销。" actionLabel="准备删除" tone="danger" disabled={disabled}
+          : null}
+        <OperationCard title={`删除${readableObjectType}`} description="删除对象定义及相关数据，此操作不可撤销。" actionLabel="准备删除" actionTooltip={dropSql} tone="danger" disabled={disabled}
           onAction={() => setPendingDanger({ label: '确认删除对象', sql: dropSql, successMessage: '对象已删除' })} />
       </div>
       {effectivePendingDanger ? <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4">
-        <div className="text-sm font-black text-rose-800">{effectivePendingDanger.label}</div><div className="mt-1 text-xs font-semibold leading-5 text-rose-700">请确认要执行以下 SQL。该操作不可撤销。</div>
+        <div className="text-sm font-black text-rose-800">{effectivePendingDanger.label}</div><div className="mt-1 text-xs font-semibold leading-5 text-rose-700">请核对目标对象和 SQL 后确认执行。</div>
         <pre className="mt-3 overflow-auto rounded-md bg-white p-3 text-xs font-semibold text-rose-900">{effectivePendingDanger.sql}</pre>
         <div className="mt-3 flex justify-end gap-2"><Button size="sm" onClick={() => { setPendingDanger(null); onQuickActionHandled?.(); }} disabled={disabled}>取消</Button>
           <Button size="sm" variant="primary" className="bg-rose-600 hover:bg-rose-700" disabled={disabled} onClick={() => executeSafe(effectivePendingDanger.sql, effectivePendingDanger.successMessage)}>确认执行</Button></div>

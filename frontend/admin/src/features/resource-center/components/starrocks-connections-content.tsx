@@ -19,7 +19,7 @@ import { Button, Tooltip } from '@/components/ui';
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
 import { StarRocksSqlCommandPanel } from '@/features/resource-center/components/starrocks-operation-ui';
 import { StarRocksObjectOperationsPanel } from '@/features/resource-center/components/starrocks-object-operations';
-import { buildStarRocksExternalTableRefreshSql, buildStarRocksMaterializedViewCancelSql, buildStarRocksMaterializedViewRefreshSql, buildStarRocksQuickCommands, buildStarRocksRefreshHistorySql, buildStarRocksRefreshTaskNameSql, extractStarRocksTaskNames, formatStarRocksBrowserError, formatStarRocksColumnExtra, matchesStarRocksTreeKeyword, objectTypeLabel, sortStarRocksPartitionRows } from '@/features/resource-center/lib/starrocks-browser-utils';
+import { buildStarRocksExternalTableRefreshSql, buildStarRocksMaterializedViewCancelSql, buildStarRocksMaterializedViewDropSql, buildStarRocksMaterializedViewRefreshSql, buildStarRocksMaterializedViewStatusSql, buildStarRocksQuickCommands, buildStarRocksRefreshHistorySql, buildStarRocksRefreshTaskNameSql, extractStarRocksTaskNames, formatStarRocksBrowserError, formatStarRocksColumnExtra, matchesStarRocksTreeKeyword, objectTypeLabel, quoteSqlIdentifier, sortStarRocksPartitionRows } from '@/features/resource-center/lib/starrocks-browser-utils';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { StarRocksDefinitionPanel, StarRocksRefreshHistoryPanel } from '@/features/resource-center/components/starrocks-object-detail-panels';
@@ -66,7 +66,7 @@ export function StarRocksBrowserSection({
   const [selectedDatabase, setSelectedDatabase] = useState<string | null>(null);
   const [selectedObject, setSelectedObject] = useState('');
   const [openObjectMenu, setOpenObjectMenu] = useState('');
-  const [quickObjectAction, setQuickObjectAction] = useState<{ action: 'truncate' | 'drop'; objectName: string } | null>(null);
+  const [quickObjectAction, setQuickObjectAction] = useState<{ action: 'truncate' | 'drop' | 'pause-refresh'; objectName: string } | null>(null);
   const [treeKeyword, setTreeKeyword] = useState('');
   const [treeWidth, setTreeWidth] = useState(352);
   const [activeDetail, setActiveDetail] = useState<StarRocksDetailTab>('definition');
@@ -512,6 +512,10 @@ export function StarRocksBrowserSection({
                                             const canRefreshPaimonMetadata = activeCatalogInfo?.catalogType?.trim().toLowerCase() === 'paimon'
                                               && object.objectType !== 'VIEW'
                                               && object.objectType !== 'MATERIALIZED_VIEW';
+                                            const objectQualifiedName = [resolvedCatalog, databaseName, objectName].map(quoteSqlIdentifier).join('.');
+                                            const dropObjectSql = object.objectType === 'MATERIALIZED_VIEW'
+                                              ? buildStarRocksMaterializedViewDropSql(resolvedCatalog, databaseName, objectName)
+                                              : object.objectType === 'VIEW' ? `DROP VIEW ${objectQualifiedName};` : `DROP TABLE ${objectQualifiedName};`;
                                             return (
                                               <div key={`${catalogName}.${databaseName}.${objectName}`} className={`flex h-8 w-full items-center rounded-md transition ${
                                                 activeObject ? 'bg-primary/10 text-primary' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
@@ -551,7 +555,8 @@ export function StarRocksBrowserSection({
                                                   {openObjectMenu === objectName ? (
                                                     <div className="absolute right-1 top-7 z-30 w-52 rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl">
                                                       {canRefreshPaimonMetadata ? (
-                                                        <button
+                                                        <Tooltip asChild content={<code>{buildStarRocksExternalTableRefreshSql(resolvedCatalog, databaseName, objectName)}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
+                                                        <span className="block"><button
                                                           type="button"
                                                           disabled={executeQuery.isPending}
                                                           onClick={() => {
@@ -564,11 +569,26 @@ export function StarRocksBrowserSection({
                                                           className="flex w-full rounded-md px-2.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                                                         >
                                                           刷新元数据
-                                                        </button>
+                                                        </button></span>
+                                                        </Tooltip>
                                                       ) : null}
                                                       {object.objectType === 'MATERIALIZED_VIEW' ? (
                                                         <>
-                                                          <button
+                                                          <Tooltip asChild content={<code>{buildStarRocksMaterializedViewStatusSql(databaseName, objectName, 'INACTIVE')}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
+                                                            <span className="block"><button
+                                                              type="button"
+                                                              disabled={executeQuery.isPending}
+                                                              onClick={() => {
+                                                                setSelectedObject(objectName);
+                                                                setOpenObjectMenu('');
+                                                                setQuickObjectAction({ action: 'pause-refresh', objectName });
+                                                                setActiveDetail('operations');
+                                                              }}
+                                                              className="mt-0.5 flex w-full rounded-md px-2.5 py-2 text-left text-xs font-bold text-amber-800 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                                            >暂停自动刷新</button></span>
+                                                          </Tooltip>
+                                                          <Tooltip asChild content={<code>{buildStarRocksMaterializedViewRefreshSql(resolvedCatalog, databaseName, objectName)}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
+                                                          <span className="block"><button
                                                             type="button"
                                                             disabled={executeQuery.isPending}
                                                             onClick={() => {
@@ -578,8 +598,10 @@ export function StarRocksBrowserSection({
                                                             className="mt-0.5 flex w-full rounded-md px-2.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                                                           >
                                                             刷新
-                                                          </button>
-                                                          <button
+                                                          </button></span>
+                                                          </Tooltip>
+                                                          <Tooltip asChild content={<code>{buildStarRocksMaterializedViewRefreshSql(resolvedCatalog, databaseName, objectName, true)}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
+                                                          <span className="block"><button
                                                             type="button"
                                                             disabled={executeQuery.isPending}
                                                             onClick={() => {
@@ -589,8 +611,10 @@ export function StarRocksBrowserSection({
                                                             className="mt-0.5 flex w-full rounded-md px-2.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                                                           >
                                                             全量刷新
-                                                          </button>
-                                                          <button
+                                                          </button></span>
+                                                          </Tooltip>
+                                                          <Tooltip asChild content={<code>{buildStarRocksMaterializedViewCancelSql(resolvedCatalog, databaseName, objectName)}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
+                                                          <span className="block"><button
                                                             type="button"
                                                             disabled={executeQuery.isPending}
                                                             onClick={() => {
@@ -600,10 +624,12 @@ export function StarRocksBrowserSection({
                                                             className="mt-0.5 flex w-full rounded-md px-2.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                                                           >
                                                             取消刷新
-                                                          </button>
+                                                          </button></span>
+                                                          </Tooltip>
                                                         </>
                                                       ) : null}
-                                                      <button
+                                                      <Tooltip asChild content={<code>{`TRUNCATE TABLE ${objectQualifiedName};`}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
+                                                      <span className="block"><button
                                                         type="button"
                                                         disabled={object.objectType === 'VIEW'}
                                                         onClick={() => {
@@ -615,8 +641,10 @@ export function StarRocksBrowserSection({
                                                         className="mt-0.5 flex w-full rounded-md px-2.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                                                       >
                                                         清空表
-                                                      </button>
-                                                      <button
+                                                      </button></span>
+                                                      </Tooltip>
+                                                      <Tooltip asChild content={<code>{dropObjectSql}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
+                                                      <span className="block"><button
                                                         type="button"
                                                         onClick={() => {
                                                           setSelectedObject(objectName);
@@ -627,7 +655,8 @@ export function StarRocksBrowserSection({
                                                         className="mt-0.5 flex w-full rounded-md px-2.5 py-2 text-left text-xs font-bold text-rose-600 hover:bg-rose-50"
                                                       >
                                                         删除{objectTypeLabel(object.objectType)}
-                                                      </button>
+                                                      </button></span>
+                                                      </Tooltip>
                                                     </div>
                                                   ) : null}
                                                 </div>

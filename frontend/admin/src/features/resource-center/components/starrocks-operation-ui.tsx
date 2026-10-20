@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Button, SqlCodeEditor } from '@/components/ui';
+import { Button, SqlCodeEditor, Tooltip } from '@/components/ui';
 import { ObjectTable } from '@/features/resource-center/components/resource-data-table';
 
 export function OperationSection({ children, description, eyebrow, title, tone = 'default' }: {
@@ -29,8 +29,9 @@ export function OperationSection({ children, description, eyebrow, title, tone =
   );
 }
 
-export function OperationCard({ actionLabel, description, disabled, featured = false, onAction, title, tone = 'default' }: {
+export function OperationCard({ actionLabel, actionTooltip, description, disabled, featured = false, onAction, title, tone = 'default' }: {
   actionLabel: string;
+  actionTooltip?: ReactNode;
   description: string;
   disabled?: boolean;
   featured?: boolean;
@@ -48,11 +49,21 @@ export function OperationCard({ actionLabel, description, disabled, featured = f
     <div className={`flex min-h-28 flex-col rounded-lg border p-3 shadow-sm ${cardClassName}`}>
       <div className="text-sm font-black text-slate-950">{title}</div>
       <div className="mt-1 min-h-8 text-xs font-semibold leading-5 text-slate-500">{description}</div>
-      <Button size="sm" variant={tone === 'danger' ? 'ghost' : 'primary'}
-        className={tone === 'danger' ? 'mt-auto text-rose-600 hover:bg-rose-50 hover:text-rose-700' : 'mt-auto'}
-        disabled={disabled} onClick={onAction}>
-        {actionLabel}
-      </Button>
+      <div className="mt-auto">
+        {actionTooltip ? <Tooltip asChild content={<code>{actionTooltip}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
+          <span className="block">
+            <Button size="sm" variant={tone === 'danger' ? 'ghost' : 'primary'}
+              className={tone === 'danger' ? 'w-full text-rose-600 hover:bg-rose-50 hover:text-rose-700' : 'w-full'}
+              disabled={disabled} onClick={onAction}>
+              {actionLabel}
+            </Button>
+          </span>
+        </Tooltip> : <Button size="sm" variant={tone === 'danger' ? 'ghost' : 'primary'}
+          className={tone === 'danger' ? 'w-full text-rose-600 hover:bg-rose-50 hover:text-rose-700' : 'w-full'}
+          disabled={disabled} onClick={onAction}>
+          {actionLabel}
+        </Button>}
+      </div>
     </div>
   );
 }

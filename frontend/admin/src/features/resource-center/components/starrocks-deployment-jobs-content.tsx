@@ -427,8 +427,9 @@ function StarRocksDeploymentJobModal({
         <Field label="分组" value={form.groupName} onChange={(event) => onFormChange({ ...form, groupName: event.target.value })} placeholder="wms / crm / sap" />
         <Field label="排序" type="number" value={form.sortOrder} onChange={(event) => onFormChange({ ...form, sortOrder: Number(event.target.value) })} placeholder="100" />
         <SelectField
-          label="作业状态"
+          label="RayFlow 部署作业状态"
           disabled={disabled}
+          hint="停用只阻止后续通过 RayFlow 部署此作业，不会暂停已部署物化视图的刷新。"
           required
           value={form.status}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
