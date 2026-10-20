@@ -114,21 +114,6 @@ export function FlinkUdfResourcesPanel() {
     setPreviewSql('');
   }
 
-  function copySource(item: UdfResource) {
-    setSelected(null);
-    setEditorMode('create');
-    setDraftId(null);
-    const name = `${item.udfName}_copy`;
-    const version = '1.0.0';
-    setUdfName(name);
-    setUdfVersion(version);
-    setClassName(item.className);
-    setSourceCode(item.sourceCode);
-    initialDraft.current = { name, version, className: item.className, sourceCode: item.sourceCode };
-    setPreview(null);
-    setPreviewSql(createPreviewSql(item));
-  }
-
   function editResource(item: UdfResource) {
     setSelected(item);
     setEditorMode('edit');
@@ -342,9 +327,7 @@ export function FlinkUdfResourcesPanel() {
             <p className="mt-1 break-all text-sm text-muted-foreground">{selected.className} · 兼容 Flink {selected.compatibleFlinkVersion}</p>
           </div>
           <div className="flex items-center gap-1">
-            {selected.systemBuiltIn
-              ? <Button size="icon" variant="secondary" onClick={() => copySource(selected)} disabled={previewing} title="复制源码到新建 UDF" aria-label="复制源码到新建 UDF"><Copy className="h-4 w-4" /></Button>
-              : <>
+            {!selected.systemBuiltIn && <>
                 <Button size="icon" variant="secondary" onClick={() => editResource(selected)} disabled={previewing} title="编辑并保存为新版本" aria-label="编辑并保存为新版本"><Pencil className="h-4 w-4" /></Button>
                 <Button size="icon" variant="ghost" className="text-red-600 hover:text-red-700" onClick={() => void remove(selected)} disabled={previewing} title="删除此版本" aria-label="删除此版本"><Trash2 className="h-4 w-4" /></Button>
               </>}
