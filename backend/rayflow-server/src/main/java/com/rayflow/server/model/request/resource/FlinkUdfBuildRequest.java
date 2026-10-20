@@ -15,6 +15,8 @@ public class FlinkUdfBuildRequest {
     @Size(max = 128)
     @Pattern(regexp = "[A-Za-z_][A-Za-z0-9_]*")
     private String udfName;
+    /** Unique job-scoped artifact key; SQL function names may be shared by different jobs. */
+    private String artifactName;
     @NotBlank
     @Size(max = 64)
     @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9._-]*")

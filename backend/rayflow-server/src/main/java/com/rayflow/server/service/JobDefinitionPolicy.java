@@ -64,6 +64,9 @@ final class JobDefinitionPolicy {
 
     static void normalize(Job job) {
         String jobType = StringUtils.hasText(job.getJobType()) ? job.getJobType().trim().toUpperCase() : "SQL";
+        if (!"FLINK_UDF".equals(jobType)) {
+            job.setUdfFunctionName(null);
+        }
         if ("SHELL".equals(jobType)) {
             if (!StringUtils.hasText(job.getContent())) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 脚本不能为空");
@@ -87,6 +90,28 @@ final class JobDefinitionPolicy {
             job.setApplicationImage(null);
             job.setJarUri(null);
             job.setDependencyRefs(null);
+            return;
+        }
+        if ("FLINK_UDF".equals(jobType)) {
+            job.setJobType(jobType);
+            job.setRuntimeMode(null);
+            job.setSubmitType(null);
+            job.setExecutionMode(null);
+            job.setServerConnectionId(null);
+            clearStarRocksDefinition(job);
+            job.setArgs(null);
+            job.setFlinkConfig(null);
+            job.setParallelism(null);
+            job.setJobManagerMemory(null);
+            job.setJobManagerCpu(null);
+            job.setTaskManagerMemory(null);
+            job.setTaskManagerCpu(null);
+            job.setTaskSlots(null);
+            job.setSavepointPath(null);
+            job.setApplicationImage(null);
+            job.setJarUri(null);
+            job.setAlertChannelId(null);
+            job.setAlertRule("FAILED");
             return;
         }
         if ("STARROCKS_SQL".equals(jobType)) {

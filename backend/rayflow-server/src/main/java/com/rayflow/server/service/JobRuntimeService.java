@@ -105,6 +105,9 @@ public class JobRuntimeService {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         Job job = getRequiredForTenantForUpdate(id, tenantId);
+        if ("FLINK_UDF".equalsIgnoreCase(job.getJobType())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink UDF 不作为独立作业运行，请在 UDF 调试页通过 SQL Gateway 试运行");
+        }
         if (!PublishStatus.PUBLISHED.value().equals(job.getPublishStatus())) {
             String message = PublishStatus.UNPUBLISHED.value().equals(job.getPublishStatus())
                     ? "作业还没有发布版本，请先发布后再运行"
@@ -250,6 +253,9 @@ public class JobRuntimeService {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         Job job = getRequiredForTenantForUpdate(id, tenantId);
+        if ("FLINK_UDF".equalsIgnoreCase(job.getJobType())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink UDF 请在右侧‘试运行’中通过 SQL Gateway 调试");
+        }
         // Draft debugging always starts from the saved draft definition. A persisted
         // savepoint belongs to explicit production execution and can make a draft
         // debug fail when its state is unavailable or incompatible.

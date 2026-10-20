@@ -151,51 +151,6 @@ public final class TextTransformFunction extends ScalarFunction {
 }
 $java$;
 
-  UPDATE rf_flink_udf_resource legacy
-  SET deleted = 1
-  WHERE legacy.tenant_id = v_tenant_id
-    AND legacy.udf_name = 'learning_normalize'
-    AND EXISTS (
-      SELECT 1
-      FROM rf_flink_udf_resource current_resource
-      WHERE current_resource.tenant_id = legacy.tenant_id
-        AND current_resource.udf_name = 'learning_text_transform'
-        AND current_resource.udf_version = v_udf_version
-        AND current_resource.deleted = 0
-    );
-
-  UPDATE rf_flink_udf_resource
-  SET udf_name = 'learning_text_transform',
-      udf_version = v_udf_version,
-      class_name = 'com.rayflow.learning.udf.TextTransformFunction',
-      source_code = v_udf_source_code,
-      build_log = '内置学习示例：一个 Scalar UDF 支持 UPPER、LOWER、TRIM、NORMALIZE。',
-      jar_resource_id = v_udf_jar_resource_id,
-      compatible_flink_version = '2.2.x',
-      system_built_in = TRUE,
-      updated_at = CURRENT_TIMESTAMP,
-      deleted = 0
-  WHERE tenant_id = v_tenant_id
-    AND ((udf_name = 'learning_normalize' AND udf_version = '2.2.1')
-      OR (udf_name = 'learning_text_transform' AND udf_version = v_udf_version))
-    AND deleted = 0;
-
-  INSERT INTO rf_flink_udf_resource (
-    udf_name, udf_version, class_name, function_kind, source_code,
-    compatible_flink_version, build_log, jar_resource_id, tenant_id, system_built_in
-  )
-  SELECT
-    'learning_text_transform', v_udf_version, 'com.rayflow.learning.udf.TextTransformFunction', 'SCALAR',
-    v_udf_source_code,
-    '2.2.x', '一个 Scalar UDF 支持 UPPER、LOWER、TRIM、NORMALIZE。', v_udf_jar_resource_id, v_tenant_id, TRUE
-  WHERE NOT EXISTS (
-    SELECT 1 FROM rf_flink_udf_resource
-    WHERE tenant_id = v_tenant_id
-      AND udf_name = 'learning_text_transform'
-      AND udf_version = v_udf_version
-      AND deleted = 0
-  );
-
   v_udf_preview_sql := $job$
 CREATE TEMPORARY FUNCTION learning_text_transform AS 'com.rayflow.learning.udf.TextTransformFunction';
 SELECT
@@ -744,6 +699,37 @@ $job$;
     SELECT 1 FROM rf_job
     WHERE tenant_id = v_tenant_id AND job_name = 'learning-flink-udf-write'
   );
+
+  INSERT INTO rf_job (
+    job_name, job_group, job_type, cluster_id, status, publish_status,
+    content, main_class, udf_function_name, description,
+    job_tags, tenant_id, created_by
+  )
+  SELECT
+    'learning-text-transform-udf', 'learning/flink-udf', 'FLINK_UDF', v_cluster_id,
+    'CREATED', 'UNPUBLISHED', v_udf_source_code,
+    'com.rayflow.learning.udf.TextTransformFunction', 'learning_text_transform',
+    'Learning 示例 - 一个 Java ScalarFunction 提供 UPPER、LOWER、TRIM、NORMALIZE 四种字符串处理方式。',
+    'learning,flink,udf,java', v_tenant_id, v_user_id
+  WHERE NOT EXISTS (
+    SELECT 1 FROM rf_job
+    WHERE tenant_id = v_tenant_id AND job_name = 'learning-text-transform-udf'
+  );
+
+  UPDATE rf_job
+  SET job_type = 'FLINK_UDF',
+      cluster_id = v_cluster_id,
+      content = v_udf_source_code,
+      main_class = 'com.rayflow.learning.udf.TextTransformFunction',
+      udf_function_name = 'learning_text_transform',
+      description = 'Learning 示例 - 一个 Java ScalarFunction 提供 UPPER、LOWER、TRIM、NORMALIZE 四种字符串处理方式。',
+      alert_channel_id = NULL,
+      alert_rule = 'FAILED',
+      publish_status = 'UNPUBLISHED',
+      updated_at = CURRENT_TIMESTAMP
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-text-transform-udf'
+    AND publish_status = 'UNPUBLISHED';
 
   INSERT INTO rf_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,

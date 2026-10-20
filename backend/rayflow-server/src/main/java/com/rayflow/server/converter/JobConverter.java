@@ -26,6 +26,7 @@ public final class JobConverter {
         job.setContent(request.getContent());
         job.setShellWorkingDirectory(request.getShellWorkingDirectory());
         job.setMainClass(request.getMainClass());
+        job.setUdfFunctionName(request.getUdfFunctionName());
         job.setArgs(request.getArgs());
         job.setFlinkConfig(request.getFlinkConfig());
         job.setParallelism(request.getParallelism());

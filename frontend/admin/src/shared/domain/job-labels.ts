@@ -36,12 +36,14 @@ export function jobTypeLabel(type?: string, variant: 'short' | 'long' = 'short')
         JAR: 'Flink JAR 作业',
         STARROCKS_SQL: 'StarRocks SQL 作业',
         SHELL: 'Shell 作业',
+        FLINK_UDF: 'Flink UDF 作业',
       }
     : {
         SQL: 'Flink SQL',
         JAR: 'Flink JAR',
         STARROCKS_SQL: 'StarRocks SQL',
         SHELL: 'Shell',
+        FLINK_UDF: 'Flink UDF',
       };
   return type ? labels[type] ?? (variant === 'long' ? '其他作业' : '其他') : (variant === 'long' ? '未分类作业' : '未分类');
 }

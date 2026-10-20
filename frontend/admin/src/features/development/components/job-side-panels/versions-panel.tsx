@@ -69,6 +69,9 @@ function formatMainComparable(draft: JobRequest) {
   if (!draft.jobType || draft.jobType === 'SQL' || draft.jobType === 'STARROCKS_SQL') {
     return draft.content ?? '';
   }
+  if (draft.jobType === 'FLINK_UDF') {
+    return stableStringify(pickFields(draft, ['udfFunctionName', 'mainClass', 'content']));
+  }
   return stableStringify(pickFields(draft, ['jarUri', 'mainClass', 'args', 'content']));
 }
 

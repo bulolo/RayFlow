@@ -142,6 +142,20 @@ public class JobTemplateService extends ServiceImpl<JobTemplateMapper, JobTempla
         template.setDescription(StringUtils.hasText(template.getDescription()) ? template.getDescription().trim() : null);
         template.setJobTags(StringUtils.hasText(template.getJobTags()) ? template.getJobTags().trim() : null);
         template.setContent(template.getContent().trim());
+        if ("FLINK_UDF".equals(template.getJobType())) {
+            if (!StringUtils.hasText(template.getMainClass()) || !StringUtils.hasText(template.getUdfFunctionName())) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink UDF 模板必须填写 SQL 函数名和 Java 类全名");
+            }
+            if (!template.getMainClass().matches("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+")) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Java 类名必须是完整包名");
+            }
+            if (!template.getUdfFunctionName().matches("[A-Za-z_][A-Za-z0-9_]*")) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 函数名只能包含字母、数字和下划线");
+            }
+        } else {
+            template.setMainClass(null);
+            template.setUdfFunctionName(null);
+        }
         template.setSortOrder(template.getSortOrder() == null ? 100 : template.getSortOrder());
         template.setStatus(StringUtils.hasText(template.getStatus()) ? template.getStatus().trim() : ResourceStatus.ACTIVE.value());
         if (!ResourceStatus.isActiveInactive(template.getStatus())) {
@@ -151,7 +165,7 @@ public class JobTemplateService extends ServiceImpl<JobTemplateMapper, JobTempla
 
     static String normalizeJobType(String value) {
         if (value == null) return "SQL";
-        if (!"SQL".equals(value) && !"SHELL".equals(value) && !"STARROCKS_SQL".equals(value)) {
+        if (!"SQL".equals(value) && !"SHELL".equals(value) && !"STARROCKS_SQL".equals(value) && !"FLINK_UDF".equals(value)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "模板类型不合法");
         }
         return value;

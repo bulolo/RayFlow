@@ -5,11 +5,11 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
-@io.swagger.v3.oas.annotations.media.Schema(name = "FlinkJobTemplateRequest")
+@io.swagger.v3.oas.annotations.media.Schema(name = "JobTemplateRequest")
 @Data
 public class JobTemplateRequest {
 
-    @Pattern(regexp = "SQL|SHELL|STARROCKS_SQL", message = "模板类型不合法")
+    @Pattern(regexp = "SQL|SHELL|STARROCKS_SQL|FLINK_UDF", message = "模板类型不合法")
     private String jobType;
 
     @NotBlank(message = "模板名称不能为空")
@@ -28,6 +28,12 @@ public class JobTemplateRequest {
 
     @NotBlank(message = "模板内容不能为空")
     private String content;
+
+    @Size(max = 256, message = "Java 类全名不能超过 256 字符")
+    private String mainClass;
+
+    @Size(max = 128, message = "SQL 函数名不能超过 128 字符")
+    private String udfFunctionName;
 
     private Integer sortOrder = 100;
 

@@ -20,13 +20,13 @@ public class JobRequest {
 
     @NotBlank(message = "作业名称不能为空")
     @Size(max = 256, message = "作业名称不能超过 256 字符")
-    @Pattern(regexp = "^[^_]*$", message = "作业名称不能包含下划线 _")
+    @Pattern(regexp = "^[^_]*$", message = "作业名称不能包含下划线 _，请改用短横线，例如 my-text-transform")
     private String jobName;
 
     @Size(max = 128, message = "作业目录不能超过 128 字符")
     private String jobGroup;
 
-    @Pattern(regexp = "JAR|SQL|SHELL|STARROCKS_SQL", message = "作业类型不合法")
+    @Pattern(regexp = "JAR|SQL|SHELL|STARROCKS_SQL|FLINK_UDF", message = "作业类型不合法")
     private String jobType = "JAR";
 
     @Pattern(regexp = "BATCH|STREAMING", message = "运行模式不合法")
@@ -53,6 +53,10 @@ public class JobRequest {
     private String shellWorkingDirectory;
 
     private String mainClass;
+
+    @Size(max = 128, message = "SQL 函数名不能超过 128 字符")
+    @Pattern(regexp = "[A-Za-z_][A-Za-z0-9_]*", message = "SQL 函数名只能包含字母、数字和下划线")
+    private String udfFunctionName;
 
     private String args;
 

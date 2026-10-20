@@ -16,10 +16,6 @@ const FlinkJarResourcesPanel = dynamic(
   () => import('@/features/resource-center/panels/flink-jar-resources-panel').then((module) => module.FlinkJarResourcesPanel),
   { loading: ResourcePanelLoading },
 );
-const FlinkUdfResourcesPanel = dynamic(
-  () => import('@/features/resource-center/panels/flink-udf-resources-panel').then((module) => module.FlinkUdfResourcesPanel),
-  { loading: ResourcePanelLoading },
-);
 const VersionSupportPanel = dynamic(
   () => import('@/features/resource-center/panels/version-support-panel').then((module) => module.VersionSupportPanel),
   { loading: ResourcePanelLoading },
@@ -148,9 +144,6 @@ export function ResourceCenterPage() {
           ) : null}
           {activeConnectionTab === 'flink-jars' ? (
             <FlinkJarResourcesPanel />
-          ) : null}
-          {activeConnectionTab === 'flink-udfs' ? (
-            <FlinkUdfResourcesPanel />
           ) : null}
           {activeConnectionTab === 'servers' ? (
             <ServerConnectionsPanel />

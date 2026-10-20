@@ -364,7 +364,7 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
           </Tooltip>
         )}
 
-        <DevelopmentMainContent
+        {viewMode === 'develop' ? <DevelopmentMainContent
           cancelDisabled={cancelJob.isPending}
           clusterAddressById={clusterAddressById}
           clusterList={clusterList}
@@ -522,7 +522,7 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
           unresolvedSqlPlaceholders={unresolvedSqlPlaceholders}
           validatingSql={validatingSql}
           viewMode={viewMode}
-        />
+        /> : null}
       </div>
 
       <DevelopmentContextMenus

@@ -88,9 +88,13 @@ function readOpenJobIds(tenantSlug: string | null) {
 export function useDevelopmentWorkspaceController({
   selectedJobId: controlledSelectedJobId,
   onSelectedJobChange,
+  leftPanelTab: controlledLeftPanelTab,
+  onLeftPanelTabChange,
   viewMode,
   onViewModeChange,
 }: {
+  leftPanelTab?: LeftPanelTab;
+  onLeftPanelTabChange?: (tab: LeftPanelTab) => void;
   onSelectedJobChange?: (jobId: number | null) => void;
   onViewModeChange: (mode: DevelopmentViewMode) => void;
   selectedJobId?: number | null;
@@ -103,7 +107,12 @@ export function useDevelopmentWorkspaceController({
     controlledSelectedJobId !== undefined ? controlledSelectedJobId : uncontrolledSelectedJobId;
   const [openJobIds, setOpenJobIds] = useState<number[]>(() => readOpenJobIds(tenantSlug));
   const [pendingCloseJobIds, setPendingCloseJobIds] = useState<number[]>([]);
-  const [leftPanelTab, setLeftPanelTab] = useState<LeftPanelTab>('jobs');
+  const [uncontrolledLeftPanelTab, setUncontrolledLeftPanelTab] = useState<LeftPanelTab>('jobs');
+  const leftPanelTab = controlledLeftPanelTab ?? uncontrolledLeftPanelTab;
+  const setLeftPanelTab = useCallback((tab: LeftPanelTab) => {
+    if (controlledLeftPanelTab === undefined) setUncontrolledLeftPanelTab(tab);
+    onLeftPanelTabChange?.(tab);
+  }, [controlledLeftPanelTab, onLeftPanelTabChange]);
   const [draftState, setDraftState] = useState<DraftWorkspaceState>({
     baselineByJobId: {},
     cacheByJobId: {},

@@ -80,7 +80,7 @@ public class JobExportDocument extends StrictImportNode {
         private String jobName;
         @Size(max = 128, message = "作业目录不能超过 128 字符")
         private String jobGroup;
-        @Pattern(regexp = "JAR|SQL|SHELL|STARROCKS_SQL", message = "作业类型不合法")
+        @Pattern(regexp = "JAR|SQL|SHELL|STARROCKS_SQL|FLINK_UDF", message = "作业类型不合法")
         private String jobType;
         @Pattern(regexp = "BATCH|STREAMING", message = "运行模式不合法")
         private String runtimeMode;
@@ -96,6 +96,8 @@ public class JobExportDocument extends StrictImportNode {
         @Size(max = 1024, message = "Shell 工作目录不能超过 1024 字符")
         private String shellWorkingDirectory;
         private String mainClass;
+        @Pattern(regexp = "[A-Za-z_][A-Za-z0-9_]*", message = "SQL 函数名只能包含字母、数字和下划线")
+        private String udfFunctionName;
         private String args;
         private String flinkConfig;
         @Min(value = 1, message = "并行度不能小于 1")

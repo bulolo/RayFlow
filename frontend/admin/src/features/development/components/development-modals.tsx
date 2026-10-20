@@ -9,7 +9,7 @@ import {
   type JobResponse,
   type JobRequest,
   type FlinkSavepointRecordResponse,
-  type FlinkJobTemplateResponse,
+  type JobTemplateResponse,
   listServerConnections,
   getListServerConnectionsQueryKey,
 } from '@/shared/api';
@@ -23,7 +23,7 @@ import { FLINK_JOB_ALERT_RULE_OPTIONS } from '@/features/development/lib/job-ale
 import { jobNameError } from '@/features/development/lib/job-name';
 import { cn } from '@/lib/utils';
 
-function getTemplateKey(template: FlinkJobTemplateResponse) {
+function getTemplateKey(template: JobTemplateResponse) {
   return String(template.id ?? `${template.templateCategory ?? ''}-${template.templateName ?? ''}`);
 }
 
@@ -173,7 +173,7 @@ export function DevelopmentModals({
   const submitTypeOptions = buildSubmitTypeOptions(newJob.jobType ?? 'SQL', newJob.executionMode ?? 'standalone');
   const templateRows = useMemo(() => (templates.data ?? []).filter((template) => templateMatchesJobType(template, newJob.jobType)), [templates.data, newJob.jobType]);
   const templatesByCategory = useMemo(() => {
-    const grouped = new Map<string, FlinkJobTemplateResponse[]>();
+    const grouped = new Map<string, JobTemplateResponse[]>();
     for (const template of templateRows) {
       const category = template.templateCategory || '未分类';
       grouped.set(category, [...(grouped.get(category) ?? []), template]);
@@ -196,13 +196,16 @@ export function DevelopmentModals({
   const previewLineCount = previewContent ? previewLines.length : 0;
   const newJobNameError = createOpen ? jobNameError(newJob.jobName) : undefined;
   const isFlinkJobType = newJob.jobType === 'SQL' || newJob.jobType === 'JAR';
-  const newJobClusterError = createOpen && isFlinkJobType && !newJob.clusterId ? '请选择 Flink 运行时' : undefined;
+  const isFlinkUdf = newJob.jobType === 'FLINK_UDF';
+  const needsFlinkRuntime = isFlinkJobType || isFlinkUdf;
+  const newJobClusterError = createOpen && needsFlinkRuntime && !newJob.clusterId ? '请选择 Flink 运行时' : undefined;
   const canCreateJob = Boolean(!jobNameError(newJob.jobName)
     && newJob.description?.trim()
     && newJob.jobTags?.split(/[,，]/).some((tag) => tag.trim())
     && (newJob.jobType === 'SHELL' ? newJob.serverConnectionId && newJob.content?.trim()
       : newJob.jobType === 'STARROCKS_SQL' ? newJob.starrocksConnectionId && newJob.content?.trim()
-        : newJob.clusterId));
+        : newJob.jobType === 'FLINK_UDF' ? newJob.clusterId && newJob.mainClass?.trim() && newJob.udfFunctionName?.trim() && newJob.content?.trim()
+          : newJob.clusterId));
   const canEditGroup = Boolean(editGroupName.trim());
   const canCreateGroup = Boolean(newGroupName.trim());
 
@@ -216,9 +219,14 @@ export function DevelopmentModals({
     onNewJobChange({ ...newJob, alertRule: Array.from(nextRules).join(',') });
   }
 
-  function applyJobTemplate(template: FlinkJobTemplateResponse) {
+  function applyJobTemplate(template: JobTemplateResponse) {
     setSelectedTemplateId(getTemplateKey(template));
-    onNewJobChange(applyTemplateContent(newJob, template));
+    const templatedJob = applyTemplateContent(newJob, template);
+    onNewJobChange({
+      ...templatedJob,
+      mainClass: template.mainClass ?? templatedJob.mainClass,
+      udfFunctionName: template.udfFunctionName ?? templatedJob.udfFunctionName,
+    });
   }
 
   function handleTemplateSelect(templateKey: string) {
@@ -283,7 +291,7 @@ export function DevelopmentModals({
             <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={newJob.docUrl ?? ''} onChange={(event) => onNewJobChange({ ...newJob, docUrl: event.target.value })} />
           </div>
           </div>
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className={`grid gap-3 ${isFlinkUdf ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
           <SelectField
             label="作业类型"
             value={newJob.jobType}
@@ -293,14 +301,16 @@ export function DevelopmentModals({
               setSelectedTemplateCategory('');
               onNewJobChange({
                 ...newJob,
-                content: value === 'SHELL' ? '#!/usr/bin/env bash\nset -euo pipefail\n\n' : value === 'STARROCKS_SQL' ? 'SELECT 1;' : (newJob.jobType === 'SHELL' || newJob.jobType === 'STARROCKS_SQL' ? '' : newJob.content),
+                content: value === 'SHELL' ? '#!/usr/bin/env bash\nset -euo pipefail\n\n' : value === 'STARROCKS_SQL' ? 'SELECT 1;' : value === 'FLINK_UDF' ? 'package com.example;\n\nimport org.apache.flink.table.functions.ScalarFunction;\n\npublic class MyFunction extends ScalarFunction {\n    public String eval(String value) {\n        return value == null ? null : value.trim();\n    }\n}\n' : (newJob.jobType === 'SHELL' || newJob.jobType === 'STARROCKS_SQL' ? '' : newJob.content),
                 executionMode: value === 'SHELL' ? 'remote-shell' : (newJob.executionMode === 'remote-shell' ? 'standalone' : (newJob.executionMode ?? 'standalone')),
                 jobType: value,
+                mainClass: value === 'FLINK_UDF' ? (newJob.mainClass || 'com.example.MyFunction') : newJob.mainClass,
+                udfFunctionName: value === 'FLINK_UDF' ? (newJob.udfFunctionName || 'my_text_transform') : undefined,
                 runtimeMode: value === 'SQL' || value === 'JAR' ? (newJob.runtimeMode || 'STREAMING') : undefined,
                 starrocksStatementType: value === 'STARROCKS_SQL' ? (newJob.starrocksStatementType ?? 'QUERY') : undefined,
                 starrocksAssertionLogic: value === 'STARROCKS_SQL' ? (newJob.starrocksAssertionLogic ?? 'AND') : undefined,
                 submitType: value === 'SHELL' ? 'SSH' : normalizeSubmitType(value, newJob.executionMode ?? 'standalone', newJob.submitType),
-                clusterId: value === 'SQL' || value === 'JAR' ? newJob.clusterId : undefined,
+                clusterId: value === 'SQL' || value === 'JAR' || value === 'FLINK_UDF' ? newJob.clusterId : undefined,
               });
             }}
             options={[
@@ -308,6 +318,7 @@ export function DevelopmentModals({
               { label: 'Flink JAR', value: 'JAR' },
               { label: 'StarRocks SQL', value: 'STARROCKS_SQL' },
               { label: 'Shell', value: 'SHELL' },
+              { label: 'Flink UDF', value: 'FLINK_UDF' },
             ]}
           />
           {newJob.jobType === 'SQL' || newJob.jobType === 'JAR' ? (
@@ -322,6 +333,15 @@ export function DevelopmentModals({
               ]}
             />
           ) : null}
+          {isFlinkUdf ? <SelectField
+            label="Flink 运行时"
+            value={String(newJob.clusterId ?? '')}
+            onValueChange={(value) => onNewJobChange({ ...newJob, clusterId: Number(value) || undefined })}
+            options={[{ label: '选择 Flink 运行时', value: '' }, ...clusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') }))]}
+            required
+            error={newJobClusterError}
+            hint="用于确定编译时依赖的 Flink Table API 和 Java 版本；UDF 本身不会部署到该运行时。"
+          /> : null}
           {isFlinkJobType ? <SelectField
             label="部署模式"
             value={newJob.executionMode ?? 'standalone'}
@@ -343,7 +363,7 @@ export function DevelopmentModals({
             ]}
           /> : null}
           </div>
-          <div className="grid gap-3 md:grid-cols-3">
+          {newJob.jobType !== 'FLINK_UDF' ? <div className="grid gap-3 md:grid-cols-3">
           {isFlinkJobType ? <SelectField
             label="提交通道"
             value={normalizeSubmitType(newJob.jobType ?? 'SQL', newJob.executionMode ?? 'standalone', newJob.submitType)}
@@ -386,7 +406,7 @@ export function DevelopmentModals({
               hint="没有可选服务器？请先到资源中心 → 服务器完成连接配置与检测。"
             />
           )}
-          <SelectField
+          {newJob.jobType !== 'FLINK_UDF' ? <SelectField
             label="告警通知渠道"
             value={String(newJob.alertChannelId ?? '')}
             onValueChange={(value) => {
@@ -398,14 +418,20 @@ export function DevelopmentModals({
               });
             }}
             options={channelOptions}
-          />
-          </div>
+          /> : null}
+          </div> : null}
           {newJob.jobType === 'STARROCKS_SQL' ? (
             <p className="-mt-2 text-xs leading-relaxed text-muted-foreground">
               创建后会进入 SQL 编辑器。默认的 SELECT 1 可在编辑器中替换，保存后按正常流程发布作业版本。
             </p>
           ) : null}
-          {newJob.alertChannelId ? (
+          {newJob.jobType === 'FLINK_UDF' ? (
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="SQL 函数名" required placeholder="my_text_transform" value={newJob.udfFunctionName ?? ''} onChange={(event) => onNewJobChange({ ...newJob, udfFunctionName: event.target.value })} />
+              <Field label="Java 类全名" required placeholder="com.example.MyFunction" value={newJob.mainClass ?? ''} onChange={(event) => onNewJobChange({ ...newJob, mainClass: event.target.value })} />
+            </div>
+          ) : null}
+          {newJob.jobType !== 'FLINK_UDF' && newJob.alertChannelId ? (
             <div>
               <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">告警策略</div>
               <div className="flex flex-wrap gap-4 rounded-lg border border-border bg-slate-50/50 p-2.5">
@@ -426,14 +452,14 @@ export function DevelopmentModals({
               </p>
             </div>
           ) : null}
-          {newJob.jobType === 'SQL' || newJob.jobType === 'STARROCKS_SQL' || newJob.jobType === 'SHELL' ? <div className="border-t border-border-subtle pt-3">
+          {newJob.jobType === 'SQL' || newJob.jobType === 'STARROCKS_SQL' || newJob.jobType === 'SHELL' || newJob.jobType === 'FLINK_UDF' ? <div className="border-t border-border-subtle pt-3">
             <div className="mb-2 flex items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                   <span>作业模板</span>
                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">可选</span>
                 </div>
-                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">当前类型：{newJob.jobType === 'SHELL' ? 'Shell' : newJob.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : 'Flink SQL'}。套用模板只填充代码，不改变作业名称、目录或连接配置。{newJob.jobType === 'STARROCKS_SQL' ? '查询成功即作业成功；如需按数据结果判定，请在作业设置中添加结果断言。' : ''}</div>
+                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">当前类型：{newJob.jobType === 'SHELL' ? 'Shell' : newJob.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : newJob.jobType === 'FLINK_UDF' ? 'Flink UDF' : 'Flink SQL'}。套用模板只填充代码，不改变作业名称、目录或连接配置。{newJob.jobType === 'STARROCKS_SQL' ? '查询成功即作业成功；如需按数据结果判定，请在作业设置中添加结果断言。' : ''}</div>
               </div>
             </div>
             {templatesByCategory.length ? (

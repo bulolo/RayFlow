@@ -94,8 +94,9 @@ export function LeftPanelTabs({
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.key;
+              const activeTooltip = collapsed ? `展开${tab.label}` : `收起${tab.label}`;
               return (
-                <Tooltip key={tab.key} side="right" content={active ? (collapsed ? `展开${tab.label}` : `收起${tab.label}`) : tab.label}>
+                <Tooltip key={tab.key} side="right" content={active ? activeTooltip : tab.label}>
                   <button
                     type="button"
                     onClick={() => {
@@ -108,7 +109,7 @@ export function LeftPanelTabs({
                     className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
                       active ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
                     }`}
-                    aria-label={active ? (collapsed ? `展开${tab.label}` : `收起${tab.label}`) : tab.label}
+                    aria-label={active ? activeTooltip : tab.label}
                   >
                     <Icon className="h-4 w-4" />
                   </button>

@@ -6,7 +6,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-@io.swagger.v3.oas.annotations.media.Schema(name = "FlinkJobTemplateResponse")
+@io.swagger.v3.oas.annotations.media.Schema(name = "JobTemplateResponse")
 @Data
 @Builder
 public class JobTemplateResponse {
@@ -18,6 +18,8 @@ public class JobTemplateResponse {
     private String description;
     private String jobTags;
     private String content;
+    private String mainClass;
+    private String udfFunctionName;
     private Integer sortOrder;
     private String status;
     private LocalDateTime createdAt;
@@ -32,6 +34,8 @@ public class JobTemplateResponse {
                 .description(template.getDescription())
                 .jobTags(template.getJobTags())
                 .content(template.getContent())
+                .mainClass(template.getMainClass())
+                .udfFunctionName(template.getUdfFunctionName())
                 .sortOrder(template.getSortOrder())
                 .status(template.getStatus())
                 .createdAt(template.getCreatedAt())

@@ -11,7 +11,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("rf_flink_job_template")
+@TableName("rf_job_template")
 public class JobTemplate {
 
     @TableId(type = IdType.AUTO)
@@ -28,6 +28,10 @@ public class JobTemplate {
     private String jobTags;
 
     private String content;
+
+    private String mainClass;
+
+    private String udfFunctionName;
 
     private Integer sortOrder;
 

@@ -463,6 +463,9 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
 
     public Job createJob(Job job) {
         job.setTenantId(tenantAccessService.requireCurrentTenantId());
+        if (isUdfJob(job)) {
+            job.setDependencyRefs(null);
+        }
         FlinkCluster cluster = isNonFlinkJob(job)
                 ? null
                 : flinkClusterService.getRequired(job.getClusterId());
@@ -592,6 +595,11 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         nextJob.setCurrentExecutionId(existing.getCurrentExecutionId());
         nextJob.setStatus(existing.getStatus());
         nextJob.setApplicationImage(existing.getApplicationImage());
+        if (isUdfJob(nextJob)) {
+            // Keep the last published JAR attached while the editable source changes.
+            // A new JAR is generated atomically when the next version is published.
+            nextJob.setDependencyRefs(existing.getDependencyRefs());
+        }
         FlinkCluster cluster = isNonFlinkJob(nextJob)
                 ? null
                 : flinkClusterService.getRequiredForTenant(nextJob.getClusterId(), existing.getTenantId());
@@ -602,6 +610,17 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
 
     public void validateAndNormalizeDefinition(Job job, FlinkCluster cluster) {
         JobDefinitionPolicy.normalize(job);
+        if (isUdfJob(job)) {
+            if (!StringUtils.hasText(job.getContent())) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "UDF Java 源码不能为空");
+            if (!StringUtils.hasText(job.getMainClass())) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请填写 UDF Java 类全名");
+            if (!StringUtils.hasText(job.getUdfFunctionName())) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请填写 SQL 函数名");
+            if (cluster == null) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请选择 Flink 运行时");
+            job.setClusterId(cluster.getId());
+            if (!job.getMainClass().matches("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+")) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Java 类名必须是完整包名，例如 com.example.MyFunction");
+            }
+            return;
+        }
         if ("SHELL".equalsIgnoreCase(job.getJobType())) {
             if (job.getServerConnectionId() == null) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 作业必须绑定目标服务器");
@@ -639,6 +658,10 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
 
     private boolean isNonFlinkJob(Job job) {
         return "SHELL".equalsIgnoreCase(job.getJobType()) || "STARROCKS_SQL".equalsIgnoreCase(job.getJobType());
+    }
+
+    private boolean isUdfJob(Job job) {
+        return "FLINK_UDF".equalsIgnoreCase(job.getJobType());
     }
 
     private void validateStarRocksAssertions(Job job) {

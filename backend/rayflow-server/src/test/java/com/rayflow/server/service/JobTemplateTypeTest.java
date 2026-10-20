@@ -40,8 +40,8 @@ class JobTemplateTypeTest {
 
     @Test
     void preservesSdkSchemaNamesWhileAddingTemplateType() {
-        var request = ModelConverters.getInstance().read(JobTemplateRequest.class).get("FlinkJobTemplateRequest");
-        var response = ModelConverters.getInstance().read(JobTemplateResponse.class).get("FlinkJobTemplateResponse");
+        var request = ModelConverters.getInstance().read(JobTemplateRequest.class).get("JobTemplateRequest");
+        var response = ModelConverters.getInstance().read(JobTemplateResponse.class).get("JobTemplateResponse");
         assertNotNull(request);
         assertNotNull(response);
         assertTrue(request.getProperties().containsKey("jobType"));

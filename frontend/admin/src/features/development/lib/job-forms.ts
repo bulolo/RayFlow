@@ -109,6 +109,7 @@ export function formFromJob(job: JobResponse | null, firstClusterId?: number): J
     content: job.content ?? '',
     shellWorkingDirectory: job.shellWorkingDirectory ?? '',
     mainClass: job.mainClass ?? '',
+    udfFunctionName: job.udfFunctionName ?? '',
     args: job.args ?? '',
     flinkConfig: job.flinkConfig ?? '{}',
     parallelism: job.parallelism ?? 1,

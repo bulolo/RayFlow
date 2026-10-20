@@ -135,6 +135,7 @@ public class JobTransferService {
             }
             boolean shellJob = "SHELL".equalsIgnoreCase(definition.getJobType());
             boolean starRocksSqlJob = "STARROCKS_SQL".equalsIgnoreCase(definition.getJobType());
+            boolean udfJob = "FLINK_UDF".equalsIgnoreCase(definition.getJobType());
             FlinkCluster cluster = shellJob || starRocksSqlJob ? null : resolveCluster(definition.getRuntime(), clusters);
             ServerConnection server = shellJob ? resolveServer(definition.getServer(), servers) : null;
             StarRocksConnection starRocks = starRocksSqlJob ? resolveStarRocks(definition.getStarRocks(), starRocksConnections) : null;
@@ -144,6 +145,16 @@ public class JobTransferService {
                 errors.add("未找到匹配的 StarRocks 连接: " + starRocksName(definition));
             } else if (!shellJob && !starRocksSqlJob && cluster == null) {
                 errors.add("未找到匹配的 Flink 运行时: " + runtimeName(definition));
+            }
+            if (udfJob) {
+                if (!StringUtils.hasText(definition.getUdfFunctionName())
+                        || !definition.getUdfFunctionName().matches("[A-Za-z_][A-Za-z0-9_]*")) {
+                    errors.add("Flink UDF 必须提供有效的 SQL 函数名");
+                }
+                if (!StringUtils.hasText(definition.getMainClass())
+                        || !definition.getMainClass().matches("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+")) {
+                    errors.add("Flink UDF 必须提供完整 Java 类名");
+                }
             }
             for (JobExportDocument.ResourceReference dependency : safeList(definition.getDependencies())) {
                 if (dependency == null) {
@@ -244,6 +255,7 @@ public class JobTransferService {
             List<StarRocksConnection> starRocksConnections) {
         boolean shellJob = "SHELL".equalsIgnoreCase(job.getJobType());
         boolean starRocksSqlJob = "STARROCKS_SQL".equalsIgnoreCase(job.getJobType());
+        boolean udfJob = "FLINK_UDF".equalsIgnoreCase(job.getJobType());
         FlinkCluster cluster = shellJob || starRocksSqlJob ? null
                 : findById(clusters, job.getClusterId(), FlinkCluster::getId, "Flink 运行时不存在");
         ServerConnection server = shellJob
@@ -252,7 +264,7 @@ public class JobTransferService {
         StarRocksConnection starRocks = starRocksSqlJob
                 ? findById(starRocksConnections, job.getStarrocksConnectionId(), StarRocksConnection::getId, "StarRocks 连接不存在")
                 : null;
-        List<JobExportDocument.ResourceReference> dependencies = parseDependencyIds(job.getDependencyRefs()).stream()
+        List<JobExportDocument.ResourceReference> dependencies = (udfJob ? Set.<Long>of() : parseDependencyIds(job.getDependencyRefs())).stream()
                 .map(id -> findById(resources, id, FlinkJarResource::getId, "依赖资源不存在"))
                 .map(JobTransferService::toResourceReference)
                 .toList();
@@ -293,6 +305,7 @@ public class JobTransferService {
                 .content(job.getContent())
                 .shellWorkingDirectory(shellJob ? job.getShellWorkingDirectory() : null)
                 .mainClass(sqlJob ? null : job.getMainClass())
+                .udfFunctionName(udfJob ? job.getUdfFunctionName() : null)
                 .args(sqlJob ? JobVersionService.portableSqlArgs(job.getArgs()) : job.getArgs())
                 .flinkConfig(job.getFlinkConfig())
                 .parallelism(job.getParallelism())
@@ -345,6 +358,7 @@ public class JobTransferService {
         job.setShellWorkingDirectory(definition.getShellWorkingDirectory());
         boolean sqlJob = "SQL".equalsIgnoreCase(definition.getJobType());
         job.setMainClass(sqlJob ? null : definition.getMainClass());
+        job.setUdfFunctionName(definition.getUdfFunctionName());
         job.setArgs(sqlJob ? JobVersionService.portableSqlArgs(definition.getArgs()) : definition.getArgs());
         job.setFlinkConfig(definition.getFlinkConfig());
         job.setParallelism(definition.getParallelism());
@@ -393,6 +407,7 @@ public class JobTransferService {
         copy.setContent(source.getContent());
         copy.setShellWorkingDirectory(source.getShellWorkingDirectory());
         copy.setMainClass(source.getMainClass());
+        copy.setUdfFunctionName(source.getUdfFunctionName());
         copy.setArgs(source.getArgs());
         copy.setFlinkConfig(source.getFlinkConfig());
         copy.setParallelism(source.getParallelism());

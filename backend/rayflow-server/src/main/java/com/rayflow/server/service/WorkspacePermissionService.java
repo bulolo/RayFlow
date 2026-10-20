@@ -21,10 +21,10 @@ public class WorkspacePermissionService {
 
     private static final List<String> JOB_PERMISSION_MODULES = List.of(
             "flink-job", "shell-job", "starrocks-sql-job");
-    private static final List<String> JOB_TYPES = List.of("SQL", "JAR", "SHELL", "STARROCKS_SQL");
+    private static final List<String> JOB_TYPES = List.of("SQL", "JAR", "SHELL", "STARROCKS_SQL", "FLINK_UDF");
     private static final Map<String, String> JOB_TYPE_MODULES = Map.of(
             "SQL", "flink-job", "JAR", "flink-job",
-            "SHELL", "shell-job", "STARROCKS_SQL", "starrocks-sql-job");
+            "SHELL", "shell-job", "STARROCKS_SQL", "starrocks-sql-job", "FLINK_UDF", "flink-job");
 
     private final WorkspaceRolePermissionMapper permissionMapper;
     private final TenantAccessService tenantAccessService;

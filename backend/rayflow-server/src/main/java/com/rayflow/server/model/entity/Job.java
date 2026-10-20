@@ -82,6 +82,9 @@ public class Job {
     /** JAR 入口类 */
     private String mainClass;
 
+    @TableField("udf_function_name")
+    private String udfFunctionName;
+
     /** 启动参数 (JSON) */
     private String args;
 

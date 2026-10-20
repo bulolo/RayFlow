@@ -68,6 +68,8 @@ public final class ResourceConverter {
         template.setDescription(request.getDescription());
         template.setJobTags(request.getJobTags());
         template.setContent(request.getContent());
+        template.setMainClass(request.getMainClass());
+        template.setUdfFunctionName(request.getUdfFunctionName());
         template.setSortOrder(request.getSortOrder());
         template.setStatus(request.getStatus());
         return template;

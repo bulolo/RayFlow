@@ -149,7 +149,8 @@ class JobVersionServiceTest {
                 mock(FlinkJobImagePublisher.class),
                 registryService,
                 mock(UserService.class),
-                new ObjectMapper());
+                new ObjectMapper(),
+                mock(FlinkUdfBuildService.class));
         Job job = new Job();
         job.setId(91L);
         job.setTenantId(7L);

@@ -12,6 +12,7 @@ import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.JobExecution;
 import com.rayflow.server.model.entity.JobVersion;
 import com.rayflow.server.model.entity.User;
+import com.rayflow.server.model.request.resource.FlinkUdfBuildRequest;
 import com.rayflow.server.model.enums.FlinkExecutionStatus;
 import com.rayflow.server.model.enums.JobStatus;
 import com.rayflow.server.model.enums.PublishStatus;
@@ -54,6 +55,7 @@ public class JobVersionService {
     private final ImageRegistryConfigService imageRegistryConfigService;
     private final UserService userService;
     private final ObjectMapper objectMapper;
+    private final FlinkUdfBuildService flinkUdfBuildService;
 
     @Transactional
     public JobVersionResponse publishVersion(Long jobId, String remark) {
@@ -61,11 +63,28 @@ public class JobVersionService {
         User currentUser = tenantAccessService.requireCurrentUser();
         Job job = getRequiredForTenantForUpdate(jobId, tenantId);
         JobDefinitionPolicy.normalize(job);
-        JobDefinitionPolicy.validateResourceConfigOwnership(job, objectMapper);
-        JobDefinitionPolicy.validateSqlRuntimeModeConsistency(job);
+        boolean udf = "FLINK_UDF".equalsIgnoreCase(job.getJobType());
+        if (!udf) {
+            JobDefinitionPolicy.validateResourceConfigOwnership(job, objectMapper);
+            JobDefinitionPolicy.validateSqlRuntimeModeConsistency(job);
+        }
         Integer nextVersionNo = nextVersionNo(job.getId(), job.getTenantId());
 
-        String buildTaskId = flinkJobImagePublisher.submitBuild(job, nextVersionNo);
+        String buildTaskId;
+        if (udf) {
+            FlinkUdfBuildRequest request = new FlinkUdfBuildRequest();
+            request.setClusterId(job.getClusterId());
+            request.setUdfName(job.getUdfFunctionName());
+            request.setArtifactName("job-" + job.getId());
+            request.setUdfVersion("V" + nextVersionNo);
+            request.setClassName(job.getMainClass());
+            request.setSourceCode(job.getContent());
+            var jar = flinkUdfBuildService.build(request);
+            job.setDependencyRefs(String.valueOf(jar.getId()));
+            buildTaskId = null;
+        } else {
+            buildTaskId = flinkJobImagePublisher.submitBuild(job, nextVersionNo);
+        }
         boolean isK8sBuild = buildTaskId != null;
         if (isK8sBuild && "SQL".equalsIgnoreCase(job.getJobType())) {
             applyK8sPublishedImage(job, null);
@@ -361,6 +380,7 @@ public class JobVersionService {
             job.setApplicationImage(snapshot.getApplicationImage());
             job.setJarUri(snapshot.getJarUri());
             job.setDependencyRefs(snapshot.getDependencyRefs());
+            job.setUdfFunctionName(snapshot.getUdfFunctionName());
             job.setDescription(snapshot.getDescription());
             job.setJobTags(snapshot.getJobTags());
             job.setDocUrl(snapshot.getDocUrl());
@@ -575,6 +595,7 @@ public class JobVersionService {
                 && Objects.equals(current.getAlertChannelId(), snapshot.getAlertChannelId())
                 && Objects.equals(current.getAlertRule(), snapshot.getAlertRule())
                 && Objects.equals(current.getContent(), snapshot.getContent())
+                && Objects.equals(current.getUdfFunctionName(), snapshot.getUdfFunctionName())
                 && Objects.equals(current.getShellWorkingDirectory(), snapshot.getShellWorkingDirectory())
                 && Objects.equals(current.getMainClass(), snapshot.getMainClass())
                 && Objects.equals(current.getArgs(), snapshot.getArgs())

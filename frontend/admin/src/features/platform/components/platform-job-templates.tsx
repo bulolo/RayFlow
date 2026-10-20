@@ -5,27 +5,29 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, FileCode2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import {
-  type FlinkJobTemplateRequest,
-  type FlinkJobTemplateResponse,
-  getListFlinkJobTemplatesQueryKey,
-  getListFlinkJobTemplateCategoriesQueryKey,
-  useCreateFlinkJobTemplate,
-  useDeleteFlinkJobTemplate,
-  useListFlinkJobTemplateCategories,
-  useListFlinkJobTemplates,
-  useUpdateFlinkJobTemplate,
+  type JobTemplateRequest,
+  type JobTemplateResponse,
+  getListJobTemplatesQueryKey,
+  getListJobTemplateCategoriesQueryKey,
+  useCreateJobTemplate,
+  useDeleteJobTemplate,
+  useListJobTemplateCategories,
+  useListJobTemplates,
+  useUpdateJobTemplate,
 } from '@/shared/api';
 import { Badge, Button, ConfirmModal, Field, SelectField, SectionCard, SectionHeader, SqlCodeEditor } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell } from '@/components/data-display/table-shell';
 import { getErrorMessage } from '@/lib/error-message';
 import { ShellCodeEditor } from '@/components/ui/shell-code-editor';
 
-type TemplateForm = Required<Pick<FlinkJobTemplateRequest, 'templateName' | 'templateCategory' | 'content'>> &
-  Omit<FlinkJobTemplateRequest, 'templateName' | 'templateCategory' | 'content'>;
+type TemplateForm = Required<Pick<JobTemplateRequest, 'templateName' | 'templateCategory' | 'content'>> &
+  Omit<JobTemplateRequest, 'templateName' | 'templateCategory' | 'content'>;
 
 const emptyTemplateForm: TemplateForm = {
   jobType: 'SQL',
   content: '',
+  mainClass: '',
+  udfFunctionName: '',
   description: '',
   jobTags: '',
   sortOrder: 100,
@@ -34,10 +36,12 @@ const emptyTemplateForm: TemplateForm = {
   templateName: '',
 };
 
-function templateToForm(template: FlinkJobTemplateResponse): TemplateForm {
+function templateToForm(template: JobTemplateResponse): TemplateForm {
   return {
     jobType: template.jobType ?? 'SQL',
     content: template.content ?? '',
+    mainClass: template.mainClass ?? '',
+    udfFunctionName: template.udfFunctionName ?? '',
     description: template.description ?? '',
     jobTags: template.jobTags ?? '',
     sortOrder: template.sortOrder ?? 100,
@@ -63,11 +67,11 @@ export function PlatformJobTemplates() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<FlinkJobTemplateResponse | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<FlinkJobTemplateResponse | null>(null);
+  const [editing, setEditing] = useState<JobTemplateResponse | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<JobTemplateResponse | null>(null);
   const [form, setForm] = useState<TemplateForm>(emptyTemplateForm);
 
-  const templates = useListFlinkJobTemplates({
+  const templates = useListJobTemplates({
     jobType,
     isPager: 1,
     page,
@@ -77,10 +81,10 @@ export function PlatformJobTemplates() {
     sort: 'sortOrder',
     order: 'asc',
   });
-  const categoryTemplates = useListFlinkJobTemplateCategories({ jobType });
-  const createTemplate = useCreateFlinkJobTemplate();
-  const updateTemplate = useUpdateFlinkJobTemplate();
-  const deleteTemplate = useDeleteFlinkJobTemplate();
+  const categoryTemplates = useListJobTemplateCategories({ jobType });
+  const createTemplate = useCreateJobTemplate();
+  const updateTemplate = useUpdateJobTemplate();
+  const deleteTemplate = useDeleteJobTemplate();
 
   const rows = useMemo(() => templates.data?.list ?? [], [templates.data?.list]);
   const categories = useMemo(
@@ -95,7 +99,8 @@ export function PlatformJobTemplates() {
   const templateNameError = form.templateName.trim() ? '' : '请输入模板名称';
   const categoryError = form.templateCategory.trim() ? '' : '请输入模板分类';
   const contentError = form.content.trim() ? '' : '请输入模板内容';
-  const canSubmit = !templateNameError && !categoryError && !contentError;
+  const udfInfoError = form.jobType === 'FLINK_UDF' && (!form.mainClass?.trim() || !form.udfFunctionName?.trim());
+  const canSubmit = !templateNameError && !categoryError && !contentError && !udfInfoError;
   const saving = createTemplate.isPending || updateTemplate.isPending || deleteTemplate.isPending;
 
   function openCreate() {
@@ -104,7 +109,7 @@ export function PlatformJobTemplates() {
     setFormOpen(true);
   }
 
-  function openEdit(template: FlinkJobTemplateResponse) {
+  function openEdit(template: JobTemplateResponse) {
     setEditing(template);
     setForm(templateToForm(template));
     setFormOpen(true);
@@ -152,8 +157,8 @@ export function PlatformJobTemplates() {
 
   async function refreshTemplates() {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: getListFlinkJobTemplatesQueryKey() }),
-      queryClient.invalidateQueries({ queryKey: getListFlinkJobTemplateCategoriesQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: getListJobTemplatesQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: getListJobTemplateCategoriesQueryKey() }),
       queryClient.invalidateQueries({ queryKey: ['development-job-templates'] }),
     ]);
   }
@@ -162,7 +167,7 @@ export function PlatformJobTemplates() {
     <div className="max-w-6xl space-y-6">
       <SectionHeader
         title={formOpen ? (editing ? '编辑作业模板' : '新增作业模板') : '作业模板'}
-        description={formOpen ? '维护作业模板分类和内容。' : '按分类维护 Flink SQL、StarRocks SQL 和 Shell 作业模板。'}
+        description={formOpen ? '维护作业模板分类和内容。' : '按分类维护 Flink SQL、Flink UDF、StarRocks SQL 和 Shell 作业模板。'}
         action={
           formOpen ? (
             <Button onClick={closeForm} className="h-9 px-4 text-xs font-bold">
@@ -184,7 +189,7 @@ export function PlatformJobTemplates() {
             <SectionCard title="基础信息">
               <div className="grid gap-4 p-5 md:grid-cols-2">
                 <Field label="模板名称" value={form.templateName} required error={templateNameError} onChange={(event) => setForm((current) => ({ ...current, templateName: event.target.value }))} />
-                <SelectField label="模板类型" value={form.jobType ?? 'SQL'} required onValueChange={(value) => setForm((current) => ({ ...current, jobType: value }))} options={[{ label: 'Flink SQL', value: 'SQL' }, { label: 'StarRocks SQL', value: 'STARROCKS_SQL' }, { label: 'Shell', value: 'SHELL' }]} />
+                <SelectField label="模板类型" value={form.jobType ?? 'SQL'} required onValueChange={(value) => setForm((current) => ({ ...current, jobType: value }))} options={[{ label: 'Flink SQL', value: 'SQL' }, { label: 'Flink UDF', value: 'FLINK_UDF' }, { label: 'StarRocks SQL', value: 'STARROCKS_SQL' }, { label: 'Shell', value: 'SHELL' }]} />
                 <Field label="模板分类" placeholder="例如：Paimon 批式" value={form.templateCategory} required error={categoryError} onChange={(event) => setForm((current) => ({ ...current, templateCategory: event.target.value }))} />
                 <Field label="标签" placeholder="batch,paimon,quickstart" value={form.jobTags ?? ''} onChange={(event) => setForm((current) => ({ ...current, jobTags: event.target.value }))} />
                 <Field label="排序" type="number" value={String(form.sortOrder ?? 100)} onChange={(event) => setForm((current) => ({ ...current, sortOrder: Number(event.target.value) || 100 }))} />
@@ -192,6 +197,10 @@ export function PlatformJobTemplates() {
                 <div className="md:col-span-2">
                   <Field label="描述" value={form.description ?? ''} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
                 </div>
+                {form.jobType === 'FLINK_UDF' ? <>
+                  <Field label="SQL 函数名" value={form.udfFunctionName ?? ''} required placeholder="my_text_transform" onChange={(event) => setForm((current) => ({ ...current, udfFunctionName: event.target.value }))} />
+                  <Field label="Java 类全名" value={form.mainClass ?? ''} required placeholder="com.example.MyFunction" onChange={(event) => setForm((current) => ({ ...current, mainClass: event.target.value }))} />
+                </> : null}
               </div>
             </SectionCard>
 
@@ -202,7 +211,7 @@ export function PlatformJobTemplates() {
                   <span className="text-rose-500">*</span>
                 </div>
                 <div className="h-[420px] overflow-hidden rounded-lg border border-border bg-slate-950">
-                  {form.jobType === 'SHELL' ? <ShellCodeEditor content={form.content} onChange={(content) => setForm((current) => ({ ...current, content }))} /> : <SqlCodeEditor
+                  {form.jobType === 'SHELL' ? <ShellCodeEditor content={form.content} onChange={(content) => setForm((current) => ({ ...current, content }))} /> : form.jobType === 'FLINK_UDF' ? <textarea aria-label="Java UDF 模板源码" className="h-full w-full resize-none bg-slate-950 p-4 font-mono text-xs leading-5 text-slate-100 outline-none" value={form.content} onChange={(event) => setForm((current) => ({ ...current, content: event.target.value }))} /> : <SqlCodeEditor
                     content={form.content}
                     onChange={(content) => setForm((current) => ({ ...current, content }))}
                     placeholder="-- 编写 SQL 模板"
@@ -251,7 +260,7 @@ export function PlatformJobTemplates() {
               label="模板类型"
               value={jobType}
               onValueChange={(value) => { setJobType(value); setCategory(''); setPage(1); }}
-              options={[{ label: '全部类型', value: 'ALL' }, { label: 'Flink SQL', value: 'SQL' }, { label: 'StarRocks SQL', value: 'STARROCKS_SQL' }, { label: 'Shell', value: 'SHELL' }]}
+              options={[{ label: '全部类型', value: 'ALL' }, { label: 'Flink SQL', value: 'SQL' }, { label: 'Flink UDF', value: 'FLINK_UDF' }, { label: 'StarRocks SQL', value: 'STARROCKS_SQL' }, { label: 'Shell', value: 'SHELL' }]}
             />
             <SelectField
               label="分类筛选"

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { listFlinkJarResources, listFlinkJobTemplates, listNotificationChannels, listStarRocksConnections } from '@/shared/api';
+import { listFlinkJarResources, listJobTemplates, listNotificationChannels, listStarRocksConnections } from '@/shared/api';
 import { collectAllPages } from '@/shared/api/pagination';
 import { getStoredTenantSlug } from '@/shared/tenant/storage';
 
@@ -23,9 +23,9 @@ export function useDevelopmentNotificationChannels(enabled: boolean) {
 export function useDevelopmentJobTemplates(enabled: boolean, jobType = 'SQL') {
   return useQuery({
     queryKey: ['development-job-templates', jobType],
-    enabled: enabled && (jobType === 'SQL' || jobType === 'STARROCKS_SQL' || jobType === 'SHELL'),
+    enabled: enabled && (jobType === 'SQL' || jobType === 'STARROCKS_SQL' || jobType === 'SHELL' || jobType === 'FLINK_UDF'),
     queryFn: () => collectAllPages(
-      (page, size) => listFlinkJobTemplates({ isPager: 1, page, size, activeOnly: true, jobType }),
+      (page, size) => listJobTemplates({ isPager: 1, page, size, activeOnly: true, jobType }),
       (template) => template.id,
       OPTIONS_PAGE_SIZE,
     ),

@@ -27,22 +27,22 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "Flink SQL Template Management")
+@Tag(name = "Job Template Management")
 @RestController
-@RequestMapping("/api/flink/job-templates")
+@RequestMapping("/api/jobs/templates")
 @RequiredArgsConstructor
 @RequireWorkspacePermission("flink-job")
 public class JobTemplateController {
 
     private final JobTemplateService jobTemplateService;
 
-    @Operation(summary = "获取 作业模板分类", operationId = "listFlinkJobTemplateCategories")
+    @Operation(summary = "获取作业模板分类", operationId = "listJobTemplateCategories")
     @GetMapping("/categories")
     public R<List<String>> listCategories(@RequestParam(name = "jobType", defaultValue = "SQL") String jobType) {
         return R.ok(jobTemplateService.listCategories(jobType));
     }
 
-    @Operation(summary = "获取 作业模板列表", operationId = "listFlinkJobTemplates")
+    @Operation(summary = "获取作业模板列表", operationId = "listJobTemplates")
     @GetMapping
     public R<PageResponse<JobTemplateResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,
@@ -67,27 +67,27 @@ public class JobTemplateController {
         return R.ok(PageResponse.fromPage(templates, JobTemplateResponse::from));
     }
 
-    @Operation(summary = "获取 作业模板详情", operationId = "getFlinkJobTemplate")
+    @Operation(summary = "获取作业模板详情", operationId = "getJobTemplate")
     @GetMapping("/{id}")
     public R<JobTemplateResponse> detail(@PathVariable Long id) {
         return R.ok(JobTemplateResponse.from(jobTemplateService.getRequired(id)));
     }
 
-    @Operation(summary = "创建 作业模板", operationId = "createFlinkJobTemplate")
+    @Operation(summary = "创建作业模板", operationId = "createJobTemplate")
     @PostMapping
     public R<Void> create(@Valid @RequestBody JobTemplateRequest request) {
         jobTemplateService.createTemplate(ResourceConverter.toEntity(request));
         return R.ok();
     }
 
-    @Operation(summary = "更新 作业模板", operationId = "updateFlinkJobTemplate")
+    @Operation(summary = "更新作业模板", operationId = "updateJobTemplate")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody JobTemplateRequest request) {
         jobTemplateService.updateTemplate(id, ResourceConverter.toEntity(request));
         return R.ok();
     }
 
-    @Operation(summary = "删除 作业模板", operationId = "deleteFlinkJobTemplate")
+    @Operation(summary = "删除作业模板", operationId = "deleteJobTemplate")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
         jobTemplateService.deleteTemplate(id);

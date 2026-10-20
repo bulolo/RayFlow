@@ -343,11 +343,12 @@ export function JobOpsView({
                 const currentOperation = jobId ? operatingJobIds[jobId] : undefined;
                 const isShell = job.jobType === 'SHELL';
                 const isFlinkJob = job.jobType === 'SQL' || job.jobType === 'JAR';
+                const isFlinkUdf = job.jobType === 'FLINK_UDF';
                 const isK8sApplication = isK8sApplicationJob(job);
                 const isK8sImageBuilding = isLatestK8sImageBuilding(job);
                 const hasRunnablePublishedVersion = job.publishStatus === 'PUBLISHED' && (!isK8sApplication || (!isK8sImageBuilding && Boolean(job.applicationImage)));
                 const canPublish = !loading && !isOperating && !isK8sImageBuilding;
-                const canRun = !loading && !isActiveJob && !isOperating && hasRunnablePublishedVersion && (!isShell || Boolean(job.serverConnectionId));
+                const canRun = !isFlinkUdf && !loading && !isActiveJob && !isOperating && hasRunnablePublishedVersion && (!isShell || Boolean(job.serverConnectionId));
                 const canStop = !loading && isActiveJob && !isOperating;
                 const canSavepoint = isFlinkJob && !loading && isRunningJob && !isOperating;
                 const canEdit = !isOperating;
@@ -358,7 +359,9 @@ export function JobOpsView({
                 const publishDisabledReason = isK8sImageBuilding
                     ? '镜像构建中'
                     : '当前正在处理其他操作';
-                const runDisabledReason = isActiveJob
+                const runDisabledReason = isFlinkUdf
+                  ? 'Flink UDF 不是可运行作业，请在开发编辑器中试运行'
+                  : isActiveJob
                   ? isSubmittingJob ? '作业正在提交' : '作业正在运行'
                   : job.publishStatus !== 'PUBLISHED'
                     ? '请先发布版本'

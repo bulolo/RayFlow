@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { DevelopmentWorkspace } from '@/features/development';
+import type { LeftPanelTab } from '@/features/development/components/panel-rails';
 import { DEVELOPMENT_VIEW_MODE_KEY, normalizeViewMode, type DevelopmentViewMode } from '@/features/development/lib/view-mode';
 import { useTenantStore } from '@/stores/tenant-store';
 
@@ -16,6 +17,10 @@ function normalizeJobId(value: string | null) {
   if (!value) return null;
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function normalizeLeftPanelTab(value: string | null): LeftPanelTab {
+  return value === 'variables' ? value : 'jobs';
 }
 
 function lastDevelopmentJobStorageKey(tenantSlug: string | null) {
@@ -57,6 +62,7 @@ export function DevelopmentPageClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlViewMode = normalizeViewMode(searchParams.get('view'));
+  const leftPanelTab = normalizeLeftPanelTab(searchParams.get('panel'));
   const storedViewMode = useSyncExternalStore(subscribeStoredViewMode, readStoredViewMode, getServerStoredViewMode);
   const viewMode = urlViewMode ?? storedViewMode;
   const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
@@ -78,6 +84,13 @@ export function DevelopmentPageClient() {
     } else {
       params.delete('jobId');
     }
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  }, [pathname, router, searchParams]);
+
+  const updateLeftPanelTabUrl = useCallback((tab: LeftPanelTab) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('view', 'develop');
+    params.set('panel', tab);
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   }, [pathname, router, searchParams]);
 
@@ -128,7 +141,9 @@ export function DevelopmentPageClient() {
       <DevelopmentWorkspace
         key={selectedTenantSlug ?? 'no-tenant'}
         selectedJobId={selectedJobId}
+        leftPanelTab={leftPanelTab}
         viewMode={viewMode}
+        onLeftPanelTabChange={updateLeftPanelTabUrl}
         onSelectedJobChange={handleSelectedJobChange}
         onViewModeChange={handleViewModeChange}
       />

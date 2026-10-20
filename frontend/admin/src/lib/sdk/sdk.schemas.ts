@@ -684,7 +684,7 @@ export interface JobRequest {
      * @maxLength 128
      */
   jobGroup?: string;
-  /** @pattern JAR|SQL|SHELL|STARROCKS_SQL */
+  /** @pattern JAR|SQL|SHELL|STARROCKS_SQL|FLINK_UDF */
   jobType?: string;
   /** @pattern BATCH|STREAMING */
   runtimeMode?: string;
@@ -705,6 +705,12 @@ export interface JobRequest {
      */
   shellWorkingDirectory?: string;
   mainClass?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     * @pattern [A-Za-z_][A-Za-z0-9_]*
+     */
+  udfFunctionName?: string;
   args?: string;
   flinkConfig?: string;
   /**
@@ -780,6 +786,45 @@ export interface JobGroupRequest {
      * @maxLength 128
      */
   jobGroup?: string;
+}
+
+export interface JobTemplateRequest {
+  /** @pattern SQL|SHELL|STARROCKS_SQL|FLINK_UDF */
+  jobType?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  templateName: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  templateCategory: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  description?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  jobTags?: string;
+  content: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  mainClass?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  udfFunctionName?: string;
+  sortOrder?: number;
+  /** @pattern ACTIVE|INACTIVE */
+  status?: string;
 }
 
 export interface JobGroupMoveRequest {
@@ -998,35 +1043,6 @@ export interface GatewayResourceRequest {
   gatewayMemoryRequestMiB?: number;
   gatewayMemoryLimitMiB?: number;
   gatewayHeapMiB?: number;
-}
-
-export interface FlinkJobTemplateRequest {
-  /** @pattern SQL|SHELL|STARROCKS_SQL */
-  jobType?: string;
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  templateName: string;
-  /**
-     * @minLength 0
-     * @maxLength 64
-     */
-  templateCategory: string;
-  /**
-     * @minLength 0
-     * @maxLength 512
-     */
-  description?: string;
-  /**
-     * @minLength 0
-     * @maxLength 512
-     */
-  jobTags?: string;
-  content: string;
-  sortOrder?: number;
-  /** @pattern ACTIVE|INACTIVE */
-  status?: string;
 }
 
 export interface FlinkJobComparisonSourceRequest {
@@ -1446,6 +1462,7 @@ export interface JobResponse {
   content?: string;
   shellWorkingDirectory?: string;
   mainClass?: string;
+  udfFunctionName?: string;
   args?: string;
   flinkConfig?: string;
   parallelism?: number;
@@ -1567,7 +1584,7 @@ export interface JobDefinition {
      * @maxLength 128
      */
   jobGroup?: string;
-  /** @pattern JAR|SQL|SHELL|STARROCKS_SQL */
+  /** @pattern JAR|SQL|SHELL|STARROCKS_SQL|FLINK_UDF */
   jobType?: string;
   /** @pattern BATCH|STREAMING */
   runtimeMode?: string;
@@ -1585,6 +1602,8 @@ export interface JobDefinition {
      */
   shellWorkingDirectory?: string;
   mainClass?: string;
+  /** @pattern [A-Za-z_][A-Za-z0-9_]* */
+  udfFunctionName?: string;
   args?: string;
   flinkConfig?: string;
   /**
@@ -2716,6 +2735,27 @@ export interface FlinkCheckpointResponse {
   raw?: FlinkCheckpointResponseRaw;
 }
 
+export interface JobTemplateResponse {
+  id?: number;
+  jobType?: string;
+  templateName?: string;
+  templateCategory?: string;
+  description?: string;
+  jobTags?: string;
+  content?: string;
+  mainClass?: string;
+  udfFunctionName?: string;
+  sortOrder?: number;
+  status?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PageResponseJobTemplateResponse {
+  list?: JobTemplateResponse[];
+  pagination?: Pagination;
+}
+
 export interface JobSummaryResponse {
   id?: number;
   jobName?: string;
@@ -2907,25 +2947,6 @@ export interface FlinkRuntimeLogContentResponse {
   fileName?: string;
   content?: string;
   truncated?: boolean;
-}
-
-export interface FlinkJobTemplateResponse {
-  id?: number;
-  jobType?: string;
-  templateName?: string;
-  templateCategory?: string;
-  description?: string;
-  jobTags?: string;
-  content?: string;
-  sortOrder?: number;
-  status?: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export interface PageResponseFlinkJobTemplateResponse {
-  list?: FlinkJobTemplateResponse[];
-  pagination?: Pagination;
 }
 
 export interface ComparisonItem {
@@ -3447,6 +3468,34 @@ export type UpdateJobGroup405 = { [key: string]: unknown };
 
 export type UpdateJobGroup500 = { [key: string]: unknown };
 
+export type GetJobTemplate400 = { [key: string]: unknown };
+
+export type GetJobTemplate404 = { [key: string]: unknown };
+
+export type GetJobTemplate405 = { [key: string]: unknown };
+
+export type GetJobTemplate500 = { [key: string]: unknown };
+
+export type UpdateJobTemplate200 = { [key: string]: unknown };
+
+export type UpdateJobTemplate400 = { [key: string]: unknown };
+
+export type UpdateJobTemplate404 = { [key: string]: unknown };
+
+export type UpdateJobTemplate405 = { [key: string]: unknown };
+
+export type UpdateJobTemplate500 = { [key: string]: unknown };
+
+export type DeleteJobTemplate200 = { [key: string]: unknown };
+
+export type DeleteJobTemplate400 = { [key: string]: unknown };
+
+export type DeleteJobTemplate404 = { [key: string]: unknown };
+
+export type DeleteJobTemplate405 = { [key: string]: unknown };
+
+export type DeleteJobTemplate500 = { [key: string]: unknown };
+
 export type MoveJobGroup200 = { [key: string]: unknown };
 
 export type MoveJobGroup400 = { [key: string]: unknown };
@@ -3566,34 +3615,6 @@ export type UpdateFlinkGatewayResources404 = { [key: string]: unknown };
 export type UpdateFlinkGatewayResources405 = { [key: string]: unknown };
 
 export type UpdateFlinkGatewayResources500 = { [key: string]: unknown };
-
-export type GetFlinkJobTemplate400 = { [key: string]: unknown };
-
-export type GetFlinkJobTemplate404 = { [key: string]: unknown };
-
-export type GetFlinkJobTemplate405 = { [key: string]: unknown };
-
-export type GetFlinkJobTemplate500 = { [key: string]: unknown };
-
-export type UpdateFlinkJobTemplate200 = { [key: string]: unknown };
-
-export type UpdateFlinkJobTemplate400 = { [key: string]: unknown };
-
-export type UpdateFlinkJobTemplate404 = { [key: string]: unknown };
-
-export type UpdateFlinkJobTemplate405 = { [key: string]: unknown };
-
-export type UpdateFlinkJobTemplate500 = { [key: string]: unknown };
-
-export type DeleteFlinkJobTemplate200 = { [key: string]: unknown };
-
-export type DeleteFlinkJobTemplate400 = { [key: string]: unknown };
-
-export type DeleteFlinkJobTemplate404 = { [key: string]: unknown };
-
-export type DeleteFlinkJobTemplate405 = { [key: string]: unknown };
-
-export type DeleteFlinkJobTemplate500 = { [key: string]: unknown };
 
 export type GetFlinkJobComparisonSource400 = { [key: string]: unknown };
 
@@ -4486,6 +4507,36 @@ export type RetryJobVersionImageBuild405 = { [key: string]: unknown };
 
 export type RetryJobVersionImageBuild500 = { [key: string]: unknown };
 
+export type ListJobTemplatesParams = {
+isPager?: number;
+page?: number;
+size?: number;
+keyword?: string;
+category?: string;
+activeOnly?: boolean;
+sort?: string;
+order?: string;
+jobType?: string;
+};
+
+export type ListJobTemplates400 = { [key: string]: unknown };
+
+export type ListJobTemplates404 = { [key: string]: unknown };
+
+export type ListJobTemplates405 = { [key: string]: unknown };
+
+export type ListJobTemplates500 = { [key: string]: unknown };
+
+export type CreateJobTemplate200 = { [key: string]: unknown };
+
+export type CreateJobTemplate400 = { [key: string]: unknown };
+
+export type CreateJobTemplate404 = { [key: string]: unknown };
+
+export type CreateJobTemplate405 = { [key: string]: unknown };
+
+export type CreateJobTemplate500 = { [key: string]: unknown };
+
 export type TestImageRegistryConfig400 = { [key: string]: unknown };
 
 export type TestImageRegistryConfig404 = { [key: string]: unknown };
@@ -4648,36 +4699,6 @@ export type CheckFlinkGateway404 = { [key: string]: unknown };
 export type CheckFlinkGateway405 = { [key: string]: unknown };
 
 export type CheckFlinkGateway500 = { [key: string]: unknown };
-
-export type ListFlinkJobTemplatesParams = {
-isPager?: number;
-page?: number;
-size?: number;
-keyword?: string;
-category?: string;
-activeOnly?: boolean;
-sort?: string;
-order?: string;
-jobType?: string;
-};
-
-export type ListFlinkJobTemplates400 = { [key: string]: unknown };
-
-export type ListFlinkJobTemplates404 = { [key: string]: unknown };
-
-export type ListFlinkJobTemplates405 = { [key: string]: unknown };
-
-export type ListFlinkJobTemplates500 = { [key: string]: unknown };
-
-export type CreateFlinkJobTemplate200 = { [key: string]: unknown };
-
-export type CreateFlinkJobTemplate400 = { [key: string]: unknown };
-
-export type CreateFlinkJobTemplate404 = { [key: string]: unknown };
-
-export type CreateFlinkJobTemplate405 = { [key: string]: unknown };
-
-export type CreateFlinkJobTemplate500 = { [key: string]: unknown };
 
 export type TestFlinkJobComparisonSource400 = { [key: string]: unknown };
 
@@ -5549,6 +5570,18 @@ export type GetFlinkCheckpoints405 = { [key: string]: unknown };
 
 export type GetFlinkCheckpoints500 = { [key: string]: unknown };
 
+export type ListJobTemplateCategoriesParams = {
+jobType?: string;
+};
+
+export type ListJobTemplateCategories400 = { [key: string]: unknown };
+
+export type ListJobTemplateCategories404 = { [key: string]: unknown };
+
+export type ListJobTemplateCategories405 = { [key: string]: unknown };
+
+export type ListJobTemplateCategories500 = { [key: string]: unknown };
+
 export type ListJobSummariesParams = {
 page?: number;
 size?: number;
@@ -5658,18 +5691,6 @@ export type GetFlinkRuntimeLogContent404 = { [key: string]: unknown };
 export type GetFlinkRuntimeLogContent405 = { [key: string]: unknown };
 
 export type GetFlinkRuntimeLogContent500 = { [key: string]: unknown };
-
-export type ListFlinkJobTemplateCategoriesParams = {
-jobType?: string;
-};
-
-export type ListFlinkJobTemplateCategories400 = { [key: string]: unknown };
-
-export type ListFlinkJobTemplateCategories404 = { [key: string]: unknown };
-
-export type ListFlinkJobTemplateCategories405 = { [key: string]: unknown };
-
-export type ListFlinkJobTemplateCategories500 = { [key: string]: unknown };
 
 export type CompareConfiguredFlinkJobSource400 = { [key: string]: unknown };
 

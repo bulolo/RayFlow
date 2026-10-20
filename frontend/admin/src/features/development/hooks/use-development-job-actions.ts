@@ -132,6 +132,7 @@ function toWritableJobRequest(data: JobRequest): JobRequest {
 export function canRunPublishedJob(job: JobResponse): boolean {
   const latestImageBuilding = job.latestVersionImagePublishStatus === 'BUILDING';
   return Boolean(job.id)
+    && job.jobType !== 'FLINK_UDF'
     && !isActiveJobStatus(job.status)
     && job.publishStatus === 'PUBLISHED'
     && (job.jobType !== 'SHELL' || Boolean(job.serverConnectionId))
@@ -139,6 +140,7 @@ export function canRunPublishedJob(job: JobResponse): boolean {
 }
 
 export function runPublishedJobDisabledReason(job: JobResponse) {
+  if (job.jobType === 'FLINK_UDF') return 'Flink UDF 不是可运行作业，请在开发编辑器中试运行';
   if (isActiveJobStatus(job.status)) {
     return job.status === 'SUBMITTING' ? '作业正在提交' : '作业正在运行';
   }
@@ -226,8 +228,12 @@ export function useDevelopmentJobActions({
       toast.error('请至少填写一个有效标签');
       return;
     }
-    if ((newJob.jobType === 'SQL' || newJob.jobType === 'JAR') && !newJob.clusterId) {
+    if ((newJob.jobType === 'SQL' || newJob.jobType === 'JAR' || newJob.jobType === 'FLINK_UDF') && !newJob.clusterId) {
       toast.error('请选择 Flink 运行时');
+      return;
+    }
+    if (newJob.jobType === 'FLINK_UDF' && (!newJob.mainClass?.trim() || !newJob.udfFunctionName?.trim() || !newJob.content?.trim())) {
+      toast.error('请填写 SQL 函数名、Java 类全名和 UDF 源码');
       return;
     }
     if (newJob.jobType === 'STARROCKS_SQL' && !newJob.starrocksConnectionId) {

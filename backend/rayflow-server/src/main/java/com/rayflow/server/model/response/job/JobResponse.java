@@ -36,6 +36,7 @@ public class JobResponse {
     private String content;
     private String shellWorkingDirectory;
     private String mainClass;
+    private String udfFunctionName;
     private String args;
     private String flinkConfig;
     private Integer parallelism;
@@ -86,6 +87,7 @@ public class JobResponse {
                 .content(job.getContent())
                 .shellWorkingDirectory(job.getShellWorkingDirectory())
                 .mainClass(job.getMainClass())
+                .udfFunctionName(job.getUdfFunctionName())
                 .args(job.getArgs())
                 .flinkConfig(job.getFlinkConfig())
                 .parallelism(job.getParallelism())

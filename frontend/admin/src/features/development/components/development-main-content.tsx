@@ -2,14 +2,18 @@
 
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Folder, FolderPlus, Plus, X } from 'lucide-react';
+import { FileCode2, Folder, FolderPlus, LoaderCircle, Play, Plus, Rocket, Save, X } from 'lucide-react';
+import { StreamLanguage } from '@codemirror/language';
+import { java } from '@codemirror/legacy-modes/mode/clike';
+import CodeMirror from '@uiw/react-codemirror';
 import {
   type FlinkRuntimeResponse,
   type JobResponse,
   type JobRequest,
   useListJobVersions,
+  executeFlinkSqlPreview,
 } from '@/shared/api';
-import { Button, Tooltip } from '@/components/ui';
+import { Button, Field, Modal, Tooltip } from '@/components/ui';
 import { DevelopmentSettingsSidebar } from '@/features/development/components/development-settings-sidebar';
 import {
   JarConfigPanel,
@@ -27,6 +31,7 @@ import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/us
 import { EDITOR_SHORTCUTS } from '@/features/development/lib/editor-shortcuts';
 import { publishActionTooltip, publishAttentionTone } from '@/features/development/lib/publish-status';
 import { ShellEditor } from '@/features/development/components/shell-editor';
+import { CODE_EDITOR_BASIC_SETUP, CODE_EDITOR_VISUAL_EXTENSIONS } from '@/features/development/components/code-editor-config';
 
 const editorSkeletonRows = Array.from({ length: 13 });
 const settingsSkeletonRows = Array.from({ length: 6 });
@@ -281,6 +286,18 @@ export function DevelopmentMainContent({
 }: DevelopmentMainContentProps) {
   const jobTabRefs = useRef(new Map<number, HTMLDivElement>());
   const [tabContextMenu, setTabContextMenu] = useState<{ jobId: number; x: number; y: number } | null>(null);
+  const [publishElapsedSeconds, setPublishElapsedSeconds] = useState(0);
+  useEffect(() => {
+    if (!publishPending) {
+      setPublishElapsedSeconds(0);
+      return;
+    }
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setPublishElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [publishPending]);
   const selectedJobVersions = useListJobVersions(selectedJob?.id ?? 0, {
     query: {
       enabled: Boolean(selectedJob?.id),
@@ -334,6 +351,12 @@ export function DevelopmentMainContent({
     onRunJob(selectedJob);
   };
   const isShell = draft.jobType === 'SHELL';
+  const isUdf = draft.jobType === 'FLINK_UDF';
+  const [udfDebugOpen, setUdfDebugOpen] = useState(false);
+  const [udfDebugSql, setUdfDebugSql] = useState('');
+  const [udfDebugResult, setUdfDebugResult] = useState<unknown>(null);
+  const [udfDebugError, setUdfDebugError] = useState('');
+  const [udfDebugRunning, setUdfDebugRunning] = useState(false);
   const isStarRocksSql = draft.jobType === 'STARROCKS_SQL';
   const isSqlEditor = isSql || isStarRocksSql;
   const showBottomPanel = previewHeight >= 36 && ((isSql && !isStarRocksSql) || isShell || previewTab === 'output');
@@ -603,7 +626,7 @@ export function DevelopmentMainContent({
                         className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left"
                       >
                         <span className={`shrink-0 rounded px-1 py-0.5 text-[10px] ${job.jobType === 'SHELL' ? 'bg-emerald-50 text-emerald-700' : job.jobType === 'JAR' ? 'bg-amber-50 text-amber-700' : job.jobType === 'STARROCKS_SQL' ? 'bg-sky-50 text-sky-700' : 'bg-blue-50 text-blue-700'}`}>
-                          {job.jobType === 'SHELL' ? 'Shell' : job.jobType === 'JAR' ? 'Flink JAR' : job.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : 'Flink SQL'}
+                          {job.jobType === 'FLINK_UDF' ? 'Flink UDF' : job.jobType === 'SHELL' ? 'Shell' : job.jobType === 'JAR' ? 'Flink JAR' : job.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : 'Flink SQL'}
                         </span>
                         <span className="truncate">{job.jobName ?? `作业 ${jobId}`}</span>
                         {activePreviewJobIds.includes(jobId) ? (
@@ -725,6 +748,64 @@ export function DevelopmentMainContent({
                   status={status}
                   docUrl={draft.docUrl}
                 />
+              ) : isUdf ? (
+                <div className="flex h-full min-h-0 flex-col bg-white">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
+                    <FileCode2 className="h-4 w-4 text-violet-600" />
+                    <input aria-label="SQL 函数名" className="h-8 w-44 rounded-md border border-slate-200 bg-white px-2 text-xs" placeholder="SQL 函数名" value={draft.udfFunctionName ?? ''} onChange={(event) => onChangeDraft({ ...draft, udfFunctionName: event.target.value })} />
+                    <input aria-label="Java 类全名" className="h-8 min-w-56 flex-1 rounded-md border border-slate-200 bg-white px-2 text-xs" placeholder="Java 类全名" value={draft.mainClass ?? ''} onChange={(event) => onChangeDraft({ ...draft, mainClass: event.target.value })} />
+                    <Button size="sm" variant="secondary" onClick={() => void onSave()} disabled={!selectedJob || saveDisabled}><Save className="h-3.5 w-3.5" />保存</Button>
+                    <Button size="sm" variant="primary" onClick={() => { setRightPanelTab('versions'); onPublish(); }} disabled={publishDisabled} title={publishTooltip}>
+                      {publishPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
+                      {publishPending ? '编译中…' : saving ? '保存中…' : '发布'}
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => {
+                      const functionName = draft.udfFunctionName || 'my_function';
+                      const functionArgs = functionName === 'learning_text_transform'
+                        ? "'TRIM', '  RayFlow  '"
+                        : "'  RayFlow  '";
+                      setUdfDebugSql(`CREATE TEMPORARY FUNCTION ${functionName} AS '${draft.mainClass || 'com.example.MyFunction'}';\nSELECT ${functionName}(${functionArgs}) AS result;`);
+                      setUdfDebugResult(null);
+                      setUdfDebugError('');
+                      setUdfDebugOpen(true);
+                    }} disabled={selectedJob?.publishStatus !== 'PUBLISHED' || dirtyJobIds.has(selectedJob?.id ?? -1) || !draft.dependencyRefs} title="发布当前源码后才能试运行"><Play className="h-3.5 w-3.5" />试运行</Button>
+                  </div>
+                  {isUdf && (publishPending || saving) ? (
+                    <div role="status" className="flex shrink-0 items-center gap-2 border-b border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-800">
+                      <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                      <span>{publishPending ? `Worker 正在编译 UDF 并生成发布版本 · 已等待 ${publishElapsedSeconds} 秒` : '正在保存 UDF 草稿…'}</span>
+                    </div>
+                  ) : null}
+                  <CodeMirror
+                    value={draft.content ?? ''}
+                    height="100%"
+                    theme="light"
+                    extensions={[StreamLanguage.define(java), ...CODE_EDITOR_VISUAL_EXTENSIONS]}
+                    basicSetup={CODE_EDITOR_BASIC_SETUP}
+                    onChange={(content) => onChangeDraft({ ...draft, content })}
+                    className="min-h-0 flex-1 overflow-auto text-sm"
+                    aria-label="Java UDF 源码"
+                  />
+                  <div className="flex shrink-0 items-center justify-between border-t border-slate-200 px-3 py-1.5 text-[11px] text-slate-500"><span>Java · {draft.content?.split('\n').length ?? 1} 行</span><span>构建只编译源码，不执行 UDF</span></div>
+                  <Modal open={udfDebugOpen} onOpenChange={setUdfDebugOpen} title="Flink UDF 试运行" description="通过所选 Flink 运行时的 SQL Gateway 加载已发布版本并执行 SQL。" showFooter={false}>
+                    <div className="space-y-3">
+                      <label className="block text-sm font-medium">试运行 SQL<textarea aria-label="试运行 SQL" rows={9} className="mt-1.5 w-full resize-y rounded-lg border border-border bg-white px-3 py-2 font-mono text-xs leading-5 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" value={udfDebugSql} onChange={(event) => setUdfDebugSql(event.target.value)} required /></label>
+                      {udfDebugError ? <pre className="max-h-48 overflow-auto rounded-md bg-rose-50 p-3 text-xs text-rose-700">{udfDebugError}</pre> : null}
+                      {udfDebugResult != null ? <pre className="max-h-64 overflow-auto rounded-md bg-slate-50 p-3 text-xs text-slate-700">{JSON.stringify(udfDebugResult, null, 2)}</pre> : null}
+                      <div className="flex justify-end">
+                        <Button variant="primary" disabled={udfDebugRunning || !udfDebugSql.trim()} onClick={() => {
+                          if (!draft.clusterId || !selectedJob?.id) return;
+                          setUdfDebugRunning(true);
+                          setUdfDebugError('');
+                          void executeFlinkSqlPreview({ clusterId: draft.clusterId, sql: udfDebugSql, jobName: `udf-preview-${draft.udfFunctionName || selectedJob.jobName}`, dependencyRefs: draft.dependencyRefs ?? '', runtimeMode: 'BATCH', limit: 20, timeoutSeconds: 60 })
+                            .then(setUdfDebugResult)
+                            .catch((error: unknown) => setUdfDebugError(error instanceof Error ? error.message : String(error)))
+                            .finally(() => setUdfDebugRunning(false));
+                        }}>{udfDebugRunning ? '运行中…' : '运行 SQL'}</Button>
+                      </div>
+                    </div>
+                  </Modal>
+                </div>
               ) : isShell ? (
                 <ShellEditor
                   content={draft.content ?? ''}
