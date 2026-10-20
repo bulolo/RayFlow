@@ -705,7 +705,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
 
     private FlinkCluster requireSessionRuntime(Long id) {
         FlinkCluster cluster = getRequired(id);
-        if (!"session".equalsIgnoreCase(cluster.getDeploymentMode())) {
+        if (!FlinkRuntimeMode.isSession(cluster)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "运行时日志仅支持具有固定 REST 地址的 Session 集群");
         }
         if (!StringUtils.hasText(cluster.getAddress())) {

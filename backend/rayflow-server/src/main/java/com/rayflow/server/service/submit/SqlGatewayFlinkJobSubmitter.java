@@ -11,6 +11,7 @@ import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.service.FlinkRuntimeMode;
 import com.rayflow.server.service.JobDependencyValidator;
 import com.rayflow.server.support.ThreadSleeper;
 import lombok.RequiredArgsConstructor;
@@ -203,7 +204,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                         "Flink SQL Gateway 语句执行失败，状态为: " + status + "，详情: " + operationFailureDetail(client, sessionHandle, operationHandle, payload));
             }
-            String recoveredJobId = isSessionRuntime(cluster)
+            String recoveredJobId = FlinkRuntimeMode.isSession(cluster)
                     ? findSubmittedFlinkJobId(cluster, jobName, notBeforeEpochMillis) : null;
             if (recoveredJobId != null) {
                 log.info("SQL Gateway Submitter: DML operation still running; recovered Flink job, flinkJobId={}", recoveredJobId);
@@ -213,10 +214,6 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         }
         throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                 "等待 Flink SQL Gateway 执行超时，当前状态为: " + status + "，详情: " + payload);
-    }
-
-    private boolean isSessionRuntime(FlinkCluster cluster) {
-        return cluster != null && "session".equalsIgnoreCase(cluster.getDeploymentMode());
     }
 
     private void executeDependencyJars(
