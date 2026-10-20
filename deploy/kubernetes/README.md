@@ -929,3 +929,17 @@ s3.path.style.access
 
 更新 RayFlow 后端后重新提交作业，并检查生成的 Manifest 中不存在
 `fs.s3a.*`。
+
+启用镜像自带的 S3 文件系统插件时，在 Pod Template 的 `flink-main-container.env` 中设置：
+
+```yaml
+- name: ENABLE_BUILT_IN_PLUGINS
+  value: flink-s3-fs-hadoop-2.2.1.jar
+```
+
+Flink 入口脚本会在进程启动前把 JAR 从 `/opt/flink/opt` 链接到插件目录。RayFlow 生成
+Kubernetes Session 和 Application Manifest 时，会按所选运行时的 Flink 版本调整
+`flink-s3-fs-hadoop` / `flink-s3-fs-presto` JAR 名称中的版本号；Pod Template 可以复用，
+无需随运行时版本逐个修改。每个实际运行镜像（包括 Application 作业镜像）仍须包含对应版本的
+JAR 和标准 `/docker-entrypoint.sh`。修改运行时 Pod Template 会重建 Session Pod；已有
+Application FlinkDeployment 需重新部署后才会使用新模板。

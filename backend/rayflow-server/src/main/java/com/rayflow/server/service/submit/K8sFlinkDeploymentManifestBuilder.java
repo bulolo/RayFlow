@@ -21,6 +21,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Component
 @RequiredArgsConstructor
@@ -28,6 +30,10 @@ class K8sFlinkDeploymentManifestBuilder {
 
     private static final String FLINK_DEPLOYMENT_API_VERSION = "flink.apache.org/v1beta1";
     private static final String FLINK_DEPLOYMENT_KIND = "FlinkDeployment";
+    private static final Pattern VERSIONED_S3_PLUGIN = Pattern.compile(
+            "^(flink-s3-fs-(?:hadoop|presto))(?:-\\d[0-9A-Za-z.+_-]*)?\\.jar$");
+    private static final Pattern FLINK_ARTIFACT_VERSION = Pattern.compile("^(\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?)$");
+    private static final Pattern FLINK_IMAGE_VERSION = Pattern.compile(":(\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?)$");
 
     private final ObjectMapper objectMapper;
     private final RayflowArtifactProperties artifactProperties;
@@ -56,7 +62,8 @@ class K8sFlinkDeploymentManifestBuilder {
         spec.put("jobManager", componentResourceSpec(cluster.getDefaultJobManagerMemory(), cluster.getDefaultJobManagerCpu()));
         spec.put("taskManager", componentResourceSpec(cluster.getDefaultTaskManagerMemory(), cluster.getDefaultTaskManagerCpu()));
         if (StringUtils.hasText(cluster.getPodTemplate())) {
-            spec.put("podTemplate", parseYamlLikeMap(cluster.getPodTemplate(), "Pod Template YAML 解析失败"));
+            spec.put("podTemplate", resolveBuiltinS3PluginVersion(
+                    parseYamlLikeMap(cluster.getPodTemplate(), "Pod Template YAML 解析失败"), cluster));
         }
         // Session cluster: deliberately omit spec.job and all job ownership labels.
         Map<String, Object> manifest = Map.of(
@@ -109,7 +116,8 @@ class K8sFlinkDeploymentManifestBuilder {
         ));
         spec.put("job", buildJobSpec(job));
         if (StringUtils.hasText(cluster.getPodTemplate())) {
-            spec.put("podTemplate", parseYamlLikeMap(cluster.getPodTemplate(), "Pod Template YAML 解析失败"));
+            spec.put("podTemplate", resolveBuiltinS3PluginVersion(
+                    parseYamlLikeMap(cluster.getPodTemplate(), "Pod Template YAML 解析失败"), cluster));
         }
         if (StringUtils.hasText(imagePullSecretName)) {
             spec.put("podTemplate", withImagePullSecret(spec.get("podTemplate"), imagePullSecretName));
@@ -224,6 +232,59 @@ class K8sFlinkDeploymentManifestBuilder {
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), errorMessage + ": " + e.getMessage());
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> resolveBuiltinS3PluginVersion(Map<String, Object> podTemplate, FlinkCluster cluster) {
+        String version = flinkArtifactVersion(cluster);
+        if (!StringUtils.hasText(version)) {
+            return podTemplate;
+        }
+        Object podSpecValue = podTemplate.get("spec");
+        if (!(podSpecValue instanceof Map<?, ?> podSpecMap)
+                || !(podSpecMap.get("containers") instanceof List<?> containers)) return podTemplate;
+
+        for (Object containerValue : containers) {
+            if (!(containerValue instanceof Map<?, ?> containerMap)
+                    || !"flink-main-container".equals(String.valueOf(containerMap.get("name")))
+                    || !(containerMap.get("env") instanceof List<?> env)) continue;
+            for (Object envValue : env) {
+                if (envValue instanceof Map<?, ?> envMap
+                        && "ENABLE_BUILT_IN_PLUGINS".equals(String.valueOf(envMap.get("name")))
+                        && envMap.get("value") instanceof String pluginList) {
+                    ((Map<String, Object>) envMap).put("value", resolveS3PluginNames(pluginList, version));
+                }
+            }
+        }
+        return podTemplate;
+    }
+
+    private String resolveS3PluginNames(String pluginList, String version) {
+        String[] plugins = pluginList.split(";", -1);
+        for (int index = 0; index < plugins.length; index++) {
+            String plugin = plugins[index].trim();
+            if (plugin.isEmpty()) continue;
+            if (plugin.contains("${FLINK_VERSION}")) {
+                plugins[index] = plugin.replace("${FLINK_VERSION}", version);
+                continue;
+            }
+            Matcher matcher = VERSIONED_S3_PLUGIN.matcher(plugin);
+            if (matcher.matches()) {
+                plugins[index] = matcher.group(1) + "-" + version + ".jar";
+            }
+        }
+        return String.join(";", plugins);
+    }
+
+    private String flinkArtifactVersion(FlinkCluster cluster) {
+        String configuredVersion = cluster.getFlinkVersion();
+        Matcher matcher = FLINK_ARTIFACT_VERSION.matcher(StringUtils.hasText(configuredVersion)
+                ? configuredVersion.trim() : "");
+        if (!matcher.matches() && StringUtils.hasText(cluster.getImage())) {
+            matcher = FLINK_IMAGE_VERSION.matcher(cluster.getImage().trim());
+            if (matcher.find()) return matcher.group(1);
+        }
+        return matcher.matches() ? matcher.group(1) : null;
     }
 
     private static void putIfText(Map<String, Object> map, String key, String value) {
