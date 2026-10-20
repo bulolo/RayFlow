@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Braces, Copy, LoaderCircle, Pencil, Play, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { Button, Field } from '@/components/ui';
-import { buildFlinkUdfResource, deleteFlinkUdfResource, executeFlinkSqlPreview, listFlinkUdfResources, useListFlinkRuntimes, type FlinkUdfResource } from '@/shared/api';
+import { buildFlinkUdfResource, deleteFlinkUdfDraft, deleteFlinkUdfResource, executeFlinkSqlPreview, listFlinkUdfDrafts, listFlinkUdfResources, saveFlinkUdfDraft, useListFlinkRuntimes, type FlinkUdfDraft, type FlinkUdfResource } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { toast } from '@/lib/toast';
 
@@ -41,6 +41,7 @@ public class TextTransformFunction extends ScalarFunction {
 
 export function FlinkUdfResourcesPanel() {
   const [resources, setResources] = useState<UdfResource[]>([]);
+  const [drafts, setDrafts] = useState<FlinkUdfDraft[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [building, setBuilding] = useState(false);
@@ -48,6 +49,7 @@ export function FlinkUdfResourcesPanel() {
   const [udfName, setUdfName] = useState('my_text_transform');
   const [udfVersion, setUdfVersion] = useState('1.0.0');
   const [editorMode, setEditorMode] = useState<'create' | 'edit' | null>(null);
+  const [draftId, setDraftId] = useState<number | null>(null);
   const [className, setClassName] = useState('com.example.TextTransformFunction');
   const [sourceCode, setSourceCode] = useState(starterSource);
   const [selected, setSelected] = useState<UdfResource | null>(null);
@@ -70,7 +72,11 @@ export function FlinkUdfResourcesPanel() {
   const reload = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
-    try { setResources(await listFlinkUdfResources()); }
+    try {
+      const [published, savedDrafts] = await Promise.all([listFlinkUdfResources(), listFlinkUdfDrafts()]);
+      setResources(published);
+      setDrafts(savedDrafts);
+    }
     catch (error) {
       const message = getErrorMessage(error, '加载 UDF 资源失败');
       setLoadError(message);
@@ -89,7 +95,7 @@ export function FlinkUdfResourcesPanel() {
     setBuilding(true);
     try {
       const created = await buildFlinkUdfResource({ udfName, udfVersion, className, sourceCode, clusterId: Number(clusterId) });
-      setSelected(created); setEditorMode(null); setPreviewSql(createPreviewSql(created)); await reload(); toast.success('UDF 编译成功，JAR 已登记到当前工作空间');
+      setSelected(created); setEditorMode(null); setDraftId(null); setPreviewSql(createPreviewSql(created)); await reload(); toast.success(`已发布 ${created.udfName}:${created.udfVersion}，作业引用的旧版本保持不变`);
     } catch (error) { toast.error(getErrorMessage(error, 'UDF 编译失败')); }
     finally { setBuilding(false); }
   }
@@ -98,6 +104,7 @@ export function FlinkUdfResourcesPanel() {
     if (editorMode && isDraftDirty() && !confirmDiscardDraft()) return;
     setSelected(null);
     setEditorMode('create');
+    setDraftId(null);
     initialDraft.current = { name: 'my_text_transform', version: '1.0.0', className: 'com.example.TextTransformFunction', sourceCode: starterSource };
     setUdfName('my_text_transform');
     setUdfVersion('1.0.0');
@@ -110,6 +117,7 @@ export function FlinkUdfResourcesPanel() {
   function copySource(item: UdfResource) {
     setSelected(null);
     setEditorMode('create');
+    setDraftId(null);
     const name = `${item.udfName}_copy`;
     const version = '1.0.0';
     setUdfName(name);
@@ -122,22 +130,64 @@ export function FlinkUdfResourcesPanel() {
   }
 
   function editResource(item: UdfResource) {
-    const match = item.udfVersion.match(/^(\d+)\.(\d+)\.(\d+)$/);
-    const nextVersion = match
-      ? `${match[1]}.${match[2]}.${Number(match[3]) + 1}`
-      : `${item.udfVersion}-copy`;
     setSelected(item);
     setEditorMode('edit');
+    const draft = drafts.find((entry) => entry.udfName.toLowerCase() === item.udfName.toLowerCase());
+    setDraftId(draft?.id ?? null);
     setUdfName(item.udfName);
-    setUdfVersion(nextVersion);
-    setClassName(item.className);
-    setSourceCode(item.sourceCode);
-    initialDraft.current = { name: item.udfName, version: nextVersion, className: item.className, sourceCode: item.sourceCode };
+    setUdfVersion(nextPatchVersion(item.udfVersion));
+    setClassName(draft?.className ?? item.className);
+    setSourceCode(draft?.sourceCode ?? item.sourceCode);
+    initialDraft.current = { name: item.udfName, version: nextPatchVersion(item.udfVersion), className: draft?.className ?? item.className, sourceCode: draft?.sourceCode ?? item.sourceCode };
     setPreview(null);
     setPreviewSql(createPreviewSql(item));
   }
 
+  function nextPatchVersion(version: string) {
+    const match = version.match(/^(\d+)\.(\d+)\.(\d+)$/);
+    return match ? `${match[1]}.${match[2]}.${Number(match[3]) + 1}` : `${version}-next`;
+  }
+
+  function openDraft(draft: FlinkUdfDraft) {
+    if (editorMode && isDraftDirty() && !confirmDiscardDraft()) return;
+    const latestVersion = resources.filter((item) => item.udfName.toLowerCase() === draft.udfName.toLowerCase())
+      .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))[0]?.udfVersion ?? '1.0.0';
+    const targetVersion = nextPatchVersion(latestVersion);
+    setSelected(null);
+    setEditorMode('edit');
+    setDraftId(draft.id);
+    setUdfName(draft.udfName);
+    setUdfVersion(targetVersion);
+    setClassName(draft.className);
+    setSourceCode(draft.sourceCode);
+    initialDraft.current = { name: draft.udfName, version: targetVersion, className: draft.className, sourceCode: draft.sourceCode };
+    setPreview(null);
+    setPreviewSql('');
+  }
+
+  async function saveDraft() {
+    try {
+      const saved = await saveFlinkUdfDraft({ udfName, className, sourceCode });
+      setDraftId(saved.id);
+      initialDraft.current = { name: udfName, version: udfVersion, className, sourceCode };
+      await reload();
+      toast.success('草稿已保存；它不会影响已发布版本和现有作业');
+    } catch (error) { toast.error(getErrorMessage(error, '保存 UDF 草稿失败')); }
+  }
+
+  async function removeDraft() {
+    if (draftId == null || !window.confirm(`删除 ${udfName} 草稿？`)) return;
+    try {
+      await deleteFlinkUdfDraft(draftId);
+      setDraftId(null);
+      setEditorMode(null);
+      await reload();
+      toast.success('草稿已删除');
+    } catch (error) { toast.error(getErrorMessage(error, '删除草稿失败')); }
+  }
+
   function cancelEditing() {
+    if (isDraftDirty() && !confirmDiscardDraft()) return;
     setEditorMode(null);
     setPreview(null);
   }
@@ -177,7 +227,11 @@ export function FlinkUdfResourcesPanel() {
   }
 
   const runtimeList = (clusters.data as { list?: Array<{ id?: number; clusterName?: string; name?: string; flinkVersion?: string }> } | undefined)?.list ?? [];
-  return <div className="grid gap-5 xl:grid-cols-[280px_minmax(0,1fr)]">
+  return <div className="space-y-4">
+    <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm leading-5 text-blue-950">
+      此 UDF 草稿、发布版本和生成的 JAR 都归属当前工作空间。生成的 JAR 在「资源中心 → Flink JAR」管理；「工作空间文件」用于浏览 RustFS 中的普通文件，不展示编译生成的依赖资源。
+    </div>
+    <div className="grid gap-5 xl:grid-cols-[280px_minmax(0,1fr)]">
     <aside className="min-w-0">
       <section className="rounded-xl border border-border bg-white p-4 xl:sticky xl:top-4">
         <div className="flex items-center justify-between gap-2">
@@ -187,7 +241,18 @@ export function FlinkUdfResourcesPanel() {
             <Button size="icon" variant="secondary" onClick={startNewUdf} disabled={building || previewing} title="新建 UDF" aria-label="新建 UDF"><Plus className="h-4 w-4" /></Button>
           </div>
         </div>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">选择 UDF 查看详情；从详情操作区编辑、复制或删除。</p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">草稿可继续编辑；发布版本供作业固定引用。</p>
+
+        {drafts.length > 0 && <div className="mt-4">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">草稿</h3>
+          <div className="space-y-2">{drafts.map((draft) => <button key={draft.id} onClick={() => openDraft(draft)} className={`w-full rounded-lg border p-3 text-left ${draftId === draft.id && editorMode ? 'border-amber-400 bg-amber-50' : 'border-amber-200 bg-amber-50/50 hover:bg-amber-50'}`}>
+            <span className="flex items-center justify-between gap-2"><span className="break-all text-sm font-medium">{draft.udfName}</span><span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800">草稿</span></span>
+            <span className="mt-1 block break-all text-[11px] text-muted-foreground">{draft.className}</span>
+          </button>)}</div>
+        </div>}
+
+        <div className="mt-4">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">已发布版本</h3>
 
         <div className="mt-3 space-y-2">
           {loading ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-muted-foreground">加载中…</p>
@@ -210,6 +275,7 @@ export function FlinkUdfResourcesPanel() {
                 </button>
               </div>)}
         </div>
+        </div>
       </section>
     </aside>
 
@@ -219,7 +285,7 @@ export function FlinkUdfResourcesPanel() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h1 className="flex items-center gap-2 text-lg font-semibold"><Braces className="h-5 w-5 text-primary" />{editorMode === 'edit' ? `编辑 ${udfName}` : '新建 Java Scalar UDF'}</h1>
-              <p className="mt-1 text-sm text-muted-foreground">{editorMode === 'edit' ? `将源码编译并保存为新版本 ${udfVersion}，已有版本会保留。` : '填写函数信息和 Java 源码，选择目标运行时后编译并保存。'}</p>
+              <p className="mt-1 text-sm text-muted-foreground">先保存草稿；发布时才编译并生成不可变版本 {udfVersion}。已有发布版本和引用它的作业不受影响。</p>
             </div>
             <Button size="icon" variant="ghost" onClick={cancelEditing} disabled={building} title="取消编辑" aria-label="取消编辑"><X className="h-4 w-4" /></Button>
           </div>
@@ -227,7 +293,7 @@ export function FlinkUdfResourcesPanel() {
 
         <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-[1fr_1fr_1.5fr]">
           <Field label="SQL 函数名" value={udfName} onChange={(e) => setUdfName(e.target.value)} required disabled={building} />
-          <Field label="版本" value={udfVersion} onChange={(e) => setUdfVersion(e.target.value)} required disabled={building} />
+          <Field label="发布版本" value={udfVersion} onChange={(e) => setUdfVersion(e.target.value)} required disabled={building} />
           <Field label="Java 类全名" value={className} onChange={(e) => setClassName(e.target.value)} required disabled={building} />
         </div>
 
@@ -250,6 +316,11 @@ export function FlinkUdfResourcesPanel() {
           </div>
         </div>}
 
+        <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+          {draftId != null && <Button variant="ghost" onClick={() => void removeDraft()} disabled={building}><Trash2 className="h-4 w-4" />删除草稿</Button>}
+          <Button variant="secondary" onClick={() => void saveDraft()} disabled={building}><Plus className="h-4 w-4" />保存草稿</Button>
+        </div>
+
         <div className="mt-4 grid gap-4 border-t border-border pt-4 md:grid-cols-[minmax(0,1fr)_9rem] md:items-start">
           <div className="min-w-0">
             <label className="text-sm font-medium" htmlFor="udf-build-runtime">编译目标 Flink 运行时</label>
@@ -260,7 +331,7 @@ export function FlinkUdfResourcesPanel() {
             <p className="mt-1.5 text-xs leading-5 text-muted-foreground">Worker 使用该运行时的 Flink Table API 和 Java 17 编译。平台依赖管理单独管理 Connector，不决定编译版本；构建只编译源码，不执行 UDF。</p>
           </div>
           <Button className="mt-0 h-10 w-full whitespace-nowrap md:mt-[26px]" onClick={() => void build()} disabled={building || !clusterId}>
-            {building ? <><LoaderCircle className="h-4 w-4 animate-spin" />编译中…</> : <><Plus className="h-4 w-4" />{editorMode === 'edit' ? '编译并保存新版本' : '编译并保存'}</>}
+            {building ? <><LoaderCircle className="h-4 w-4 animate-spin" />编译中…</> : <><Play className="h-4 w-4" />发布版本</>}
           </Button>
         </div>
       </section> : selected ? <section className="min-w-0 rounded-xl border border-border bg-white p-5">
@@ -323,6 +394,7 @@ export function FlinkUdfResourcesPanel() {
         <h1 className="mt-3 text-lg font-semibold">管理 Flink UDF</h1>
         <p className="mt-1 max-w-md text-sm text-muted-foreground">从左侧选择一个版本查看详情，或新建 UDF。系统内置 Learning 示例可以复制后修改。</p>
       </section>}
+    </div>
     </div>
   </div>;
 }

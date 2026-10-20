@@ -109,6 +109,16 @@ while IFS= read -r status_line; do
   status="${status_line:0:2}"
   relative_file="${status_line:3}"
   if [[ ("$status" == *D* || "$status" == *R*) && "$relative_file" == *.sql ]]; then
+    # Before release, feature migrations for the active branch may be folded
+    # into that branch's single aggregated changes file as required by README.
+    if [[ "$CURRENT_BRANCH" =~ ^([0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then
+      next_patch_version="${BASH_REMATCH[1]}.$((BASH_REMATCH[2] + 1))"
+      if [[ ("$relative_file" == *"/V${CURRENT_BRANCH}__"*.sql \
+        || "$relative_file" == *"/V${next_patch_version}__"*.sql) \
+        && -f "$MIGRATION_DIR/V${CURRENT_BRANCH}__changes.sql" ]]; then
+        continue
+      fi
+    fi
     echo "[ERROR] Applied migration files must not be deleted or renamed: $(basename "$relative_file")"
     echo "[HINT] Keep historical migrations unchanged and add fixes to the current release migration."
     exit 1

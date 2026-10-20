@@ -5,13 +5,17 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlinkUdfResourceMapper;
+import com.rayflow.server.mapper.FlinkUdfDraftMapper;
+import com.rayflow.server.model.entity.FlinkUdfDraft;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkUdfResource;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.enums.FlinkJarLoadTarget;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.request.resource.FlinkUdfBuildRequest;
+import com.rayflow.server.model.request.resource.FlinkUdfDraftRequest;
 import com.rayflow.server.model.response.resource.FlinkUdfResourceResponse;
+import com.rayflow.server.model.response.resource.FlinkUdfDraftResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +33,7 @@ public class FlinkUdfResourceService extends ServiceImpl<FlinkUdfResourceMapper,
     private static final Pattern CLASS_NAME = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+");
 
     private final TenantAccessService tenantAccessService;
+    private final FlinkUdfDraftMapper draftMapper;
     private final FlinkClusterService flinkClusterService;
     private final FlinkJarResourceService jarResourceService;
     private final ImageBuildWorkerClient workerClient;
@@ -42,6 +47,42 @@ public class FlinkUdfResourceService extends ServiceImpl<FlinkUdfResourceMapper,
 
     public FlinkUdfResourceResponse get(Long id) {
         return toResponse(getRequired(id));
+    }
+
+    public List<FlinkUdfDraftResponse> listDrafts() {
+        return draftMapper.selectList(Wrappers.<FlinkUdfDraft>lambdaQuery()
+                .eq(FlinkUdfDraft::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .orderByDesc(FlinkUdfDraft::getUpdatedAt)).stream().map(FlinkUdfDraftResponse::from).toList();
+    }
+
+    @Transactional
+    public FlinkUdfDraftResponse saveDraft(FlinkUdfDraftRequest request) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        String name = request.getUdfName().trim();
+        FlinkUdfDraft draft = draftMapper.selectOne(Wrappers.<FlinkUdfDraft>lambdaQuery()
+                .eq(FlinkUdfDraft::getTenantId, tenantId)
+                .apply("LOWER(udf_name) = {0}", name.toLowerCase(Locale.ROOT))
+                .last("LIMIT 1"));
+        if (draft == null) {
+            draft = new FlinkUdfDraft();
+            draft.setTenantId(tenantId);
+        }
+        draft.setUdfName(name);
+        draft.setClassName(request.getClassName().trim());
+        draft.setSourceCode(request.getSourceCode());
+        if (draft.getId() == null) draftMapper.insert(draft);
+        else draftMapper.updateById(draft);
+        return FlinkUdfDraftResponse.from(draft);
+    }
+
+    @Transactional
+    public void deleteDraft(Long id) {
+        FlinkUdfDraft draft = draftMapper.selectOne(Wrappers.<FlinkUdfDraft>lambdaQuery()
+                .eq(FlinkUdfDraft::getId, id)
+                .eq(FlinkUdfDraft::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .last("LIMIT 1"));
+        if (draft == null) throw new BusinessException(ResultCode.NOT_FOUND);
+        draftMapper.deleteById(id);
     }
 
     public FlinkUdfResourceResponse build(FlinkUdfBuildRequest request) {
@@ -101,6 +142,9 @@ public class FlinkUdfResourceService extends ServiceImpl<FlinkUdfResourceMapper,
             }
             throw e;
         }
+        draftMapper.delete(Wrappers.<FlinkUdfDraft>lambdaQuery()
+                .eq(FlinkUdfDraft::getTenantId, tenantId)
+                .apply("LOWER(udf_name) = {0}", name.toLowerCase(Locale.ROOT)));
         return toResponse(resource);
     }
 
