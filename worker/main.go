@@ -828,11 +828,6 @@ func buildDockerfile(flinkBase, jobType string, dependencies []DependencyJar, jo
 FROM ${FLINK_BASE_IMAGE}
 USER root
 RUN mkdir -p /opt/flink/usrlib /opt/rayflow/jobs
-RUN set -eu; \
-    plugin_count="$(find /opt/flink/opt -maxdepth 1 -type f -name 'flink-s3-fs-hadoop-*.jar' | wc -l | tr -d ' ')"; \
-    if [ "$plugin_count" -ne 1 ]; then echo "Expected exactly one Flink S3 Hadoop plugin; found $plugin_count" >&2; exit 1; fi; \
-    mkdir -p /opt/flink/plugins/s3-fs-hadoop; \
-    ln -s /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/
 `, flinkBase))
 	if jobID > 0 {
 		b.WriteString(fmt.Sprintf("LABEL com.rayflow.job.id=\"%d\" com.rayflow.build.id=\"%s\"\n", jobID, buildID))

@@ -764,8 +764,9 @@ spec:
   同一公共 lib PVC；其他 sidecar 不会复制到 Gateway。Gateway 自身仍使用专用启动命令。
 - 挂载会遮住镜像原有 `/opt/flink/lib/rayflow` 子目录；如果那里已有必需包，须先补齐到 PVC。
   本方案不做自动去重，应检查公共 JAR 与镜像其他 lib 的版本冲突，不要额外放入 Flink 核心包。
-- 此模板只处理公共 lib，不处理 S3 等文件系统插件。插件应在镜像中按 `/opt/flink/plugins`
-  目录准备好，不能依赖普通 `ADD JAR` 或仅设置 Docker entrypoint 专属环境变量来安装插件。
+- 此模板只处理公共 lib，不负责安装文件系统插件。Flink 镜像 `/opt/flink/opt` 中自带的插件，
+  通过 `ENABLE_BUILT_IN_PLUGINS` 启用；其他插件仍须放入镜像或挂载到 `/opt/flink/plugins`，
+  不能依赖普通 `ADD JAR` 安装。
 - 容器以只读方式挂载公共包，仍需确保 Flink 用户对 JAR 有读取权限、对目录有遍历权限。
 - 不要在线覆盖公共包：新扩容或重建的 TM 会重新扫描 JAR，可能与旧 Pod 使用不同版本。
   使用不可变的版本化依赖目录或 PVC，并在受控维护窗口统一更新；不要仅重启 Gateway。
@@ -937,6 +938,9 @@ s3.path.style.access
   value: flink-s3-fs-hadoop-2.2.1.jar
 ```
 
+多个内置插件 JAR 文件名用分号分隔，例如
+`flink-s3-fs-hadoop-2.2.1.jar;flink-s3-fs-presto-2.2.1.jar`。Worker 构建 Application
+作业镜像时不会预先链接这些插件，统一由 Pod Template 环境变量启用，避免重复加载。
 Flink 入口脚本会在进程启动前把 JAR 从 `/opt/flink/opt` 链接到插件目录。RayFlow 生成
 Kubernetes Session 和 Application Manifest 时，会按所选运行时的 Flink 版本调整
 `flink-s3-fs-hadoop` / `flink-s3-fs-presto` JAR 名称中的版本号；Pod Template 可以复用，

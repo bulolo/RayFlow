@@ -55,7 +55,8 @@ public class JobRequest {
     private String mainClass;
 
     @Size(max = 128, message = "SQL 函数名不能超过 128 字符")
-    @Pattern(regexp = "[A-Za-z_][A-Za-z0-9_]*", message = "SQL 函数名只能包含字母、数字和下划线")
+    // Conditional syntax validation belongs in JobDefinitionPolicy: non-UDF jobs
+    // carry this optional form field as an empty string, while UDF jobs require it.
     private String udfFunctionName;
 
     private String args;

@@ -20,6 +20,7 @@ DECLARE
   v_udf_source_code TEXT;
   v_udf_preview_sql TEXT;
   v_udf_job_sql TEXT;
+  v_checkpoint_sql TEXT;
   v_word_count_output_uri TEXT;
   v_quickstart_sql TEXT;
   v_overwrite_sql TEXT;
@@ -176,6 +177,39 @@ CREATE TABLE IF NOT EXISTS learning.udf_demo_results (
 );
 INSERT INTO learning.udf_demo_results
 SELECT 1, learning_text_transform('  RayFlow UDF  ');
+$job$;
+
+  v_checkpoint_sql := $job$
+-- Checkpoint 学习示例：DataGen 持续产生数据，按 user_id 聚合形成有状态算子。
+-- 将作业部署到配置了 S3 Checkpoint 根路径的 Flink Runtime，等待 Checkpoints 页面显示完成记录。
+SET 'execution.runtime-mode' = 'streaming';
+
+CREATE TEMPORARY TABLE checkpoint_source (
+  user_id BIGINT,
+  amount BIGINT
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '5',
+  'fields.user_id.kind' = 'random',
+  'fields.user_id.min' = '1',
+  'fields.user_id.max' = '10',
+  'fields.amount.kind' = 'random',
+  'fields.amount.min' = '1',
+  'fields.amount.max' = '100'
+);
+
+CREATE TEMPORARY TABLE checkpoint_sink (
+  user_id BIGINT,
+  event_count BIGINT,
+  total_amount BIGINT
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO checkpoint_sink
+SELECT user_id, COUNT(*) AS event_count, SUM(amount) AS total_amount
+FROM checkpoint_source
+GROUP BY user_id;
 $job$;
 
   UPDATE rf_job
@@ -585,6 +619,22 @@ $job$;
     AND job_name = 'learning-preview-insert-mapping'
     AND job_tags = 'learning,preview,insert,mapping'
     AND content LIKE '%【预期结果】返回 10 行、3 列%';
+
+  INSERT INTO rf_job (
+    job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
+    cluster_id, status, publish_status, content, args, flink_config, parallelism,
+    description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
+  )
+  SELECT
+    'learning-flink-checkpoint', 'learning/flink-checkpoint', 'SQL', 'STREAMING', 'SQL_GATEWAY', 'standalone',
+    v_cluster_id, 'CREATED', 'PUBLISHED', v_checkpoint_sql, '',
+    '{"execution.checkpointing.interval":"10 s","execution.checkpointing.min-pause":"2 s"}', 1,
+    '持续 DataGen 流经按 user_id 分组的有状态聚合，每 10 秒触发 Checkpoint。部署到启用了 S3 Checkpoint 的 Kubernetes Runtime 后，在作业 Checkpoints 面板和对应 S3 桶中验证完成记录。',
+    'learning,flink,streaming,checkpoint,datagen', v_channel_id, 'FAILED', v_tenant_id, v_user_id
+  WHERE NOT EXISTS (
+    SELECT 1 FROM rf_job
+    WHERE tenant_id = v_tenant_id AND job_name = 'learning-flink-checkpoint'
+  );
 
   INSERT INTO rf_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,

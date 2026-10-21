@@ -59,12 +59,13 @@ func TestBuildDockerfilePlacesDependenciesByLoadTarget(t *testing.T) {
 		"COPY action.jar /opt/flink/usrlib/action.jar",
 		"COPY metrics.jar /opt/flink/plugins/metrics/metrics.jar",
 		"COPY job.jar /opt/flink/usrlib/job.jar",
-		"Expected exactly one Flink S3 Hadoop plugin",
-		"ln -s /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/",
 	} {
 		if !strings.Contains(dockerfile, expected) {
 			t.Fatalf("Dockerfile missing %q:\n%s", expected, dockerfile)
 		}
+	}
+	if strings.Contains(dockerfile, "flink-s3-fs-hadoop") {
+		t.Fatalf("Dockerfile must not enable the S3 plugin; runtime Pod Template owns built-in plugin activation:\n%s", dockerfile)
 	}
 }
 

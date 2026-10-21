@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Braces } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { runtimeFlinkConfigError, runtimeConfigEntries, serializeRuntimeConfigEntries, type RuntimeConfigEntry } from '../lib/runtime-flink-config';
 
@@ -30,6 +31,11 @@ export function RuntimeFlinkConfigEditor({ value, onChange, onValidationChange, 
     if (next.json !== undefined) onChange(next.json);
   }
 
+  function formatJson() {
+    if (jsonError) return;
+    onChange(JSON.stringify(JSON.parse(value.trim() || '{}'), null, 2));
+  }
+
   return (
     <details ref={detailsRef} className="group rounded-xl border border-border bg-white">
       <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
@@ -53,9 +59,17 @@ export function RuntimeFlinkConfigEditor({ value, onChange, onValidationChange, 
           </div>
         </div>
         {mode === 'json' || jsonError ? (
-          <textarea id={id} className="min-h-48 w-full rounded-lg border border-border bg-white p-3 font-mono text-xs"
-            value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
-            placeholder={'{\n  "jobmanager.memory.off-heap.size": "512m"\n}'} />
+          <div className="space-y-2">
+            <div className="flex justify-end">
+              <Button type="button" size="sm" variant="ghost" aria-label="格式化 JSON" title="格式化 JSON"
+                disabled={Boolean(jsonError)} onClick={formatJson}>
+                <Braces className="h-4 w-4" />
+              </Button>
+            </div>
+            <textarea id={id} className="min-h-48 w-full rounded-lg border border-border bg-white p-3 font-mono text-xs"
+              value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
+              placeholder={'{\n  "jobmanager.memory.off-heap.size": "512m"\n}'} />
+          </div>
         ) : (
           <div className="space-y-2">
             {draft.entries.map((entry, index) => (
