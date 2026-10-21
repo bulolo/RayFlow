@@ -129,7 +129,7 @@ export function RuntimeReferencesModal({
                           className="text-primary underline"
                           target="_blank"
                           rel="noopener noreferrer"
-                          href={`/development?jobId=${job.id}`}
+                          href={`/development?view=develop&jobId=${job.id}`}
                         >
                           打开作业
                         </Link>

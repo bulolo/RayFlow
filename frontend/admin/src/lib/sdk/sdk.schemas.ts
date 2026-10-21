@@ -708,7 +708,6 @@ export interface JobRequest {
   /**
      * @minLength 0
      * @maxLength 128
-     * @pattern [A-Za-z_][A-Za-z0-9_]*
      */
   udfFunctionName?: string;
   args?: string;

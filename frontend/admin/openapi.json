@@ -22961,7 +22961,6 @@
           "udfFunctionName": {
             "maxLength": 128,
             "minLength": 0,
-            "pattern": "[A-Za-z_][A-Za-z0-9_]*",
             "type": "string"
           },
           "args": {
