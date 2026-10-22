@@ -36,6 +36,7 @@ export function SchedulerExecutionLogsModal({
   workflow,
   workflowNodes,
   jobNamesById,
+  jobRuntimeNamesById,
 }: {
   detailsError?: string;
   executions: SchedulerExecutionResponse[];
@@ -51,6 +52,7 @@ export function SchedulerExecutionLogsModal({
   workflow: Workflow | null;
   workflowNodes?: WorkflowNode[];
   jobNamesById?: Record<number, string>;
+  jobRuntimeNamesById?: Record<number, string>;
 }) {
   const selectedExecution = executions.find((execution) => execution.id === selectedExecutionId);
   const splitRef = useRef<HTMLDivElement>(null);
@@ -173,6 +175,9 @@ export function SchedulerExecutionLogsModal({
                     {orderedNodes.map((node) => {
                       const shellNode = node as typeof node & { nodeType?: string };
                       const jobName = node.jobId ? jobNamesById?.[node.jobId] : undefined;
+                      const runtimeName = node.jobId
+                        ? jobRuntimeNamesById?.[node.jobId] || definitionNodeByKey.get(node.nodeKey ?? '')?.jobRuntimeName
+                        : definitionNodeByKey.get(node.nodeKey ?? '')?.jobRuntimeName;
                       return (
                       <div key={node.id ?? node.nodeKey} className="rounded-lg border border-border bg-slate-50/70 p-3">
                         <div className="flex items-center justify-between gap-2">
@@ -182,8 +187,14 @@ export function SchedulerExecutionLogsModal({
                           </Badge>
                         </div>
                         {node.nodeKey ? <div className="mt-0.5 truncate font-mono text-[10px] text-slate-400">节点 ID：{definitionNodeByKey.get(node.nodeKey)?.recordId ?? '-'}</div> : null}
-                        <div className="mt-2 text-xs font-medium text-slate-500">
-                          重试：{node.retryIndex ?? 0} | 耗时：{formatBackendUtcDuration(node.startedAt, node.finishedAt)}
+                        <div className="mt-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-xs font-medium text-slate-500">
+                          <span>重试</span><span>{node.retryIndex ?? 0}</span>
+                          {shellNode.nodeType !== 'SHELL' && shellNode.nodeType !== 'STARROCKS_SQL' ? (
+                            <><span>Flink 运行时</span><span className="truncate">{runtimeName ?? '-'}</span></>
+                          ) : null}
+                          <span>运行时长</span><span>{formatBackendUtcDuration(node.startedAt, node.finishedAt)}</span>
+                          <span>开始时间</span><span className="truncate">{formatBackendUtcDateTime(node.startedAt)}</span>
+                          <span>结束时间</span><span className="truncate">{formatBackendUtcDateTime(node.finishedAt)}</span>
                         </div>
                         {shellNode.nodeType === 'SHELL' ? (
                           <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-500">

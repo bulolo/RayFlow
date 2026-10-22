@@ -644,6 +644,7 @@ export function SchedulerWorkspace() {
         }}
         workflowNodes={designerNodes}
         jobNamesById={Object.fromEntries(atomicJobs.map((job) => [job.id, job.name]))}
+        jobRuntimeNamesById={Object.fromEntries(atomicJobs.map((job) => [job.id, job.runtimeName ?? '']))}
       />
     </main>
   );
