@@ -401,7 +401,11 @@ public class SchedulerWorkflowRunner {
                 Job finishedJob = waitForTerminalJobStatus(runtimeJob, node, execution.getId(), execution.getTenantId(), nodeExecution, nodeStartedAt);
                 if (FLINK_STATUS_FINISHED.equals(finishedJob.getStatus())) {
                     nodeExecution.setStatus(EXECUTION_STATUS_SUCCESS);
-                    nodeExecution.setMessage("Flink 作业运行完成: " + finishedJob.getFlinkJobId());
+                    String flinkJobId = nodeExecution.getFlinkRuntimeJobId();
+                    if (flinkJobId == null || flinkJobId.isBlank()) {
+                        flinkJobId = finishedJob.getFlinkJobId();
+                    }
+                    nodeExecution.setMessage("Flink 作业运行完成: " + flinkJobId);
                     nodeExecution.setFinishedAt(LocalDateTime.now());
                     nodeExecutionMapper.updateById(nodeExecution);
                     executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_SUCCESS", nodeExecution.getMessage());
