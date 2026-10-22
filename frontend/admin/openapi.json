@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.4.6"
+    "version": "1.4.8"
   },
   "servers": [
     {
@@ -24492,6 +24492,13 @@
             "format": "int64"
           },
           "creatorName": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updaterName": {
             "type": "string"
           },
           "createdAt": {
