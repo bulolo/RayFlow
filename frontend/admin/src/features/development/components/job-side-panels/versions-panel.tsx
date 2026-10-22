@@ -665,6 +665,7 @@ export function VersionsPanel({
         <InfoRow label="当前作业" value={draft.jobName || job?.jobName || '-'} />
         <InfoRow label="作业类型" value={draft.jobType || job?.jobType || '-'} />
         <InfoRow label="更新时间" value={formatDateTime(job?.updatedAt)} />
+        <InfoRow label="更新人" value={formatActorName(job?.updaterName, job?.updatedBy)} />
       </div>
     </div>
     <Modal

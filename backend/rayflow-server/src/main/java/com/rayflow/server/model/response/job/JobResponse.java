@@ -61,6 +61,8 @@ public class JobResponse {
     private String alertRule;
     private Long createdBy;
     private String creatorName;
+    private Long updatedBy;
+    private String updaterName;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -112,6 +114,8 @@ public class JobResponse {
                 .alertRule(job.getAlertRule())
                 .createdBy(job.getCreatedBy())
                 .creatorName(job.getCreatorName())
+                .updatedBy(job.getUpdatedBy())
+                .updaterName(job.getUpdaterName())
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
                 .build();

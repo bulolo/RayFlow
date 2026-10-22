@@ -1486,6 +1486,8 @@ export interface JobResponse {
   alertRule?: string;
   createdBy?: number;
   creatorName?: string;
+  updatedBy?: number;
+  updaterName?: string;
   createdAt?: string;
   updatedAt?: string;
 }

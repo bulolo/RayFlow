@@ -136,9 +136,16 @@ public class Job {
     /** 创建人 */
     private Long createdBy;
 
+    /** 最近保存人 */
+    private Long updatedBy;
+
     /** 创建人显示名称（列表查询时填充，不写入数据库） */
     @TableField(exist = false)
     private String creatorName;
+
+    /** 最近保存人显示名称（查询时填充，不写入数据库） */
+    @TableField(exist = false)
+    private String updaterName;
 
     /** 最新发布版本名（列表查询时填充，不写入数据库） */
     @TableField(exist = false)

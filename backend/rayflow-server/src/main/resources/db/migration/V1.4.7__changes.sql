@@ -1,0 +1,2 @@
+ALTER TABLE rf_job
+    ADD COLUMN IF NOT EXISTS updated_by BIGINT;

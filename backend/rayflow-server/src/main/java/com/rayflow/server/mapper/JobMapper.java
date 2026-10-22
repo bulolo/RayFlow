@@ -20,6 +20,7 @@ public interface JobMapper extends BaseMapper<Job> {
                     WHEN #{target} = '' THEN substring(job_group FROM char_length(#{source}) + 2)
                     ELSE concat(#{target}, '/', substring(job_group FROM char_length(#{source}) + 2))
                 END,
+                updated_by = #{updatedBy},
                 updated_at = CURRENT_TIMESTAMP
             WHERE tenant_id = #{tenantId}
               AND (job_group = #{source}
@@ -27,5 +28,6 @@ public interface JobMapper extends BaseMapper<Job> {
             """)
     int moveGroup(@Param("tenantId") Long tenantId,
                   @Param("source") String source,
-                  @Param("target") String target);
+                  @Param("target") String target,
+                  @Param("updatedBy") Long updatedBy);
 }

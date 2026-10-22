@@ -12,6 +12,7 @@ import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.JobExecution;
+import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import org.junit.jupiter.api.Test;
@@ -75,6 +76,9 @@ class JobServiceTenantTest {
         cluster.setFlinkVersion("2.2.1");
 
         when(tenantAccessService.requireCurrentTenantId()).thenReturn(3L);
+        User editor = new User();
+        editor.setId(19L);
+        when(tenantAccessService.requireCurrentUser()).thenReturn(editor);
         when(jobMapper.selectOne(any())).thenReturn(existing);
         when(clusterService.getRequiredForTenant(5L, 3L)).thenReturn(cluster);
         when(versionService.resolvePublishStatusAfterUpdate(existing, next)).thenReturn(PublishStatus.OUTDATED.value());
@@ -87,6 +91,7 @@ class JobServiceTenantTest {
         assertEquals("RUNNING", captor.getValue().getStatus());
         assertEquals("runtime-job-id", captor.getValue().getFlinkJobId());
         assertEquals(11L, captor.getValue().getCurrentExecutionId());
+        assertEquals(19L, captor.getValue().getUpdatedBy());
     }
 
     @Test

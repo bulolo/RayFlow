@@ -41,6 +41,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 通用作业服务，管理 Flink 与 Shell 作业。
@@ -139,7 +140,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
     }
 
     private void enrichJobList(List<Job> jobs, Long tenantId) {
-        enrichCreatorNames(jobs);
+        enrichActorNames(jobs);
         enrichLatestVersionSummary(jobs, tenantId);
         enrichCurrentRunningVersionSummary(jobs, tenantId);
     }
@@ -165,15 +166,15 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         });
     }
 
-    private void enrichCreatorNames(List<Job> jobs) {
-        Set<Long> creatorIds = jobs.stream()
-                .map(Job::getCreatedBy)
+    private void enrichActorNames(List<Job> jobs) {
+        Set<Long> actorIds = jobs.stream()
+                .flatMap(job -> Stream.of(job.getCreatedBy(), job.getUpdatedBy()))
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
-        if (creatorIds.isEmpty()) {
+        if (actorIds.isEmpty()) {
             return;
         }
-        Map<Long, User> usersById = userService.listByIds(creatorIds).stream()
+        Map<Long, User> usersById = userService.listByIds(actorIds).stream()
                 .collect(Collectors.toMap(User::getId, Function.identity()));
         jobs.forEach(job -> {
             User creator = usersById.get(job.getCreatedBy());
@@ -181,6 +182,12 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 job.setCreatorName(StringUtils.hasText(creator.getNickname())
                         ? creator.getNickname()
                         : creator.getUsername());
+            }
+            User updater = usersById.get(job.getUpdatedBy());
+            if (updater != null) {
+                job.setUpdaterName(StringUtils.hasText(updater.getNickname())
+                        ? updater.getNickname()
+                        : updater.getUsername());
             }
         });
     }
@@ -471,7 +478,15 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 : flinkClusterService.getRequired(job.getClusterId());
         validateAndNormalizeDefinition(job, cluster);
         job.setClusterId(cluster == null ? null : cluster.getId());
-        job.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
+        User currentUser = tenantAccessService.requireCurrentUser();
+        Long userId = currentUser.getId();
+        job.setCreatedBy(userId);
+        job.setUpdatedBy(userId);
+        String actorName = StringUtils.hasText(currentUser.getNickname())
+                ? currentUser.getNickname()
+                : currentUser.getUsername();
+        job.setCreatorName(actorName);
+        job.setUpdaterName(actorName);
         job.setStatus(JobStatus.CREATED.value());
         job.setPublishStatus(PublishStatus.UNPUBLISHED.value());
         this.save(job);
@@ -590,6 +605,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         nextJob.setId(existing.getId());
         nextJob.setTenantId(existing.getTenantId());
         nextJob.setCreatedBy(existing.getCreatedBy());
+        nextJob.setUpdatedBy(tenantAccessService.requireCurrentUser().getId());
         nextJob.setFlinkJobId(existing.getFlinkJobId());
         nextJob.setK8sDeploymentName(existing.getK8sDeploymentName());
         nextJob.setCurrentExecutionId(existing.getCurrentExecutionId());
@@ -694,6 +710,8 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .eq(Job::getId, job.getId())
                 .eq(Job::getTenantId, job.getTenantId())
                 .set(Job::getJobGroup, normalizeJobGroup(jobGroup))
+                .set(Job::getUpdatedBy, tenantAccessService.requireCurrentUser().getId())
+                .setSql("updated_at = CURRENT_TIMESTAMP")
                 .update();
     }
 
@@ -707,6 +725,8 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .eq(Job::getTenantId, job.getTenantId())
                 .set(Job::getJobName, job.getJobName())
                 .set(Job::getPublishStatus, publishStatus)
+                .set(Job::getUpdatedBy, tenantAccessService.requireCurrentUser().getId())
+                .setSql("updated_at = CURRENT_TIMESTAMP")
                 .update();
     }
 
@@ -745,7 +765,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "移动后的目录不能超过 128 字符");
             }
         }
-        baseMapper.moveGroup(tenantId, source, target);
+        baseMapper.moveGroup(tenantId, source, target, tenantAccessService.requireCurrentUser().getId());
     }
 
     static String remapJobGroup(String jobGroup, String source, String target) {

@@ -27,7 +27,6 @@ export function JobInfoPanel({ job, clusterAddress, runtimeName }: { job: JobRes
         ) : null}
         <InfoRow label="作业名称" value={job?.jobName || '-'} />
         <InfoRow label="作业类型" value={job?.jobType === 'SQL' ? 'Flink SQL' : job?.jobType === 'JAR' ? 'Flink JAR' : job?.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : isUdf ? 'Flink UDF' : job?.jobType || '-'} />
-        <InfoRow label="创建人" value={formatActorName(job?.creatorName, job?.createdBy)} />
         {isUdf ? (
           <>
             <InfoRow label="SQL 函数名" value={job?.udfFunctionName || '-'} />
@@ -45,7 +44,9 @@ export function JobInfoPanel({ job, clusterAddress, runtimeName }: { job: JobRes
             <InfoRow label={job?.jobType === 'SHELL' ? '执行模式' : '部署模式'} value={executionModeLabel(job?.executionMode)} />
           </>
         )}
+        <InfoRow label="创建人" value={formatActorName(job?.creatorName, job?.createdBy)} />
         <InfoRow label="创建时间" value={job?.createdAt || '-'} />
+        <InfoRow label="更新人" value={formatActorName(job?.updaterName, job?.updatedBy)} />
         <InfoRow label="更新时间" value={job?.updatedAt || '-'} />
       </div>
     </div>
