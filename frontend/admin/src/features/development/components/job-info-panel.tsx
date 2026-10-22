@@ -6,7 +6,7 @@ import { getJobStatusMeta, InfoRow } from '@/features/development/components/job
 import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 import { executionModeLabel, submitTypeLabel } from '@/shared/domain/job-labels';
 import { statusTone } from '@/shared/ui/status-tone';
-import { formatActorName } from './job-side-panels/shared';
+import { formatActorName, formatDateTime } from './job-side-panels/shared';
 
 export function JobInfoPanel({ job, clusterAddress, runtimeName }: { job: JobResponse | null; clusterAddress?: string; runtimeName?: string }) {
   const statusMeta = getJobStatusMeta(job?.status);
@@ -45,9 +45,9 @@ export function JobInfoPanel({ job, clusterAddress, runtimeName }: { job: JobRes
           </>
         )}
         <InfoRow label="创建人" value={formatActorName(job?.creatorName, job?.createdBy)} />
-        <InfoRow label="创建时间" value={job?.createdAt || '-'} />
+        <InfoRow label="创建时间" value={formatDateTime(job?.createdAt)} />
         <InfoRow label="更新人" value={formatActorName(job?.updaterName, job?.updatedBy)} />
-        <InfoRow label="更新时间" value={job?.updatedAt || '-'} />
+        <InfoRow label="更新时间" value={formatDateTime(job?.updatedAt)} />
       </div>
     </div>
   );

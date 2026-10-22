@@ -22,6 +22,7 @@ import { buildSubmitTypeOptions, isK8sApplicationJob, isRuntimeAvailableForExecu
 import { FLINK_JOB_ALERT_RULE_OPTIONS } from '@/features/development/lib/job-alerts';
 import { jobNameError } from '@/features/development/lib/job-name';
 import { cn } from '@/lib/utils';
+import { formatBackendUtcDateTime } from '@/lib/date';
 
 function getTemplateKey(template: JobTemplateResponse) {
   return String(template.id ?? `${template.templateCategory ?? ''}-${template.templateName ?? ''}`);
@@ -669,7 +670,7 @@ export function DevelopmentModals({
                 options={[
                   { label: '不使用 Savepoint（空状态启动）', value: '' },
                   ...runSavepoints.map((row) => ({
-                    label: `${row.createdAt ?? '未知时间'} · ${row.location}`,
+                    label: `${formatBackendUtcDateTime(row.createdAt)} · ${row.location}`,
                     value: row.location ?? '',
                   })),
                 ]}

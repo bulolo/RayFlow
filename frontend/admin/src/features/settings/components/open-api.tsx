@@ -14,6 +14,7 @@ import {
   type OpenApiKeyCreatedResponse,
 } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
+import { formatBackendUtcDateTime } from '@/lib/date';
 import { useTenantStore } from '@/stores/tenant-store';
 
 export function OpenApiSettings() {
@@ -156,7 +157,7 @@ export function OpenApiSettings() {
           <div className="truncate text-sm font-bold text-foreground">{key.keyName}</div>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <code>{key.keyPrefix}…</code>
-            <span>创建于 {key.createdAt ? new Date(key.createdAt).toLocaleString() : '-'}</span>
+            <span>创建于 {formatBackendUtcDateTime(key.createdAt)}</span>
           </div>
         </div>
         <Button variant="ghost" className="shrink-0 text-rose-600" disabled={busy || key.id == null} onClick={() => key.id != null && setPendingRevoke({ id: key.id, name: key.keyName || String(key.id) })}><Trash2 className="h-4 w-4" />吊销</Button>

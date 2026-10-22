@@ -1,3 +1,5 @@
+import { formatBackendUtcDateTime } from '@/lib/date';
+
 export function formatBytes(value?: number | null) {
   if (value == null) return '-';
   if (value < 1024) return `${value} B`;
@@ -12,8 +14,5 @@ export function formatBytes(value?: number | null) {
 }
 
 export function formatDateTime(value?: string | null) {
-  if (!value) return '-';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('zh-CN', { hour12: false });
+  return formatBackendUtcDateTime(value ?? undefined);
 }
