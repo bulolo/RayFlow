@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Button, SqlCodeEditor, Tooltip } from '@/components/ui';
 import { ObjectTable } from '@/features/resource-center/components/resource-data-table';
+import { StarRocksPaimonDefinitionNotice } from '@/features/resource-center/components/starrocks-object-detail-panels';
+import { isStarRocksPaimonCatalog } from '@/features/resource-center/lib/starrocks-browser-utils';
 
 export function OperationSection({ children, description, eyebrow, title, tone = 'default' }: {
   children: ReactNode;
@@ -68,7 +70,8 @@ export function OperationCard({ actionLabel, actionTooltip, description, disable
   );
 }
 
-export function StarRocksSqlCommandPanel({ columns, disabled, onChangeSql, onSubmit, quickCommands, queried, rows, sql }: {
+export function StarRocksSqlCommandPanel({ catalogType, columns, disabled, onChangeSql, onSubmit, quickCommands, queried, rows, sql }: {
+  catalogType?: string | null;
   columns: string[];
   disabled: boolean;
   onChangeSql: (sql: string) => void;
@@ -78,11 +81,15 @@ export function StarRocksSqlCommandPanel({ columns, disabled, onChangeSql, onSub
   rows: Array<Record<string, unknown>>;
   sql: string;
 }) {
+  const showPaimonDefinitionNotice = isStarRocksPaimonCatalog(catalogType)
+    && /^\s*SHOW\s+CREATE\s+TABLE\b/i.test(sql);
+
   return (
-    <div className="grid min-h-[620px] w-full grid-rows-[auto_auto_minmax(0,1fr)] gap-3">
+    <div className={`grid min-h-[620px] w-full gap-3 ${showPaimonDefinitionNotice ? 'grid-rows-[auto_auto_auto_minmax(0,1fr)]' : 'grid-rows-[auto_auto_minmax(0,1fr)]'}`}>
       <div className="rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-xs font-semibold leading-5 text-sky-800">
         SQL 命令支持对当前 StarRocks 连接执行单条 SQL。SELECT/WITH 未写 LIMIT 时后端默认追加 LIMIT 1000；DDL 或刷新类命令执行后会刷新资源目录缓存。
       </div>
+      {showPaimonDefinitionNotice ? <StarRocksPaimonDefinitionNotice /> : null}
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-h-[260px] overflow-hidden rounded-lg border border-border-subtle xl:col-span-1">
           <SqlCodeEditor

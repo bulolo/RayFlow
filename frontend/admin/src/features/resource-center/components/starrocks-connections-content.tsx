@@ -19,7 +19,7 @@ import { Button, Tooltip } from '@/components/ui';
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
 import { StarRocksSqlCommandPanel } from '@/features/resource-center/components/starrocks-operation-ui';
 import { StarRocksObjectOperationsPanel } from '@/features/resource-center/components/starrocks-object-operations';
-import { buildStarRocksExternalTableRefreshSql, buildStarRocksMaterializedViewCancelSql, buildStarRocksMaterializedViewDropSql, buildStarRocksMaterializedViewRefreshSql, buildStarRocksMaterializedViewStatusSql, buildStarRocksQuickCommands, buildStarRocksRefreshHistorySql, buildStarRocksRefreshTaskNameSql, extractStarRocksTaskNames, formatStarRocksBrowserError, formatStarRocksColumnExtra, matchesStarRocksTreeKeyword, objectTypeLabel, quoteSqlIdentifier, sortStarRocksPartitionRows } from '@/features/resource-center/lib/starrocks-browser-utils';
+import { buildStarRocksExternalTableRefreshSql, buildStarRocksMaterializedViewCancelSql, buildStarRocksMaterializedViewDropSql, buildStarRocksMaterializedViewRefreshSql, buildStarRocksMaterializedViewStatusSql, buildStarRocksQuickCommands, buildStarRocksRefreshHistorySql, buildStarRocksRefreshTaskNameSql, extractStarRocksTaskNames, formatStarRocksBrowserError, formatStarRocksColumnExtra, isStarRocksPaimonCatalog, matchesStarRocksTreeKeyword, objectTypeLabel, quoteSqlIdentifier, sortStarRocksPartitionRows } from '@/features/resource-center/lib/starrocks-browser-utils';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { StarRocksDefinitionPanel, StarRocksRefreshHistoryPanel } from '@/features/resource-center/components/starrocks-object-detail-panels';
@@ -768,6 +768,7 @@ export function StarRocksBrowserSection({
           {mode === 'sql' ? (
             <div className="min-h-0 overflow-auto bg-white p-5">
               <StarRocksSqlCommandPanel
+                catalogType={activeCatalogInfo?.catalogType}
                 columns={queryColumns}
                 disabled={executeQuery.isPending}
                 onChangeSql={setQuerySql}
@@ -832,7 +833,7 @@ export function StarRocksBrowserSection({
                 onExecute={executeObjectCommand}
               />
             ) : activeDetail === 'definition' ? (
-              <StarRocksDefinitionPanel definition={definition.data} />
+              <StarRocksDefinitionPanel definition={definition.data} isPaimonCatalog={isStarRocksPaimonCatalog(activeCatalogInfo?.catalogType)} />
             ) : activeDetail === 'schema' ? (
               <SimpleTable
                 columns={['字段', '类型', '可空', '键', '默认值', '扩展', '注释']}

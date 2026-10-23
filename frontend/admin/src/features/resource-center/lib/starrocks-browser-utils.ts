@@ -4,6 +4,10 @@ export function objectTypeLabel(type?: string | null) {
   return '表';
 }
 
+export function isStarRocksPaimonCatalog(catalogType?: string | null) {
+  return catalogType?.trim().toLocaleLowerCase() === 'paimon';
+}
+
 export function formatStarRocksBrowserError(message?: string | null) {
   const detail = message?.trim().replace(/^(?:StarRocks 浏览失败：)+/, '').trim();
   return `StarRocks 浏览失败：${detail || '请检查连接、账号权限和默认库'}`;

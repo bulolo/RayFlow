@@ -2,7 +2,7 @@
 
 import { Tooltip } from '@/components/ui';
 import { useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Info, RefreshCw } from 'lucide-react';
 import { type StarRocksObjectDefinitionResponse } from '@/shared/api';
 import { Button } from '@/components/ui';
 import { extractStarRocksObjectComment, objectTypeLabel, stringifyPartitionValue } from '@/features/resource-center/lib/starrocks-browser-utils';
@@ -347,7 +347,7 @@ function formatDuration(durationMs: number) {
   return `${minutes}m ${remainSeconds}s`;
 }
 
-export function StarRocksDefinitionPanel({ definition }: { definition?: StarRocksObjectDefinitionResponse }) {
+export function StarRocksDefinitionPanel({ definition, isPaimonCatalog = false }: { definition?: StarRocksObjectDefinitionResponse; isPaimonCatalog?: boolean }) {
   if (!definition) {
     return <div className="rounded-lg border border-dashed border-slate-200 px-4 py-10 text-center text-sm font-medium text-slate-400">暂无对象定义信息</div>;
   }
@@ -365,6 +365,7 @@ export function StarRocksDefinitionPanel({ definition }: { definition?: StarRock
 
   return (
     <div className="space-y-3">
+      {isPaimonCatalog ? <StarRocksPaimonDefinitionNotice /> : null}
       <div className="grid min-w-0 gap-2 rounded-lg border border-border-subtle bg-white p-3 text-xs shadow-sm md:grid-cols-4">
         <StarRocksDefinitionInfoItem label="Database" value={definition.databaseName ?? '-'} />
         <StarRocksDefinitionInfoItem label="对象名" value={definition.objectName ?? '-'} />
@@ -382,6 +383,18 @@ export function StarRocksDefinitionPanel({ definition }: { definition?: StarRock
           <code>{createSql || '-- 暂无 DDL'}</code>
         </pre>
       </div>
+    </div>
+  );
+}
+
+export function StarRocksPaimonDefinitionNotice() {
+  return (
+    <div role="note" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
+      <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+      <p>
+        这是 StarRocks Paimon Catalog 返回的定义。StarRocks 的 CREATE TABLE 输出可能不包含 Paimon 主键；不能据此判断 Paimon 表没有主键。
+        请在 Flink/Paimon Catalog 执行 <code className="rounded bg-amber-100 px-1">SHOW CREATE TABLE `default`.`表名`;</code> 核实。
+      </p>
     </div>
   );
 }
