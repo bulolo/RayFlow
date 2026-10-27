@@ -1525,6 +1525,8 @@ export interface JobResponse {
   lastRunTime?: string;
   lastRunName?: string;
   schedulerWorkflowNames?: string[];
+  lineageSources?: string[];
+  lineageTargets?: string[];
 }
 
 export interface OpenApiKeyRequest {
@@ -2806,11 +2808,21 @@ export interface JobSummaryResponse {
   createdAt?: string;
   updatedAt?: string;
   schedulerWorkflowNames?: string[];
+  lineageSources?: string[];
+  lineageTargets?: string[];
 }
 
 export interface PageResponseJobSummaryResponse {
   list?: JobSummaryResponse[];
   pagination?: Pagination;
+}
+
+export interface JobLineageResponse {
+  jobId?: number;
+  jobName?: string;
+  sourceTable?: string;
+  targetTable?: string;
+  statementIndex?: number;
 }
 
 export interface HealthResponse {
@@ -5661,6 +5673,14 @@ export type ListJobSummaries404 = { [key: string]: unknown };
 export type ListJobSummaries405 = { [key: string]: unknown };
 
 export type ListJobSummaries500 = { [key: string]: unknown };
+
+export type ListJobLineage400 = { [key: string]: unknown };
+
+export type ListJobLineage404 = { [key: string]: unknown };
+
+export type ListJobLineage405 = { [key: string]: unknown };
+
+export type ListJobLineage500 = { [key: string]: unknown };
 
 export type GetHealth400 = { [key: string]: unknown };
 

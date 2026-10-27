@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.server.mapper.FlinkCheckpointHistoryMapper;
 import com.rayflow.server.mapper.FlinkSavepointMapper;
 import com.rayflow.server.mapper.JobExecutionMapper;
+import com.rayflow.server.mapper.JobLineageMapper;
 import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
@@ -44,6 +45,7 @@ class JobServiceTenantTest {
                 mock(K8sOperatorApplicationSubmitter.class),
                 mock(JobExecutionService.class),
                 mock(JobExecutionMapper.class),
+                mock(JobLineageMapper.class),
                 mock(FlinkSavepointMapper.class),
                 mock(FlinkCheckpointHistoryMapper.class),
                 mock(JobStatusSyncService.class),
@@ -106,6 +108,7 @@ class JobServiceTenantTest {
                 mock(K8sOperatorApplicationSubmitter.class),
                 executionService,
                 mock(JobExecutionMapper.class),
+                mock(JobLineageMapper.class),
                 mock(FlinkSavepointMapper.class),
                 mock(FlinkCheckpointHistoryMapper.class),
                 mock(JobStatusSyncService.class),

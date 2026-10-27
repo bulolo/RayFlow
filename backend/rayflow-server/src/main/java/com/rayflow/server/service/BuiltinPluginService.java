@@ -22,6 +22,7 @@ public class BuiltinPluginService {
     public static final String JOB_DIFFERENCE_COMPARISON = "job-difference-comparison";
     public static final String STREAMPARK_MIGRATION = "streampark-migration";
     public static final String RAYFLOW_MIGRATION = "rayflow-migration";
+    public static final String FLINK_SQL_LINEAGE = "flink-sql-lineage";
 
     private static final Map<String, Definition> DEFINITIONS = definitions();
 
@@ -159,6 +160,14 @@ public class BuiltinPluginService {
                 "1.0.0",
                 "配置来源 RayFlow 开放 API 后，可选择作业和目标运行时进行迁移。",
                 "/development?view=ops&plugin=rayflow-migration"));
+        values.put(FLINK_SQL_LINEAGE, new Definition(
+                FLINK_SQL_LINEAGE,
+                "Flink SQL 血缘",
+                "汇总工作空间内 Flink SQL 作业已保存的表级输入输出关系，并按表连接成完整血缘。",
+                "WORKSPACE_APP",
+                "1.0.0",
+                "表关系在 Flink SQL 作业保存时提取；已存在的作业需保存一次后纳入血缘。",
+                null));
         return Collections.unmodifiableMap(values);
     }
 

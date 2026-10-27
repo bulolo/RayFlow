@@ -19,6 +19,7 @@ import com.rayflow.server.model.request.job.RecoverRuntimeRequest;
 import com.rayflow.server.model.request.flink.SavepointRequest;
 import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
 import com.rayflow.server.model.response.job.JobExecutionResponse;
+import com.rayflow.server.model.response.job.JobLineageResponse;
 import com.rayflow.server.model.response.job.JobResponse;
 import com.rayflow.server.model.response.job.JobSummaryResponse;
 import com.rayflow.server.model.response.job.JobExportDocument;
@@ -165,6 +166,12 @@ public class JobController {
     @GetMapping("/jobs/{id}")
     public R<JobResponse> detail(@PathVariable Long id) {
         return R.ok(JobResponse.from(jobService.getRequired(id)));
+    }
+
+    @Operation(summary = "查询当前工作空间已保存的 Flink SQL 表级血缘", operationId = "listJobLineage")
+    @GetMapping("/jobs/lineage")
+    public R<List<JobLineageResponse>> lineage() {
+        return R.ok(jobService.listLineageGraph());
     }
 
     @Operation(summary = "创建作业", operationId = "createJob")

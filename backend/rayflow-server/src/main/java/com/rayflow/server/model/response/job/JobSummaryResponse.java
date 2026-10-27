@@ -32,6 +32,8 @@ public class JobSummaryResponse {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<String> schedulerWorkflowNames;
+    private List<String> lineageSources;
+    private List<String> lineageTargets;
 
     public static JobSummaryResponse from(Job job) {
         return JobSummaryResponse.builder()
@@ -55,6 +57,8 @@ public class JobSummaryResponse {
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
                 .schedulerWorkflowNames(job.getSchedulerWorkflowNames())
+                .lineageSources(job.getLineageSources())
+                .lineageTargets(job.getLineageTargets())
                 .build();
     }
 }

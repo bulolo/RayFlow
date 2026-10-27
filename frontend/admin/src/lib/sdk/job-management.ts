@@ -116,6 +116,7 @@ import type {
   JobImportRequest,
   JobImportResponse,
   JobImportValidationResponse,
+  JobLineageResponse,
   JobNameRequest,
   JobRequest,
   JobResponse,
@@ -134,6 +135,10 @@ import type {
   ListJobGroups404,
   ListJobGroups405,
   ListJobGroups500,
+  ListJobLineage400,
+  ListJobLineage404,
+  ListJobLineage405,
+  ListJobLineage500,
   ListJobSummaries400,
   ListJobSummaries404,
   ListJobSummaries405,
@@ -3127,6 +3132,106 @@ export function useListJobSummaries<TData = Awaited<ReturnType<typeof listJobSum
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListJobSummariesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListJobLineageUrl = () => {
+
+
+
+
+  return `/api/jobs/lineage`
+}
+
+/**
+ * @summary 查询当前工作空间已保存的 Flink SQL 表级血缘
+ */
+export const listJobLineage = async ( options?: RequestInit): Promise<JobLineageResponse[]> => {
+
+  return customFetch<JobLineageResponse[]>(getListJobLineageUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListJobLineageQueryKey = () => {
+    return [
+    `/api/jobs/lineage`
+    ] as const;
+    }
+
+
+export const getListJobLineageQueryOptions = <TData = Awaited<ReturnType<typeof listJobLineage>>, TError = ListJobLineage400 | ListJobLineage404 | ListJobLineage405 | ListJobLineage500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobLineage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListJobLineageQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listJobLineage>>> = ({ signal }) => listJobLineage({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listJobLineage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListJobLineageQueryResult = NonNullable<Awaited<ReturnType<typeof listJobLineage>>>
+export type ListJobLineageQueryError = ListJobLineage400 | ListJobLineage404 | ListJobLineage405 | ListJobLineage500
+
+
+export function useListJobLineage<TData = Awaited<ReturnType<typeof listJobLineage>>, TError = ListJobLineage400 | ListJobLineage404 | ListJobLineage405 | ListJobLineage500>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobLineage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJobLineage>>,
+          TError,
+          Awaited<ReturnType<typeof listJobLineage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListJobLineage<TData = Awaited<ReturnType<typeof listJobLineage>>, TError = ListJobLineage400 | ListJobLineage404 | ListJobLineage405 | ListJobLineage500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobLineage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJobLineage>>,
+          TError,
+          Awaited<ReturnType<typeof listJobLineage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListJobLineage<TData = Awaited<ReturnType<typeof listJobLineage>>, TError = ListJobLineage400 | ListJobLineage404 | ListJobLineage405 | ListJobLineage500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobLineage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 查询当前工作空间已保存的 Flink SQL 表级血缘
+ */
+
+export function useListJobLineage<TData = Awaited<ReturnType<typeof listJobLineage>>, TError = ListJobLineage400 | ListJobLineage404 | ListJobLineage405 | ListJobLineage500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobLineage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListJobLineageQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

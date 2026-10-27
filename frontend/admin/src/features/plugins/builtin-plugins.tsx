@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Boxes, DatabaseZap, GitCompare, Loader2, PlugZap, Settings2, Trash2 } from 'lucide-react';
+import { Boxes, DatabaseZap, GitBranch, GitCompare, Loader2, PlugZap, Settings2, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import {
   installBuiltinPlugin,
@@ -26,6 +26,7 @@ import { JobDifferenceComparisonConfigModal } from './job-difference-comparison-
 import { StreamParkMigrationConfigModal } from './streampark-migration-config-modal';
 import { StreamParkMigrationModal } from './streampark-migration-modal';
 import { RayFlowMigrationModal } from './rayflow-migration-modal';
+import { SqlLineagePluginPanel } from './sql-lineage-plugin-panel';
 
 const PLUGIN_META = {
   'job-difference-comparison': {
@@ -40,6 +41,10 @@ const PLUGIN_META = {
     icon: DatabaseZap,
     actionLabel: '执行迁移',
   },
+  'flink-sql-lineage': {
+    icon: GitBranch,
+    actionLabel: '查看血缘',
+  },
 } as const;
 
 type DisplayPlugin = PlatformBuiltinPluginResponse & Partial<Pick<
@@ -53,6 +58,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
   const [pendingUninstall, setPendingUninstall] = useState<DisplayPlugin | null>(null);
   const [streamParkOpen, setStreamParkOpen] = useState(false);
   const [rayFlowOpen, setRayFlowOpen] = useState(false);
+  const [lineageOpen, setLineageOpen] = useState(false);
   const [configPluginKey, setConfigPluginKey] = useState<ConfigurablePluginKey | null>(null);
   const pathname = usePathname();
   const router = useRouter();
@@ -71,6 +77,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
       setPendingUninstall(null);
       setStreamParkOpen(false);
       setRayFlowOpen(false);
+      setLineageOpen(false);
       setConfigPluginKey(null);
     }, 0);
     return () => window.clearTimeout(timer);
@@ -187,6 +194,8 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
               : <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${plugin.installed ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{plugin.installed ? '已添加' : '未添加'}</span>}
           </div>
           {scope === 'workspace' && plugin.configurationHint ? <div className="mt-4 rounded-lg border border-border bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">{plugin.configurationHint}</div> : null}
+          {scope === 'workspace' && plugin.installed && plugin.pluginKey === 'flink-sql-lineage' ? <div className="mt-4 flex justify-end"><Button variant="secondary" onClick={() => setLineageOpen((open) => !open)}><GitBranch className="h-4 w-4" />{lineageOpen ? '收起血缘' : '查看血缘'}</Button></div> : null}
+          {scope === 'workspace' && plugin.installed && plugin.pluginKey === 'flink-sql-lineage' && lineageOpen ? <SqlLineagePluginPanel /> : null}
           {scope === 'workspace' ? <div className="mt-4 flex justify-end gap-2">
             {plugin.installed && plugin.pluginKey === 'streampark-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => changePluginConfig('streampark-migration', true)}><Settings2 className="h-4 w-4" />配置</Button> : null}
             {plugin.installed && plugin.pluginKey === 'streampark-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => setStreamParkOpen(true)}><PlugZap className="h-4 w-4" />{meta?.actionLabel}</Button> : null}

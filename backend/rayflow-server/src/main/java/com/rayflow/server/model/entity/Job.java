@@ -186,6 +186,12 @@ public class Job {
     @TableField(exist = false)
     private List<String> schedulerWorkflowNames;
 
+    @TableField(exist = false)
+    private List<String> lineageSources;
+
+    @TableField(exist = false)
+    private List<String> lineageTargets;
+
     @TableLogic
     private Integer deleted;
 }

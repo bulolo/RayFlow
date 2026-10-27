@@ -69,6 +69,8 @@ public class JobResponse {
     private LocalDateTime lastRunTime;
     private String lastRunName;
     private List<String> schedulerWorkflowNames;
+    private List<String> lineageSources;
+    private List<String> lineageTargets;
 
     public static JobResponse from(Job job) {
         return JobResponse.builder()
@@ -125,6 +127,8 @@ public class JobResponse {
                 .lastRunTime(job.getLastRunTime())
                 .lastRunName(job.getLastRunName())
                 .schedulerWorkflowNames(job.getSchedulerWorkflowNames())
+                .lineageSources(job.getLineageSources())
+                .lineageTargets(job.getLineageTargets())
                 .build();
     }
 }

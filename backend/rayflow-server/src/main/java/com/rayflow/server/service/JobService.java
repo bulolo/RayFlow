@@ -11,12 +11,14 @@ import com.rayflow.server.mapper.FlinkCheckpointHistoryMapper;
 import com.rayflow.server.mapper.FlinkSavepointMapper;
 import com.rayflow.server.mapper.JobExecutionMapper;
 import com.rayflow.server.mapper.JobMapper;
+import com.rayflow.server.mapper.JobLineageMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.model.entity.JobLineage;
 import com.rayflow.server.model.entity.JobExecution;
 import com.rayflow.server.model.entity.JobVersion;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
@@ -25,9 +27,11 @@ import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.JobStatus;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.model.response.job.JobExecutionResponse;
+import com.rayflow.server.model.response.job.JobLineageResponse;
 import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.model.vo.SortRequestParams;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
+import com.rayflow.server.service.submit.FlinkSqlLineageExtractor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -56,6 +60,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
     private final JobExecutionService jobExecutionService;
     private final JobExecutionMapper jobExecutionMapper;
+    private final JobLineageMapper jobLineageMapper;
     private final FlinkSavepointMapper flinkSavepointMapper;
     private final FlinkCheckpointHistoryMapper flinkCheckpointHistoryMapper;
     private final JobStatusSyncService jobStatusSyncService;
@@ -100,6 +105,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .page(page);
         enrichLatestVersionSummary(result.getRecords());
         enrichSchedulerWorkflowReferences(result.getRecords(), tenantAccessService.requireCurrentTenantId());
+        enrichStoredLineage(result.getRecords(), tenantAccessService.requireCurrentTenantId());
         return result;
     }
 
@@ -173,6 +179,47 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                         SchedulerWorkflowNode::getJobId,
                         Collectors.mapping(SchedulerWorkflowNode::getWorkflowName, Collectors.toList())));
         jobs.forEach(job -> job.setSchedulerWorkflowNames(workflowNamesByJob.getOrDefault(job.getId(), List.of())));
+    }
+
+    private void enrichStoredLineage(List<Job> jobs, Long tenantId) {
+        List<Long> jobIds = jobs.stream().map(Job::getId).filter(Objects::nonNull).toList();
+        if (jobIds.isEmpty()) return;
+        Map<Long, List<JobLineage>> lineageByJob = jobLineageMapper.selectList(
+                        new LambdaQueryWrapper<JobLineage>().eq(JobLineage::getTenantId, tenantId).in(JobLineage::getJobId, jobIds))
+                .stream().collect(Collectors.groupingBy(JobLineage::getJobId));
+        jobs.forEach(job -> {
+            List<JobLineage> edges = lineageByJob.getOrDefault(job.getId(), List.of());
+            job.setLineageSources(edges.stream().map(JobLineage::getSourceTable).distinct().sorted().toList());
+            job.setLineageTargets(edges.stream().map(JobLineage::getTargetTable).distinct().sorted().toList());
+        });
+    }
+
+    public List<JobLineageResponse> listLineageGraph() {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        List<JobLineage> edges = jobLineageMapper.listForTenant(tenantId);
+        if (edges.isEmpty()) return List.of();
+        Set<Long> jobIds = edges.stream().map(JobLineage::getJobId).collect(Collectors.toSet());
+        Map<Long, String> jobNames = baseMapper.selectList(new LambdaQueryWrapper<Job>()
+                        .select(Job::getId, Job::getJobName).eq(Job::getTenantId, tenantId).in(Job::getId, jobIds))
+                .stream().collect(Collectors.toMap(Job::getId, Job::getJobName));
+        return edges.stream().map(edge -> JobLineageResponse.builder()
+                .jobId(edge.getJobId()).jobName(jobNames.get(edge.getJobId()))
+                .sourceTable(edge.getSourceTable()).targetTable(edge.getTargetTable())
+                .statementIndex(edge.getStatementIndex()).build()).toList();
+    }
+
+    private void syncStoredLineage(Job job) {
+        jobLineageMapper.deleteForJob(job.getId(), job.getTenantId());
+        if (!"SQL".equalsIgnoreCase(job.getJobType())) return;
+        for (FlinkSqlLineageExtractor.Edge edge : FlinkSqlLineageExtractor.extract(job.getContent())) {
+            JobLineage lineage = new JobLineage();
+            lineage.setTenantId(job.getTenantId());
+            lineage.setJobId(job.getId());
+            lineage.setSourceTable(edge.sourceTable());
+            lineage.setTargetTable(edge.targetTable());
+            lineage.setStatementIndex(edge.statementIndex());
+            jobLineageMapper.insert(lineage);
+        }
     }
 
     private void enrichCurrentRunningVersionSummary(List<Job> jobs, Long tenantId) {
@@ -504,6 +551,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         return jobStatusSyncService.syncJobStatusForTenant(job, tenantId);
     }
 
+    @Transactional
     public Job createJob(Job job) {
         job.setTenantId(tenantAccessService.requireCurrentTenantId());
         if (isUdfJob(job)) {
@@ -526,6 +574,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         job.setStatus(JobStatus.CREATED.value());
         job.setPublishStatus(PublishStatus.UNPUBLISHED.value());
         this.save(job);
+        syncStoredLineage(job);
         log.info("Flink job created: id={}, name={}, type={}", job.getId(), job.getJobName(), job.getJobType());
         return job;
     }
@@ -658,6 +707,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         validateAndNormalizeDefinition(nextJob, cluster);
         nextJob.setPublishStatus(jobVersionService.resolvePublishStatusAfterUpdate(existing, nextJob));
         updateById(nextJob);
+        syncStoredLineage(nextJob);
     }
 
     public void validateAndNormalizeDefinition(Job job, FlinkCluster cluster) {

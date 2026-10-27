@@ -7,6 +7,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.mapper.FlinkCheckpointHistoryMapper;
 import com.rayflow.server.mapper.FlinkSavepointMapper;
 import com.rayflow.server.mapper.JobExecutionMapper;
+import com.rayflow.server.mapper.JobLineageMapper;
 import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
@@ -88,6 +89,7 @@ class JobServiceDeletionTest {
                 mock(K8sOperatorApplicationSubmitter.class),
                 mock(JobExecutionService.class),
                 executionMapper,
+                mock(JobLineageMapper.class),
                 savepointMapper,
                 checkpointMapper,
                 mock(JobStatusSyncService.class),
