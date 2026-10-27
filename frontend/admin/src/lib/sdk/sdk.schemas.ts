@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.4.8
+ * OpenAPI spec version: 1.4.9
  */
 export interface WorkspaceRoleRequest {
   /**
@@ -699,6 +699,7 @@ export interface JobRequest {
   starrocksResultAssertions?: string;
   starrocksAssertionLogic?: string;
   content?: string;
+  generateLineage?: boolean;
   /**
      * @minLength 0
      * @maxLength 1024
@@ -1491,6 +1492,7 @@ export interface JobResponse {
   status?: string;
   publishStatus?: string;
   content?: string;
+  generateLineage?: boolean;
   shellWorkingDirectory?: string;
   mainClass?: string;
   udfFunctionName?: string;
@@ -1634,6 +1636,7 @@ export interface JobDefinition {
   starrocksResultAssertions?: string;
   starrocksAssertionLogic?: string;
   content?: string;
+  generateLineage?: boolean;
   /**
      * @minLength 0
      * @maxLength 1024
@@ -1726,6 +1729,7 @@ export interface JobImportRequest {
 export interface JobImportResponse {
   importedCount?: number;
   jobs?: JobResponse[];
+  warnings?: string[];
 }
 
 export interface Item {
@@ -2825,6 +2829,7 @@ export interface PageResponseJobSummaryResponse {
 export interface JobLineageResponse {
   jobId?: number;
   jobName?: string;
+  status?: string;
   sourceTable?: string;
   targetTable?: string;
   statementIndex?: number;

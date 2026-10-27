@@ -158,7 +158,8 @@ export function ProductionComparisonModal({ open, onOpenChange, syncMode = false
     setImportingJob(item.jobName);
     try {
       const result = await importFlinkJobSource({ jobNames: [item.jobName] });
-      toast.success(`已同步作业「${item.jobName}」`, { description: `处理 ${result.importedCount ?? 1} 个作业` });
+      const warning = result.warnings?.length ? `；${result.warnings.join('；')}` : '';
+      toast.success(`已同步作业「${item.jobName}」`, { description: `处理 ${result.importedCount ?? 1} 个作业${warning}` });
       await loadActive();
     } catch (error) {
       toast.error(getErrorMessage(error, '同步来源作业失败'));

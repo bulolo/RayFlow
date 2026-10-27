@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.4.8"
+    "version": "1.4.9"
   },
   "servers": [
     {
@@ -12010,7 +12010,7 @@
         "tags": [
           "Job Management"
         ],
-        "summary": "重新生成当前工作空间全部 Flink SQL 作业血缘",
+        "summary": "重新生成当前工作空间已标记的 Flink SQL 作业血缘",
         "operationId": "rebuildJobLineage",
         "responses": {
           "400": {
@@ -23191,6 +23191,9 @@
           "content": {
             "type": "string"
           },
+          "generateLineage": {
+            "type": "boolean"
+          },
           "shellWorkingDirectory": {
             "maxLength": 1024,
             "minLength": 0,
@@ -24715,6 +24718,9 @@
           "content": {
             "type": "string"
           },
+          "generateLineage": {
+            "type": "boolean"
+          },
           "shellWorkingDirectory": {
             "type": "string"
           },
@@ -25026,6 +25032,9 @@
           "content": {
             "type": "string"
           },
+          "generateLineage": {
+            "type": "boolean"
+          },
           "shellWorkingDirectory": {
             "maxLength": 1024,
             "minLength": 0,
@@ -25243,6 +25252,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/JobResponse"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         }
@@ -28368,6 +28383,9 @@
             "format": "int64"
           },
           "jobName": {
+            "type": "string"
+          },
+          "status": {
             "type": "string"
           },
           "sourceTable": {

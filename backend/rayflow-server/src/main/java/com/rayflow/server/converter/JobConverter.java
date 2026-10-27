@@ -24,6 +24,7 @@ public final class JobConverter {
         job.setStarrocksResultAssertions(request.getStarrocksResultAssertions());
         job.setStarrocksAssertionLogic(request.getStarrocksAssertionLogic());
         job.setContent(request.getContent());
+        job.setGenerateLineage(request.getGenerateLineage());
         job.setShellWorkingDirectory(request.getShellWorkingDirectory());
         job.setMainClass(request.getMainClass());
         job.setUdfFunctionName(request.getUdfFunctionName());

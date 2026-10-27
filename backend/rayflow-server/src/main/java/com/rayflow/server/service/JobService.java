@@ -197,14 +197,18 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
 
     public List<JobLineageResponse> listLineageGraph() {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        List<JobLineage> edges = jobLineageMapper.listForTenant(tenantId);
-        if (edges.isEmpty()) return List.of();
-        Set<Long> jobIds = edges.stream().map(JobLineage::getJobId).collect(Collectors.toSet());
-        Map<Long, String> jobNames = baseMapper.selectList(new LambdaQueryWrapper<Job>()
-                        .select(Job::getId, Job::getJobName).eq(Job::getTenantId, tenantId).in(Job::getId, jobIds))
-                .stream().collect(Collectors.toMap(Job::getId, Job::getJobName));
+        List<JobLineage> storedEdges = jobLineageMapper.listForTenant(tenantId);
+        if (storedEdges.isEmpty()) return List.of();
+        Set<Long> jobIds = storedEdges.stream().map(JobLineage::getJobId).collect(Collectors.toSet());
+        Map<Long, Job> lineageJobs = baseMapper.selectList(new LambdaQueryWrapper<Job>()
+                        .select(Job::getId, Job::getJobName, Job::getStatus, Job::getJobType, Job::getGenerateLineage)
+                        .eq(Job::getTenantId, tenantId).in(Job::getId, jobIds)
+                        .eq(Job::getJobType, "SQL").eq(Job::getGenerateLineage, true))
+                .stream().collect(Collectors.toMap(Job::getId, job -> job));
+        List<JobLineage> edges = storedEdges.stream().filter(edge -> lineageJobs.containsKey(edge.getJobId())).toList();
         return edges.stream().map(edge -> JobLineageResponse.builder()
-                .jobId(edge.getJobId()).jobName(jobNames.get(edge.getJobId()))
+                .jobId(edge.getJobId()).jobName(lineageJobs.get(edge.getJobId()).getJobName())
+                .status(lineageJobs.get(edge.getJobId()).getStatus())
                 .sourceTable(edge.getSourceTable()).targetTable(edge.getTargetTable())
                 .statementIndex(edge.getStatementIndex()).build()).toList();
     }
@@ -231,6 +235,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .select(Job::getId, Job::getTenantId, Job::getJobType, Job::getContent)
                 .eq(Job::getTenantId, tenantId)
                 .eq(Job::getJobType, "SQL")
+                .eq(Job::getGenerateLineage, true)
                 .eq(Job::getDeleted, 0));
         int relationCount = 0;
         for (Job job : sqlJobs) relationCount += rebuildStoredLineage(job);
@@ -724,9 +729,15 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         validateAndNormalizeDefinition(nextJob, cluster);
         nextJob.setPublishStatus(jobVersionService.resolvePublishStatusAfterUpdate(existing, nextJob));
         updateById(nextJob);
+        if (!"SQL".equalsIgnoreCase(nextJob.getJobType()) || !Boolean.TRUE.equals(nextJob.getGenerateLineage())) {
+            jobLineageMapper.deleteForJob(nextJob.getId(), nextJob.getTenantId());
+        }
     }
 
     public void validateAndNormalizeDefinition(Job job, FlinkCluster cluster) {
+        if (job.getGenerateLineage() == null) {
+            job.setGenerateLineage(true);
+        }
         JobDefinitionPolicy.normalize(job);
         if (isUdfJob(job)) {
             if (!StringUtils.hasText(job.getContent())) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "UDF Java 源码不能为空");

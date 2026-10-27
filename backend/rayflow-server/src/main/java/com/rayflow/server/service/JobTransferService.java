@@ -303,6 +303,7 @@ public class JobTransferService {
                 .starrocksResultAssertions(job.getStarrocksResultAssertions())
                 .starrocksAssertionLogic(job.getStarrocksAssertionLogic())
                 .content(job.getContent())
+                .generateLineage(job.getGenerateLineage())
                 .shellWorkingDirectory(shellJob ? job.getShellWorkingDirectory() : null)
                 .mainClass(sqlJob ? null : job.getMainClass())
                 .udfFunctionName(udfJob ? job.getUdfFunctionName() : null)
@@ -355,6 +356,7 @@ public class JobTransferService {
         job.setStarrocksResultAssertions(definition.getStarrocksResultAssertions());
         job.setStarrocksAssertionLogic(definition.getStarrocksAssertionLogic());
         job.setContent(definition.getContent());
+        job.setGenerateLineage(definition.getGenerateLineage());
         job.setShellWorkingDirectory(definition.getShellWorkingDirectory());
         boolean sqlJob = "SQL".equalsIgnoreCase(definition.getJobType());
         job.setMainClass(sqlJob ? null : definition.getMainClass());
@@ -405,6 +407,7 @@ public class JobTransferService {
         copy.setAlertRule(source.getAlertRule());
         copy.setJobTags(source.getJobTags());
         copy.setContent(source.getContent());
+        copy.setGenerateLineage(source.getGenerateLineage());
         copy.setShellWorkingDirectory(source.getShellWorkingDirectory());
         copy.setMainClass(source.getMainClass());
         copy.setUdfFunctionName(source.getUdfFunctionName());

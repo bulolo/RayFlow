@@ -17,4 +17,6 @@ public class JobImportResponse {
     private int importedCount;
     @Builder.Default
     private List<JobResponse> jobs = new ArrayList<>();
+    @Builder.Default
+    private List<String> warnings = new ArrayList<>();
 }

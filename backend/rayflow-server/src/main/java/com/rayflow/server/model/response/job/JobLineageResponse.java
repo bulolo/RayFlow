@@ -8,6 +8,7 @@ import lombok.Data;
 public class JobLineageResponse {
     private Long jobId;
     private String jobName;
+    private String status;
     private String sourceTable;
     private String targetTable;
     private Integer statementIndex;

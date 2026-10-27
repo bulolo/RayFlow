@@ -77,6 +77,10 @@ public class Job {
     /** SQL、Shell 内容；JAR 作业保留兼容用途 */
     private String content;
 
+    /** Whether SQL lineage should be generated for this job. */
+    @TableField("generate_lineage")
+    private Boolean generateLineage = true;
+
     /** Shell 作业远端工作目录 */
     private String shellWorkingDirectory;
 

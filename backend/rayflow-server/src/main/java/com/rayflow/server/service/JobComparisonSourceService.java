@@ -4,10 +4,13 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.JobComparisonSourceMapper;
 import com.rayflow.server.model.entity.JobComparisonSource;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
+import com.rayflow.server.model.constants.PaimonCdcActions;
 import com.rayflow.server.model.request.job.JobComparisonSourceRequest;
 import com.rayflow.server.model.response.job.JobComparisonResponse;
 import com.rayflow.server.model.response.job.JobComparisonSourceResponse;
@@ -114,17 +117,60 @@ public class JobComparisonSourceService {
                 else if (!"REST".equalsIgnoreCase(job.getSubmitType()) && !"SQL_GATEWAY".equalsIgnoreCase(job.getSubmitType())) job.setSubmitType("SQL_GATEWAY");
             });
         }
+        java.util.List<String> migrationWarnings = new java.util.ArrayList<>();
+        source.getJobs().forEach(job -> {
+            if (migrateStandaloneControlledConfig(job)) {
+                migrationWarnings.add("作业「" + job.getJobName() + "」的 TM Slots 未迁入作业配置，请在目标运行时集群配置中设置。");
+            }
+        });
         source.getJobs().forEach(this::synchronizeSqlRuntimeMode);
         // Resources belong to the source workspace. Keep a JAR's original URI for later editing,
         // but do not let missing source-side JAR/dependency references block migration.
         source.getJobs().forEach(job -> {
             job.setMainJar(null);
-            job.setDependencies(java.util.List.of());
+            job.setDependencies(migrationDependencies(job));
         });
         if (source.getJobs().isEmpty()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "来源中没有找到所选作业");
         }
-        return jobTransferService.importJobs(source);
+        JobImportResponse result = jobTransferService.importJobs(source);
+        result.setWarnings(migrationWarnings);
+        return result;
+    }
+
+    private java.util.List<JobExportDocument.ResourceReference> migrationDependencies(
+            JobExportDocument.JobDefinition job) {
+        if (!"JAR".equalsIgnoreCase(job.getJobType())
+                || !"org.apache.paimon.flink.action.FlinkActions".equals(job.getMainClass())) {
+            return java.util.List.of();
+        }
+        java.util.Set<String> resourceNames = new java.util.LinkedHashSet<>();
+        resourceNames.add(BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE);
+        resourceNames.add(BuiltinResourceNames.PAIMON_S3_JAR_RESOURCE);
+        PaimonCdcActions.ConnectorDependency connector = PaimonCdcActions.resolve(job.getArgs());
+        if (connector != null) {
+            resourceNames.add(BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_RESOURCE);
+            resourceNames.add(connector.resourceName());
+            if (connector.mysqlDriverRequired()) {
+                resourceNames.add(BuiltinResourceNames.MYSQL_DRIVER_JAR_RESOURCE);
+            }
+        }
+        java.util.Map<String, String> versions = java.util.Map.ofEntries(
+                java.util.Map.entry(BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE, BuiltinResourceNames.PAIMON_FLINK_JAR_VERSION),
+                java.util.Map.entry(BuiltinResourceNames.PAIMON_S3_JAR_RESOURCE, BuiltinResourceNames.PAIMON_S3_JAR_VERSION),
+                java.util.Map.entry(BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_RESOURCE, BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_VERSION),
+                java.util.Map.entry(BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
+                java.util.Map.entry(BuiltinResourceNames.POSTGRES_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
+                java.util.Map.entry(BuiltinResourceNames.MONGODB_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
+                java.util.Map.entry(BuiltinResourceNames.SQLSERVER_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
+                java.util.Map.entry(BuiltinResourceNames.KAFKA_CONNECTOR_JAR_RESOURCE, BuiltinResourceNames.KAFKA_CONNECTOR_JAR_VERSION),
+                java.util.Map.entry(BuiltinResourceNames.MYSQL_DRIVER_JAR_RESOURCE, BuiltinResourceNames.MYSQL_DRIVER_JAR_VERSION));
+        return resourceNames.stream()
+                .map(name -> JobExportDocument.ResourceReference.builder()
+                        .name(name)
+                        .version(versions.get(name))
+                        .build())
+                .toList();
     }
 
     private void synchronizeSqlRuntimeMode(JobExportDocument.JobDefinition job) {
@@ -136,6 +182,69 @@ public class JobComparisonSourceService {
         }
         if ("BATCH".equalsIgnoreCase(mode) || "STREAMING".equalsIgnoreCase(mode)) {
             job.setRuntimeMode(mode.toUpperCase(java.util.Locale.ROOT));
+        }
+    }
+
+    private boolean migrateStandaloneControlledConfig(JobExportDocument.JobDefinition job) {
+        if (!"standalone".equalsIgnoreCase(job.getExecutionMode()) || !StringUtils.hasText(job.getFlinkConfig())) {
+            return false;
+        }
+        JsonNode parsed;
+        try {
+            parsed = objectMapper.readTree(job.getFlinkConfig());
+        } catch (JsonProcessingException exception) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "来源作业 Flink 配置不是有效 JSON", exception);
+        }
+        if (parsed == null || !parsed.isObject()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "来源作业 Flink 配置必须是 JSON 对象");
+        }
+
+        ObjectNode config = (ObjectNode) parsed;
+        // The source job name is already carried as a structured field; pipeline.name
+        // is controlled by RayFlow after import and must not remain in flinkConfig.
+        config.remove("pipeline.name");
+
+        JsonNode runtimeMode = config.remove("execution.runtime-mode");
+        if (runtimeMode != null && !runtimeMode.isNull()) {
+            String normalizedMode = runtimeMode.asText().trim().toUpperCase(java.util.Locale.ROOT);
+            if (!"BATCH".equals(normalizedMode) && !"STREAMING".equals(normalizedMode)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "来源作业 execution.runtime-mode 只支持 BATCH 或 STREAMING");
+            }
+            job.setRuntimeMode(normalizedMode);
+        }
+
+        JsonNode parallelism = config.remove("parallelism.default");
+        if (parallelism != null && !parallelism.isNull()) {
+            Integer normalizedParallelism = positiveInteger(parallelism);
+            if (normalizedParallelism == null) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "来源作业 parallelism.default 必须是大于等于 1 的整数");
+            }
+            job.setParallelism(normalizedParallelism);
+        }
+
+        // TM Slots are shared runtime configuration, not an individual job setting.
+        boolean taskSlotsWereRemoved = config.remove("taskmanager.numberOfTaskSlots") != null;
+        try {
+            job.setFlinkConfig(objectMapper.writeValueAsString(config));
+        } catch (JsonProcessingException exception) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "来源作业 Flink 配置转换失败", exception);
+        }
+        return taskSlotsWereRemoved;
+    }
+
+    private Integer positiveInteger(JsonNode value) {
+        if (value.isIntegralNumber() && value.canConvertToInt() && value.intValue() > 0) {
+            return value.intValue();
+        }
+        if (!value.isTextual() || !value.asText().trim().matches("[1-9][0-9]*")) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(value.asText().trim());
+        } catch (NumberFormatException exception) {
+            return null;
         }
     }
 

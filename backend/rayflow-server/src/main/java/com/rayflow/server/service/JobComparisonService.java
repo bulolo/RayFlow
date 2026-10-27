@@ -332,6 +332,7 @@ public class JobComparisonService {
                         .runtimeMode(job.getRuntimeMode())
                         .executionMode(job.getExecutionMode())
                         .content(job.getContent())
+                        .generateLineage(job.getGenerateLineage())
                         .mainClass(job.getMainClass())
                         .args(job.getArgs())
                         .jarUri(job.getJarUri())

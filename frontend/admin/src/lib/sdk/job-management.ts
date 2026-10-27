@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.4.8
+ * OpenAPI spec version: 1.4.9
  */
 import {
   useMutation,
@@ -1899,7 +1899,7 @@ export const useRetryJobVersionImageBuild = <TError = RetryJobVersionImageBuild4
 }
 
 /**
- * @summary 重新生成当前工作空间全部 Flink SQL 作业血缘
+ * @summary 重新生成当前工作空间已标记的 Flink SQL 作业血缘
  */
 export const rebuildJobLineage = async ( options?: RequestInit): Promise<JobLineageRebuildResponse> => {
 
@@ -1948,7 +1948,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RebuildJobLineageMutationError = RebuildJobLineage400 | RebuildJobLineage404 | RebuildJobLineage405 | RebuildJobLineage500
 
     /**
- * @summary 重新生成当前工作空间全部 Flink SQL 作业血缘
+ * @summary 重新生成当前工作空间已标记的 Flink SQL 作业血缘
  */
 export const useRebuildJobLineage = <TError = RebuildJobLineage400 | RebuildJobLineage404 | RebuildJobLineage405 | RebuildJobLineage500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rebuildJobLineage>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}

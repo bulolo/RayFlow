@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Boxes, DatabaseZap, GitBranch, GitCompare, Loader2, PlugZap, RefreshCw, Settings2, Trash2 } from 'lucide-react';
+import { Boxes, DatabaseZap, GitBranch, GitCompare, ListOrdered, Loader2, PlugZap, RefreshCw, Settings2, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import {
   installBuiltinPlugin,
@@ -28,6 +28,7 @@ import { StreamParkMigrationConfigModal } from './streampark-migration-config-mo
 import { StreamParkMigrationModal } from './streampark-migration-modal';
 import { RayFlowMigrationModal } from './rayflow-migration-modal';
 import { SqlLineagePluginPanel } from './sql-lineage-plugin-panel';
+import { JobStartupOrderModal } from './job-startup-order-modal';
 
 const PLUGIN_META = {
   'job-difference-comparison': {
@@ -60,6 +61,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
   const [streamParkOpen, setStreamParkOpen] = useState(false);
   const [rayFlowOpen, setRayFlowOpen] = useState(false);
   const [lineageOpen, setLineageOpen] = useState(false);
+  const [startupOrderOpen, setStartupOrderOpen] = useState(false);
   const [configPluginKey, setConfigPluginKey] = useState<ConfigurablePluginKey | null>(null);
   const pathname = usePathname();
   const router = useRouter();
@@ -78,7 +80,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
   const handleRebuildLineage = async () => {
     try {
       const result = await rebuildLineage.mutateAsync();
-      toast.success(`已处理 ${result.processedJobCount ?? 0} 个 Flink SQL 作业，生成 ${result.relationCount ?? 0} 条血缘关系`);
+      toast.success(`已扫描 ${result.processedJobCount ?? 0} 个启用血缘的 Flink SQL 作业，生成 ${result.relationCount ?? 0} 条血缘关系`);
     } catch (error) {
       toast.error(getErrorMessage(error, '生成 Flink SQL 作业血缘失败'));
     }
@@ -206,12 +208,14 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
           </div>
           {scope === 'workspace' && plugin.configurationHint ? <div className="mt-4 rounded-lg border border-border bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">{plugin.configurationHint}</div> : null}
           {scope === 'workspace' && plugin.installed && plugin.pluginKey === 'flink-sql-lineage' ? <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" disabled={!canRebuildLineage || rebuildLineage.isPending} title={canRebuildLineage ? '重新提取当前工作空间所有 Flink SQL 作业的表关系' : '需要 flink-job:update 权限'} onClick={() => void handleRebuildLineage()}>
+            <Button variant="secondary" disabled={!canRebuildLineage || rebuildLineage.isPending} title={canRebuildLineage ? '重新提取当前工作空间已标记作业的表关系' : '需要 flink-job:update 权限'} onClick={() => void handleRebuildLineage()}>
               {rebuildLineage.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               {rebuildLineage.isPending ? '正在生成…' : '生成全部血缘'}
             </Button>
+            <Button variant="secondary" onClick={() => setStartupOrderOpen(true)}><ListOrdered className="h-4 w-4" />查看作业启动顺序</Button>
             <Button variant="secondary" onClick={() => setLineageOpen(true)}><GitBranch className="h-4 w-4" />查看血缘</Button>
             <SqlLineagePluginPanel open={lineageOpen} onOpenChange={setLineageOpen} />
+            <JobStartupOrderModal open={startupOrderOpen} onOpenChange={setStartupOrderOpen} />
           </div> : null}
           {scope === 'workspace' ? <div className="mt-4 flex justify-end gap-2">
             {plugin.installed && plugin.pluginKey === 'streampark-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => changePluginConfig('streampark-migration', true)}><Settings2 className="h-4 w-4" />配置</Button> : null}

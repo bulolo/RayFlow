@@ -35,6 +35,7 @@ public class JobResponse {
     private String status;
     private String publishStatus;
     private String content;
+    private Boolean generateLineage;
     private String shellWorkingDirectory;
     private String mainClass;
     private String udfFunctionName;
@@ -93,6 +94,7 @@ public class JobResponse {
                 .status(job.getStatus())
                 .publishStatus(job.getPublishStatus())
                 .content(job.getContent())
+                .generateLineage(job.getGenerateLineage())
                 .shellWorkingDirectory(job.getShellWorkingDirectory())
                 .mainClass(job.getMainClass())
                 .udfFunctionName(job.getUdfFunctionName())

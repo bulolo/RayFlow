@@ -93,6 +93,7 @@ public class JobExportDocument extends StrictImportNode {
         private String starrocksResultAssertions;
         private String starrocksAssertionLogic;
         private String content;
+        private Boolean generateLineage;
         @Size(max = 1024, message = "Shell 工作目录不能超过 1024 字符")
         private String shellWorkingDirectory;
         private String mainClass;

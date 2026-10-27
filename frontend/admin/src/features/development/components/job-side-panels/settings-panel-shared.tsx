@@ -55,6 +55,20 @@ export function JobBasicSettingsFields({
         value={draft.docUrl ?? ''}
         onChange={(event) => onChange({ ...draft, docUrl: event.target.value })}
       />
+      {draft.jobType === 'SQL' ? (
+        <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border-subtle bg-white px-3 py-2 text-xs">
+          <input
+            type="checkbox"
+            className="mt-0.5 accent-blue-600"
+            checked={draft.generateLineage ?? true}
+            onChange={(event) => onChange({ ...draft, generateLineage: event.target.checked })}
+          />
+          <span>
+            <span className="font-medium text-foreground">生成血缘关系</span>
+            <span className="mt-0.5 block text-muted-foreground">在“生成全部血缘”时包含此作业</span>
+          </span>
+        </label>
+      ) : null}
     </>
   );
 }

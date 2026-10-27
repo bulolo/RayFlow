@@ -49,6 +49,8 @@ public class JobRequest {
 
     private String content;
 
+    private Boolean generateLineage = true;
+
     @Size(max = 1024, message = "Shell 工作目录不能超过 1024 字符")
     private String shellWorkingDirectory;
 

@@ -29,7 +29,7 @@ public final class FlinkSqlLineageExtractor {
         List<Edge> edges = new ArrayList<>();
         for (int i = 0; i < statements.size(); i++) {
             String statement = statements.get(i);
-            String visibleSql = maskStringLiterals(statement);
+            String visibleSql = maskTrimFromClauses(maskStringLiterals(statement));
             Matcher targetMatcher = TARGET.matcher(visibleSql);
             if (!targetMatcher.find()) {
                 Matcher createTableMatcher = CREATE_TABLE_TARGET.matcher(visibleSql);
@@ -98,6 +98,52 @@ public final class FlinkSqlLineageExtractor {
             }
         }
         return masked.toString();
+    }
+
+    /** TRIM uses FROM to separate its trim character from the value, not to name a source table. */
+    private static String maskTrimFromClauses(String sql) {
+        char[] masked = sql.toCharArray();
+        List<Boolean> functionStack = new ArrayList<>();
+        for (int i = 0; i < sql.length(); i++) {
+            char current = sql.charAt(i);
+            if (current == '`' || current == '"') {
+                char quote = current;
+                while (++i < sql.length()) {
+                    if (sql.charAt(i) != quote) continue;
+                    if (i + 1 < sql.length() && sql.charAt(i + 1) == quote) {
+                        i++;
+                        continue;
+                    }
+                    break;
+                }
+                continue;
+            }
+            if (current == '(') {
+                int end = i - 1;
+                while (end >= 0 && Character.isWhitespace(sql.charAt(end))) end--;
+                int start = end;
+                while (start >= 0 && (Character.isLetterOrDigit(sql.charAt(start)) || sql.charAt(start) == '_')) start--;
+                functionStack.add("TRIM".equalsIgnoreCase(sql.substring(start + 1, end + 1)));
+                continue;
+            }
+            if (current == ')') {
+                if (!functionStack.isEmpty()) functionStack.remove(functionStack.size() - 1);
+                continue;
+            }
+            if (functionStack.contains(Boolean.TRUE)
+                    && (current == 'F' || current == 'f')
+                    && sql.regionMatches(true, i, "FROM", 0, 4)
+                    && (i == 0 || !isIdentifierPart(sql.charAt(i - 1)))
+                    && (i + 4 == sql.length() || !isIdentifierPart(sql.charAt(i + 4)))) {
+                for (int j = i; j < i + 4; j++) masked[j] = ' ';
+                i += 3;
+            }
+        }
+        return new String(masked);
+    }
+
+    private static boolean isIdentifierPart(char value) {
+        return Character.isLetterOrDigit(value) || value == '_' || value == '$';
     }
 
     private static String normalize(String identifier) {

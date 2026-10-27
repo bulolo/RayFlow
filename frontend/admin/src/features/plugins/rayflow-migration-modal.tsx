@@ -13,7 +13,7 @@ import {
 import { Button, Modal, Select } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
 import { useTenantStore } from '@/stores/tenant-store';
-import { MAX_MIGRATION_JOBS, toggleVisibleMigrationJobs } from './lib/migration-selection';
+const IMPORT_BATCH_SIZE = 100;
 
 export function RayFlowMigrationModal({
   open,
@@ -71,23 +71,23 @@ export function RayFlowMigrationModal({
   );
   const names = items.map((item) => item.jobName).filter((name): name is string => Boolean(name));
   const allSelected = names.length > 0 && names.every((name) => selected.has(name));
-  const visibleUnselectedCount = names.filter((name) => !selected.has(name)).length;
   function toggle(name?: string) {
     if (!name) return;
-    if (!selected.has(name) && selected.size >= MAX_MIGRATION_JOBS) {
-      toast.error(`单次最多同步 ${MAX_MIGRATION_JOBS} 个作业`);
-      return;
-    }
     setSelected((current) => {
       const next = new Set(current);
       if (next.has(name)) next.delete(name);
-      else if (next.size < MAX_MIGRATION_JOBS) next.add(name);
+      else next.add(name);
       return next;
     });
   }
 
   function toggleAll() {
-    setSelected((current) => toggleVisibleMigrationJobs(current, names));
+    setSelected((current) => {
+      const next = new Set(current);
+      if (allSelected) names.forEach((name) => next.delete(name));
+      else names.forEach((name) => next.add(name));
+      return next;
+    });
   }
   async function syncSelected() {
     if (!selected.size) return;
@@ -96,12 +96,25 @@ export function RayFlowMigrationModal({
       return;
     }
     setSyncing(true);
+    let completedCount = 0;
+    const migrationWarnings: string[] = [];
     try {
-      const result = await importFlinkJobSource({ jobNames: [...selected], clusterId: Number(clusterId) });
-      toast.success(`迁移完成，处理 ${result.importedCount ?? selected.size} 个作业`);
+      const selectedNames = [...selected];
+      for (let offset = 0; offset < selectedNames.length; offset += IMPORT_BATCH_SIZE) {
+        const batch = selectedNames.slice(offset, offset + IMPORT_BATCH_SIZE);
+        const result = await importFlinkJobSource({ jobNames: batch, clusterId: Number(clusterId) });
+        completedCount += result.importedCount ?? batch.length;
+        migrationWarnings.push(...(result.warnings ?? []));
+      }
+      const warning = migrationWarnings.length ? `；${[...new Set(migrationWarnings)].join('；')}` : '';
+      toast.success(`迁移完成，处理 ${completedCount} 个作业${warning}`);
       await refreshSourceJobs();
     } catch (error) {
-      toast.error(getErrorMessage(error, '迁移作业失败'));
+      const message = getErrorMessage(error, '迁移作业失败');
+      toast.error(completedCount
+        ? `已迁移 ${completedCount} 个作业，后续批次失败：${message}`
+        : message);
+      if (completedCount) await refreshSourceJobs();
     } finally {
       setSyncing(false);
     }
@@ -137,7 +150,7 @@ export function RayFlowMigrationModal({
           <div className="flex flex-wrap items-center gap-3 border-b border-border bg-white px-4 py-3">
             <strong>来源作业</strong>
             <span className="text-xs text-muted-foreground">
-              共 {items.length} 个，已选 {selected.size} 个；单次最多 {MAX_MIGRATION_JOBS} 个
+              共 {items.length} 个，已选 {selected.size} 个；自动按每批 {IMPORT_BATCH_SIZE} 个迁移
             </span>
             <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
               <span className="shrink-0">目标运行时</span>
@@ -184,9 +197,9 @@ export function RayFlowMigrationModal({
                     <th className="w-12 px-4 py-3">
                       <input
                         type="checkbox"
-                        aria-label="全选当前来源作业"
+                        aria-label="全选筛选结果中的来源作业"
                         checked={allSelected}
-                        disabled={syncing || !names.length || (visibleUnselectedCount > 0 && selected.size >= MAX_MIGRATION_JOBS)}
+                        disabled={syncing || !names.length}
                         onChange={toggleAll}
                       />
                     </th>

@@ -366,6 +366,7 @@ public class JobVersionService {
             job.setStatus(currentJob.getStatus());
             job.setPublishStatus(currentJob.getPublishStatus());
             job.setContent(snapshot.getContent());
+            job.setGenerateLineage(snapshot.getGenerateLineage() == null || snapshot.getGenerateLineage());
             job.setShellWorkingDirectory(snapshot.getShellWorkingDirectory());
             job.setMainClass(snapshot.getMainClass());
             job.setArgs(snapshot.getArgs());

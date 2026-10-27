@@ -246,7 +246,7 @@ public class FlinkDependencyService {
     public synchronized void dispatch() {
         if (workers.isShutdown()) return;
         // A crashed process cannot leave the platform task lock forever. Live workers heartbeat while streaming.
-        db.update(INTERRUPT_TASK_SQL + " AND updated_at < CURRENT_TIMESTAMP - INTERVAL '10 minutes'",
+        db.update(INTERRUPT_TASK_SQL + " AND updated_at < CURRENT_TIMESTAMP - INTERVAL '2 minutes'",
                 "任务心跳超时，可能因服务中断而停止，请重新发起");
         if (workers.getActiveCount() >= 2) return;
         List<Map<String,Object>> queued = db.queryForList("SELECT id,request_json,progress_json FROM rf_flink_dependency_task WHERE tenant_id IS NULL AND status='QUEUED' ORDER BY created_at LIMIT 2");

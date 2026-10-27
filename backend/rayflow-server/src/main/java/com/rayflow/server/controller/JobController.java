@@ -176,7 +176,7 @@ public class JobController {
         return R.ok(jobService.listLineageGraph());
     }
 
-    @Operation(summary = "重新生成当前工作空间全部 Flink SQL 作业血缘", operationId = "rebuildJobLineage")
+    @Operation(summary = "重新生成当前工作空间已标记的 Flink SQL 作业血缘", operationId = "rebuildJobLineage")
     @PostMapping("/jobs/lineage:rebuild")
     @RequireWorkspacePermission("flink-job:update")
     public R<JobLineageRebuildResponse> rebuildLineage() {
