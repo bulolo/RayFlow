@@ -8,25 +8,26 @@ import { Modal } from '@/components/ui';
 type LineageEdge = JobLineageResponse & { sourceTable: string; targetTable: string };
 type LineageJob = { id: number; name: string; status?: string; level: number; row: number; blocked: boolean };
 type Dependency = { source: number; target: number; tables: string[] };
+type LineageDirection = 'both' | 'upstream' | 'downstream';
 
-function lineagePathJobIds(selectedId: number, dependencies: Dependency[]) {
+function lineagePathJobIds(selectedId: number, dependencies: Dependency[], direction: LineageDirection) {
   const upstream = new Set([selectedId]);
   const downstream = new Set([selectedId]);
   let changed = true;
   while (changed) {
     changed = false;
     dependencies.forEach(({ source, target }) => {
-      if (upstream.has(target) && !upstream.has(source)) {
+      if (direction !== 'downstream' && upstream.has(target) && !upstream.has(source)) {
         upstream.add(source);
         changed = true;
       }
-      if (downstream.has(source) && !downstream.has(target)) {
+      if (direction !== 'upstream' && downstream.has(source) && !downstream.has(target)) {
         downstream.add(target);
         changed = true;
       }
     });
   }
-  return new Set([...upstream, ...downstream]);
+  return direction === 'upstream' ? upstream : direction === 'downstream' ? downstream : new Set([...upstream, ...downstream]);
 }
 
 function jobSort(a: { id: number; name: string }, b: { id: number; name: string }) {
@@ -146,6 +147,7 @@ export function JobStartupOrderModal({
   const [selectedJobIds, setSelectedJobIds] = useState<Set<number>>(() => new Set());
   const [focusJobId, setFocusJobId] = useState<number | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [lineageDirection, setLineageDirection] = useState<LineageDirection>('both');
   const lineageQuery = useListJobLineage({ query: { enabled: open, refetchInterval: 5000 } });
   const edges = useMemo(
     () => (lineageQuery.data ?? []).filter((edge): edge is LineageEdge => Boolean(edge.sourceTable && edge.targetTable)),
@@ -155,13 +157,13 @@ export function JobStartupOrderModal({
   const focusedJobIds = useMemo(
     () => {
       if (selectedJobIds.size === 0) return null;
-      const paths = [...selectedJobIds].map((id) => lineagePathJobIds(id, fullTopology.dependencies));
+      const paths = [...selectedJobIds].map((id) => lineagePathJobIds(id, fullTopology.dependencies, lineageDirection));
       return paths.slice(1).reduce(
         (intersection, path) => new Set([...intersection].filter((jobId) => path.has(jobId))),
         paths[0],
       );
     },
-    [selectedJobIds, fullTopology.dependencies],
+    [selectedJobIds, fullTopology.dependencies, lineageDirection],
   );
   const topology = useMemo(() => {
     const nodes = fullTopology.nodes.filter((node) => !focusedJobIds || focusedJobIds.has(node.id));
@@ -219,7 +221,7 @@ export function JobStartupOrderModal({
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [selectedJobIds, focusJobId, searchTerm]);
+  }, [selectedJobIds, focusJobId, searchTerm, lineageDirection]);
 
   return (
     <Modal
@@ -248,6 +250,19 @@ export function JobStartupOrderModal({
               className="w-44 bg-transparent text-xs text-slate-700 outline-none placeholder:text-slate-400"
             />
           </label>
+          <div className="flex h-8 items-center rounded-md border border-slate-200 bg-white p-0.5 shadow-sm" role="group" aria-label="血缘方向">
+            {([
+              ['both', '全部'],
+              ['upstream', '只看上游'],
+              ['downstream', '只看下游'],
+            ] as const).map(([direction, label]) => <button
+              key={direction}
+              type="button"
+              aria-pressed={lineageDirection === direction}
+              onClick={() => setLineageDirection(direction)}
+              className={`h-7 rounded px-2 text-[11px] font-semibold transition-colors ${lineageDirection === direction ? 'bg-violet-100 text-violet-800' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'}`}
+            >{label}</button>)}
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
           <span className="flex items-center gap-2"><ArrowRight className="h-3.5 w-3.5 text-violet-600" />上游作业先于下游作业启动</span>
