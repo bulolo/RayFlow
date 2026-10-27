@@ -63,7 +63,7 @@ final class DebeziumLineageExtractor {
             List<FlinkSqlLineageExtractor.Edge> edges = new ArrayList<>();
             for (String raw : includeList.split(",")) {
                 String table = raw.trim();
-                if (!isExactTableName(table)) continue; // Wildcards/regular expressions do not identify concrete tables.
+                if (!isSupportedTableSelection(table, topicShape)) continue;
                 String[] parts = table.split("\\.");
                 String topic;
                 String source;
@@ -75,11 +75,14 @@ final class DebeziumLineageExtractor {
                     }
                     case "database-schema-table" -> {
                         if (parts.length != 2) continue;
+                        String schema = isExactIdentifier(parts[0]) ? parts[0] : "schema-pattern(" + parts[0] + ")";
+                        String topicSchema = isExactIdentifier(parts[0]) ? parts[0] : "schema-pattern(" + parts[0] + ")";
                         for (String database : databases.split(",")) {
                             String databaseName = database.trim();
                             if (!databaseName.matches("[A-Za-z0-9_$-]+")) continue;
-                            source = sourceType.toLowerCase(Locale.ROOT) + "." + databaseName + "." + parts[0] + "." + parts[1];
-                            topic = topicPrefix + delimiter + databaseName + delimiter + parts[0] + delimiter + parts[1];
+                            source = "sqlserver." + databaseName + "." + schema + "." + parts[1];
+                            topic = topicPrefix + delimiter + databaseName + delimiter + topicSchema + delimiter + parts[1];
+                            if (!isExactIdentifier(parts[0])) topic = "topic-pattern:" + topic;
                             edges.add(new FlinkSqlLineageExtractor.Edge(source, topic, 0, sourceType));
                         }
                         continue;
@@ -110,6 +113,23 @@ final class DebeziumLineageExtractor {
 
     private static boolean isExactTableName(String value) {
         return StringUtils.hasText(value) && value.matches("[A-Za-z0-9_$-]+(\\.[A-Za-z0-9_$-]+)+");
+    }
+
+    private static boolean isSupportedTableSelection(String value, String topicShape) {
+        if (isExactTableName(value)) return true;
+        if (!"database-schema-table".equals(topicShape)) return false;
+        String[] parts = value.split("\\.");
+        if (parts.length != 2 || !isExactIdentifier(parts[1])) return false;
+        try {
+            java.util.regex.Pattern.compile(parts[0]);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static boolean isExactIdentifier(String value) {
+        return StringUtils.hasText(value) && value.matches("[A-Za-z0-9_$-]+");
     }
 
     private static String text(JsonNode node, String key, String fallback) {
