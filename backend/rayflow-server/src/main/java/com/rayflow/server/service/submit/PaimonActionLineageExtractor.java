@@ -61,21 +61,50 @@ final class PaimonActionLineageExtractor {
         if (topics.isEmpty() && topicPatterns.isEmpty()) return List.of();
 
         boolean databaseSync = "kafka_sync_database".equals(action);
-        String targetTable;
-        if (databaseSync) {
-            String prefix = valueOrEmpty(singleOption(options, "--table_prefix"));
-            targetTable = prefix + "*";
-        } else {
-            targetTable = singleOption(options, "--table");
-            if (!hasText(targetTable)) return List.of();
-        }
-        String target = targetIdentifier(targetCatalog, targetDatabase, targetTable);
         List<FlinkSqlLineageExtractor.Edge> edges = new ArrayList<>();
-        topics.stream().distinct().forEach(topic -> edges.add(new FlinkSqlLineageExtractor.Edge(
-                "kafka://" + topic, target, 1, "Kafka")));
-        topicPatterns.stream().distinct().forEach(pattern -> edges.add(new FlinkSqlLineageExtractor.Edge(
-                "kafka-topic-pattern:" + pattern, target, 1, "Kafka")));
+        if (databaseSync) {
+            for (String topic : topics.stream().distinct().toList()) {
+                String targetTable = targetTableForKafkaTopic(topic, targetDatabase, options);
+                if (!hasText(targetTable)) continue;
+                edges.add(new FlinkSqlLineageExtractor.Edge(
+                        "kafka://" + topic,
+                        targetIdentifier(targetCatalog, targetDatabase, targetTable),
+                        1,
+                        "Kafka"));
+            }
+            // A topic pattern can contain many tables; without an explicit table mapping it cannot
+            // identify concrete Paimon targets, so do not invent a wildcard table edge.
+        } else {
+            String targetTable = singleOption(options, "--table");
+            if (!hasText(targetTable)) return List.of();
+            String target = targetIdentifier(targetCatalog, targetDatabase, targetTable);
+            topics.stream().distinct().forEach(topic -> edges.add(new FlinkSqlLineageExtractor.Edge(
+                    "kafka://" + topic, target, 1, "Kafka")));
+            topicPatterns.stream().distinct().forEach(pattern -> edges.add(new FlinkSqlLineageExtractor.Edge(
+                    "kafka-topic-pattern:" + pattern, target, 1, "Kafka")));
+        }
         return List.copyOf(edges);
+    }
+
+    private static String targetTableForKafkaTopic(
+            String topic, String targetDatabase, Map<String, List<String>> options) {
+        String prefix = "ods_" + targetDatabase + "_";
+        if (!topic.regionMatches(true, 0, prefix, 0, prefix.length())) return null;
+        String sourceTable = topic.substring(prefix.length());
+        if (!LITERAL_TABLE_NAME.matcher(sourceTable).matches()) return null;
+
+        Map<String, String> mappings = new LinkedHashMap<>();
+        for (String mapping : options.getOrDefault("--table_mapping", List.of())) {
+            int separator = mapping.indexOf('=');
+            if (separator > 0) mappings.put(mapping.substring(0, separator).trim().toLowerCase(Locale.ROOT),
+                    mapping.substring(separator + 1).trim());
+        }
+        String mapped = mappings.get(sourceTable.toLowerCase(Locale.ROOT));
+        if (hasText(mapped)) return mapped;
+
+        String tablePrefix = valueOrEmpty(singleOption(options, "--table_prefix"));
+        String tableSuffix = valueOrEmpty(singleOption(options, "--table_suffix"));
+        return tablePrefix + sourceTable.toUpperCase(Locale.ROOT) + tableSuffix;
     }
 
     private static List<FlinkSqlLineageExtractor.Edge> extractDatabaseSync(
