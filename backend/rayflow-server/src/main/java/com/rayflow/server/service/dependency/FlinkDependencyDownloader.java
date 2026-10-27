@@ -16,7 +16,7 @@ public class FlinkDependencyDownloader {
     static final long MAX_BYTES = 512L * 1024 * 1024;
     private final URI repository;
 
-    public FlinkDependencyDownloader() { this(URI.create("https://repo.maven.apache.org/maven2/")); }
+    public FlinkDependencyDownloader() { this(URI.create(FlinkDependencyCatalog.MAVEN_REPOSITORY_URL)); }
     FlinkDependencyDownloader(URI repository) { this.repository = repository; }
 
     public record Download(Path path, String checksum, long size) implements AutoCloseable {

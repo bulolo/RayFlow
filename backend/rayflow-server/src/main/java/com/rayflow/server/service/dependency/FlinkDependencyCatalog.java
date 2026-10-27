@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /** Administrator-maintained Maven Central coordinates, with built-in defaults for upgrades. */
 @Component
 public class FlinkDependencyCatalog {
+    static final String MAVEN_REPOSITORY_URL = "https://maven.aliyun.com/repository/public/";
     private static final Set<String> DEFAULT_ARTIFACT_COORDINATES = defaults().stream()
             .flatMap(profile -> profile.components().stream())
             .map(artifact -> artifact.groupId() + ":" + artifact.id())
@@ -21,7 +22,7 @@ public class FlinkDependencyCatalog {
         public Artifact withVersion(String version) { return new Artifact(id, name, groupId, version, loadTarget, purpose); }
         public String filename() { return id + "-" + version + ".jar"; }
         public String mavenPath() { return groupId.replace('.', '/') + "/" + id + "/" + version + "/" + filename(); }
-        public String sourceUrl() { return "https://repo.maven.apache.org/maven2/" + mavenPath(); }
+        public String sourceUrl() { return MAVEN_REPOSITORY_URL + mavenPath(); }
     }
     public record Profile(String id, String flinkVersion, String minimumFlinkVersion, String label, boolean available, String reason,
                           List<Artifact> components) { }
