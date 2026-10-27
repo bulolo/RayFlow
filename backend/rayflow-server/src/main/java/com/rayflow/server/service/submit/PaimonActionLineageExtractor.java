@@ -29,7 +29,8 @@ final class PaimonActionLineageExtractor {
                 && "JAR".equalsIgnoreCase(job.getJobType())
                 && PAIMON_ACTION_MAIN_CLASS.equals(job.getMainClass() == null ? "" : job.getMainClass().trim())
                 && (DATABASE_SYNC_SOURCE_OPTIONS.containsKey(PaimonCdcActions.actionName(job.getArgs()))
-                    || Set.of("mongodb_sync_table", "mysql_sync_table").contains(PaimonCdcActions.actionName(job.getArgs())));
+                    || Set.of("mongodb_sync_table", "mysql_sync_table", "kafka_sync_database", "kafka_sync_table")
+                            .contains(PaimonCdcActions.actionName(job.getArgs())));
     }
 
     static List<FlinkSqlLineageExtractor.Edge> extract(Job job, List<PaimonCatalog> catalogs) {
@@ -38,9 +39,43 @@ final class PaimonActionLineageExtractor {
         String[] tokens = K8sFlinkDeploymentManifestBuilder.splitArgs(job.getArgs());
         Map<String, List<String>> options = options(tokens);
         String targetCatalog = targetCatalog(options, catalogs);
+        if (action.startsWith("kafka_sync_")) return extractKafkaSync(action, options, targetCatalog);
         return DATABASE_SYNC_SOURCE_OPTIONS.containsKey(action)
                 ? extractDatabaseSync(action, options, targetCatalog)
                 : extractTableSync(action, options, targetCatalog);
+    }
+
+    private static List<FlinkSqlLineageExtractor.Edge> extractKafkaSync(
+            String action, Map<String, List<String>> options, String targetCatalog) {
+        String targetDatabase = singleOption(options, "--database");
+        if (!hasText(targetDatabase)) return List.of();
+
+        Map<String, List<String>> kafkaConfig = repeatedKeyValueLists(options, "--kafka_conf");
+        List<String> topics = new ArrayList<>();
+        kafkaConfig.getOrDefault("topic", List.of()).stream()
+                .flatMap(value -> Arrays.stream(value.split(";", -1)))
+                .map(String::trim).filter(PaimonActionLineageExtractor::hasText)
+                .forEach(topics::add);
+        List<String> topicPatterns = kafkaConfig.getOrDefault("topic-pattern", List.of()).stream()
+                .map(String::trim).filter(PaimonActionLineageExtractor::hasText).toList();
+        if (topics.isEmpty() && topicPatterns.isEmpty()) return List.of();
+
+        boolean databaseSync = "kafka_sync_database".equals(action);
+        String targetTable;
+        if (databaseSync) {
+            String prefix = valueOrEmpty(singleOption(options, "--table_prefix"));
+            targetTable = prefix + "*";
+        } else {
+            targetTable = singleOption(options, "--table");
+            if (!hasText(targetTable)) return List.of();
+        }
+        String target = targetIdentifier(targetCatalog, targetDatabase, targetTable);
+        List<FlinkSqlLineageExtractor.Edge> edges = new ArrayList<>();
+        topics.stream().distinct().forEach(topic -> edges.add(new FlinkSqlLineageExtractor.Edge(
+                "kafka://" + topic, target, 1, "Kafka")));
+        topicPatterns.stream().distinct().forEach(pattern -> edges.add(new FlinkSqlLineageExtractor.Edge(
+                "kafka-topic-pattern:" + pattern, target, 1, "Kafka")));
+        return List.copyOf(edges);
     }
 
     private static List<FlinkSqlLineageExtractor.Edge> extractDatabaseSync(
@@ -138,6 +173,17 @@ final class PaimonActionLineageExtractor {
             int separator = value.indexOf('=');
             if (separator <= 0) continue;
             values.put(value.substring(0, separator).trim().toLowerCase(Locale.ROOT), value.substring(separator + 1).trim());
+        }
+        return values;
+    }
+
+    private static Map<String, List<String>> repeatedKeyValueLists(Map<String, List<String>> options, String name) {
+        Map<String, List<String>> values = new LinkedHashMap<>();
+        for (String value : options.getOrDefault(name, List.of())) {
+            int separator = value.indexOf('=');
+            if (separator <= 0) continue;
+            values.computeIfAbsent(value.substring(0, separator).trim().toLowerCase(Locale.ROOT), ignored -> new ArrayList<>())
+                    .add(value.substring(separator + 1).trim());
         }
         return values;
     }
