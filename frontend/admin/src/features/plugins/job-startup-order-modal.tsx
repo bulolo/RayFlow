@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useListJobLineage, type JobLineageResponse } from '@/shared/api';
-import { AlertTriangle, ArrowRight, ListOrdered, Loader2, Move } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ListOrdered, Loader2, Move, Search } from 'lucide-react';
 import { Modal } from '@/components/ui';
 
 type LineageEdge = JobLineageResponse & { sourceTable: string; targetTable: string };
@@ -142,7 +142,10 @@ export function JobStartupOrderModal({
   onOpenChange: (open: boolean) => void;
 }) {
   const dragRef = useRef<{ pointerId: number; x: number; y: number; left: number; top: number } | null>(null);
-  const [selectedJobId, setSelectedJobId] = useState<number | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [selectedJobIds, setSelectedJobIds] = useState<Set<number>>(() => new Set());
+  const [focusJobId, setFocusJobId] = useState<number | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
   const lineageQuery = useListJobLineage({ query: { enabled: open, refetchInterval: 5000 } });
   const edges = useMemo(
     () => (lineageQuery.data ?? []).filter((edge): edge is LineageEdge => Boolean(edge.sourceTable && edge.targetTable)),
@@ -150,31 +153,39 @@ export function JobStartupOrderModal({
   );
   const fullTopology = useMemo(() => deriveTopology(edges), [edges]);
   const focusedJobIds = useMemo(
-    () => selectedJobId == null ? null : lineagePathJobIds(selectedJobId, fullTopology.dependencies),
-    [selectedJobId, fullTopology.dependencies],
+    () => {
+      if (selectedJobIds.size === 0) return null;
+      const paths = [...selectedJobIds].map((id) => lineagePathJobIds(id, fullTopology.dependencies));
+      return paths.slice(1).reduce(
+        (intersection, path) => new Set([...intersection].filter((jobId) => path.has(jobId))),
+        paths[0],
+      );
+    },
+    [selectedJobIds, fullTopology.dependencies],
   );
   const topology = useMemo(() => {
-    if (!focusedJobIds) return fullTopology;
-    const rowsByLevel = new Map<number, number>();
-    const nodes = fullTopology.nodes
-      .filter((node) => focusedJobIds.has(node.id))
-      .map((node) => {
-        const row = rowsByLevel.get(node.level) ?? 0;
-        rowsByLevel.set(node.level, row + 1);
-        return { ...node, row };
-      });
-    const dependencies = fullTopology.dependencies.filter(
-      (edge) => focusedJobIds.has(edge.source) && focusedJobIds.has(edge.target),
+    const nodes = fullTopology.nodes.filter((node) => !focusedJobIds || focusedJobIds.has(node.id));
+    const dependencies = fullTopology.dependencies.filter((edge) =>
+      (!focusedJobIds || focusedJobIds.has(edge.source)) && (!focusedJobIds || focusedJobIds.has(edge.target)),
     );
+    const search = searchTerm.trim().toLocaleLowerCase();
+    const matchingNodes = nodes.filter((node) => !search || node.name.toLocaleLowerCase().includes(search));
+    const matchingIds = new Set(matchingNodes.map((node) => node.id));
+    const rowsByLevel = new Map<number, number>();
+    const visibleNodes = matchingNodes.map((node) => {
+      const row = rowsByLevel.get(node.level) ?? 0;
+      rowsByLevel.set(node.level, row + 1);
+      return { ...node, row };
+    });
     return {
-      nodes,
-      dependencies,
-      blockedCount: nodes.filter((node) => node.blocked).length,
-      levelCount: Math.max(1, ...nodes.map((node) => node.level + 1)),
+      nodes: visibleNodes,
+      dependencies: dependencies.filter((edge) => matchingIds.has(edge.source) && matchingIds.has(edge.target)),
+      blockedCount: matchingNodes.filter((node) => node.blocked).length,
+      levelCount: Math.max(1, ...visibleNodes.map((node) => node.level + 1)),
     };
-  }, [fullTopology, focusedJobIds]);
+  }, [fullTopology, focusedJobIds, searchTerm]);
   const nodesById = useMemo(() => new Map(topology.nodes.map((node) => [node.id, node])), [topology.nodes]);
-  const selectedJobName = fullTopology.nodes.find((node) => node.id === selectedJobId)?.name;
+  const selectedJobNames = fullTopology.nodes.filter((node) => selectedJobIds.has(node.id)).map((node) => ({ id: node.id, name: node.name }));
   const maxRows = Math.max(1, ...topology.nodes.map((node) => node.row + 1));
   const contentWidth = LEFT * 2 + topology.levelCount * NODE_WIDTH + (topology.levelCount - 1) * COLUMN_GAP;
   const contentHeight = TOP * 2 + maxRows * NODE_HEIGHT + Math.max(0, maxRows - 1) * ROW_GAP;
@@ -186,6 +197,29 @@ export function JobStartupOrderModal({
     x: offsetX + LEFT + node.level * (NODE_WIDTH + COLUMN_GAP),
     y: offsetY + TOP + node.row * (NODE_HEIGHT + ROW_GAP),
   });
+
+  useEffect(() => {
+    if (selectedJobIds.size === 0) return;
+    const frame = requestAnimationFrame(() => {
+      const container = scrollContainerRef.current;
+      if (!container) return;
+      const nodes = focusJobId == null ? [] : [container.querySelector<HTMLElement>(`[data-startup-job-id="${focusJobId}"]`)].filter((node): node is HTMLElement => Boolean(node));
+      const visibleNodes = nodes.length ? nodes : [...container.querySelectorAll<HTMLElement>('[data-startup-job-id]')];
+      if (!visibleNodes.length) return;
+      const containerBounds = container.getBoundingClientRect();
+      const bounds = visibleNodes.map((node) => node.getBoundingClientRect());
+      const left = Math.min(...bounds.map((node) => node.left));
+      const right = Math.max(...bounds.map((node) => node.right));
+      const top = Math.min(...bounds.map((node) => node.top));
+      const bottom = Math.max(...bounds.map((node) => node.bottom));
+      container.scrollTo({
+        left: container.scrollLeft + (left + right) / 2 - containerBounds.left - container.clientWidth / 2,
+        top: container.scrollTop + (top + bottom) / 2 - containerBounds.top - container.clientHeight / 2,
+        behavior: 'smooth',
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedJobIds, focusJobId, searchTerm]);
 
   return (
     <Modal
@@ -203,12 +237,23 @@ export function JobStartupOrderModal({
           <span className="rounded-full bg-white px-3 py-1.5 font-semibold text-slate-700 shadow-sm">作业 {topology.nodes.length}</span>
           <span className="rounded-full bg-white px-3 py-1.5 font-semibold text-slate-700 shadow-sm">依赖 {topology.dependencies.length}</span>
           <span className="rounded-full bg-violet-50 px-3 py-1.5 font-semibold text-violet-800 shadow-sm">启动层级 {topology.levelCount}</span>
+          <label className="flex h-8 items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 text-slate-400 shadow-sm focus-within:border-violet-300 focus-within:ring-2 focus-within:ring-violet-100">
+            <Search className="h-3.5 w-3.5 shrink-0" />
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="搜索作业名，如 dim"
+              aria-label="按作业名称过滤"
+              className="w-44 bg-transparent text-xs text-slate-700 outline-none placeholder:text-slate-400"
+            />
+          </label>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
           <span className="flex items-center gap-2"><ArrowRight className="h-3.5 w-3.5 text-violet-600" />上游作业先于下游作业启动</span>
           <span className="flex items-center gap-1.5"><Move className="h-3.5 w-3.5" />按住拖动平移画布</span>
-          {selectedJobId == null ? <span>点击作业节点聚焦关联链路</span> : <span className="flex items-center gap-2 text-violet-700">仅显示「{selectedJobName ?? `作业 #${selectedJobId}`}」关联链路
-            <button type="button" className="rounded border border-violet-200 bg-white px-2 py-1 font-semibold hover:bg-violet-50" onClick={() => setSelectedJobId(null)}>显示全部</button>
+          {selectedJobIds.size === 0 ? <span>点击作业节点聚焦，可继续点击收窄关联链路</span> : <span className="flex flex-wrap items-center gap-2 text-violet-700">按所选作业逐层过滤关联链路：{selectedJobNames.map(({ id, name }) => <button key={id} type="button" className="rounded border border-violet-200 bg-white px-2 py-1 font-semibold hover:bg-violet-50" title={`移除「${name}」筛选`} onClick={() => { const next = new Set(selectedJobIds); next.delete(id); setSelectedJobIds(next); setFocusJobId([...next].at(-1) ?? null); }}>{name} ×</button>)}
+            <button type="button" className="rounded border border-violet-200 bg-white px-2 py-1 font-semibold hover:bg-violet-50" onClick={() => { setSelectedJobIds(new Set()); setFocusJobId(null); setSearchTerm(''); }}>显示全部</button>
           </span>}
         </div>
       </div>
@@ -220,11 +265,11 @@ export function JobStartupOrderModal({
       ) : !topology.nodes.length ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
           <ListOrdered className="h-8 w-8 text-slate-300" />
-          <p>当前没有包含作业的已保存血缘关系。</p>
-          <p className="text-xs">请标记需要生成血缘的 SQL 作业，再点击“生成全部血缘”。</p>
+          {searchTerm.trim() ? <><p>没有名称包含“{searchTerm.trim()}”的作业。</p><button type="button" className="mt-1 rounded border border-violet-200 bg-white px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50" onClick={() => setSearchTerm('')}>清除搜索</button></> : selectedJobIds.size > 0 ? <><p>所选作业之间没有共同的关联血缘链路。</p><p className="text-xs">移除一个筛选条件，或点击“显示全部”查看完整拓扑。</p></> : <><p>当前没有包含作业的已保存血缘关系。</p><p className="text-xs">请标记需要生成血缘的 SQL 作业，再点击“生成全部血缘”。</p></>}
         </div>
       ) : (
         <div
+          ref={scrollContainerRef}
           className="min-h-0 flex-1 touch-none cursor-grab overflow-auto bg-slate-50/60 p-4 select-none active:cursor-grabbing sm:p-6"
           onPointerDown={(event) => {
             if (event.button !== 0) return;
@@ -314,10 +359,17 @@ export function JobStartupOrderModal({
               return <button
                 type="button"
                 key={node.id}
-                aria-pressed={selectedJobId === node.id}
+                data-startup-job-id={node.id}
+                aria-pressed={selectedJobIds.has(node.id)}
                 onPointerDown={(event) => event.stopPropagation()}
-                onClick={() => setSelectedJobId((current) => current === node.id ? null : node.id)}
-                className={`absolute flex flex-col justify-between rounded-xl border p-4 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.blocked ? 'border-rose-300 bg-rose-50' : selectedJobId === node.id ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-violet-200 bg-white'}`}
+                onClick={() => {
+                  const next = new Set(selectedJobIds);
+                  if (next.has(node.id)) next.delete(node.id);
+                  else next.add(node.id);
+                  setSelectedJobIds(next);
+                  setFocusJobId(next.has(node.id) ? node.id : [...next].at(-1) ?? null);
+                }}
+                className={`absolute flex flex-col justify-between rounded-xl border p-4 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.blocked ? 'border-rose-300 bg-rose-50' : selectedJobIds.has(node.id) ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-violet-200 bg-white'}`}
                 style={{ left: position.x, top: position.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
                 title={`${node.name}（作业 ID：${node.id}）`}
               >
