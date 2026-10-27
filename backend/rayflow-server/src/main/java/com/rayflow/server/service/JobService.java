@@ -28,6 +28,7 @@ import com.rayflow.server.model.enums.JobStatus;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.model.response.job.JobExecutionResponse;
 import com.rayflow.server.model.response.job.JobLineageResponse;
+import com.rayflow.server.model.response.job.JobLineageRebuildResponse;
 import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.model.vo.SortRequestParams;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
@@ -208,10 +209,11 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .statementIndex(edge.getStatementIndex()).build()).toList();
     }
 
-    private void syncStoredLineage(Job job) {
+    private int syncStoredLineage(Job job) {
         jobLineageMapper.deleteForJob(job.getId(), job.getTenantId());
-        if (!"SQL".equalsIgnoreCase(job.getJobType())) return;
-        for (FlinkSqlLineageExtractor.Edge edge : FlinkSqlLineageExtractor.extract(job.getContent())) {
+        if (!"SQL".equalsIgnoreCase(job.getJobType())) return 0;
+        List<FlinkSqlLineageExtractor.Edge> edges = FlinkSqlLineageExtractor.extract(job.getContent());
+        for (FlinkSqlLineageExtractor.Edge edge : edges) {
             JobLineage lineage = new JobLineage();
             lineage.setTenantId(job.getTenantId());
             lineage.setJobId(job.getId());
@@ -220,6 +222,23 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             lineage.setStatementIndex(edge.statementIndex());
             jobLineageMapper.insert(lineage);
         }
+        return edges.size();
+    }
+
+    @Transactional
+    public JobLineageRebuildResponse rebuildCurrentTenantSqlLineage() {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        List<Job> sqlJobs = baseMapper.selectList(new LambdaQueryWrapper<Job>()
+                .select(Job::getId, Job::getTenantId, Job::getJobType, Job::getContent)
+                .eq(Job::getTenantId, tenantId)
+                .eq(Job::getJobType, "SQL")
+                .eq(Job::getDeleted, 0));
+        int relationCount = 0;
+        for (Job job : sqlJobs) relationCount += syncStoredLineage(job);
+        return JobLineageRebuildResponse.builder()
+                .processedJobCount(sqlJobs.size())
+                .relationCount(relationCount)
+                .build();
     }
 
     private void enrichCurrentRunningVersionSummary(List<Job> jobs, Long tenantId) {

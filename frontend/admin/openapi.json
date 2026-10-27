@@ -12005,6 +12005,67 @@
         }
       }
     },
+    "/api/jobs/lineage:rebuild": {
+      "post": {
+        "tags": [
+          "Job Management"
+        ],
+        "summary": "重新生成当前工作空间全部 Flink SQL 作业血缘",
+        "operationId": "rebuildJobLineage",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobLineageRebuildResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs/groups": {
       "get": {
         "tags": [
@@ -25464,6 +25525,19 @@
             "maxLength": 512,
             "minLength": 0,
             "type": "string"
+          }
+        }
+      },
+      "JobLineageRebuildResponse": {
+        "type": "object",
+        "properties": {
+          "processedJobCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "relationCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

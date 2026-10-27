@@ -20,6 +20,7 @@ import com.rayflow.server.model.request.flink.SavepointRequest;
 import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
 import com.rayflow.server.model.response.job.JobExecutionResponse;
 import com.rayflow.server.model.response.job.JobLineageResponse;
+import com.rayflow.server.model.response.job.JobLineageRebuildResponse;
 import com.rayflow.server.model.response.job.JobResponse;
 import com.rayflow.server.model.response.job.JobSummaryResponse;
 import com.rayflow.server.model.response.job.JobExportDocument;
@@ -172,6 +173,13 @@ public class JobController {
     @GetMapping("/jobs/lineage")
     public R<List<JobLineageResponse>> lineage() {
         return R.ok(jobService.listLineageGraph());
+    }
+
+    @Operation(summary = "重新生成当前工作空间全部 Flink SQL 作业血缘", operationId = "rebuildJobLineage")
+    @PostMapping("/jobs/lineage:rebuild")
+    @RequireWorkspacePermission("flink-job:update")
+    public R<JobLineageRebuildResponse> rebuildLineage() {
+        return R.ok(jobService.rebuildCurrentTenantSqlLineage());
     }
 
     @Operation(summary = "创建作业", operationId = "createJob")

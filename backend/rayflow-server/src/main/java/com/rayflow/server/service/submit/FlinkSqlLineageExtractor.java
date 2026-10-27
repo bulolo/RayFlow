@@ -12,10 +12,11 @@ import java.util.regex.Pattern;
 public final class FlinkSqlLineageExtractor {
     private static final String IDENTIFIER = "(?:`(?:``|[^`])+`|\\\"(?:\\\"\\\"|[^\\\"])+\\\"|[\\p{L}_][\\p{L}\\p{N}_$-]*)";
     private static final String TABLE = IDENTIFIER + "(?:\\s*\\.\\s*" + IDENTIFIER + "){0,2}";
-    private static final Pattern TARGET = Pattern.compile("(?is)\\bINSERT\\s+(?:OVERWRITE\\s+)?INTO\\s+(?:TABLE\\s+)?(" + TABLE + ")");
-    private static final Pattern CREATE_AS_TARGET = Pattern.compile("(?is)\\bCREATE\\s+(?:TEMPORARY\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(" + TABLE + ")\\s+AS\\b");
+    private static final Pattern TARGET = Pattern.compile("(?is)\\bINSERT\\s+(?:(?:OVERWRITE\\s+INTO)|(?:INTO)|(?:OVERWRITE))\\s+(?:TABLE\\s+)?(" + TABLE + ")");
+    private static final Pattern CREATE_TABLE_TARGET = Pattern.compile("(?is)\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?(?:TEMPORARY\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(" + TABLE + ")");
+    private static final Pattern CTAS_QUERY = Pattern.compile("(?is)\\bAS\\s+(?=(?:SELECT|WITH|VALUES)\\b");
     private static final Pattern SOURCE = Pattern.compile("(?is)\\b(?:FROM|JOIN)\\s+(" + TABLE + ")");
-    private static final Pattern CTE = Pattern.compile("(?is)(?:\\bWITH\\s+|,\\s*)(" + IDENTIFIER + ")\\s+AS\\s*\\(");
+    private static final Pattern CTE = Pattern.compile("(?is)(?:\\bWITH\\s+(?:RECURSIVE\\s+)?|,\\s*)(" + IDENTIFIER + ")(?:\\s*\\([^)]*\\))?\\s+AS\\s*\\(");
 
     private FlinkSqlLineageExtractor() { }
 
@@ -27,17 +28,23 @@ public final class FlinkSqlLineageExtractor {
             String visibleSql = maskStringLiterals(statement);
             Matcher targetMatcher = TARGET.matcher(visibleSql);
             if (!targetMatcher.find()) {
-                targetMatcher = CREATE_AS_TARGET.matcher(visibleSql);
-                if (!targetMatcher.find()) continue;
+                Matcher createTableMatcher = CREATE_TABLE_TARGET.matcher(visibleSql);
+                if (!createTableMatcher.find()) continue;
+                Matcher ctasMatcher = CTAS_QUERY.matcher(visibleSql);
+                if (!ctasMatcher.find(createTableMatcher.end())) continue;
+                targetMatcher = createTableMatcher;
             }
             String target = normalize(targetMatcher.group(1));
             Set<String> ctes = new LinkedHashSet<>();
             Matcher cteMatcher = CTE.matcher(visibleSql);
-            while (cteMatcher.find()) ctes.add(normalize(cteMatcher.group(1)).toLowerCase(Locale.ROOT));
+            while (cteMatcher.find()) ctes.add(normalize(cteMatcher.group(1)));
             Matcher sourceMatcher = SOURCE.matcher(visibleSql);
             while (sourceMatcher.find()) {
                 String source = normalize(sourceMatcher.group(1));
-                if (!ctes.contains(source.toLowerCase(Locale.ROOT)) && !source.equalsIgnoreCase(target)) {
+                int nextToken = sourceMatcher.end();
+                while (nextToken < visibleSql.length() && Character.isWhitespace(visibleSql.charAt(nextToken))) nextToken++;
+                if (nextToken < visibleSql.length() && visibleSql.charAt(nextToken) == '(') continue;
+                if (!ctes.contains(source) && !source.equals(target)) {
                     Edge edge = new Edge(source, target, i + 1);
                     if (!edges.contains(edge)) edges.add(edge);
                 }
@@ -52,7 +59,10 @@ public final class FlinkSqlLineageExtractor {
         for (int i = 0; i < sql.length(); i++) {
             char current = sql.charAt(i);
             if (inString) {
-                if (current == '\'' && i + 1 < sql.length() && sql.charAt(i + 1) == '\'') {
+                if (current == '\\' && i + 1 < sql.length()) {
+                    masked.setCharAt(i, ' ');
+                    masked.setCharAt(++i, ' ');
+                } else if (current == '\'' && i + 1 < sql.length() && sql.charAt(i + 1) == '\'') {
                     masked.setCharAt(i, ' ');
                     masked.setCharAt(++i, ' ');
                 } else {
@@ -68,17 +78,48 @@ public final class FlinkSqlLineageExtractor {
     }
 
     private static String normalize(String identifier) {
-        String[] parts = identifier.trim().split("\\s*\\.\\s*");
-        List<String> normalized = new ArrayList<>(parts.length);
+        List<String> parts = splitQualifiedIdentifier(identifier.trim());
+        List<String> normalized = new ArrayList<>(parts.size());
         for (String part : parts) {
             String item = part.trim();
             if (item.length() >= 2 && ((item.startsWith("`") && item.endsWith("`")) || (item.startsWith("\"") && item.endsWith("\"")))) {
                 char quote = item.charAt(0);
                 item = item.substring(1, item.length() - 1).replace("" + quote + quote, "" + quote);
+            } else {
+                item = item.toLowerCase(Locale.ROOT);
             }
             normalized.add(item);
         }
         return String.join(".", normalized);
+    }
+
+    private static List<String> splitQualifiedIdentifier(String identifier) {
+        List<String> parts = new ArrayList<>();
+        StringBuilder part = new StringBuilder();
+        char quote = '\0';
+        for (int i = 0; i < identifier.length(); i++) {
+            char current = identifier.charAt(i);
+            if (quote != '\0') {
+                part.append(current);
+                if (current == quote) {
+                    if (i + 1 < identifier.length() && identifier.charAt(i + 1) == quote) {
+                        part.append(identifier.charAt(++i));
+                    } else {
+                        quote = '\0';
+                    }
+                }
+            } else if (current == '`' || current == '"') {
+                quote = current;
+                part.append(current);
+            } else if (current == '.') {
+                parts.add(part.toString().trim());
+                part.setLength(0);
+            } else {
+                part.append(current);
+            }
+        }
+        parts.add(part.toString().trim());
+        return parts;
     }
 
     public record Edge(String sourceTable, String targetTable, int statementIndex) { }

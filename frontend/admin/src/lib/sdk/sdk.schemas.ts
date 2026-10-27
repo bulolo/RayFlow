@@ -1840,6 +1840,11 @@ export interface JobCopyRequest {
   jobTags?: string;
 }
 
+export interface JobLineageRebuildResponse {
+  processedJobCount?: number;
+  relationCount?: number;
+}
+
 export interface JobGroupPathRequest {
   /**
      * @minLength 0
@@ -4586,6 +4591,14 @@ export type CreateJobTemplate404 = { [key: string]: unknown };
 export type CreateJobTemplate405 = { [key: string]: unknown };
 
 export type CreateJobTemplate500 = { [key: string]: unknown };
+
+export type RebuildJobLineage400 = { [key: string]: unknown };
+
+export type RebuildJobLineage404 = { [key: string]: unknown };
+
+export type RebuildJobLineage405 = { [key: string]: unknown };
+
+export type RebuildJobLineage500 = { [key: string]: unknown };
 
 export type ListJobGroups400 = { [key: string]: unknown };
 

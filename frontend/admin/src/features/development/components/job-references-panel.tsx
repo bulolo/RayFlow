@@ -33,7 +33,7 @@ export function JobReferencesPanel({ job }: { job: JobResponse | null }) {
             <p className="mt-0.5 text-[10px] text-slate-400">保存时提取的输入与输出关系</p>
           </div>
         </div>
-        <span className="rounded-full bg-violet-50 px-2 py-1 text-[10px] font-bold text-violet-700">{sources.length + targets.length} 个关联</span>
+        <div className="flex gap-1 text-[10px] font-bold"><span className="rounded-full bg-sky-50 px-2 py-1 text-sky-700">上游 {sources.length}</span><span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-700">下游 {targets.length}</span></div>
       </header>
 
       <div className="space-y-2.5 p-3">
