@@ -171,6 +171,7 @@ public class JobController {
 
     @Operation(summary = "查询当前工作空间已保存的 Flink SQL 表级血缘", operationId = "listJobLineage")
     @GetMapping("/jobs/lineage")
+    @RequireWorkspacePermission("flink-job:read")
     public R<List<JobLineageResponse>> lineage() {
         return R.ok(jobService.listLineageGraph());
     }
