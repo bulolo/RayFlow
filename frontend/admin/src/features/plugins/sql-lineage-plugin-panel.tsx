@@ -89,9 +89,7 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
     bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden p-0"
     className="h-[94vh] max-h-[94vh] max-w-[98vw]"
   >
-    {query.isLoading ? <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />正在读取已保存的血缘关系…</div>
-      : query.error ? <div className="m-6 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">读取 SQL 血缘失败，请稍后重试。</div>
-      : <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+    <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <aside className="flex min-h-0 shrink-0 flex-col border-b border-border-subtle bg-slate-50/70 lg:w-[320px] lg:border-b-0 lg:border-r">
           <div className="border-b border-border-subtle p-4">
             <div className="mb-3 flex items-center justify-between">
@@ -125,7 +123,9 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
         </aside>
 
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white">
-          {!tables.length ? <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-slate-50 text-center m-6">
+          {query.isLoading ? <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />正在读取已保存的血缘关系…</div>
+            : query.error ? <div className="m-6 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">读取 SQL 血缘失败，请稍后重试。</div>
+            : !tables.length ? <div className="m-6 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-slate-50 text-center">
             <GitBranch className="h-9 w-9 text-slate-300" />
             <p className="mt-3 text-sm font-semibold text-slate-600">还没有已保存的 Flink SQL 表关系</p>
             <p className="mt-1 max-w-lg text-xs leading-5 text-slate-400">点击左侧按钮扫描当前工作空间的 Flink SQL 作业并生成关系。后续作业保存时也会自动更新血缘。</p>
@@ -194,6 +194,6 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
           </div>
           </>}
         </main>
-      </div>}
+      </div>
   </Modal>;
 }
