@@ -34,8 +34,14 @@ function jobSort(a: { id: number; name: string }, b: { id: number; name: string 
   return a.name.localeCompare(b.name) || a.id - b.id;
 }
 
-function jobSourceLabel(job: Pick<LineageJob, 'id' | 'sourceTypes'>) {
+function jobSourceLabel(job: Pick<LineageJob, 'id' | 'sourceTypes' | 'sourceTables'>) {
   const source = job.sourceTypes.join('、') || '未识别';
+  if (job.id < 0) {
+    const schemaPatterns = [...new Set(job.sourceTables.flatMap((table) =>
+      [...table.matchAll(/schema-pattern\(([^)]*)\)/g)].map((match) => match[1]),
+    ))].sort();
+    if (schemaPatterns.length) return `${schemaPatterns.join('、')} 来源`;
+  }
   return job.id < 0 ? `Debezium · ${source}` : source;
 }
 
