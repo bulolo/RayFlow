@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.mapper.DebeziumCdcJobMapper;
 import com.rayflow.server.mapper.FlinkCheckpointHistoryMapper;
 import com.rayflow.server.mapper.FlinkSavepointMapper;
 import com.rayflow.server.mapper.JobExecutionMapper;
@@ -17,6 +18,7 @@ import com.rayflow.server.mapper.PaimonCatalogMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
+import com.rayflow.server.model.entity.DebeziumCdcJob;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.JobLineage;
@@ -38,6 +40,7 @@ import com.rayflow.server.service.submit.FlinkJobLineageExtractor;
 import com.rayflow.server.service.submit.FlinkSqlLineageExtractor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -65,6 +68,8 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
     private final JobExecutionService jobExecutionService;
     private final JobExecutionMapper jobExecutionMapper;
     private final JobLineageMapper jobLineageMapper;
+    @Autowired
+    private DebeziumCdcJobMapper debeziumCdcJobMapper;
     private final PaimonCatalogMapper paimonCatalogMapper;
     private final VariableService variableService;
     private final FlinkSavepointMapper flinkSavepointMapper;
@@ -203,20 +208,38 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
     public List<JobLineageResponse> listLineageGraph() {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         List<JobLineage> storedEdges = jobLineageMapper.listForTenant(tenantId);
-        if (storedEdges.isEmpty()) return List.of();
         Set<Long> jobIds = storedEdges.stream().map(JobLineage::getJobId).collect(Collectors.toSet());
-        Map<Long, Job> lineageJobs = baseMapper.selectList(new LambdaQueryWrapper<Job>()
+        Map<Long, Job> lineageJobs = jobIds.isEmpty() ? Map.of() : baseMapper.selectList(new LambdaQueryWrapper<Job>()
                         .select(Job::getId, Job::getJobName, Job::getStatus, Job::getJobType,
                                 Job::getMainClass, Job::getArgs, Job::getGenerateLineage)
                         .eq(Job::getTenantId, tenantId).in(Job::getId, jobIds).eq(Job::getGenerateLineage, true))
                 .stream().filter(FlinkJobLineageExtractor::supports)
                 .collect(Collectors.toMap(Job::getId, job -> job));
         List<JobLineage> edges = storedEdges.stream().filter(edge -> lineageJobs.containsKey(edge.getJobId())).toList();
-        return edges.stream().map(edge -> JobLineageResponse.builder()
+        List<JobLineageResponse> response = edges.stream().map(edge -> JobLineageResponse.builder()
                 .jobId(edge.getJobId()).jobName(lineageJobs.get(edge.getJobId()).getJobName())
                 .status(lineageJobs.get(edge.getJobId()).getStatus())
                 .sourceTable(edge.getSourceTable()).sourceType(edge.getSourceType()).targetTable(edge.getTargetTable())
-                .statementIndex(edge.getStatementIndex()).build()).toList();
+                .statementIndex(edge.getStatementIndex()).build()).collect(Collectors.toList());
+        List<DebeziumCdcJob> debeziumJobs = debeziumCdcJobMapper.selectList(new LambdaQueryWrapper<DebeziumCdcJob>()
+                .eq(DebeziumCdcJob::getTenantId, tenantId)
+                .eq(DebeziumCdcJob::getStatus, "ACTIVE")
+                .eq(DebeziumCdcJob::getDeleted, 0));
+        for (DebeziumCdcJob job : debeziumJobs) {
+            for (FlinkSqlLineageExtractor.Edge edge : DebeziumLineageExtractor.extract(job, objectMapper)) {
+                response.add(JobLineageResponse.builder()
+                        // Debezium and Flink jobs use separate ID sequences. Negative IDs keep graph node IDs distinct.
+                        .jobId(-job.getId())
+                        .jobName(job.getJobName())
+                        .status(job.getStatus())
+                        .sourceTable(edge.sourceTable())
+                        .sourceType(edge.sourceType())
+                        .targetTable(edge.targetTable())
+                        .statementIndex(edge.statementIndex())
+                        .build());
+            }
+        }
+        return response;
     }
 
     private int rebuildStoredLineage(Job job, List<PaimonCatalog> catalogs) {

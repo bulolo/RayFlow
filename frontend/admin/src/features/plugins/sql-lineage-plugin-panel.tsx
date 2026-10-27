@@ -66,8 +66,8 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
   return <Modal
     open={open}
     onOpenChange={onOpenChange}
-    title="Flink SQL 血缘"
-    description="按最近一次生成的 SQL 表关系查看上游、下游与完整流向。"
+    title="作业血缘"
+    description="查看 Flink 作业已生成的表关系，以及已启用 Debezium 作业的源表到 Kafka Topic 关系。"
     size="fullscreen"
     showFooter={false}
     bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden p-0"
@@ -106,8 +106,8 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
             : query.error ? <div className="m-6 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">读取作业血缘失败，请稍后重试。</div>
             : !tables.length ? <div className="m-6 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-slate-50 text-center">
             <GitBranch className="h-9 w-9 text-slate-300" />
-            <p className="mt-3 text-sm font-semibold text-slate-600">还没有已保存的 Flink 作业表关系</p>
-            <p className="mt-1 max-w-lg text-xs leading-5 text-slate-400">请在作业配置中勾选“生成血缘关系”，再点击插件卡片的“生成全部血缘”。支持 Flink SQL，以及表清单明确的 Paimon MongoDB/MySQL CDC Action。</p>
+            <p className="mt-3 text-sm font-semibold text-slate-600">还没有可展示的作业表关系</p>
+            <p className="mt-1 max-w-lg text-xs leading-5 text-slate-400">请在 Flink 作业配置中勾选“生成血缘关系”，再点击插件卡片的“生成全部血缘”。已启用且配置了明确表清单的 Debezium 作业会自动显示源表到 Kafka Topic 的关系。</p>
           </div> : <>
           <div className="shrink-0 border-b border-border-subtle px-5 py-4 sm:px-7">
             <div className="flex flex-wrap items-start justify-between gap-4">

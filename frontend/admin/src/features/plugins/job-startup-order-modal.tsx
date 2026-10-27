@@ -503,6 +503,7 @@ export function JobStartupOrderModal({
 
 function JobRuntimeStatus({ status }: { status?: string }) {
   const meta: Record<string, { label: string; className: string }> = {
+    ACTIVE: { label: '已启用', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
     CREATED: { label: '未启动', className: 'border-zinc-200 bg-zinc-50 text-zinc-600' },
     SUBMITTING: { label: '提交中', className: 'border-amber-200 bg-amber-50 text-amber-700' },
     RUNNING: { label: '运行中', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
