@@ -2,7 +2,7 @@
 
 import { Modal } from '@/components/ui';
 import { useListJobLineage, type JobLineageResponse } from '@/shared/api';
-import { ArrowDown, ArrowUp, GitBranch, Loader2, Search } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, GitBranch, Loader2, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 type Edge = JobLineageResponse & { sourceTable: string; targetTable: string };
@@ -110,20 +110,34 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
 
           <div className="min-h-0 flex-1 overflow-auto p-5 sm:p-7">
             <div className="mx-auto max-w-6xl space-y-6">
-              <section>
-                <div className="mb-3 flex items-center gap-2 text-xs font-bold text-sky-900"><ArrowUp className="h-4 w-4" />直接上游</div>
-                {upstream.length ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{upstream.map((edge, index) => <div key={`up-${edge.jobId}-${edge.statementIndex}-${edge.sourceTable}-${index}`} className="rounded-xl border border-sky-100 bg-sky-50/50 p-3">
-                  <div className="break-all font-mono text-xs font-semibold leading-5 text-sky-950">{edge.sourceTable}</div>
-                  <div className="mt-2 text-[11px] text-slate-500">由 {edge.jobName || `作业 #${edge.jobId}`} 写入当前表</div>
-                </div>)}</div> : <p className="rounded-lg border border-dashed border-border px-4 py-5 text-xs text-slate-400">没有已保存的直接上游关系</p>}
-              </section>
-
-              <section>
-                <div className="mb-3 flex items-center gap-2 text-xs font-bold text-emerald-900"><ArrowDown className="h-4 w-4" />直接下游</div>
-                {downstream.length ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{downstream.map((edge, index) => <div key={`down-${edge.jobId}-${edge.statementIndex}-${edge.targetTable}-${index}`} className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3">
-                  <div className="break-all font-mono text-xs font-semibold leading-5 text-emerald-950">{edge.targetTable}</div>
-                  <div className="mt-2 text-[11px] text-slate-500">由 {edge.jobName || `作业 #${edge.jobId}`} 从当前表读取</div>
-                </div>)}</div> : <p className="rounded-lg border border-dashed border-border px-4 py-5 text-xs text-slate-400">没有已保存的直接下游关系</p>}
+              <section className="rounded-2xl border border-border-subtle bg-slate-50/70 p-4 sm:p-5">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-sm font-bold text-slate-800">直接流向</div>
+                  <div className="text-[11px] text-slate-400">上游输入 <span className="font-bold text-sky-700">{upstream.length}</span><span className="mx-2">·</span>下游输出 <span className="font-bold text-emerald-700">{downstream.length}</span></div>
+                </div>
+                <div className="grid items-stretch gap-2 md:grid-cols-[minmax(0,1fr)_32px_minmax(0,1.15fr)_32px_minmax(0,1fr)]">
+                  <div className="min-w-0 rounded-xl border border-sky-200 bg-white p-3">
+                    <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-sky-800"><ArrowUp className="h-3.5 w-3.5" />上游输入表</div>
+                    {upstream.length ? <ul className="max-h-56 space-y-2 overflow-auto">{upstream.map((edge, index) => <li key={`up-${edge.jobId}-${edge.statementIndex}-${edge.sourceTable}-${index}`} className="rounded-lg bg-sky-50 px-2.5 py-2">
+                      <div className="break-all font-mono text-[11px] font-semibold leading-4 text-sky-950">{edge.sourceTable}</div>
+                      <div className="mt-1 break-words text-[10px] text-slate-500">作业：{edge.jobName || `#${edge.jobId}`}</div>
+                    </li>)}</ul> : <p className="rounded-lg border border-dashed border-sky-100 px-2 py-5 text-center text-[10px] leading-4 text-slate-400">没有直接上游表</p>}
+                  </div>
+                  <div className="flex items-center justify-center text-violet-400"><ArrowRight className="h-5 w-5 rotate-90 md:rotate-0" /></div>
+                  <div className="flex min-w-0 flex-col justify-center rounded-xl border-2 border-violet-300 bg-violet-50 px-4 py-5 text-center shadow-sm">
+                    <span className="mx-auto mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white text-violet-700 shadow-sm"><GitBranch className="h-4 w-4" /></span>
+                    <span className="break-all font-mono text-xs font-bold leading-5 text-violet-950">{selectedTable}</span>
+                    <span className="mt-1 text-[10px] font-semibold text-violet-600">当前选中表</span>
+                  </div>
+                  <div className="flex items-center justify-center text-violet-400"><ArrowRight className="h-5 w-5 rotate-90 md:rotate-0" /></div>
+                  <div className="min-w-0 rounded-xl border border-emerald-200 bg-white p-3">
+                    <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-emerald-800"><ArrowDown className="h-3.5 w-3.5" />下游输出表</div>
+                    {downstream.length ? <ul className="max-h-56 space-y-2 overflow-auto">{downstream.map((edge, index) => <li key={`down-${edge.jobId}-${edge.statementIndex}-${edge.targetTable}-${index}`} className="rounded-lg bg-emerald-50 px-2.5 py-2">
+                      <div className="break-all font-mono text-[11px] font-semibold leading-4 text-emerald-950">{edge.targetTable}</div>
+                      <div className="mt-1 break-words text-[10px] text-slate-500">作业：{edge.jobName || `#${edge.jobId}`}</div>
+                    </li>)}</ul> : <p className="rounded-lg border border-dashed border-emerald-100 px-2 py-5 text-center text-[10px] leading-4 text-slate-400">没有直接下游表</p>}
+                  </div>
+                </div>
               </section>
 
               <section>
@@ -131,17 +145,14 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
                   <div className="flex items-center gap-2 text-xs font-bold text-violet-900"><GitBranch className="h-4 w-4" />涉及的完整血缘路径</div>
                   <span className="text-[11px] text-slate-400">沿上游和下游表递归连接</span>
                 </div>
-                {pathEdges.length ? <div className="overflow-hidden rounded-xl border border-border-subtle bg-white">
-                  <table className="w-full border-collapse text-left text-xs">
-                    <thead className="sticky top-0 bg-slate-100 text-[10px] font-bold uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">上游表</th><th className="w-12 px-1 py-3 text-center">流向</th><th className="px-4 py-3">下游表</th><th className="px-4 py-3">Flink SQL 作业</th></tr></thead>
-                    <tbody>{pathEdges.map((edge, index) => <tr key={`path-${edge.jobId}-${edge.statementIndex}-${edge.sourceTable}-${edge.targetTable}-${index}`} className={`${edge.sourceTable === selectedTable || edge.targetTable === selectedTable ? 'bg-violet-50/50' : ''} border-t border-border-subtle hover:bg-slate-50`}>
-                      <td className="max-w-[360px] break-all px-4 py-3 font-mono text-[11px] text-sky-900">{edge.sourceTable}</td>
-                      <td className="px-1 py-3 text-center font-bold text-violet-500">→</td>
-                      <td className="max-w-[360px] break-all px-4 py-3 font-mono text-[11px] text-emerald-900">{edge.targetTable}</td>
-                      <td className="max-w-[260px] px-4 py-3 text-slate-500">{edge.jobName || `作业 #${edge.jobId}`}</td>
-                    </tr>)}</tbody>
-                  </table>
-                </div> : <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-slate-400">该表目前没有已保存的上下游关系</p>}
+                {pathEdges.length ? <ul className="grid gap-2 xl:grid-cols-2">{pathEdges.map((edge, index) => <li key={`path-${edge.jobId}-${edge.statementIndex}-${edge.sourceTable}-${edge.targetTable}-${index}`} className={`rounded-xl border p-3 ${edge.sourceTable === selectedTable || edge.targetTable === selectedTable ? 'border-violet-200 bg-violet-50/50' : 'border-border-subtle bg-white'}`}>
+                  <div className="grid grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)] items-center gap-2">
+                    <div className="min-w-0 rounded-lg border border-sky-100 bg-sky-50 px-2.5 py-2 font-mono text-[10px] leading-4 text-sky-900"><div className="mb-1 text-[9px] font-bold uppercase tracking-wide text-sky-500">上游</div><div className="break-all">{edge.sourceTable}</div></div>
+                    <ArrowRight className="h-4 w-4 justify-self-center text-violet-400" />
+                    <div className="min-w-0 rounded-lg border border-emerald-100 bg-emerald-50 px-2.5 py-2 font-mono text-[10px] leading-4 text-emerald-900"><div className="mb-1 text-[9px] font-bold uppercase tracking-wide text-emerald-600">下游</div><div className="break-all">{edge.targetTable}</div></div>
+                  </div>
+                  <div className="mt-2 flex items-center gap-1.5 border-t border-border-subtle pt-2 text-[10px] text-slate-500"><GitBranch className="h-3 w-3 shrink-0 text-violet-500" /><span className="truncate">Flink SQL 作业：{edge.jobName || `#${edge.jobId}`}</span></div>
+                </li>)}</ul> : <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-slate-400">该表目前没有已保存的上下游关系</p>}
               </section>
             </div>
           </div>
