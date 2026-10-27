@@ -172,8 +172,8 @@ function deriveTopology(lineage: LineageEdge[]) {
   return { nodes, dependencies, blockedCount: blockedIds.size, levelCount: Math.max(1, ...nodes.map((node) => node.level + 1)) };
 }
 
-const NODE_WIDTH = 260;
-const NODE_HEIGHT = 156;
+const NODE_WIDTH = 288;
+const NODE_HEIGHT = 172;
 const COLUMN_GAP = 150;
 const ROW_GAP = 68;
 const LEFT = 64;
@@ -483,7 +483,7 @@ export function JobStartupOrderModal({
                   setSelectedJobIds(next);
                   setFocusJobId(next.has(node.id) ? node.id : [...next].at(-1) ?? null);
                 }}
-                className={`absolute flex flex-col justify-between rounded-xl border p-4 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.blocked ? 'border-rose-300 bg-rose-50' : selectedJobIds.has(node.id) ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-violet-200 bg-white'}`}
+                className={`absolute flex flex-col justify-between rounded-xl border p-3 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.blocked ? 'border-rose-300 bg-rose-50' : selectedJobIds.has(node.id) ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-violet-200 bg-white'}`}
                 style={{ left: position.x, top: position.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
                 title={`${node.name}（作业 ID：${node.id}${isSearchContext ? '；搜索结果之间的依赖路径节点' : ''}）`}
               >
@@ -497,9 +497,15 @@ export function JobStartupOrderModal({
                       <div className="mt-1 text-[10px] text-slate-500">作业 ID：{node.id}{isSearchContext ? ' · 路径节点' : ''}</div>
                     </div>
                   </div>
-                  <div className="mt-2 space-y-0.5 text-[9px] leading-3 text-slate-500">
-                    <div className="truncate" title={`读表：${node.sourceTables.join('、')}`}><span className="font-semibold text-slate-400">读</span> {node.sourceTables.slice(0, 2).join('、')}{node.sourceTables.length > 2 ? ` 等 ${node.sourceTables.length} 张` : ''}</div>
-                    <div className="truncate" title={`写表：${node.targetTables.join('、')}`}><span className="font-semibold text-slate-400">写</span> {node.targetTables.slice(0, 2).join('、')}{node.targetTables.length > 2 ? ` 等 ${node.targetTables.length} 张` : ''}</div>
+                  <div className="mt-2 space-y-1 border-t border-slate-100 pt-1.5">
+                    <div className="flex min-w-0 items-center gap-1.5" title={`读表：${node.sourceTables.join('、')}`}>
+                      <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold leading-3 text-slate-500">读表</span>
+                      <span className="min-w-0 truncate text-[10px] font-medium leading-4 text-slate-600">{node.sourceTables[0] ?? '—'}{node.sourceTables.length > 1 ? ` +${node.sourceTables.length - 1}` : ''}</span>
+                    </div>
+                    <div className="flex min-w-0 items-center gap-1.5" title={`写表：${node.targetTables.join('、')}`}>
+                      <span className="shrink-0 rounded bg-violet-50 px-1.5 py-0.5 text-[9px] font-bold leading-3 text-violet-700">写表</span>
+                      <span className="min-w-0 truncate text-[10px] font-semibold leading-4 text-violet-800">{node.targetTables[0] ?? '—'}{node.targetTables.length > 1 ? ` +${node.targetTables.length - 1}` : ''}</span>
+                    </div>
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-2">
