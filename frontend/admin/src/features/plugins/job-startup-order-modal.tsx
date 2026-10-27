@@ -30,6 +30,37 @@ function lineagePathJobIds(selectedId: number, dependencies: Dependency[], direc
   return direction === 'upstream' ? upstream : direction === 'downstream' ? downstream : new Set([...upstream, ...downstream]);
 }
 
+function reachableJobIds(startId: number, dependencies: Dependency[], reverse = false) {
+  const reached = new Set([startId]);
+  const pending = [startId];
+  while (pending.length) {
+    const current = pending.pop()!;
+    dependencies.forEach(({ source, target }) => {
+      const from = reverse ? target : source;
+      const to = reverse ? source : target;
+      if (from === current && !reached.has(to)) {
+        reached.add(to);
+        pending.push(to);
+      }
+    });
+  }
+  return reached;
+}
+
+function jobsOnPathsBetweenSelected(selectedIds: Set<number>, dependencies: Dependency[]) {
+  const onPaths = new Set<number>();
+  selectedIds.forEach((startId) => selectedIds.forEach((endId) => {
+    if (startId === endId) return;
+    const forward = reachableJobIds(startId, dependencies);
+    if (!forward.has(endId)) return;
+    const backward = reachableJobIds(endId, dependencies, true);
+    forward.forEach((jobId) => {
+      if (backward.has(jobId)) onPaths.add(jobId);
+    });
+  }));
+  return onPaths;
+}
+
 function jobSort(a: { id: number; name: string }, b: { id: number; name: string }) {
   return a.name.localeCompare(b.name) || a.id - b.id;
 }
@@ -165,13 +196,21 @@ export function JobStartupOrderModal({
     },
     [selectedJobIds, fullTopology.dependencies, lineageDirection],
   );
+  const connectingJobIds = useMemo(
+    () => lineageDirection === 'both' && selectedJobIds.size > 1
+      ? jobsOnPathsBetweenSelected(selectedJobIds, fullTopology.dependencies)
+      : new Set<number>(),
+    [selectedJobIds, fullTopology.dependencies, lineageDirection],
+  );
   const topology = useMemo(() => {
     const nodes = fullTopology.nodes.filter((node) => !focusedJobIds || focusedJobIds.has(node.id));
     const dependencies = fullTopology.dependencies.filter((edge) =>
       (!focusedJobIds || focusedJobIds.has(edge.source)) && (!focusedJobIds || focusedJobIds.has(edge.target)),
     );
     const search = searchTerm.trim().toLocaleLowerCase();
-    const matchingNodes = nodes.filter((node) => !search || node.name.toLocaleLowerCase().includes(search));
+    const matchingNodes = nodes.filter((node) =>
+      !search || node.name.toLocaleLowerCase().includes(search) || connectingJobIds.has(node.id),
+    );
     const matchingIds = new Set(matchingNodes.map((node) => node.id));
     const rowsByLevel = new Map<number, number>();
     const visibleNodes = matchingNodes.map((node) => {
@@ -185,19 +224,49 @@ export function JobStartupOrderModal({
       blockedCount: matchingNodes.filter((node) => node.blocked).length,
       levelCount: Math.max(1, ...visibleNodes.map((node) => node.level + 1)),
     };
-  }, [fullTopology, focusedJobIds, searchTerm]);
+  }, [fullTopology, focusedJobIds, searchTerm, connectingJobIds]);
   const nodesById = useMemo(() => new Map(topology.nodes.map((node) => [node.id, node])), [topology.nodes]);
+  const edgeRoutes = useMemo(() => {
+    const outgoing = new Map<number, string[]>();
+    const incoming = new Map<number, string[]>();
+    const longEdges = new Map<string, number>();
+    topology.dependencies.forEach((edge) => {
+      const key = `${edge.source}:${edge.target}`;
+      const outgoingEdges = outgoing.get(edge.source) ?? [];
+      outgoingEdges.push(key);
+      outgoing.set(edge.source, outgoingEdges);
+      const incomingEdges = incoming.get(edge.target) ?? [];
+      incomingEdges.push(key);
+      incoming.set(edge.target, incomingEdges);
+      const source = nodesById.get(edge.source);
+      const target = nodesById.get(edge.target);
+      if (source && target && target.level > source.level + 1) longEdges.set(key, longEdges.size);
+    });
+    const routes = new Map<string, { sourceIndex: number; sourceCount: number; targetIndex: number; targetCount: number; longEdgeIndex?: number }>();
+    topology.dependencies.forEach((edge) => {
+      const key = `${edge.source}:${edge.target}`;
+      routes.set(key, {
+        sourceIndex: outgoing.get(edge.source)!.indexOf(key),
+        sourceCount: outgoing.get(edge.source)!.length,
+        targetIndex: incoming.get(edge.target)!.indexOf(key),
+        targetCount: incoming.get(edge.target)!.length,
+        longEdgeIndex: longEdges.get(key),
+      });
+    });
+    return { routes, longEdgeCount: longEdges.size };
+  }, [topology.dependencies, nodesById]);
   const selectedJobNames = fullTopology.nodes.filter((node) => selectedJobIds.has(node.id)).map((node) => ({ id: node.id, name: node.name }));
   const maxRows = Math.max(1, ...topology.nodes.map((node) => node.row + 1));
+  const topPadding = Math.max(TOP, 52 + edgeRoutes.longEdgeCount * 8);
   const contentWidth = LEFT * 2 + topology.levelCount * NODE_WIDTH + (topology.levelCount - 1) * COLUMN_GAP;
-  const contentHeight = TOP * 2 + maxRows * NODE_HEIGHT + Math.max(0, maxRows - 1) * ROW_GAP;
+  const contentHeight = topPadding * 2 + maxRows * NODE_HEIGHT + Math.max(0, maxRows - 1) * ROW_GAP;
   const canvasWidth = Math.max(MIN_CANVAS_WIDTH, contentWidth);
   const canvasHeight = Math.max(MIN_CANVAS_HEIGHT, contentHeight);
   const offsetX = Math.floor((canvasWidth - contentWidth) / 2);
   const offsetY = Math.floor((canvasHeight - contentHeight) / 2);
   const point = (node: LineageJob) => ({
     x: offsetX + LEFT + node.level * (NODE_WIDTH + COLUMN_GAP),
-    y: offsetY + TOP + node.row * (NODE_HEIGHT + ROW_GAP),
+    y: offsetY + topPadding + node.row * (NODE_HEIGHT + ROW_GAP),
   });
 
   useEffect(() => {
@@ -205,7 +274,9 @@ export function JobStartupOrderModal({
     const frame = requestAnimationFrame(() => {
       const container = scrollContainerRef.current;
       if (!container) return;
-      const nodes = focusJobId == null ? [] : [container.querySelector<HTMLElement>(`[data-startup-job-id="${focusJobId}"]`)].filter((node): node is HTMLElement => Boolean(node));
+      const nodes = focusJobId == null || selectedJobIds.size > 1
+        ? []
+        : [container.querySelector<HTMLElement>(`[data-startup-job-id="${focusJobId}"]`)].filter((node): node is HTMLElement => Boolean(node));
       const visibleNodes = nodes.length ? nodes : [...container.querySelectorAll<HTMLElement>('[data-startup-job-id]')];
       if (!visibleNodes.length) return;
       const containerBounds = container.getBoundingClientRect();
@@ -330,12 +401,22 @@ export function JobStartupOrderModal({
                 if (!source || !target) return null;
                 const from = point(source);
                 const to = point(target);
+                const route = edgeRoutes.routes.get(`${dependency.source}:${dependency.target}`);
+                const sourcePortY = NODE_HEIGHT * (0.2 + 0.6 * ((route?.sourceIndex ?? 0) + 1) / ((route?.sourceCount ?? 1) + 1));
+                const targetPortY = NODE_HEIGHT * (0.2 + 0.6 * ((route?.targetIndex ?? 0) + 1) / ((route?.targetCount ?? 1) + 1));
                 const startX = from.x + NODE_WIDTH + 4;
-                const startY = from.y + NODE_HEIGHT / 2;
+                const startY = from.y + sourcePortY;
                 const endX = to.x - 10;
-                const endY = to.y + NODE_HEIGHT / 2;
+                const endY = to.y + targetPortY;
                 const bend = Math.min(110, Math.max(44, Math.abs(endX - startX) * 0.46));
-                const path = target.level > source.level
+                const skipsLevels = target.level > source.level + 1;
+                const path = skipsLevels
+                  ? (() => {
+                    const laneY = offsetY + topPadding - 32 - (route?.longEdgeIndex ?? 0) * 8;
+                    const radius = Math.min(72, Math.max(32, (endX - startX) * 0.12));
+                    return `M ${startX} ${startY} C ${startX + radius} ${startY}, ${startX + radius} ${laneY}, ${startX + radius * 2} ${laneY} L ${endX - radius * 2} ${laneY} C ${endX - radius} ${laneY}, ${endX - radius} ${endY}, ${endX} ${endY}`;
+                  })()
+                  : target.level > source.level
                   ? `M ${startX} ${startY} C ${startX + bend} ${startY}, ${endX - bend} ${endY}, ${endX} ${endY}`
                   : (() => {
                     const sourceTop = { x: from.x + NODE_WIDTH / 2, y: from.y - 4 };
@@ -345,12 +426,12 @@ export function JobStartupOrderModal({
                   })();
                 const blocked = source.blocked || target.blocked;
                 return <g key={`${dependency.source}-${dependency.target}`}>
-                  <path d={path} fill="none" stroke="white" strokeWidth="4" strokeLinecap="round" />
+                  <path d={path} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" />
                   <path
                     d={path}
                     fill="none"
-                    stroke={blocked ? '#e11d48' : '#7c3aed'}
-                    strokeWidth={blocked ? 1.8 : 2}
+                    stroke={blocked ? '#e11d48' : '#8b5cf6'}
+                    strokeWidth={blocked ? 1.6 : 1.75}
                     strokeLinecap="round"
                     strokeDasharray={blocked ? '5 5' : undefined}
                     markerEnd={`url(#startup-order-arrow${blocked ? '-cycle' : ''})`}
@@ -364,13 +445,16 @@ export function JobStartupOrderModal({
 
             {Array.from({ length: topology.levelCount }, (_, level) => {
               const isBlockedLayer = topology.nodes.some((node) => node.level === level && node.blocked);
-              return <div key={`layer-${level}`} className={`absolute top-5 text-[11px] font-bold ${isBlockedLayer ? 'text-rose-700' : 'text-slate-400'}`} style={{ left: offsetX + LEFT + level * (NODE_WIDTH + COLUMN_GAP), top: offsetY + 20 }}>
+              return <div key={`layer-${level}`} className={`absolute top-5 text-[11px] font-bold ${isBlockedLayer ? 'text-rose-700' : 'text-slate-400'}`} style={{ left: offsetX + LEFT + level * (NODE_WIDTH + COLUMN_GAP), top: offsetY + topPadding - 28 }}>
                 {isBlockedLayer ? '循环/阻塞' : `启动层级 ${level + 1}`}
               </div>;
             })}
 
             {topology.nodes.map((node) => {
               const position = point(node);
+              const isSearchContext = Boolean(searchTerm.trim())
+                && connectingJobIds.has(node.id)
+                && !node.name.toLocaleLowerCase().includes(searchTerm.trim().toLocaleLowerCase());
               return <button
                 type="button"
                 key={node.id}
@@ -386,7 +470,7 @@ export function JobStartupOrderModal({
                 }}
                 className={`absolute flex flex-col justify-between rounded-xl border p-4 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.blocked ? 'border-rose-300 bg-rose-50' : selectedJobIds.has(node.id) ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-violet-200 bg-white'}`}
                 style={{ left: position.x, top: position.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
-                title={`${node.name}（作业 ID：${node.id}）`}
+                title={`${node.name}（作业 ID：${node.id}${isSearchContext ? '；搜索结果之间的依赖路径节点' : ''}）`}
               >
                 <div className="flex items-start gap-2">
                   <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-black ${node.blocked ? 'bg-rose-100 text-rose-700' : 'bg-violet-100 text-violet-800'}`}>
@@ -394,7 +478,7 @@ export function JobStartupOrderModal({
                   </span>
                   <div className="min-w-0">
                     <div className="line-clamp-2 break-all text-sm font-bold leading-5 text-slate-900">{node.name}</div>
-                    <div className="mt-1 text-[10px] text-slate-500">作业 ID：{node.id}</div>
+                    <div className="mt-1 text-[10px] text-slate-500">作业 ID：{node.id}{isSearchContext ? ' · 路径节点' : ''}</div>
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-2">
