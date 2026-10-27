@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useListJobLineage, type JobLineageResponse } from '@/shared/api';
 import { AlertTriangle, ArrowRight, ListOrdered, Loader2, Move, Search } from 'lucide-react';
-import { Modal } from '@/components/ui';
+import { Modal, Tooltip } from '@/components/ui';
 
 type LineageEdge = JobLineageResponse & { sourceTable: string; targetTable: string };
 type LineageJob = { id: number; name: string; status?: string; sourceTables: string[]; targetTables: string[]; level: number; row: number; blocked: boolean };
@@ -63,6 +63,13 @@ function jobsOnPathsBetweenSelected(selectedIds: Set<number>, dependencies: Depe
 
 function jobSort(a: { id: number; name: string }, b: { id: number; name: string }) {
   return a.name.localeCompare(b.name) || a.id - b.id;
+}
+
+function TableListTooltip({ label, tables }: { label: string; tables: string[] }) {
+  return <div className="w-[min(420px,80vw)] whitespace-normal text-left">
+    <div className="mb-1 font-bold">{label}（{tables.length} 张）</div>
+    {tables.length ? <div className="grid grid-cols-2 gap-x-3 gap-y-1">{tables.map((table) => <div key={table} className="break-all font-mono text-[10px] leading-4 text-slate-200">{table}</div>)}</div> : <div className="text-slate-300">无</div>}
+  </div>;
 }
 
 function deriveTopology(lineage: LineageEdge[]) {
@@ -498,14 +505,18 @@ export function JobStartupOrderModal({
                     </div>
                   </div>
                   <div className="mt-2 space-y-1 border-t border-slate-100 pt-1.5">
-                    <div className="flex min-w-0 items-center gap-1.5" title={`读表：${node.sourceTables.join('、')}`}>
-                      <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold leading-3 text-slate-500">读表</span>
-                      <span className="min-w-0 truncate text-[10px] font-medium leading-4 text-slate-600">{node.sourceTables[0] ?? '—'}{node.sourceTables.length > 1 ? ` +${node.sourceTables.length - 1}` : ''}</span>
-                    </div>
-                    <div className="flex min-w-0 items-center gap-1.5" title={`写表：${node.targetTables.join('、')}`}>
-                      <span className="shrink-0 rounded bg-violet-50 px-1.5 py-0.5 text-[9px] font-bold leading-3 text-violet-700">写表</span>
-                      <span className="min-w-0 truncate text-[10px] font-semibold leading-4 text-violet-800">{node.targetTables[0] ?? '—'}{node.targetTables.length > 1 ? ` +${node.targetTables.length - 1}` : ''}</span>
-                    </div>
+                    <Tooltip asChild side="top" content={<TableListTooltip label="读表" tables={node.sourceTables} />} tooltipClassName="max-w-[80vw] rounded-lg px-3 py-2">
+                      <div tabIndex={0} role="note" aria-label={`读表，共 ${node.sourceTables.length} 张`} className="flex min-w-0 cursor-help items-center gap-1.5">
+                        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold leading-3 text-slate-500">读表</span>
+                        <span className="min-w-0 truncate text-[10px] font-medium leading-4 text-slate-600">{node.sourceTables[0] ?? '—'}{node.sourceTables.length > 1 ? ` +${node.sourceTables.length - 1}` : ''}</span>
+                      </div>
+                    </Tooltip>
+                    <Tooltip asChild side="top" content={<TableListTooltip label="写表" tables={node.targetTables} />} tooltipClassName="max-w-[80vw] rounded-lg px-3 py-2">
+                      <div tabIndex={0} role="note" aria-label={`写表，共 ${node.targetTables.length} 张`} className="flex min-w-0 cursor-help items-center gap-1.5">
+                        <span className="shrink-0 rounded bg-violet-50 px-1.5 py-0.5 text-[9px] font-bold leading-3 text-violet-700">写表</span>
+                        <span className="min-w-0 truncate text-[10px] font-semibold leading-4 text-violet-800">{node.targetTables[0] ?? '—'}{node.targetTables.length > 1 ? ` +${node.targetTables.length - 1}` : ''}</span>
+                      </div>
+                    </Tooltip>
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-2">
