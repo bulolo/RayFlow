@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowRight, ListOrdered, Loader2, Move, Search } from 'l
 import { Modal } from '@/components/ui';
 
 type LineageEdge = JobLineageResponse & { sourceTable: string; targetTable: string };
-type LineageJob = { id: number; name: string; status?: string; level: number; row: number; blocked: boolean };
+type LineageJob = { id: number; name: string; status?: string; sourceTables: string[]; targetTables: string[]; level: number; row: number; blocked: boolean };
 type Dependency = { source: number; target: number; tables: string[] };
 type LineageDirection = 'both' | 'upstream' | 'downstream';
 
@@ -66,17 +66,23 @@ function jobSort(a: { id: number; name: string }, b: { id: number; name: string 
 }
 
 function deriveTopology(lineage: LineageEdge[]) {
-  const jobsById = new Map<number, { id: number; name: string; status?: string }>();
+  const jobsById = new Map<number, { id: number; name: string; status?: string; sourceTables: Set<string>; targetTables: Set<string> }>();
   const sourcesByTable = new Map<string, Set<number>>();
   const targetsByTable = new Map<string, Set<number>>();
   lineage.forEach((edge) => {
     if (edge.jobId == null) return;
     const existing = jobsById.get(edge.jobId);
-    jobsById.set(edge.jobId, {
+    const job = existing ?? {
       id: edge.jobId,
-      name: existing?.name || edge.jobName || `作业 #${edge.jobId}`,
-      status: edge.status ?? existing?.status,
-    });
+      name: edge.jobName || `作业 #${edge.jobId}`,
+      status: edge.status,
+      sourceTables: new Set<string>(),
+      targetTables: new Set<string>(),
+    };
+    job.status = edge.status ?? job.status;
+    job.sourceTables.add(edge.sourceTable);
+    job.targetTables.add(edge.targetTable);
+    jobsById.set(edge.jobId, job);
     const sourceIds = sourcesByTable.get(edge.sourceTable) ?? new Set<number>();
     sourceIds.add(edge.jobId);
     sourcesByTable.set(edge.sourceTable, sourceIds);
@@ -147,7 +153,16 @@ function deriveTopology(lineage: LineageEdge[]) {
     const level = levels.get(job.id) ?? 0;
     const row = rowsByLevel.get(level) ?? 0;
     rowsByLevel.set(level, row + 1);
-    return { ...job, level, row, blocked: blockedIds.has(job.id) };
+    return {
+      id: job.id,
+      name: job.name,
+      status: job.status,
+      sourceTables: [...job.sourceTables].sort(),
+      targetTables: [...job.targetTables].sort(),
+      level,
+      row,
+      blocked: blockedIds.has(job.id),
+    };
   });
   const dependencies: Dependency[] = [...dependencyTables.entries()].map(([key, tables]) => {
     const [source, target] = key.split(':').map(Number);
@@ -158,7 +173,7 @@ function deriveTopology(lineage: LineageEdge[]) {
 }
 
 const NODE_WIDTH = 260;
-const NODE_HEIGHT = 112;
+const NODE_HEIGHT = 156;
 const COLUMN_GAP = 150;
 const ROW_GAP = 68;
 const LEFT = 64;
@@ -472,13 +487,19 @@ export function JobStartupOrderModal({
                 style={{ left: position.x, top: position.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
                 title={`${node.name}（作业 ID：${node.id}${isSearchContext ? '；搜索结果之间的依赖路径节点' : ''}）`}
               >
-                <div className="flex items-start gap-2">
-                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-black ${node.blocked ? 'bg-rose-100 text-rose-700' : 'bg-violet-100 text-violet-800'}`}>
-                    {node.blocked ? <AlertTriangle className="h-4 w-4" /> : node.level + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="line-clamp-2 break-all text-sm font-bold leading-5 text-slate-900">{node.name}</div>
-                    <div className="mt-1 text-[10px] text-slate-500">作业 ID：{node.id}{isSearchContext ? ' · 路径节点' : ''}</div>
+                <div className="min-h-0">
+                  <div className="flex items-start gap-2">
+                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-black ${node.blocked ? 'bg-rose-100 text-rose-700' : 'bg-violet-100 text-violet-800'}`}>
+                      {node.blocked ? <AlertTriangle className="h-4 w-4" /> : node.level + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="line-clamp-2 break-all text-sm font-bold leading-5 text-slate-900">{node.name}</div>
+                      <div className="mt-1 text-[10px] text-slate-500">作业 ID：{node.id}{isSearchContext ? ' · 路径节点' : ''}</div>
+                    </div>
+                  </div>
+                  <div className="mt-2 space-y-0.5 text-[9px] leading-3 text-slate-500">
+                    <div className="truncate" title={`读表：${node.sourceTables.join('、')}`}><span className="font-semibold text-slate-400">读</span> {node.sourceTables.slice(0, 2).join('、')}{node.sourceTables.length > 2 ? ` 等 ${node.sourceTables.length} 张` : ''}</div>
+                    <div className="truncate" title={`写表：${node.targetTables.join('、')}`}><span className="font-semibold text-slate-400">写</span> {node.targetTables.slice(0, 2).join('、')}{node.targetTables.length > 2 ? ` 等 ${node.targetTables.length} 张` : ''}</div>
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-2">
