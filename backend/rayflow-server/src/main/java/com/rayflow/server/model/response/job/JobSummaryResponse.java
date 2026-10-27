@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /** Lightweight job metadata used by the development navigation tree. */
 @Data
@@ -30,6 +31,7 @@ public class JobSummaryResponse {
     private String latestVersionImagePublishStatus;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private List<String> schedulerWorkflowNames;
 
     public static JobSummaryResponse from(Job job) {
         return JobSummaryResponse.builder()
@@ -52,6 +54,7 @@ public class JobSummaryResponse {
                 .latestVersionImagePublishStatus(job.getLatestVersionImagePublishStatus())
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
+                .schedulerWorkflowNames(job.getSchedulerWorkflowNames())
                 .build();
     }
 }

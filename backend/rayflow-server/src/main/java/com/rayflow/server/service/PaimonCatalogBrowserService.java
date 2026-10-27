@@ -353,6 +353,10 @@ public class PaimonCatalogBrowserService {
         return paimonCatalogPreviewService.previewTable(catalogId, databaseName, tableName, limit);
     }
 
+    public PaimonTablePreviewResponse queryTable(Long catalogId, String databaseName, String tableName, String sql, Integer limit) {
+        return paimonCatalogPreviewService.queryTable(catalogId, databaseName, tableName, sql, limit);
+    }
+
     @SuppressWarnings("unchecked")
     private <T> T cached(String key, boolean refresh, CacheSupplier<T> supplier) {
         CacheEntry<?> existing = cache.get(key);

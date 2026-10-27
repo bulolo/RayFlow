@@ -5,6 +5,7 @@ import type { FlinkRuntimeResponse, JobResponse, JobRequest } from '@/shared/api
 import { AlertSettingsPanel } from '@/features/development/components/alert-settings-panel';
 import { CommandPreviewPanel } from '@/features/development/components/command-preview-panel';
 import { JobInfoPanel } from '@/features/development/components/job-info-panel';
+import { JobReferencesPanel } from '@/features/development/components/job-references-panel';
 import { SettingsPanel } from '@/features/development/components/job-side-panels/settings-panel';
 import { RightPanelTabs, type RightPanelTab } from '@/features/development/components/panel-rails';
 import type { PublishAttentionTone } from '@/features/development/lib/publish-status';
@@ -55,6 +56,7 @@ function rightPanelTitle(tab: RightPanelTab) {
   if (tab === 'versions') return '历史版本';
   if (tab === 'savepoints') return '状态快照';
   if (tab === 'history') return '执行记录';
+  if (tab === 'references') return '作业引用';
   return '作业信息';
 }
 
@@ -82,10 +84,10 @@ export function DevelopmentSettingsSidebar({
   const nonFlinkJob = draft.jobType === 'SHELL' || draft.jobType === 'STARROCKS_SQL';
   const udfJob = draft.jobType === 'FLINK_UDF';
   const allowedTabs: RightPanelTab[] = udfJob
-    ? ['config', 'versions', 'history', 'info']
+    ? ['config', 'versions', 'history', 'info', 'references']
     : nonFlinkJob
-    ? ['config', 'alerts', 'versions', 'history', 'info']
-    : ['config', 'alerts', 'command', 'versions', 'savepoints', 'history', 'info'];
+    ? ['config', 'alerts', 'versions', 'history', 'info', 'references']
+    : ['config', 'alerts', 'command', 'versions', 'savepoints', 'history', 'info', 'references'];
   const visibleTab = allowedTabs.includes(rightPanelTab) ? rightPanelTab : 'config';
   return (
     <aside
@@ -127,6 +129,7 @@ export function DevelopmentSettingsSidebar({
             ) : null}
             {visibleTab === 'history' ? <HistoryPanel job={selectedJob} /> : null}
             {visibleTab === 'info' ? <JobInfoPanel job={selectedJob} clusterAddress={clusterAddress} runtimeName={clusterList.find((cluster) => cluster.id === selectedJob?.clusterId)?.clusterName} /> : null}
+            {visibleTab === 'references' ? <JobReferencesPanel job={selectedJob} /> : null}
           </div>
         </div>
       ) : null}

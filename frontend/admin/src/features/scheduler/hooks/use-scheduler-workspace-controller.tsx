@@ -707,17 +707,19 @@ export function useSchedulerWorkspaceController() {
     if (execution) handleStartRun(execution);
   }
 
-  async function cancelRunningWorkflow() {
+  async function cancelRunningWorkflow(reason = ''): Promise<boolean> {
     if (!runningExecutionId) {
       showToast('当前没有可取消的运行实例');
-      return;
+      return false;
     }
     try {
-      await cancelExecutionMutation.mutateAsync({ id: runningExecutionId });
+      await cancelExecutionMutation.mutateAsync({ id: runningExecutionId, data: { reason: reason.trim() || undefined } });
       showToast('已提交取消运行请求');
       await queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
+      return true;
     } catch (error) {
       showToast(getErrorMessage(error, '取消运行失败'));
+      return false;
     }
   }
 

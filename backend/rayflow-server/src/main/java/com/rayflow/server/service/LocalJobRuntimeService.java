@@ -296,29 +296,29 @@ public class LocalJobRuntimeService {
         return job != null && type.equalsIgnoreCase(job.getJobType());
     }
 
-    void cancelShellJob(Job job, Long operatorId) {
+    void cancelShellJob(Job job, Long operatorId, String reason) {
         if (!JobStatus.isStartBlocked(job.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 作业当前未在运行");
         }
         String previousStatus = job.getStatus();
         job.setStatus(JobStatus.CANCELED.value());
-        jobExecutionService.syncCanceled(job.getCurrentExecutionId());
+        jobExecutionService.syncCanceled(job.getCurrentExecutionId(), reason);
         updateJobRuntimeState(job);
         remoteShellExecutionService.cancelExecution(RemoteShellExecutionService.jobExecutionKey(job.getCurrentExecutionId()));
-        jobAlertService.notifyStatusChange(job, previousStatus, JobStatus.CANCELED.value(), null, null, operatorId);
+        jobAlertService.notifyStatusChange(job, previousStatus, JobStatus.CANCELED.value(), null, reason, operatorId);
         log.info("Shell job canceled: id={}, executionId={}", job.getId(), job.getCurrentExecutionId());
     }
 
-    void cancelStarRocksSqlJob(Job job, Long operatorId) {
+    void cancelStarRocksSqlJob(Job job, Long operatorId, String reason) {
         if (!JobStatus.isStartBlocked(job.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 作业当前未在运行");
         }
         String previousStatus = job.getStatus();
         starRocksSqlService.cancelExecution(starRocksJobExecutionKey(job.getCurrentExecutionId()));
         job.setStatus(JobStatus.CANCELED.value());
-        jobExecutionService.syncCanceled(job.getCurrentExecutionId());
+        jobExecutionService.syncCanceled(job.getCurrentExecutionId(), reason);
         updateJobRuntimeState(job);
-        jobAlertService.notifyStatusChange(job, previousStatus, JobStatus.CANCELED.value(), null, null, operatorId);
+        jobAlertService.notifyStatusChange(job, previousStatus, JobStatus.CANCELED.value(), null, reason, operatorId);
     }
 
     void cancelUnderlyingExecution(JobExecution execution, Job job) {

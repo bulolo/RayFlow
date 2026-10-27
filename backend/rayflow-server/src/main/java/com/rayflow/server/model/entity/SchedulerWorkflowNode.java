@@ -26,6 +26,8 @@ public class SchedulerWorkflowNode {
     private String shellWorkingDirectory;
     private String jobName;
     private String jobType;
+    @TableField(exist = false)
+    private String workflowName;
     private Integer maxRetries;
     private Integer retryInterval;
     private Integer timeoutMinutes;

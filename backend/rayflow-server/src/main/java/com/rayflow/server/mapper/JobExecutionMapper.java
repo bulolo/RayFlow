@@ -6,6 +6,8 @@ import com.rayflow.server.model.enums.FlinkExecutionStatus;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Result;
+import org.apache.ibatis.annotations.Results;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
@@ -13,6 +15,27 @@ import java.util.List;
 
 @Mapper
 public interface JobExecutionMapper extends BaseMapper<JobExecution> {
+
+    @Results({
+            @Result(property = "jobId", column = "jobId"),
+            @Result(property = "startTime", column = "startTime"),
+            @Result(property = "createdBy", column = "createdBy")
+    })
+    @Select("""
+            <script>
+            SELECT DISTINCT ON (job_id)
+                   job_id AS "jobId",
+                   COALESCE(start_time, created_at) AS "startTime",
+                   created_by AS "createdBy"
+              FROM rf_job_execution
+             WHERE tenant_id = #{tenantId}
+               AND deleted = 0
+               AND job_id IN
+               <foreach collection='jobIds' item='jobId' open='(' separator=',' close=')'>#{jobId}</foreach>
+             ORDER BY job_id, COALESCE(start_time, created_at) DESC NULLS LAST, id DESC
+            </script>
+            """)
+    List<JobExecution> selectLastRunTimes(@Param("jobIds") List<Long> jobIds, @Param("tenantId") Long tenantId);
 
     @Delete("DELETE FROM rf_job_execution WHERE job_id = #{jobId} AND tenant_id = #{tenantId}")
     int hardDeleteByJob(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);

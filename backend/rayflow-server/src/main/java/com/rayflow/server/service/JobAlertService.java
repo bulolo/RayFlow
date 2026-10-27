@@ -307,6 +307,7 @@ public class JobAlertService {
         if ("STARROCKS_SQL".equalsIgnoreCase(job.getJobType())) {
             String outputLabel = JobStatus.FINISHED.is(currentStatus)
                     ? ("QUERY".equalsIgnoreCase(job.getStarrocksStatementType()) ? "查询结果" : "执行结果")
+                    : JobStatus.CANCELED.is(currentStatus) ? "取消原因"
                     : "错误信息";
             String output = StringUtils.hasText(errorLog)
                     ? "\n" + outputLabel + ":\n  • "
@@ -333,7 +334,8 @@ public class JobAlertService {
                     formatTime(execution == null ? null : execution.getEndTime()),
                     formatDuration(execution));
             if (StringUtils.hasText(errorLog)) {
-                String outputLabel = JobStatus.FINISHED.is(currentStatus) ? "巡检结果" : "错误信息";
+                String outputLabel = JobStatus.FINISHED.is(currentStatus)
+                        ? "巡检结果" : JobStatus.CANCELED.is(currentStatus) ? "取消原因" : "错误信息";
                 String output = String.join("\n  • ", abbreviate(errorLog.trim(), 1200).lines().toList());
                 content += "\n" + outputLabel + ":\n  • " + output;
             }
@@ -367,7 +369,8 @@ public class JobAlertService {
                 formatDuration(execution)
         );
         if (StringUtils.hasText(errorLog)) {
-            content += "\n错误信息: " + abbreviate(errorLog.trim(), 1200);
+            content += "\n" + (JobStatus.CANCELED.is(currentStatus) ? "取消原因" : "错误信息")
+                    + ": " + abbreviate(errorLog.trim(), 1200);
         }
         return content;
     }

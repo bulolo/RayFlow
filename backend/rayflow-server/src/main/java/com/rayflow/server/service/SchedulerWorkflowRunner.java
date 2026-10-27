@@ -189,6 +189,10 @@ public class SchedulerWorkflowRunner {
     }
 
     public void cancelNodeRuntimeJobQuietly(SchedulerNodeExecution nodeExecution) {
+        cancelNodeRuntimeJobQuietly(nodeExecution, null);
+    }
+
+    public void cancelNodeRuntimeJobQuietly(SchedulerNodeExecution nodeExecution, String reason) {
         if (NODE_TYPE_SHELL.equals(nodeExecution.getNodeType())) {
             remoteShellExecutionService.cancelExecution(
                     RemoteShellExecutionService.schedulerNodeExecutionKey(nodeExecution.getId()));
@@ -199,7 +203,7 @@ public class SchedulerWorkflowRunner {
             return;
         }
         try {
-            jobRuntimeService.cancelJobForTenant(nodeExecution.getJobId(), nodeExecution.getTenantId());
+            jobRuntimeService.cancelJobForTenant(nodeExecution.getJobId(), nodeExecution.getTenantId(), reason);
         } catch (Exception e) {
             log.warn("Failed to cancel scheduler node runtime job: nodeExecutionId={}, error={}",
                     nodeExecution.getId(), e.getMessage());

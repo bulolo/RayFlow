@@ -99,6 +99,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .orderByAsc(Job::getId)
                 .page(page);
         enrichLatestVersionSummary(result.getRecords());
+        enrichSchedulerWorkflowReferences(result.getRecords(), tenantAccessService.requireCurrentTenantId());
         return result;
     }
 
@@ -140,9 +141,38 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
     }
 
     private void enrichJobList(List<Job> jobs, Long tenantId) {
+        enrichLastRunTimes(jobs, tenantId);
         enrichActorNames(jobs);
         enrichLatestVersionSummary(jobs, tenantId);
         enrichCurrentRunningVersionSummary(jobs, tenantId);
+    }
+
+    private void enrichLastRunTimes(List<Job> jobs, Long tenantId) {
+        List<Long> jobIds = jobs.stream().map(Job::getId).filter(Objects::nonNull).toList();
+        if (jobIds.isEmpty()) return;
+        Map<Long, JobExecution> lastRunByJob = jobExecutionService.getBaseMapper()
+                .selectLastRunTimes(jobIds, tenantId).stream()
+                .filter(execution -> execution.getJobId() != null)
+                .collect(Collectors.toMap(JobExecution::getJobId, Function.identity()));
+        jobs.forEach(job -> {
+            JobExecution execution = lastRunByJob.get(job.getId());
+            if (execution != null) {
+                job.setLastRunTime(execution.getStartTime());
+                job.setLastRunBy(execution.getCreatedBy());
+            }
+        });
+    }
+
+    private void enrichSchedulerWorkflowReferences(List<Job> jobs, Long tenantId) {
+        List<Long> jobIds = jobs.stream().map(Job::getId).filter(Objects::nonNull).toList();
+        if (jobIds.isEmpty()) return;
+        Map<Long, List<String>> workflowNamesByJob = schedulerWorkflowNodeMapper
+                .selectWorkflowReferences(jobIds, tenantId).stream()
+                .filter(reference -> reference.getJobId() != null)
+                .collect(Collectors.groupingBy(
+                        SchedulerWorkflowNode::getJobId,
+                        Collectors.mapping(SchedulerWorkflowNode::getWorkflowName, Collectors.toList())));
+        jobs.forEach(job -> job.setSchedulerWorkflowNames(workflowNamesByJob.getOrDefault(job.getId(), List.of())));
     }
 
     private void enrichCurrentRunningVersionSummary(List<Job> jobs, Long tenantId) {
@@ -168,7 +198,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
 
     private void enrichActorNames(List<Job> jobs) {
         Set<Long> actorIds = jobs.stream()
-                .flatMap(job -> Stream.of(job.getCreatedBy(), job.getUpdatedBy()))
+                .flatMap(job -> Stream.of(job.getCreatedBy(), job.getUpdatedBy(), job.getLastRunBy()))
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
         if (actorIds.isEmpty()) {
@@ -188,6 +218,12 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 job.setUpdaterName(StringUtils.hasText(updater.getNickname())
                         ? updater.getNickname()
                         : updater.getUsername());
+            }
+            User runner = usersById.get(job.getLastRunBy());
+            if (runner != null) {
+                job.setLastRunName(StringUtils.hasText(runner.getNickname())
+                        ? runner.getNickname()
+                        : runner.getUsername());
             }
         });
     }

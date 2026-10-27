@@ -1385,6 +1385,14 @@ export interface SchedulerWorkflowImportPreview {
   nameConflict?: boolean;
 }
 
+export interface CancelReasonRequest {
+  /**
+     * @minLength 0
+     * @maxLength 500
+     */
+  reason?: string;
+}
+
 export interface BuiltinPluginResponse {
   pluginKey?: string;
   name?: string;
@@ -1439,6 +1447,30 @@ export interface FlinkDependencyTask {
   items?: Progress[];
 }
 
+export interface PaimonSqlQueryRequest {
+  /**
+     * @minLength 0
+     * @maxLength 10000
+     */
+  sql: string;
+  limit?: number;
+}
+
+export interface PaimonTablePreviewColumn {
+  name?: string;
+  type?: string;
+}
+
+export type PaimonTablePreviewResponseDataItem = {[key: string]: { [key: string]: unknown }};
+
+export interface PaimonTablePreviewResponse {
+  databaseName?: string;
+  tableName?: string;
+  columns?: PaimonTablePreviewColumn[];
+  data?: PaimonTablePreviewResponseDataItem[];
+  truncated?: boolean;
+}
+
 export interface JobResponse {
   id?: number;
   jobName?: string;
@@ -1490,6 +1522,9 @@ export interface JobResponse {
   updaterName?: string;
   createdAt?: string;
   updatedAt?: string;
+  lastRunTime?: string;
+  lastRunName?: string;
+  schedulerWorkflowNames?: string[];
 }
 
 export interface OpenApiKeyRequest {
@@ -2445,21 +2480,6 @@ export interface PaimonTableSchemaResponse {
   columns?: PaimonTableSchemaColumn[];
 }
 
-export interface PaimonTablePreviewColumn {
-  name?: string;
-  type?: string;
-}
-
-export type PaimonTablePreviewResponseDataItem = {[key: string]: { [key: string]: unknown }};
-
-export interface PaimonTablePreviewResponse {
-  databaseName?: string;
-  tableName?: string;
-  columns?: PaimonTablePreviewColumn[];
-  data?: PaimonTablePreviewResponseDataItem[];
-  truncated?: boolean;
-}
-
 export interface Entry {
   name?: string;
   path?: string;
@@ -2785,6 +2805,7 @@ export interface JobSummaryResponse {
   latestVersionImagePublishStatus?: string;
   createdAt?: string;
   updatedAt?: string;
+  schedulerWorkflowNames?: string[];
 }
 
 export interface PageResponseJobSummaryResponse {
@@ -4194,6 +4215,14 @@ export type CheckPaimonCatalog404 = { [key: string]: unknown };
 export type CheckPaimonCatalog405 = { [key: string]: unknown };
 
 export type CheckPaimonCatalog500 = { [key: string]: unknown };
+
+export type QueryPaimonTableSql400 = { [key: string]: unknown };
+
+export type QueryPaimonTableSql404 = { [key: string]: unknown };
+
+export type QueryPaimonTableSql405 = { [key: string]: unknown };
+
+export type QueryPaimonTableSql500 = { [key: string]: unknown };
 
 export type OpenStartSchedulerWorkflow400 = { [key: string]: unknown };
 

@@ -68,6 +68,7 @@ export function executionErrorLabel(row?: JobExecutionResponse | null, jobType?:
 }
 
 export function executionLogLabel(row?: JobExecutionResponse | null, jobType?: string) {
+  if (row?.status === 'CANCELED') return '取消原因';
   return ['FAILED', 'ERROR'].includes(row?.status ?? '') ? executionErrorLabel(row, jobType) : '运行日志';
 }
 

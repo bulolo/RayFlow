@@ -15,7 +15,7 @@ import {
 } from '@/shared/api';
 import { useDevelopmentJobTemplates, useDevelopmentNotificationChannels, useDevelopmentStarRocksConnections } from '@/features/development/hooks/use-development-options';
 import { applyTemplateContent, templateMatchesJobType } from '@/features/development/lib/job-templates';
-import { ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
+import { ConfirmModal, Field, Modal, SelectField, Textarea } from '@/components/ui';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { buildSubmitTypeOptions, isK8sApplicationJob, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
@@ -124,7 +124,7 @@ export function DevelopmentModals({
   onRunJobSubmit: () => void;
   onRunSavepointPathChange: (value: string) => void;
   onStopJobOpenChange: (open: boolean) => void;
-  onStopJobSubmit: () => void;
+  onStopJobSubmit: (reason: string) => void;
   onStopWithSavepointChange: (checked: boolean) => void;
   runJob: JobResponse | null;
   runSavepointPath: string;
@@ -251,6 +251,7 @@ export function DevelopmentModals({
 
   const stopSupportsSavepoint = stopJobs.length > 0
     && stopJobs.every((job) => job.jobType === 'SQL' || job.jobType === 'JAR');
+  const [stopReason, setStopReason] = useState('');
 
   return (
     <>
@@ -611,12 +612,15 @@ export function DevelopmentModals({
 
       <Modal
         open={stopJobs.length > 0}
-        onOpenChange={onStopJobOpenChange}
+        onOpenChange={(open) => {
+          if (!open) setStopReason('');
+          onStopJobOpenChange(open);
+        }}
         submitLabel="停止作业"
         title={stopJobs.length > 1
           ? `批量停止作业 · ${stopJobs.length} 个`
           : `${stopJobs[0]?.jobType === 'STARROCKS_SQL' ? '停止 StarRocks SQL 作业' : stopJobs[0]?.jobType === 'SHELL' ? '停止 Shell 作业' : '停止 Flink 作业'} · ${stopJobs[0]?.jobName ?? ''}`}
-        onSubmit={onStopJobSubmit}
+        onSubmit={() => onStopJobSubmit(stopReason)}
         disabled={cancelDeletePending || triggerSavepointPending}
         size="sm"
       >
@@ -624,6 +628,17 @@ export function DevelopmentModals({
           <p className="text-sm font-medium leading-6 text-muted-foreground">
             {stopJobs.length > 1 ? '确认停止所选运行实例？' : '确认停止当前运行实例？'}
           </p>
+          {!stopWithSavepoint ? (
+            <Textarea
+              label="取消原因"
+              placeholder="填写取消原因（选填）"
+              value={stopReason}
+              onChange={(event) => setStopReason(event.target.value)}
+              maxLength={500}
+              rows={3}
+              hint="取消原因会记录在作业运行历史中。"
+            />
+          ) : null}
           {stopSupportsSavepoint ? (
             <label className="flex cursor-pointer select-none items-start gap-2 rounded-lg border border-border bg-slate-50 p-3">
               <input

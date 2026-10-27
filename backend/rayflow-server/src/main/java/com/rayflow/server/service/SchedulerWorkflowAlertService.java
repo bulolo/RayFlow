@@ -110,8 +110,9 @@ public class SchedulerWorkflowAlertService {
     }
 
     private String buildContent(SchedulerWorkflow workflow, SchedulerExecution execution) {
+        String resultLabel = EXECUTION_STATUS_CANCELED.equals(execution.getStatus()) ? "取消原因" : "执行结果";
         return String.format(
-                "工作流名称: %s\n工作流 ID: %d\n运行实例 ID: %d\n触发类型: %s\n触发人: %s\n状态: %s\n开始时间: %s\n结束时间: %s\n运行耗时: %s\n执行结果: %s",
+                "工作流名称: %s\n工作流 ID: %d\n运行实例 ID: %d\n触发类型: %s\n触发人: %s\n状态: %s\n开始时间: %s\n结束时间: %s\n运行耗时: %s\n%s: %s",
                 workflow.getWorkflowName(),
                 workflow.getId(),
                 execution.getId(),
@@ -121,6 +122,7 @@ public class SchedulerWorkflowAlertService {
                 formatTime(execution.getStartedAt()),
                 formatTime(execution.getFinishedAt()),
                 formatDuration(execution.getStartedAt(), execution.getFinishedAt()),
+                resultLabel,
                 resultMessage(execution.getStatus(), execution.getMessage()));
     }
 
@@ -149,8 +151,10 @@ public class SchedulerWorkflowAlertService {
         if (EXECUTION_STATUS_SUCCESS.equals(status) && trimmed.startsWith("工作流运行成功，")) {
             return trimmed.substring("工作流运行成功，".length());
         }
-        if (EXECUTION_STATUS_CANCELED.equals(status) && trimmed.startsWith("工作流运行")) {
-            return trimmed.replaceFirst("^工作流运行", "运行");
+        if (EXECUTION_STATUS_CANCELED.equals(status)) {
+            if (trimmed.startsWith("用户取消运行：")) return trimmed.substring("用户取消运行：".length()).trim();
+            if (trimmed.equals("用户取消运行")) return "未填写";
+            if (trimmed.startsWith("工作流运行")) return trimmed.replaceFirst("^工作流运行", "运行");
         }
         return trimmed;
     }

@@ -101,6 +101,7 @@ import type {
   PaimonCatalogRequest,
   PaimonDatabaseResponse,
   PaimonSnapshotLineageResponse,
+  PaimonSqlQueryRequest,
   PaimonTableDefinitionResponse,
   PaimonTableFileContentResponse,
   PaimonTableFilesResponse,
@@ -113,6 +114,10 @@ import type {
   PreviewPaimonTable405,
   PreviewPaimonTable500,
   PreviewPaimonTableParams,
+  QueryPaimonTableSql400,
+  QueryPaimonTableSql404,
+  QueryPaimonTableSql405,
+  QueryPaimonTableSql500,
   UpdatePaimonCatalog200,
   UpdatePaimonCatalog400,
   UpdatePaimonCatalog404,
@@ -630,6 +635,81 @@ export const useCheckPaimonCatalog = <TError = CheckPaimonCatalog400 | CheckPaim
         TContext
       > => {
       return useMutation(getCheckPaimonCatalogMutationOptions(options), queryClient);
+    }
+    export const getQueryPaimonTableSqlUrl = (id: number,
+    databaseName: string,
+    tableName: string,) => {
+
+
+
+
+  return `/api/paimon/catalogs/${id}/databases/${databaseName}/tables/${tableName}/query`
+}
+
+/**
+ * @summary 通过 Flink SQL 查询 Paimon Table
+ */
+export const queryPaimonTableSql = async (id: number,
+    databaseName: string,
+    tableName: string,
+    paimonSqlQueryRequest: PaimonSqlQueryRequest, options?: RequestInit): Promise<PaimonTablePreviewResponse> => {
+
+  return customFetch<PaimonTablePreviewResponse>(getQueryPaimonTableSqlUrl(id,databaseName,tableName),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(paimonSqlQueryRequest)
+  }
+);}
+
+
+
+
+
+export const getQueryPaimonTableSqlMutationOptions = <TError = QueryPaimonTableSql400 | QueryPaimonTableSql404 | QueryPaimonTableSql405 | QueryPaimonTableSql500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof queryPaimonTableSql>>, TError,{id: number;databaseName: string;tableName: string;data: PaimonSqlQueryRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof queryPaimonTableSql>>, TError,{id: number;databaseName: string;tableName: string;data: PaimonSqlQueryRequest}, TContext> => {
+
+const mutationKey = ['queryPaimonTableSql'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof queryPaimonTableSql>>, {id: number;databaseName: string;tableName: string;data: PaimonSqlQueryRequest}> = (props) => {
+          const {id,databaseName,tableName,data} = props ?? {};
+
+          return  queryPaimonTableSql(id,databaseName,tableName,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type QueryPaimonTableSqlMutationResult = NonNullable<Awaited<ReturnType<typeof queryPaimonTableSql>>>
+    export type QueryPaimonTableSqlMutationBody = PaimonSqlQueryRequest
+    export type QueryPaimonTableSqlMutationError = QueryPaimonTableSql400 | QueryPaimonTableSql404 | QueryPaimonTableSql405 | QueryPaimonTableSql500
+
+    /**
+ * @summary 通过 Flink SQL 查询 Paimon Table
+ */
+export const useQueryPaimonTableSql = <TError = QueryPaimonTableSql400 | QueryPaimonTableSql404 | QueryPaimonTableSql405 | QueryPaimonTableSql500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof queryPaimonTableSql>>, TError,{id: number;databaseName: string;tableName: string;data: PaimonSqlQueryRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof queryPaimonTableSql>>,
+        TError,
+        {id: number;databaseName: string;tableName: string;data: PaimonSqlQueryRequest},
+        TContext
+      > => {
+      return useMutation(getQueryPaimonTableSqlMutationOptions(options), queryClient);
     }
     export const getListPaimonDatabasesUrl = (id: number,
     params?: ListPaimonDatabasesParams,) => {

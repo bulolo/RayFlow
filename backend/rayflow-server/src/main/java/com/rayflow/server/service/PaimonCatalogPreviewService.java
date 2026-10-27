@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -38,6 +39,7 @@ public class PaimonCatalogPreviewService {
         int normalizedLimit = normalizeLimit(limit);
         QueryResult result = executeCatalogPreviewQuery(
                 catalogId,
+                normalizedDatabase,
                 "SELECT * FROM " + tableIdentifier(normalizedDatabase, normalizedTable) + " LIMIT " + normalizedLimit,
                 normalizedLimit
         );
@@ -52,7 +54,24 @@ public class PaimonCatalogPreviewService {
                 .build();
     }
 
-    private QueryResult executeCatalogPreviewQuery(Long catalogId, String sql, int maxRows) {
+    public PaimonTablePreviewResponse queryTable(Long catalogId, String databaseName, String tableName, String sql, Integer limit) {
+        String normalizedDatabase = requireIdentifier(databaseName, "databaseName");
+        String normalizedTable = requireIdentifier(tableName, "tableName");
+        String normalizedSql = validateReadOnlySql(sql);
+        int normalizedLimit = normalizeLimit(limit);
+        QueryResult result = executeCatalogPreviewQuery(catalogId, normalizedDatabase, normalizedSql, normalizedLimit);
+        return PaimonTablePreviewResponse.builder()
+                .databaseName(normalizedDatabase)
+                .tableName(normalizedTable)
+                .columns(result.columns().stream()
+                        .map(column -> new PaimonTablePreviewResponse.Column(column.name(), column.type()))
+                        .toList())
+                .data(result.rows())
+                .truncated(result.truncated())
+                .build();
+    }
+
+    private QueryResult executeCatalogPreviewQuery(Long catalogId, String databaseName, String sql, int maxRows) {
         PaimonCatalog catalog = paimonCatalogService.getRequiredRuntimeCatalog(catalogId);
         FlinkCluster cluster = resolveGatewayRuntime();
         if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
@@ -63,7 +82,7 @@ public class PaimonCatalogPreviewService {
         String operationHandle = null;
         boolean completed = false;
         try {
-            List<String> statements = buildSessionStatements(catalog, sql);
+            List<String> statements = buildSessionStatements(catalog, databaseName, sql);
             for (int i = 0; i < statements.size(); i++) {
                 operationHandle = client.executeStatement(sessionHandle, statements.get(i));
                 boolean lastStatement = i == statements.size() - 1;
@@ -110,10 +129,11 @@ public class PaimonCatalogPreviewService {
         }
     }
 
-    private List<String> buildSessionStatements(PaimonCatalog catalog, String sql) {
+    private List<String> buildSessionStatements(PaimonCatalog catalog, String databaseName, String sql) {
         List<String> statements = new ArrayList<>();
         statements.add(buildCreateCatalogSql(catalog));
         statements.add("USE CATALOG " + quoteIdentifier(catalog.getCatalogName()));
+        statements.add("USE " + quoteIdentifier(databaseName));
         statements.add("SET 'execution.runtime-mode' = 'batch'");
         for (String statement : sql.split(";")) {
             String trimmed = statement.trim();
@@ -122,6 +142,25 @@ public class PaimonCatalogPreviewService {
             }
         }
         return statements;
+    }
+
+    private String validateReadOnlySql(String sql) {
+        if (sql == null || sql.isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 不能为空");
+        }
+        String normalized = sql.trim();
+        if (normalized.length() > 10000) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 不能超过 10000 个字符");
+        }
+        if (normalized.endsWith(";")) normalized = normalized.substring(0, normalized.length() - 1).trim();
+        if (normalized.contains(";")) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "一次只能执行一条只读 SQL");
+        }
+        String upper = normalized.toUpperCase(Locale.ROOT);
+        if (!(upper.matches("(?s)^(SELECT|WITH|SHOW|DESCRIBE|DESC|EXPLAIN)\\b.*"))) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 预览仅支持 SELECT、WITH、SHOW、DESCRIBE 和 EXPLAIN 查询");
+        }
+        return normalized;
     }
 
     private String buildCreateCatalogSql(PaimonCatalog catalog) {

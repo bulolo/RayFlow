@@ -267,9 +267,13 @@ public class JobRuntimeService {
     }
 
     public void cancelJob(Long id) {
+        cancelJob(id, null);
+    }
+
+    public void cancelJob(Long id, String reason) {
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         Job job = getRequired(id);
-        cancelJob(job, tenantAccessService.requireCurrentTenantId(), operatorId);
+        cancelJob(job, tenantAccessService.requireCurrentTenantId(), operatorId, reason);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
@@ -280,8 +284,12 @@ public class JobRuntimeService {
     }
 
     public void cancelJobForTenant(Long id, Long tenantId) {
+        cancelJobForTenant(id, tenantId, null);
+    }
+
+    public void cancelJobForTenant(Long id, Long tenantId, String reason) {
         Job job = getRequiredForTenant(id, tenantId);
-        cancelJob(job, tenantId, null);
+        cancelJob(job, tenantId, null, reason);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
@@ -576,14 +584,14 @@ public class JobRuntimeService {
         }
     }
 
-    private void cancelJob(Job job, Long tenantId, Long operatorId) {
+    private void cancelJob(Job job, Long tenantId, Long operatorId, String reason) {
         JobExecution execution = jobExecutionService.getCurrentRuntimeReference(job);
         if (localJobRuntimeService.isShellExecution(execution, job)) {
-            localJobRuntimeService.cancelShellJob(job, operatorId);
+            localJobRuntimeService.cancelShellJob(job, operatorId, reason);
             return;
         }
         if (localJobRuntimeService.isStarRocksSqlExecution(execution, job)) {
-            localJobRuntimeService.cancelStarRocksSqlJob(job, operatorId);
+            localJobRuntimeService.cancelStarRocksSqlJob(job, operatorId, reason);
             return;
         }
         flinkSavepointService.captureCheckpoints(job);
@@ -621,9 +629,9 @@ public class JobRuntimeService {
         job.setStatus(JobStatus.CANCELED.value());
         job.setFlinkJobId(null);
         job.setK8sDeploymentName(null);
-        jobExecutionService.syncCanceled(job.getCurrentExecutionId());
+        jobExecutionService.syncCanceled(job.getCurrentExecutionId(), reason);
         updateJobRuntimeState(job, true);
-        jobAlertService.notifyStatusChange(job, previousStatus, JobStatus.CANCELED.value(), canceledFlinkJobId, null, operatorId);
+        jobAlertService.notifyStatusChange(job, previousStatus, JobStatus.CANCELED.value(), canceledFlinkJobId, reason, operatorId);
         log.info("Job canceled: id={}, flinkJobId={}, k8sDeploymentName={}", job.getId(), canceledFlinkJobId, canceledDeploymentName);
     }
 

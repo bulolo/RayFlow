@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @Builder
@@ -65,6 +66,9 @@ public class JobResponse {
     private String updaterName;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private LocalDateTime lastRunTime;
+    private String lastRunName;
+    private List<String> schedulerWorkflowNames;
 
     public static JobResponse from(Job job) {
         return JobResponse.builder()
@@ -118,6 +122,9 @@ public class JobResponse {
                 .updaterName(job.getUpdaterName())
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
+                .lastRunTime(job.getLastRunTime())
+                .lastRunName(job.getLastRunName())
+                .schedulerWorkflowNames(job.getSchedulerWorkflowNames())
                 .build();
     }
 }

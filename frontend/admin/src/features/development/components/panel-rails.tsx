@@ -8,6 +8,7 @@ import {
   History,
   Info,
   ListChecks,
+  Link2,
   Plus,
   RefreshCw,
   Settings2,
@@ -17,7 +18,7 @@ import {
 import { Tooltip } from '@/components/ui';
 import type { DevelopmentViewMode } from '@/features/development/lib/view-mode';
 
-export type RightPanelTab = 'config' | 'alerts' | 'command' | 'versions' | 'savepoints' | 'history' | 'info';
+export type RightPanelTab = 'config' | 'alerts' | 'command' | 'versions' | 'savepoints' | 'history' | 'info' | 'references';
 export type LeftPanelTab = 'jobs' | 'variables';
 export type { DevelopmentViewMode };
 type LeftPanelTabsProps = {
@@ -176,6 +177,7 @@ export function RightPanelTabs({
     { key: 'savepoints', label: '快照', icon: Camera },
     { key: 'history', label: '执行', icon: History },
     { key: 'info', label: '信息', icon: Info },
+    { key: 'references', label: '引用', icon: Link2 },
   ];
   const tabs = allTabs.filter((tab) => !allowedTabs || allowedTabs.includes(tab.key));
 

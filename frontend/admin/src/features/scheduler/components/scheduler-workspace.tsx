@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, ConfirmModal, Tooltip } from '@/components/ui';
+import { Button, ConfirmModal, Modal, Textarea, Tooltip } from '@/components/ui';
 import { FloatingMenu } from '@/components/ui/floating-menu';
 import {
   CreateWorkflowModal,
@@ -31,8 +31,11 @@ import {
 } from 'lucide-react';
 
 import { useSchedulerWorkspaceController } from '../hooks/use-scheduler-workspace-controller';
+import { useState } from 'react';
 
 export function SchedulerWorkspace() {
+  const [cancelReasonOpen, setCancelReasonOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
   const {
     autoLayoutWorkflow,
     viewMode,
@@ -251,7 +254,7 @@ export function SchedulerWorkspace() {
                 运行配置
               </Button>
               <Button
-                onClick={() => void cancelRunningWorkflow()}
+                onClick={() => setCancelReasonOpen(true)}
                 variant="secondary"
                 size="sm"
                 className="border-rose-200 text-rose-600 hover:bg-rose-50 active:scale-95 transition-all"
@@ -397,7 +400,7 @@ export function SchedulerWorkspace() {
             void openWorkflowExecutionLogs(workflow);
           }}
           onPageChange={setWorkflowPage}
-          onCancelRun={() => void cancelRunningWorkflow()}
+          onCancelRun={() => setCancelReasonOpen(true)}
           onRefresh={() => void handleRefreshWorkflows()}
           onOpenPlatformSettings={() => setPlatformOpen(true)}
           onScheduleOpen={handleOpenScheduleConfig}
@@ -646,6 +649,33 @@ export function SchedulerWorkspace() {
         jobNamesById={Object.fromEntries(atomicJobs.map((job) => [job.id, job.name]))}
         jobRuntimeNamesById={Object.fromEntries(atomicJobs.map((job) => [job.id, job.runtimeName ?? '']))}
       />
+      <Modal
+        open={cancelReasonOpen}
+        onOpenChange={(open) => {
+          setCancelReasonOpen(open);
+          if (!open) setCancelReason('');
+        }}
+        title="取消工作流运行"
+        submitLabel="确认取消"
+        disabled={cancelExecutionMutation.isPending}
+        onSubmit={async () => {
+          if (await cancelRunningWorkflow(cancelReason)) {
+            setCancelReasonOpen(false);
+            setCancelReason('');
+          }
+        }}
+        size="sm"
+      >
+        <Textarea
+          label="取消原因"
+          placeholder="填写取消原因（选填）"
+          value={cancelReason}
+          onChange={(event) => setCancelReason(event.target.value)}
+          maxLength={500}
+          rows={3}
+          hint="取消原因会记录在工作流运行记录中。"
+        />
+      </Modal>
     </main>
   );
 }

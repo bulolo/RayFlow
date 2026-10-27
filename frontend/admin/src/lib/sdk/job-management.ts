@@ -30,6 +30,7 @@ import type {
   CancelJob404,
   CancelJob405,
   CancelJob500,
+  CancelReasonRequest,
   CopyJob400,
   CopyJob404,
   CopyJob405,
@@ -1666,14 +1667,15 @@ export const useCopyJob = <TError = CopyJob400 | CopyJob404 | CopyJob405 | CopyJ
 /**
  * @summary 取消作业
  */
-export const cancelJob = async (id: number, options?: RequestInit): Promise<CancelJob200> => {
+export const cancelJob = async (id: number,
+    cancelReasonRequest?: CancelReasonRequest, options?: RequestInit): Promise<CancelJob200> => {
 
   return customFetch<CancelJob200>(getCancelJobUrl(id),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cancelReasonRequest)
   }
 );}
 
@@ -1682,8 +1684,8 @@ export const cancelJob = async (id: number, options?: RequestInit): Promise<Canc
 
 
 export const getCancelJobMutationOptions = <TError = CancelJob400 | CancelJob404 | CancelJob405 | CancelJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof cancelJob>>, TError,{id: number}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelJob>>, TError,{id: number;data?: CancelReasonRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelJob>>, TError,{id: number;data?: CancelReasonRequest}, TContext> => {
 
 const mutationKey = ['cancelJob'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1695,10 +1697,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelJob>>, {id: number}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelJob>>, {id: number;data?: CancelReasonRequest}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  cancelJob(id,requestOptions)
+          return  cancelJob(id,data,requestOptions)
         }
 
 
@@ -1709,18 +1711,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CancelJobMutationResult = NonNullable<Awaited<ReturnType<typeof cancelJob>>>
-
+    export type CancelJobMutationBody = CancelReasonRequest | undefined
     export type CancelJobMutationError = CancelJob400 | CancelJob404 | CancelJob405 | CancelJob500
 
     /**
  * @summary 取消作业
  */
 export const useCancelJob = <TError = CancelJob400 | CancelJob404 | CancelJob405 | CancelJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelJob>>, TError,{id: number;data?: CancelReasonRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof cancelJob>>,
         TError,
-        {id: number},
+        {id: number;data?: CancelReasonRequest},
         TContext
       > => {
       return useMutation(getCancelJobMutationOptions(options), queryClient);

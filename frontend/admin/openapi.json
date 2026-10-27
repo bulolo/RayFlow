@@ -8050,6 +8050,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelReasonRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "400": {
             "description": "Bad Request",
@@ -9091,6 +9100,104 @@
               "*/*": {
                 "schema": {
                   "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/paimon/catalogs/{id}/databases/{databaseName}/tables/{tableName}/query": {
+      "post": {
+        "tags": [
+          "Paimon Management"
+        ],
+        "summary": "通过 Flink SQL 查询 Paimon Table",
+        "operationId": "queryPaimonTableSql",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "databaseName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tableName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaimonSqlQueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaimonTablePreviewResponse"
                 }
               }
             }
@@ -11451,6 +11558,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelReasonRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "400": {
             "description": "Bad Request",
@@ -24199,6 +24315,16 @@
           }
         }
       },
+      "CancelReasonRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
       "BuiltinPluginResponse": {
         "type": "object",
         "properties": {
@@ -24339,6 +24465,63 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "PaimonSqlQueryRequest": {
+        "required": [
+          "sql"
+        ],
+        "type": "object",
+        "properties": {
+          "sql": {
+            "maxLength": 10000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PaimonTablePreviewColumn": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "PaimonTablePreviewResponse": {
+        "type": "object",
+        "properties": {
+          "databaseName": {
+            "type": "string"
+          },
+          "tableName": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaimonTablePreviewColumn"
+            }
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object"
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean"
           }
         }
       },
@@ -24508,6 +24691,19 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "lastRunTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastRunName": {
+            "type": "string"
+          },
+          "schedulerWorkflowNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -27002,46 +27198,6 @@
           }
         }
       },
-      "PaimonTablePreviewColumn": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          }
-        }
-      },
-      "PaimonTablePreviewResponse": {
-        "type": "object",
-        "properties": {
-          "databaseName": {
-            "type": "string"
-          },
-          "tableName": {
-            "type": "string"
-          },
-          "columns": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PaimonTablePreviewColumn"
-            }
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "object"
-              }
-            }
-          },
-          "truncated": {
-            "type": "boolean"
-          }
-        }
-      },
       "Entry": {
         "type": "object",
         "properties": {
@@ -28019,6 +28175,12 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "schedulerWorkflowNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

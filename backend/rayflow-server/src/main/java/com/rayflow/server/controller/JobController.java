@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.converter.JobConverter;
 import com.rayflow.server.model.request.job.JobRequest;
+import com.rayflow.server.model.request.CancelReasonRequest;
 import com.rayflow.server.model.request.job.JobCopyRequest;
 import com.rayflow.server.model.request.job.JobExportRequest;
 import com.rayflow.server.model.request.job.JobImportRequest;
@@ -307,8 +308,8 @@ public class JobController {
 
     @Operation(summary = "取消作业", operationId = "cancelJob")
     @PostMapping("/jobs/{id}:cancel")
-    public R<Void> cancel(@PathVariable Long id) {
-        jobRuntimeService.cancelJob(id);
+    public R<Void> cancel(@PathVariable Long id, @Valid @RequestBody(required = false) CancelReasonRequest request) {
+        jobRuntimeService.cancelJob(id, request == null ? null : request.getReason());
         return R.ok();
     }
 

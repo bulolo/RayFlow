@@ -193,6 +193,11 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
         syncStatus(executionId, FlinkExecutionStatus.CANCELED.value(), null);
     }
 
+    public void syncCanceled(Long executionId, String reason) {
+        syncStatus(executionId, FlinkExecutionStatus.CANCELED.value(),
+                StringUtils.hasText(reason) ? "取消原因：" + reason.trim() : null);
+    }
+
     public boolean markRestartingIfChanged(Long executionId, String errorLog) {
         return executionId != null
                 && baseMapper.markRestartingIfChanged(executionId, abbreviate(errorLog, EXECUTION_DETAIL_TEXT_LIMIT)) == 1;

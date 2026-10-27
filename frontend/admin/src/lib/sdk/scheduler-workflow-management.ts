@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CancelReasonRequest,
   CancelSchedulerExecution400,
   CancelSchedulerExecution404,
   CancelSchedulerExecution405,
@@ -1245,14 +1246,15 @@ export const usePreviewSchedulerWorkflowImport = <TError = PreviewSchedulerWorkf
 /**
  * @summary 取消调度运行实例
  */
-export const cancelSchedulerExecution = async (id: number, options?: RequestInit): Promise<SchedulerExecutionResponse> => {
+export const cancelSchedulerExecution = async (id: number,
+    cancelReasonRequest?: CancelReasonRequest, options?: RequestInit): Promise<SchedulerExecutionResponse> => {
 
   return customFetch<SchedulerExecutionResponse>(getCancelSchedulerExecutionUrl(id),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cancelReasonRequest)
   }
 );}
 
@@ -1261,8 +1263,8 @@ export const cancelSchedulerExecution = async (id: number, options?: RequestInit
 
 
 export const getCancelSchedulerExecutionMutationOptions = <TError = CancelSchedulerExecution400 | CancelSchedulerExecution404 | CancelSchedulerExecution405 | CancelSchedulerExecution500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelSchedulerExecution>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof cancelSchedulerExecution>>, TError,{id: number}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelSchedulerExecution>>, TError,{id: number;data?: CancelReasonRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelSchedulerExecution>>, TError,{id: number;data?: CancelReasonRequest}, TContext> => {
 
 const mutationKey = ['cancelSchedulerExecution'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1274,10 +1276,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelSchedulerExecution>>, {id: number}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelSchedulerExecution>>, {id: number;data?: CancelReasonRequest}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  cancelSchedulerExecution(id,requestOptions)
+          return  cancelSchedulerExecution(id,data,requestOptions)
         }
 
 
@@ -1288,18 +1290,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CancelSchedulerExecutionMutationResult = NonNullable<Awaited<ReturnType<typeof cancelSchedulerExecution>>>
-
+    export type CancelSchedulerExecutionMutationBody = CancelReasonRequest | undefined
     export type CancelSchedulerExecutionMutationError = CancelSchedulerExecution400 | CancelSchedulerExecution404 | CancelSchedulerExecution405 | CancelSchedulerExecution500
 
     /**
  * @summary 取消调度运行实例
  */
 export const useCancelSchedulerExecution = <TError = CancelSchedulerExecution400 | CancelSchedulerExecution404 | CancelSchedulerExecution405 | CancelSchedulerExecution500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelSchedulerExecution>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelSchedulerExecution>>, TError,{id: number;data?: CancelReasonRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof cancelSchedulerExecution>>,
         TError,
-        {id: number},
+        {id: number;data?: CancelReasonRequest},
         TContext
       > => {
       return useMutation(getCancelSchedulerExecutionMutationOptions(options), queryClient);

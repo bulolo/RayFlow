@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.converter.ResourceConverter;
 import com.rayflow.server.model.request.resource.PaimonCatalogRequest;
+import com.rayflow.server.model.request.resource.PaimonSqlQueryRequest;
 import com.rayflow.server.model.response.resource.PaimonCatalogDetailResponse;
 import com.rayflow.server.model.response.resource.PaimonCatalogResponse;
 import com.rayflow.server.model.response.resource.PaimonDatabaseResponse;
@@ -203,6 +204,18 @@ public class PaimonController {
             @PathVariable String tableName,
             @RequestParam(name = "limit", defaultValue = "100") Integer limit) {
         return R.ok(paimonCatalogBrowserService.previewTable(id, databaseName, tableName, limit));
+    }
+
+    @Operation(summary = "通过 Flink SQL 查询 Paimon Table", operationId = "queryPaimonTableSql")
+    @PostMapping("/{id}/databases/{databaseName}/tables/{tableName}/query")
+    @RequireWorkspacePermission("paimon:query")
+    public R<PaimonTablePreviewResponse> queryTableSql(
+            @PathVariable Long id,
+            @PathVariable String databaseName,
+            @PathVariable String tableName,
+            @Valid @RequestBody PaimonSqlQueryRequest request) {
+        return R.ok(paimonCatalogBrowserService.queryTable(
+                id, databaseName, tableName, request.getSql(), request.getLimit()));
     }
 
     @Operation(summary = "删除 Catalog", operationId = "deletePaimonCatalog")

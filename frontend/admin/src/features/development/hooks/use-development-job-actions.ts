@@ -29,6 +29,11 @@ type MutationWithId = {
   mutateAsync: (input: { id: number }) => Promise<unknown>;
 };
 
+type CancelJobMutation = {
+  isPending: boolean;
+  mutateAsync: (input: { id: number; data: { reason?: string } }) => Promise<unknown>;
+};
+
 type UpdateJobMutation = {
   mutateAsync: (input: { data: JobRequest; id: number }) => Promise<unknown>;
 };
@@ -75,7 +80,7 @@ type DeleteJobOptions = {
 };
 
 interface UseDevelopmentJobActionsOptions {
-  cancelJob: MutationWithId & { isPending: boolean };
+  cancelJob: CancelJobMutation;
   deleteJob: DeleteJobMutation;
   draft: JobRequest;
   firstClusterId?: number;
@@ -580,7 +585,7 @@ export function useDevelopmentJobActions({
     setStopJobs([job]);
   }
 
-  async function handleStopJobSubmit() {
+  async function handleStopJobSubmit(reason = '') {
     const targetJobs = stopJobs.filter((job): job is JobResponse & { id: number } => Boolean(job.id));
     const jobIds = targetJobs.map((job) => job.id);
     if (!jobIds.length) return;
@@ -588,7 +593,7 @@ export function useDevelopmentJobActions({
     try {
       const results = await Promise.allSettled(targetJobs.map((job) => stopWithSavepoint
         ? triggerSavepoint.mutateAsync({ id: job.id, data: { cancelJob: true } })
-        : cancelJob.mutateAsync({ id: job.id })));
+        : cancelJob.mutateAsync({ id: job.id, data: { reason: reason.trim() || undefined } })));
       const failedJobs = targetJobs.filter((_, index) => results[index].status === 'rejected');
       const succeededJobs = targetJobs.filter((_, index) => results[index].status === 'fulfilled');
       if (stopWithSavepoint) {

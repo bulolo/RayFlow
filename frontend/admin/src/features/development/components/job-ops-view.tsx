@@ -326,9 +326,9 @@ export function JobOpsView({
                   />
                 </th>
                 <th className="px-5 py-2 font-semibold">
-                  <SortHeader field="updatedAt" label="更新时间" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
+                  <SortHeader field="updatedAt" label="更新时间 / 更新人" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>
-                <th className="px-5 py-2 font-semibold">更新人</th>
+                <th className="px-5 py-2 font-semibold">最后运行</th>
                 <th className="px-5 py-2 font-semibold">创建人</th>
                 <th className="px-5 py-2 text-right font-semibold">操作</th>
               </tr>
@@ -530,14 +530,16 @@ export function JobOpsView({
                         ) : null}
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-5 py-2 text-xs font-medium text-slate-500">
-                      {formatBackendUtcDateTime(job.updatedAt)}
+                    <td className="max-w-[190px] px-5 py-2 text-xs font-medium text-slate-500">
+                      <Tooltip content={`${formatBackendUtcDateTime(job.updatedAt)} · ${job.updaterName || (job.updatedBy ? `用户 #${job.updatedBy}` : '未知')}`}>
+                        <div className="truncate">{formatBackendUtcDateTime(job.updatedAt)}</div>
+                        <div className="mt-0.5 truncate text-[11px] text-slate-400">更新人：{job.updaterName || (job.updatedBy ? `用户 #${job.updatedBy}` : '-')}</div>
+                      </Tooltip>
                     </td>
-                    <td className="max-w-[160px] px-5 py-2 text-xs font-semibold text-slate-500">
-                      <Tooltip content={job.updaterName || (job.updatedBy ? `用户 #${job.updatedBy}` : '未知')}>
-                        <div className="truncate">
-                          {job.updaterName || (job.updatedBy ? `用户 #${job.updatedBy}` : '-')}
-                        </div>
+                    <td className="max-w-[190px] px-5 py-2 text-xs font-medium text-slate-500">
+                      <Tooltip content={`${formatBackendUtcDateTime(job.lastRunTime)} · ${job.lastRunName || '未知'}`}>
+                        <div className="truncate">{formatBackendUtcDateTime(job.lastRunTime)}</div>
+                        {job.lastRunTime ? <div className="mt-0.5 truncate text-[11px] text-slate-400">运行人：{job.lastRunName || '-'}</div> : null}
                       </Tooltip>
                     </td>
                     <td className="max-w-[160px] px-5 py-2 text-xs font-semibold text-slate-500">
@@ -582,22 +584,6 @@ export function JobOpsView({
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             ) : (
                               <Play className="h-3.5 w-3.5" />
-                            )}
-                          </Button>
-                        </Tooltip>
-                        <Tooltip content={actionTooltip('停止', canStop, isActiveJob ? '当前正在处理其他操作' : '作业未运行')}>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className={`${actionButtonClass(canStop, 'red')} h-7 w-7 p-0 flex items-center justify-center`}
-                            disabled={!canStop}
-                            aria-label="停止"
-                            onClick={() => onCancel(job)}
-                          >
-                            {currentOperation === 'cancel' ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Square className="h-3.5 w-3.5" />
                             )}
                           </Button>
                         </Tooltip>
@@ -663,6 +649,18 @@ export function JobOpsView({
                                   导出定义
                                 </button>
                               </Tooltip>
+                              <Tooltip asChild content={actionTooltip('停止', canStop, isActiveJob ? '当前正在处理其他操作' : '作业未运行')}><button
+                                type="button"
+                                disabled={!canStop}
+                                onClick={() => {
+                                  setActionMenuJobId(null);
+                                  onCancel(job);
+                                }}
+                                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+                              >
+                                {currentOperation === 'cancel' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Square className="h-3.5 w-3.5" />}
+                                停止
+                              </button></Tooltip>
                               <Tooltip asChild content={!canSavepoint ? (isRunningJob ? '当前正在处理其他操作' : '作业未运行，不能触发保存点') : undefined}><button
                                 type="button"
                                 disabled={!canSavepoint}

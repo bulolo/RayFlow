@@ -15,6 +15,7 @@ import com.rayflow.server.model.request.scheduler.SchedulerWorkflowCopyRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerExecutionLogResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerExecutionResponse;
+import com.rayflow.server.model.request.CancelReasonRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerNodeExecutionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerVersionResponse;
@@ -209,7 +210,9 @@ public class SchedulerWorkflowController {
 
     @Operation(summary = "取消调度运行实例", operationId = "cancelSchedulerExecution")
     @PostMapping("/executions/{id}:cancel")
-    public R<SchedulerExecutionResponse> cancelExecution(@PathVariable Long id) {
-        return R.ok(schedulerWorkflowExecutionService.cancelExecution(id));
+    public R<SchedulerExecutionResponse> cancelExecution(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) CancelReasonRequest request) {
+        return R.ok(schedulerWorkflowExecutionService.cancelExecution(id, request == null ? null : request.getReason()));
     }
 }

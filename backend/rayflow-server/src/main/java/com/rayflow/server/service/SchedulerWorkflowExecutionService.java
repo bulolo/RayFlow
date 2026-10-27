@@ -337,30 +337,36 @@ public class SchedulerWorkflowExecutionService {
     }
 
     public SchedulerExecutionResponse cancelExecution(Long executionId) {
+        return cancelExecution(executionId, null);
+    }
+
+    public SchedulerExecutionResponse cancelExecution(Long executionId, String reason) {
         SchedulerExecution execution = getExecutionRequired(executionId);
-        return cancelExecution(execution, true);
+        return cancelExecution(execution, true, reason);
     }
 
     @Transactional
     public SchedulerExecutionResponse cancelExecutionForTenant(Long executionId, Long tenantId) {
-        return cancelExecution(getExecutionRequired(executionId, tenantId), false);
+        return cancelExecution(getExecutionRequired(executionId, tenantId), false, null);
     }
 
     public SchedulerExecutionResponse getExecutionStatusForTenant(Long executionId, Long tenantId) {
         return SchedulerExecutionResponse.from(getExecutionRequired(executionId, tenantId));
     }
 
-    private SchedulerExecutionResponse cancelExecution(SchedulerExecution execution, boolean includeCreator) {
+    private SchedulerExecutionResponse cancelExecution(SchedulerExecution execution, boolean includeCreator, String reason) {
         if (isTerminalExecutionStatus(execution.getStatus())) {
             return includeCreator
                     ? SchedulerExecutionResponse.from(execution, creatorName(execution.getCreatedBy()))
                     : SchedulerExecutionResponse.from(execution);
         }
         execution.setStatus(EXECUTION_STATUS_CANCELED);
-        execution.setMessage("用户取消运行");
+        String cancellationMessage = org.springframework.util.StringUtils.hasText(reason)
+                ? "用户取消运行：" + reason.trim() : "用户取消运行";
+        execution.setMessage(cancellationMessage);
         execution.setFinishedAt(LocalDateTime.now());
         executionMapper.updateById(execution);
-        executionLogService.appendExecutionLog(execution, "WARN", "EXECUTION_CANCELED", "用户取消运行");
+        executionLogService.appendExecutionLog(execution, "WARN", "EXECUTION_CANCELED", cancellationMessage);
 
         List<SchedulerNodeExecution> activeNodes = nodeExecutionMapper.selectList(new LambdaQueryWrapper<SchedulerNodeExecution>()
                 .eq(SchedulerNodeExecution::getExecutionId, execution.getId())
@@ -368,12 +374,12 @@ public class SchedulerWorkflowExecutionService {
                 .in(SchedulerNodeExecution::getStatus, EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_RETRYING));
         for (SchedulerNodeExecution nodeExecution : activeNodes) {
             if (EXECUTION_STATUS_RUNNING.equals(nodeExecution.getStatus()) || EXECUTION_STATUS_RETRYING.equals(nodeExecution.getStatus())) {
-                workflowRunner.cancelNodeRuntimeJobQuietly(nodeExecution);
+                workflowRunner.cancelNodeRuntimeJobQuietly(nodeExecution, reason);
                 nodeExecution.setStatus(EXECUTION_STATUS_CANCELED);
-                nodeExecution.setMessage("用户取消运行，节点已停止");
+                nodeExecution.setMessage(cancellationMessage + "，节点已停止");
             } else {
                 nodeExecution.setStatus(EXECUTION_STATUS_SKIPPED);
-                nodeExecution.setMessage("用户取消运行，节点未执行");
+                nodeExecution.setMessage(cancellationMessage + "，节点未执行");
             }
             nodeExecution.setFinishedAt(LocalDateTime.now());
             nodeExecutionMapper.updateById(nodeExecution);

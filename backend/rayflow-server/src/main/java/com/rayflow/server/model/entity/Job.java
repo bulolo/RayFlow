@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 通用作业定义实体，统一承载 Flink 与 Shell 作业。
@@ -172,6 +173,18 @@ public class Job {
 
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;
+
+    @com.baomidou.mybatisplus.annotation.TableField(exist = false)
+    private LocalDateTime lastRunTime;
+
+    @TableField(exist = false)
+    private Long lastRunBy;
+
+    @TableField(exist = false)
+    private String lastRunName;
+
+    @TableField(exist = false)
+    private List<String> schedulerWorkflowNames;
 
     @TableLogic
     private Integer deleted;
