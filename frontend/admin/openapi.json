@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.4.9"
+    "version": "1.5.0"
   },
   "servers": [
     {
@@ -12010,7 +12010,7 @@
         "tags": [
           "Job Management"
         ],
-        "summary": "重新生成当前工作空间已标记的 Flink SQL 作业血缘",
+        "summary": "重新生成当前工作空间已标记且受支持的 Flink SQL 和 Paimon CDC 作业血缘",
         "operationId": "rebuildJobLineage",
         "responses": {
           "400": {
@@ -20410,7 +20410,7 @@
         "tags": [
           "Job Management"
         ],
-        "summary": "查询当前工作空间已保存的 Flink SQL 表级血缘",
+        "summary": "查询当前工作空间已保存的 Flink 作业表级血缘",
         "operationId": "listJobLineage",
         "responses": {
           "400": {
@@ -28389,6 +28389,9 @@
             "type": "string"
           },
           "sourceTable": {
+            "type": "string"
+          },
+          "sourceType": {
             "type": "string"
           },
           "targetTable": {

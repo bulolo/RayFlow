@@ -13,6 +13,7 @@ public class JobLineage {
     private Long tenantId;
     private Long jobId;
     private String sourceTable;
+    private String sourceType;
     private String targetTable;
     private Integer statementIndex;
 }

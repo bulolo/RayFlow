@@ -12,8 +12,16 @@ import java.util.regex.Pattern;
 public final class FlinkSqlLineageExtractor {
     private static final String IDENTIFIER = "(?:`(?:``|[^`])+`|\\\"(?:\\\"\\\"|[^\\\"])+\\\"|[\\p{L}_][\\p{L}\\p{N}_$-]*)";
     private static final String TABLE = IDENTIFIER + "(?:\\s*\\.\\s*" + IDENTIFIER + "){0,2}";
+    private static final String DATABASE_REFERENCE = IDENTIFIER + "(?:\\s*\\.\\s*" + IDENTIFIER + ")?";
     private static final Pattern TARGET = Pattern.compile("(?is)\\bINSERT\\s+(?:(?:OVERWRITE\\s+INTO)|(?:INTO)|(?:OVERWRITE))\\s+(?:TABLE\\s+)?(" + TABLE + ")");
     private static final Pattern CREATE_TABLE_TARGET = Pattern.compile("(?is)\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?(?:TEMPORARY\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(" + TABLE + ")");
+    private static final Pattern CREATE_CATALOG_TARGET = Pattern.compile("(?is)\\bCREATE\\s+(?:CATALOG|TEMPORARY\\s+CATALOG)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(" + IDENTIFIER + ")");
+    private static final Pattern CONNECTOR_OPTION = Pattern.compile("(?is)['\"](?:connector|type)['\"]\\s*=\\s*['\"]([^'\"]+)['\"]");
+    private static final Pattern CONNECTOR_NAME = Pattern.compile("(?is)['\"]connector['\"]\\s*=\\s*['\"]([^'\"]+)['\"]");
+    private static final Pattern CATALOG_DEFAULT_DATABASE = Pattern.compile("(?is)['\"]default-database['\"]\\s*=\\s*['\"]([^'\"]+)['\"]");
+    private static final Pattern JDBC_URL = Pattern.compile("(?is)['\"]url['\"]\\s*=\\s*['\"]jdbc:([^:/;]+)");
+    private static final Pattern USE_CATALOG = Pattern.compile("(?is)^\\s*USE\\s+CATALOG\\s+(" + IDENTIFIER + ")\\s*;?\\s*$");
+    private static final Pattern USE_DATABASE = Pattern.compile("(?is)^\\s*USE\\s+(" + DATABASE_REFERENCE + ")\\s*;?\\s*$");
     private static final Pattern CTAS_QUERY = Pattern.compile("(?is)\\bAS\\s+(?=(?:SELECT|WITH|VALUES)\\b)");
     private static final Pattern SOURCE = Pattern.compile("(?is)\\b(?:FROM|JOIN)\\s+(" + TABLE + ")");
     private static final Pattern SOURCE_ALIAS = Pattern.compile("(?is)^\\s+(?:AS\\s+)?(" + IDENTIFIER + ")(?![\\p{L}\\p{N}_$])");
@@ -21,24 +29,67 @@ public final class FlinkSqlLineageExtractor {
     private static final Set<String> SOURCE_ALIAS_KEYWORDS = Set.of(
             "ON", "WHERE", "GROUP", "ORDER", "HAVING", "JOIN", "LEFT", "RIGHT", "FULL", "INNER",
             "CROSS", "UNION", "LATERAL", "TABLESAMPLE", "PARTITION", "FETCH", "LIMIT", "QUALIFY");
+    private static final Set<String> EPHEMERAL_CONNECTORS = Set.of("datagen", "blackhole", "values", "print");
 
     private FlinkSqlLineageExtractor() { }
 
     public static List<Edge> extract(String sql) {
         List<String> statements = FlinkSqlStatementInspector.splitStatements(sql);
         List<Edge> edges = new ArrayList<>();
+        String currentCatalog = "default_catalog";
+        String currentDatabase = "default_database";
+        java.util.Map<String, String> sourceTypesByTable = new java.util.LinkedHashMap<>();
+        java.util.Map<String, String> sourceTypesByCatalog = new java.util.LinkedHashMap<>();
+        java.util.Map<String, String> defaultDatabasesByCatalog = new java.util.LinkedHashMap<>();
+        Set<String> ephemeralTables = new LinkedHashSet<>();
         for (int i = 0; i < statements.size(); i++) {
             String statement = statements.get(i);
             String visibleSql = maskTrimFromClauses(maskStringLiterals(statement));
+            Matcher createCatalogMatcher = CREATE_CATALOG_TARGET.matcher(visibleSql);
+            if (createCatalogMatcher.find()) {
+                String connector = connectorType(statement);
+                String catalog = normalize(createCatalogMatcher.group(1));
+                if (connector != null) sourceTypesByCatalog.put(catalog, connector);
+                Matcher defaultDatabaseMatcher = CATALOG_DEFAULT_DATABASE.matcher(statement);
+                String defaultDatabase = defaultDatabaseMatcher.find()
+                        ? defaultDatabaseMatcher.group(1).trim()
+                        : "Paimon".equals(connector) ? "default" : "default_database";
+                defaultDatabasesByCatalog.put(catalog, normalize(defaultDatabase));
+            }
+            Matcher useCatalogMatcher = USE_CATALOG.matcher(visibleSql);
+            if (useCatalogMatcher.matches()) {
+                currentCatalog = normalize(useCatalogMatcher.group(1));
+                currentDatabase = defaultDatabasesByCatalog.getOrDefault(
+                        currentCatalog, "default_catalog".equals(currentCatalog) ? "default_database" : "default");
+                continue;
+            }
+            Matcher useDatabaseMatcher = USE_DATABASE.matcher(visibleSql);
+            if (useDatabaseMatcher.matches()) {
+                List<String> namespace = splitQualifiedIdentifier(useDatabaseMatcher.group(1));
+                if (namespace.size() == 2) {
+                    currentCatalog = normalize(namespace.get(0));
+                    currentDatabase = normalize(namespace.get(1));
+                } else {
+                    currentDatabase = normalize(namespace.get(0));
+                }
+                continue;
+            }
             Matcher targetMatcher = TARGET.matcher(visibleSql);
             if (!targetMatcher.find()) {
                 Matcher createTableMatcher = CREATE_TABLE_TARGET.matcher(visibleSql);
                 if (!createTableMatcher.find()) continue;
+                String declaredTable = qualify(normalize(createTableMatcher.group(1)), currentCatalog, currentDatabase);
+                if (isEphemeralConnector(statement)) ephemeralTables.add(declaredTable);
+                String connector = connectorType(statement);
+                if (connector != null) {
+                    sourceTypesByTable.put(declaredTable, connector);
+                }
                 Matcher ctasMatcher = CTAS_QUERY.matcher(visibleSql);
                 if (!ctasMatcher.find(createTableMatcher.end())) continue;
                 targetMatcher = createTableMatcher;
             }
-            String target = normalize(targetMatcher.group(1));
+            String target = qualify(normalize(targetMatcher.group(1)), currentCatalog, currentDatabase);
+            if (ephemeralTables.contains(target)) continue;
             Set<String> ctes = new LinkedHashSet<>();
             Matcher cteMatcher = CTE.matcher(visibleSql);
             while (cteMatcher.find()) ctes.add(normalize(cteMatcher.group(1)));
@@ -55,8 +106,12 @@ public final class FlinkSqlLineageExtractor {
                 if (alias != null) aliases.add(alias);
             }
             for (String source : sources) {
-                if (!ctes.contains(source) && !source.equals(target) && !isAliasQualifiedColumn(source, aliases)) {
-                    Edge edge = new Edge(source, target, i + 1);
+                if (!ctes.contains(source) && !isAliasQualifiedColumn(source, aliases)) {
+                    String qualifiedSource = qualify(source, currentCatalog, currentDatabase);
+                    if (ephemeralTables.contains(qualifiedSource)) continue;
+                    if (qualifiedSource.equals(target)) continue;
+                    String sourceType = sourceTypesByTable.getOrDefault(qualifiedSource, sourceTypesByCatalog.get(currentCatalog));
+                    Edge edge = new Edge(qualifiedSource, target, i + 1, sourceType);
                     if (!edges.contains(edge)) edges.add(edge);
                 }
             }
@@ -162,6 +217,43 @@ public final class FlinkSqlLineageExtractor {
         return String.join(".", normalized);
     }
 
+    private static String qualify(String identifier, String catalog, String database) {
+        int parts = splitQualifiedIdentifier(identifier).size();
+        if (parts >= 3) return identifier;
+        if (parts == 2) return catalog + "." + identifier;
+        return catalog + "." + database + "." + identifier;
+    }
+
+    private static String connectorType(String statement) {
+        Matcher matcher = CONNECTOR_OPTION.matcher(statement);
+        while (matcher.find()) {
+            String sourceType = knownSourceType(matcher.group(1));
+            if (sourceType != null) return sourceType;
+        }
+        Matcher jdbcUrlMatcher = JDBC_URL.matcher(statement);
+        if (jdbcUrlMatcher.find()) {
+            return knownSourceType(jdbcUrlMatcher.group(1));
+        }
+        return null;
+    }
+
+    private static boolean isEphemeralConnector(String statement) {
+        Matcher matcher = CONNECTOR_NAME.matcher(statement);
+        return matcher.find() && EPHEMERAL_CONNECTORS.contains(matcher.group(1).trim().toLowerCase(Locale.ROOT));
+    }
+
+    private static String knownSourceType(String value) {
+        String normalized = value.trim().toLowerCase(Locale.ROOT).replace('_', '-');
+        if (normalized.contains("sqlserver") || normalized.contains("sql-server") || normalized.contains("mssql")) return "SQL Server";
+        if (normalized.contains("mongodb") || normalized.contains("mongo")) return "MongoDB";
+        if (normalized.contains("mysql")) return "MySQL";
+        if (normalized.contains("postgres")) return "PostgreSQL";
+        if (normalized.contains("oracle")) return "Oracle";
+        if (normalized.contains("kafka")) return "Kafka";
+        if (normalized.contains("paimon")) return "Paimon";
+        return null;
+    }
+
     private static List<String> splitQualifiedIdentifier(String identifier) {
         List<String> parts = new ArrayList<>();
         StringBuilder part = new StringBuilder();
@@ -191,5 +283,9 @@ public final class FlinkSqlLineageExtractor {
         return parts;
     }
 
-    public record Edge(String sourceTable, String targetTable, int statementIndex) { }
+    public record Edge(String sourceTable, String targetTable, int statementIndex, String sourceType) {
+        public Edge(String sourceTable, String targetTable, int statementIndex) {
+            this(sourceTable, targetTable, statementIndex, null);
+        }
+    }
 }

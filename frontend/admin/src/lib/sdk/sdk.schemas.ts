@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.4.9
+ * OpenAPI spec version: 1.5.0
  */
 export interface WorkspaceRoleRequest {
   /**
@@ -2831,6 +2831,7 @@ export interface JobLineageResponse {
   jobName?: string;
   status?: string;
   sourceTable?: string;
+  sourceType?: string;
   targetTable?: string;
   statementIndex?: number;
 }

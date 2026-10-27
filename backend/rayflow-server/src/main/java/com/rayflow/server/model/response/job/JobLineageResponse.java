@@ -10,6 +10,7 @@ public class JobLineageResponse {
     private String jobName;
     private String status;
     private String sourceTable;
+    private String sourceType;
     private String targetTable;
     private Integer statementIndex;
 }

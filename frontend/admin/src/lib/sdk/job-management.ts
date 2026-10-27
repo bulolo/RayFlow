@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.4.9
+ * OpenAPI spec version: 1.5.0
  */
 import {
   useMutation,
@@ -1899,7 +1899,7 @@ export const useRetryJobVersionImageBuild = <TError = RetryJobVersionImageBuild4
 }
 
 /**
- * @summary 重新生成当前工作空间已标记的 Flink SQL 作业血缘
+ * @summary 重新生成当前工作空间已标记且受支持的 Flink SQL 和 Paimon CDC 作业血缘
  */
 export const rebuildJobLineage = async ( options?: RequestInit): Promise<JobLineageRebuildResponse> => {
 
@@ -1948,7 +1948,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RebuildJobLineageMutationError = RebuildJobLineage400 | RebuildJobLineage404 | RebuildJobLineage405 | RebuildJobLineage500
 
     /**
- * @summary 重新生成当前工作空间已标记的 Flink SQL 作业血缘
+ * @summary 重新生成当前工作空间已标记且受支持的 Flink SQL 和 Paimon CDC 作业血缘
  */
 export const useRebuildJobLineage = <TError = RebuildJobLineage400 | RebuildJobLineage404 | RebuildJobLineage405 | RebuildJobLineage500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rebuildJobLineage>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -3227,7 +3227,7 @@ export const getListJobLineageUrl = () => {
 }
 
 /**
- * @summary 查询当前工作空间已保存的 Flink SQL 表级血缘
+ * @summary 查询当前工作空间已保存的 Flink 作业表级血缘
  */
 export const listJobLineage = async ( options?: RequestInit): Promise<JobLineageResponse[]> => {
 
@@ -3298,7 +3298,7 @@ export function useListJobLineage<TData = Awaited<ReturnType<typeof listJobLinea
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 查询当前工作空间已保存的 Flink SQL 表级血缘
+ * @summary 查询当前工作空间已保存的 Flink 作业表级血缘
  */
 
 export function useListJobLineage<TData = Awaited<ReturnType<typeof listJobLineage>>, TError = ListJobLineage400 | ListJobLineage404 | ListJobLineage405 | ListJobLineage500>(

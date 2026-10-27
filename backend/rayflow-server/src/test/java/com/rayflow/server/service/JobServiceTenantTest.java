@@ -6,6 +6,7 @@ import com.rayflow.server.mapper.FlinkSavepointMapper;
 import com.rayflow.server.mapper.JobExecutionMapper;
 import com.rayflow.server.mapper.JobLineageMapper;
 import com.rayflow.server.mapper.JobMapper;
+import com.rayflow.server.mapper.PaimonCatalogMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowMapper;
@@ -46,6 +47,8 @@ class JobServiceTenantTest {
                 mock(JobExecutionService.class),
                 mock(JobExecutionMapper.class),
                 mock(JobLineageMapper.class),
+                mock(PaimonCatalogMapper.class),
+                mock(VariableService.class),
                 mock(FlinkSavepointMapper.class),
                 mock(FlinkCheckpointHistoryMapper.class),
                 mock(JobStatusSyncService.class),
@@ -109,6 +112,8 @@ class JobServiceTenantTest {
                 executionService,
                 mock(JobExecutionMapper.class),
                 mock(JobLineageMapper.class),
+                mock(PaimonCatalogMapper.class),
+                mock(VariableService.class),
                 mock(FlinkSavepointMapper.class),
                 mock(FlinkCheckpointHistoryMapper.class),
                 mock(JobStatusSyncService.class),

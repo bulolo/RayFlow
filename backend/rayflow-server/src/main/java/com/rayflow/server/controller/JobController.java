@@ -169,18 +169,18 @@ public class JobController {
         return R.ok(JobResponse.from(jobService.getRequired(id)));
     }
 
-    @Operation(summary = "查询当前工作空间已保存的 Flink SQL 表级血缘", operationId = "listJobLineage")
+    @Operation(summary = "查询当前工作空间已保存的 Flink 作业表级血缘", operationId = "listJobLineage")
     @GetMapping("/jobs/lineage")
     @RequireWorkspacePermission("flink-job:read")
     public R<List<JobLineageResponse>> lineage() {
         return R.ok(jobService.listLineageGraph());
     }
 
-    @Operation(summary = "重新生成当前工作空间已标记的 Flink SQL 作业血缘", operationId = "rebuildJobLineage")
+    @Operation(summary = "重新生成当前工作空间已标记且受支持的 Flink SQL 和 Paimon CDC 作业血缘", operationId = "rebuildJobLineage")
     @PostMapping("/jobs/lineage:rebuild")
     @RequireWorkspacePermission("flink-job:update")
     public R<JobLineageRebuildResponse> rebuildLineage() {
-        return R.ok(jobService.rebuildCurrentTenantSqlLineage());
+        return R.ok(jobService.rebuildCurrentTenantLineage());
     }
 
     @Operation(summary = "创建作业", operationId = "createJob")

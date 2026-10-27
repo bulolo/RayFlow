@@ -8,6 +8,7 @@ import com.rayflow.server.mapper.FlinkCheckpointHistoryMapper;
 import com.rayflow.server.mapper.FlinkSavepointMapper;
 import com.rayflow.server.mapper.JobExecutionMapper;
 import com.rayflow.server.mapper.JobLineageMapper;
+import com.rayflow.server.mapper.PaimonCatalogMapper;
 import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
@@ -90,6 +91,8 @@ class JobServiceDeletionTest {
                 mock(JobExecutionService.class),
                 executionMapper,
                 mock(JobLineageMapper.class),
+                mock(PaimonCatalogMapper.class),
+                mock(VariableService.class),
                 savepointMapper,
                 checkpointMapper,
                 mock(JobStatusSyncService.class),

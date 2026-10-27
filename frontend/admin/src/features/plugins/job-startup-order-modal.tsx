@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowRight, ListOrdered, Loader2, Move, Search } from 'l
 import { Modal, Tooltip } from '@/components/ui';
 
 type LineageEdge = JobLineageResponse & { sourceTable: string; targetTable: string };
-type LineageJob = { id: number; name: string; status?: string; sourceTables: string[]; targetTables: string[]; level: number; row: number; blocked: boolean };
+type LineageJob = { id: number; name: string; status?: string; sourceTables: string[]; sourceTypes: string[]; targetTables: string[]; level: number; row: number; blocked: boolean };
 type Dependency = { source: number; target: number; tables: string[] };
 type LineageDirection = 'both' | 'upstream' | 'downstream';
 
@@ -30,37 +30,6 @@ function lineagePathJobIds(selectedId: number, dependencies: Dependency[], direc
   return direction === 'upstream' ? upstream : direction === 'downstream' ? downstream : new Set([...upstream, ...downstream]);
 }
 
-function reachableJobIds(startId: number, dependencies: Dependency[], reverse = false) {
-  const reached = new Set([startId]);
-  const pending = [startId];
-  while (pending.length) {
-    const current = pending.pop()!;
-    dependencies.forEach(({ source, target }) => {
-      const from = reverse ? target : source;
-      const to = reverse ? source : target;
-      if (from === current && !reached.has(to)) {
-        reached.add(to);
-        pending.push(to);
-      }
-    });
-  }
-  return reached;
-}
-
-function jobsOnPathsBetweenSelected(selectedIds: Set<number>, dependencies: Dependency[]) {
-  const onPaths = new Set<number>();
-  selectedIds.forEach((startId) => selectedIds.forEach((endId) => {
-    if (startId === endId) return;
-    const forward = reachableJobIds(startId, dependencies);
-    if (!forward.has(endId)) return;
-    const backward = reachableJobIds(endId, dependencies, true);
-    forward.forEach((jobId) => {
-      if (backward.has(jobId)) onPaths.add(jobId);
-    });
-  }));
-  return onPaths;
-}
-
 function jobSort(a: { id: number; name: string }, b: { id: number; name: string }) {
   return a.name.localeCompare(b.name) || a.id - b.id;
 }
@@ -75,7 +44,7 @@ function TableListTooltip({ label, tables }: { label: string; tables: string[] }
 }
 
 function deriveTopology(lineage: LineageEdge[]) {
-  const jobsById = new Map<number, { id: number; name: string; status?: string; sourceTables: Set<string>; targetTables: Set<string> }>();
+  const jobsById = new Map<number, { id: number; name: string; status?: string; sourceTables: Set<string>; sourceTypes: Set<string>; targetTables: Set<string> }>();
   const sourcesByTable = new Map<string, Set<number>>();
   const targetsByTable = new Map<string, Set<number>>();
   lineage.forEach((edge) => {
@@ -86,10 +55,12 @@ function deriveTopology(lineage: LineageEdge[]) {
       name: edge.jobName || `作业 #${edge.jobId}`,
       status: edge.status,
       sourceTables: new Set<string>(),
+      sourceTypes: new Set<string>(),
       targetTables: new Set<string>(),
     };
     job.status = edge.status ?? job.status;
     job.sourceTables.add(edge.sourceTable);
+    if (edge.sourceType) job.sourceTypes.add(edge.sourceType);
     job.targetTables.add(edge.targetTable);
     jobsById.set(edge.jobId, job);
     const sourceIds = sourcesByTable.get(edge.sourceTable) ?? new Set<number>();
@@ -167,6 +138,7 @@ function deriveTopology(lineage: LineageEdge[]) {
       name: job.name,
       status: job.status,
       sourceTables: [...job.sourceTables].sort(),
+      sourceTypes: [...job.sourceTypes].sort(),
       targetTables: [...job.targetTables].sort(),
       level,
       row,
@@ -220,35 +192,30 @@ export function JobStartupOrderModal({
     },
     [selectedJobIds, fullTopology.dependencies, lineageDirection],
   );
-  const connectingJobIds = useMemo(
-    () => lineageDirection === 'both' && selectedJobIds.size > 1
-      ? jobsOnPathsBetweenSelected(selectedJobIds, fullTopology.dependencies)
-      : new Set<number>(),
-    [selectedJobIds, fullTopology.dependencies, lineageDirection],
-  );
   const topology = useMemo(() => {
-    const nodes = fullTopology.nodes.filter((node) => !focusedJobIds || focusedJobIds.has(node.id));
-    const dependencies = fullTopology.dependencies.filter((edge) =>
-      (!focusedJobIds || focusedJobIds.has(edge.source)) && (!focusedJobIds || focusedJobIds.has(edge.target)),
-    );
     const search = searchTerm.trim().toLocaleLowerCase();
-    const matchingNodes = nodes.filter((node) =>
-      !search || node.name.toLocaleLowerCase().includes(search) || connectingJobIds.has(node.id),
+    const nodes = fullTopology.nodes.filter((node) =>
+      search
+        ? node.name.toLocaleLowerCase().includes(search)
+        : !focusedJobIds || focusedJobIds.has(node.id),
     );
-    const matchingIds = new Set(matchingNodes.map((node) => node.id));
+    const visibleIds = new Set(nodes.map((node) => node.id));
+    const dependencies = fullTopology.dependencies.filter((edge) =>
+      visibleIds.has(edge.source) && visibleIds.has(edge.target),
+    );
     const rowsByLevel = new Map<number, number>();
-    const visibleNodes = matchingNodes.map((node) => {
+    const visibleNodes = nodes.map((node) => {
       const row = rowsByLevel.get(node.level) ?? 0;
       rowsByLevel.set(node.level, row + 1);
       return { ...node, row };
     });
     return {
       nodes: visibleNodes,
-      dependencies: dependencies.filter((edge) => matchingIds.has(edge.source) && matchingIds.has(edge.target)),
-      blockedCount: matchingNodes.filter((node) => node.blocked).length,
+      dependencies,
+      blockedCount: nodes.filter((node) => node.blocked).length,
       levelCount: Math.max(1, ...visibleNodes.map((node) => node.level + 1)),
     };
-  }, [fullTopology, focusedJobIds, searchTerm, connectingJobIds]);
+  }, [fullTopology, focusedJobIds, searchTerm]);
   const nodesById = useMemo(() => new Map(topology.nodes.map((node) => [node.id, node])), [topology.nodes]);
   const edgeRoutes = useMemo(() => {
     const outgoing = new Map<number, string[]>();
@@ -476,9 +443,6 @@ export function JobStartupOrderModal({
 
             {topology.nodes.map((node) => {
               const position = point(node);
-              const isSearchContext = Boolean(searchTerm.trim())
-                && connectingJobIds.has(node.id)
-                && !node.name.toLocaleLowerCase().includes(searchTerm.trim().toLocaleLowerCase());
               return <button
                 type="button"
                 key={node.id}
@@ -494,7 +458,7 @@ export function JobStartupOrderModal({
                 }}
                 className={`absolute flex flex-col justify-between rounded-xl border p-3 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.blocked ? 'border-rose-300 bg-rose-50' : selectedJobIds.has(node.id) ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-violet-200 bg-white'}`}
                 style={{ left: position.x, top: position.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
-                title={`${node.name}（作业 ID：${node.id}${isSearchContext ? '；搜索结果之间的依赖路径节点' : ''}）`}
+                title={`${node.name}（作业 ID：${node.id}）`}
               >
                 <div className="min-h-0">
                   <div className="flex items-start gap-2">
@@ -503,7 +467,8 @@ export function JobStartupOrderModal({
                     </span>
                     <div className="min-w-0">
                       <div className="line-clamp-2 break-all text-sm font-bold leading-5 text-slate-900">{node.name}</div>
-                      <div className="mt-1 text-[10px] text-slate-500">作业 ID：{node.id}{isSearchContext ? ' · 路径节点' : ''}</div>
+                      <div className="mt-1 text-[10px] text-slate-500">作业 ID：{node.id}</div>
+                      <div className="mt-0.5 text-[10px] font-semibold text-sky-700">来源：{node.sourceTypes.join('、') || '未识别'}</div>
                     </div>
                   </div>
                   <div className="mt-2 space-y-1 border-t border-slate-100 pt-1.5">
