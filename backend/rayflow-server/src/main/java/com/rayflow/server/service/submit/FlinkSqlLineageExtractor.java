@@ -16,7 +16,11 @@ public final class FlinkSqlLineageExtractor {
     private static final Pattern CREATE_TABLE_TARGET = Pattern.compile("(?is)\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?(?:TEMPORARY\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(" + TABLE + ")");
     private static final Pattern CTAS_QUERY = Pattern.compile("(?is)\\bAS\\s+(?=(?:SELECT|WITH|VALUES)\\b)");
     private static final Pattern SOURCE = Pattern.compile("(?is)\\b(?:FROM|JOIN)\\s+(" + TABLE + ")");
+    private static final Pattern SOURCE_ALIAS = Pattern.compile("(?is)^\\s+(?:AS\\s+)?(" + IDENTIFIER + ")(?![\\p{L}\\p{N}_$])");
     private static final Pattern CTE = Pattern.compile("(?is)(?:\\bWITH\\s+(?:RECURSIVE\\s+)?|,\\s*)(" + IDENTIFIER + ")(?:\\s*\\([^)]*\\))?\\s+AS\\s*\\(");
+    private static final Set<String> SOURCE_ALIAS_KEYWORDS = Set.of(
+            "ON", "WHERE", "GROUP", "ORDER", "HAVING", "JOIN", "LEFT", "RIGHT", "FULL", "INNER",
+            "CROSS", "UNION", "LATERAL", "TABLESAMPLE", "PARTITION", "FETCH", "LIMIT", "QUALIFY");
 
     private FlinkSqlLineageExtractor() { }
 
@@ -38,19 +42,38 @@ public final class FlinkSqlLineageExtractor {
             Set<String> ctes = new LinkedHashSet<>();
             Matcher cteMatcher = CTE.matcher(visibleSql);
             while (cteMatcher.find()) ctes.add(normalize(cteMatcher.group(1)));
+            List<String> sources = new ArrayList<>();
+            Set<String> aliases = new LinkedHashSet<>();
             Matcher sourceMatcher = SOURCE.matcher(visibleSql);
             while (sourceMatcher.find()) {
                 String source = normalize(sourceMatcher.group(1));
                 int nextToken = sourceMatcher.end();
                 while (nextToken < visibleSql.length() && Character.isWhitespace(visibleSql.charAt(nextToken))) nextToken++;
                 if (nextToken < visibleSql.length() && visibleSql.charAt(nextToken) == '(') continue;
-                if (!ctes.contains(source) && !source.equals(target)) {
+                sources.add(source);
+                String alias = sourceAlias(visibleSql, sourceMatcher.end());
+                if (alias != null) aliases.add(alias);
+            }
+            for (String source : sources) {
+                if (!ctes.contains(source) && !source.equals(target) && !isAliasQualifiedColumn(source, aliases)) {
                     Edge edge = new Edge(source, target, i + 1);
                     if (!edges.contains(edge)) edges.add(edge);
                 }
             }
         }
         return List.copyOf(edges);
+    }
+
+    private static String sourceAlias(String sql, int sourceEnd) {
+        Matcher matcher = SOURCE_ALIAS.matcher(sql.substring(sourceEnd));
+        if (!matcher.find()) return null;
+        String alias = normalize(matcher.group(1));
+        return SOURCE_ALIAS_KEYWORDS.contains(alias.toUpperCase(Locale.ROOT)) ? null : alias;
+    }
+
+    private static boolean isAliasQualifiedColumn(String source, Set<String> aliases) {
+        int separator = source.indexOf('.');
+        return separator > 0 && aliases.contains(source.substring(0, separator));
     }
 
     private static String maskStringLiterals(String sql) {

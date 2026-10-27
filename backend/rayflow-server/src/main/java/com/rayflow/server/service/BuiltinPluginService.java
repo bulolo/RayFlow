@@ -166,7 +166,7 @@ public class BuiltinPluginService {
                 "汇总工作空间内 Flink SQL 作业已保存的表级输入输出关系，并按表连接成完整血缘。",
                 "WORKSPACE_APP",
                 "1.0.0",
-                "作业保存时自动提取表关系；点击“一键生成全部作业血缘”可为当前工作空间已有 Flink SQL 作业补齐关系。",
+                "点击“生成全部血缘”，为当前工作空间的 Flink SQL 作业生成或更新表级关系。作业保存后如需更新血缘，请再次执行生成。",
                 null));
         return Collections.unmodifiableMap(values);
     }

@@ -67,7 +67,7 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
     open={open}
     onOpenChange={onOpenChange}
     title="Flink SQL 血缘"
-    description="按保存时提取的 SQL 表关系查看上游、下游与完整流向。"
+    description="按最近一次生成的 SQL 表关系查看上游、下游与完整流向。"
     size="fullscreen"
     showFooter={false}
     bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden p-0"
@@ -107,7 +107,7 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
             : !tables.length ? <div className="m-6 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-slate-50 text-center">
             <GitBranch className="h-9 w-9 text-slate-300" />
             <p className="mt-3 text-sm font-semibold text-slate-600">还没有已保存的 Flink SQL 表关系</p>
-            <p className="mt-1 max-w-lg text-xs leading-5 text-slate-400">请在插件卡片点击“一键生成全部作业血缘”，扫描当前工作空间的 Flink SQL 作业。后续作业保存时也会自动更新血缘。</p>
+            <p className="mt-1 max-w-lg text-xs leading-5 text-slate-400">请在插件卡片点击“生成全部血缘”，扫描当前工作空间的 Flink SQL 作业。作业保存或修改后，再次执行以更新关系。</p>
           </div> : <>
           <div className="shrink-0 border-b border-border-subtle px-5 py-4 sm:px-7">
             <div className="flex flex-wrap items-start justify-between gap-4">

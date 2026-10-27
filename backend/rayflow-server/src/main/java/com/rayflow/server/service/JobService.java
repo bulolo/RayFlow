@@ -209,9 +209,8 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .statementIndex(edge.getStatementIndex()).build()).toList();
     }
 
-    private int syncStoredLineage(Job job) {
+    private int rebuildStoredLineage(Job job) {
         jobLineageMapper.deleteForJob(job.getId(), job.getTenantId());
-        if (!"SQL".equalsIgnoreCase(job.getJobType())) return 0;
         List<FlinkSqlLineageExtractor.Edge> edges = FlinkSqlLineageExtractor.extract(job.getContent());
         for (FlinkSqlLineageExtractor.Edge edge : edges) {
             JobLineage lineage = new JobLineage();
@@ -234,7 +233,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .eq(Job::getJobType, "SQL")
                 .eq(Job::getDeleted, 0));
         int relationCount = 0;
-        for (Job job : sqlJobs) relationCount += syncStoredLineage(job);
+        for (Job job : sqlJobs) relationCount += rebuildStoredLineage(job);
         return JobLineageRebuildResponse.builder()
                 .processedJobCount(sqlJobs.size())
                 .relationCount(relationCount)
@@ -593,7 +592,6 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         job.setStatus(JobStatus.CREATED.value());
         job.setPublishStatus(PublishStatus.UNPUBLISHED.value());
         this.save(job);
-        syncStoredLineage(job);
         log.info("Flink job created: id={}, name={}, type={}", job.getId(), job.getJobName(), job.getJobType());
         return job;
     }
@@ -726,7 +724,6 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         validateAndNormalizeDefinition(nextJob, cluster);
         nextJob.setPublishStatus(jobVersionService.resolvePublishStatusAfterUpdate(existing, nextJob));
         updateById(nextJob);
-        syncStoredLineage(nextJob);
     }
 
     public void validateAndNormalizeDefinition(Job job, FlinkCluster cluster) {
