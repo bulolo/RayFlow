@@ -1,11 +1,8 @@
 'use client';
 
-import { Button, Modal } from '@/components/ui';
-import { useListJobLineage, useRebuildJobLineage, type JobLineageResponse } from '@/shared/api';
-import { toast } from '@/lib/toast';
-import { getErrorMessage } from '@/lib/error-message';
-import { useWorkspacePermissions, hasWorkspacePermission } from '@/shared/auth/workspace-permissions';
-import { ArrowDown, ArrowRight, ArrowUp, GitBranch, Loader2, RefreshCw, Search } from 'lucide-react';
+import { Modal } from '@/components/ui';
+import { useListJobLineage, type JobLineageResponse } from '@/shared/api';
+import { ArrowDown, ArrowRight, ArrowUp, GitBranch, Loader2, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 type Edge = JobLineageResponse & { sourceTable: string; targetTable: string };
@@ -31,9 +28,6 @@ function collectPathEdges(selectedTable: string, edges: Edge[]) {
 
 export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const query = useListJobLineage({ query: { enabled: open } });
-  const rebuild = useRebuildJobLineage();
-  const workspacePermissions = useWorkspacePermissions();
-  const canRebuild = hasWorkspacePermission(workspacePermissions.data, 'flink-job:update');
   const [selectedTable, setSelectedTable] = useState('');
   const [searchText, setSearchText] = useState('');
   const edges = useMemo(() => (query.data ?? []).filter(
@@ -69,16 +63,6 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
   const downstream = edges.filter((edge) => edge.sourceTable === selectedTable);
   const pathEdges = selectedTable ? collectPathEdges(selectedTable, edges) : [];
 
-  const handleRebuild = async () => {
-    try {
-      const result = await rebuild.mutateAsync();
-      await query.refetch();
-      toast.success(`已处理 ${result.processedJobCount ?? 0} 个 Flink SQL 作业，生成 ${result.relationCount ?? 0} 条血缘关系`);
-    } catch (error) {
-      toast.error(getErrorMessage(error, '生成 Flink SQL 作业血缘失败'));
-    }
-  };
-
   return <Modal
     open={open}
     onOpenChange={onOpenChange}
@@ -100,11 +84,6 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="搜索表名" className="h-10 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm outline-none transition focus:border-violet-300 focus:ring-2 focus:ring-violet-100" />
             </label>
-            <Button type="button" variant="secondary" className="mt-3 w-full justify-center" disabled={!canRebuild || rebuild.isPending} onClick={handleRebuild} title={canRebuild ? '重新提取当前工作空间所有 Flink SQL 作业的表关系' : '需要 flink-job:update 权限'}>
-              {rebuild.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-              {rebuild.isPending ? '正在生成全部血缘…' : '一键生成全部 Flink SQL 作业血缘'}
-            </Button>
-            {!canRebuild ? <p className="mt-2 text-[10px] leading-4 text-slate-400">需要作业编辑权限才能生成血缘</p> : null}
           </div>
           <div className="min-h-0 flex-1 overflow-auto p-2">
             {visibleTables.map((table) => {
@@ -128,7 +107,7 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
             : !tables.length ? <div className="m-6 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-slate-50 text-center">
             <GitBranch className="h-9 w-9 text-slate-300" />
             <p className="mt-3 text-sm font-semibold text-slate-600">还没有已保存的 Flink SQL 表关系</p>
-            <p className="mt-1 max-w-lg text-xs leading-5 text-slate-400">点击左侧按钮扫描当前工作空间的 Flink SQL 作业并生成关系。后续作业保存时也会自动更新血缘。</p>
+            <p className="mt-1 max-w-lg text-xs leading-5 text-slate-400">请在插件卡片点击“一键生成全部作业血缘”，扫描当前工作空间的 Flink SQL 作业。后续作业保存时也会自动更新血缘。</p>
           </div> : <>
           <div className="shrink-0 border-b border-border-subtle px-5 py-4 sm:px-7">
             <div className="flex flex-wrap items-start justify-between gap-4">

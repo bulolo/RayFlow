@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Boxes, DatabaseZap, GitBranch, GitCompare, Loader2, PlugZap, Settings2, Trash2 } from 'lucide-react';
+import { Boxes, DatabaseZap, GitBranch, GitCompare, Loader2, PlugZap, RefreshCw, Settings2, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import {
   installBuiltinPlugin,
@@ -11,6 +11,7 @@ import {
   useListBuiltinPlugins,
   useListPlatformBuiltinPlugins,
   useGetPlatformSystemInfo,
+  useRebuildJobLineage,
   type BuiltinPluginResponse,
   type PlatformBuiltinPluginResponse,
 } from '@/shared/api';
@@ -68,10 +69,20 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
     scope === 'workspace' ? state.selectedTenantSlug : null
   ));
   const workspacePermissions = useWorkspacePermissions();
+  const rebuildLineage = useRebuildJobLineage();
   const user = useAuthStore((state) => state.user);
   const canManageWorkspacePlugins = scope === 'platform'
     ? isPlatformSuperAdmin(user)
     : hasWorkspacePermission(workspacePermissions.data, 'plugin:manage');
+  const canRebuildLineage = hasWorkspacePermission(workspacePermissions.data, 'flink-job:update');
+  const handleRebuildLineage = async () => {
+    try {
+      const result = await rebuildLineage.mutateAsync();
+      toast.success(`已处理 ${result.processedJobCount ?? 0} 个 Flink SQL 作业，生成 ${result.relationCount ?? 0} 条血缘关系`);
+    } catch (error) {
+      toast.error(getErrorMessage(error, '生成 Flink SQL 作业血缘失败'));
+    }
+  };
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setPendingUninstall(null);
@@ -194,7 +205,14 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
               : <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${plugin.installed ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{plugin.installed ? '已添加' : '未添加'}</span>}
           </div>
           {scope === 'workspace' && plugin.configurationHint ? <div className="mt-4 rounded-lg border border-border bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">{plugin.configurationHint}</div> : null}
-          {scope === 'workspace' && plugin.installed && plugin.pluginKey === 'flink-sql-lineage' ? <div className="mt-4 flex justify-end"><Button variant="secondary" onClick={() => setLineageOpen(true)}><GitBranch className="h-4 w-4" />查看血缘</Button><SqlLineagePluginPanel open={lineageOpen} onOpenChange={setLineageOpen} /></div> : null}
+          {scope === 'workspace' && plugin.installed && plugin.pluginKey === 'flink-sql-lineage' ? <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" disabled={!canRebuildLineage || rebuildLineage.isPending} title={canRebuildLineage ? '重新提取当前工作空间所有 Flink SQL 作业的表关系' : '需要 flink-job:update 权限'} onClick={() => void handleRebuildLineage()}>
+              {rebuildLineage.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              {rebuildLineage.isPending ? '正在生成…' : '生成全部血缘'}
+            </Button>
+            <Button variant="secondary" onClick={() => setLineageOpen(true)}><GitBranch className="h-4 w-4" />查看血缘</Button>
+            <SqlLineagePluginPanel open={lineageOpen} onOpenChange={setLineageOpen} />
+          </div> : null}
           {scope === 'workspace' ? <div className="mt-4 flex justify-end gap-2">
             {plugin.installed && plugin.pluginKey === 'streampark-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => changePluginConfig('streampark-migration', true)}><Settings2 className="h-4 w-4" />配置</Button> : null}
             {plugin.installed && plugin.pluginKey === 'streampark-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => setStreamParkOpen(true)}><PlugZap className="h-4 w-4" />{meta?.actionLabel}</Button> : null}
