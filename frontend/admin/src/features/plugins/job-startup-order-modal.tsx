@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useListJobLineage, type JobLineageResponse } from '@/shared/api';
 import { AlertTriangle, ArrowRight, ListOrdered, Loader2, Move, Search } from 'lucide-react';
 import { Modal, Tooltip } from '@/components/ui';
@@ -68,7 +68,9 @@ function jobSort(a: { id: number; name: string }, b: { id: number; name: string 
 function TableListTooltip({ label, tables }: { label: string; tables: string[] }) {
   return <div className="w-[min(420px,80vw)] whitespace-normal text-left">
     <div className="mb-1 font-bold">{label}（{tables.length} 张）</div>
-    {tables.length ? <div className="grid grid-cols-2 gap-x-3 gap-y-1">{tables.map((table) => <div key={table} className="break-all font-mono text-[10px] leading-4 text-slate-200">{table}</div>)}</div> : <div className="text-slate-300">无</div>}
+    {tables.length ? <div className="flex flex-col gap-1">{tables.map((table) => <div key={table} className="break-words font-mono text-[10px] leading-4 text-slate-200 [overflow-wrap:anywhere]">
+      {table.split('.').map((part, index, parts) => <Fragment key={`${index}-${part}`}>{part}{index < parts.length - 1 ? <><span>.</span><wbr /></> : null}</Fragment>)}
+    </div>)}</div> : <div className="text-slate-300">无</div>}
   </div>;
 }
 
