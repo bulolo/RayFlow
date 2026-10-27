@@ -34,6 +34,11 @@ function jobSort(a: { id: number; name: string }, b: { id: number; name: string 
   return a.name.localeCompare(b.name) || a.id - b.id;
 }
 
+function jobSourceLabel(job: Pick<LineageJob, 'id' | 'sourceTypes'>) {
+  const source = job.sourceTypes.join('、') || '未识别';
+  return job.id < 0 ? `Debezium · ${source}` : source;
+}
+
 function TableListTooltip({ label, tables }: { label: string; tables: string[] }) {
   return <div className="w-[min(420px,80vw)] whitespace-normal text-left">
     <div className="mb-1 font-bold">{label}（{tables.length} 张）</div>
@@ -174,6 +179,7 @@ export function JobStartupOrderModal({
   const [selectedJobIds, setSelectedJobIds] = useState<Set<number>>(() => new Set());
   const [focusJobId, setFocusJobId] = useState<number | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [sourceFilter, setSourceFilter] = useState('all');
   const [lineageDirection, setLineageDirection] = useState<LineageDirection>('both');
   const lineageQuery = useListJobLineage({ query: { enabled: open, refetchInterval: 5000 } });
   const edges = useMemo(
@@ -181,6 +187,7 @@ export function JobStartupOrderModal({
     [lineageQuery.data],
   );
   const fullTopology = useMemo(() => deriveTopology(edges), [edges]);
+  const sourceOptions = useMemo(() => [...new Set(fullTopology.nodes.map(jobSourceLabel))].sort(), [fullTopology.nodes]);
   const focusedJobIds = useMemo(
     () => {
       if (selectedJobIds.size === 0) return null;
@@ -194,11 +201,12 @@ export function JobStartupOrderModal({
   );
   const topology = useMemo(() => {
     const search = searchTerm.trim().toLocaleLowerCase();
-    const nodes = fullTopology.nodes.filter((node) =>
-      search
-        ? node.name.toLocaleLowerCase().includes(search)
-        : !focusedJobIds || focusedJobIds.has(node.id),
-    );
+    const nodes = fullTopology.nodes.filter((node) => {
+      const matchesSource = sourceFilter === 'all' || jobSourceLabel(node) === sourceFilter;
+      const matchesSearch = !search || node.name.toLocaleLowerCase().includes(search);
+      const matchesFocus = Boolean(search) || !focusedJobIds || focusedJobIds.has(node.id);
+      return matchesSource && matchesSearch && matchesFocus;
+    });
     const visibleIds = new Set(nodes.map((node) => node.id));
     const dependencies = fullTopology.dependencies.filter((edge) =>
       visibleIds.has(edge.source) && visibleIds.has(edge.target),
@@ -215,7 +223,7 @@ export function JobStartupOrderModal({
       blockedCount: nodes.filter((node) => node.blocked).length,
       levelCount: Math.max(1, ...visibleNodes.map((node) => node.level + 1)),
     };
-  }, [fullTopology, focusedJobIds, searchTerm]);
+  }, [fullTopology, focusedJobIds, searchTerm, sourceFilter]);
   const nodesById = useMemo(() => new Map(topology.nodes.map((node) => [node.id, node])), [topology.nodes]);
   const edgeRoutes = useMemo(() => {
     const outgoing = new Map<number, string[]>();
@@ -312,6 +320,18 @@ export function JobStartupOrderModal({
               className="w-44 bg-transparent text-xs text-slate-700 outline-none placeholder:text-slate-400"
             />
           </label>
+          <label className="flex h-8 items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-500 shadow-sm focus-within:border-violet-300 focus-within:ring-2 focus-within:ring-violet-100">
+            <span className="shrink-0">来源</span>
+            <select
+              value={sourceFilter}
+              onChange={(event) => setSourceFilter(event.target.value)}
+              aria-label="按来源过滤作业"
+              className="max-w-44 bg-transparent text-xs text-slate-700 outline-none"
+            >
+              <option value="all">全部来源</option>
+              {sourceOptions.map((source) => <option key={source} value={source}>{source}</option>)}
+            </select>
+          </label>
           <div className="flex h-8 items-center rounded-md border border-slate-200 bg-white p-0.5 shadow-sm" role="group" aria-label="血缘方向">
             {([
               ['both', '全部'],
@@ -330,7 +350,7 @@ export function JobStartupOrderModal({
           <span className="flex items-center gap-2"><ArrowRight className="h-3.5 w-3.5 text-violet-600" />上游作业先于下游作业启动</span>
           <span className="flex items-center gap-1.5"><Move className="h-3.5 w-3.5" />按住拖动平移画布</span>
           {selectedJobIds.size === 0 ? <span>点击作业节点聚焦，可继续点击收窄关联链路</span> : <span className="flex flex-wrap items-center gap-2 text-violet-700">按所选作业逐层过滤关联链路：{selectedJobNames.map(({ id, name }) => <button key={id} type="button" className="rounded border border-violet-200 bg-white px-2 py-1 font-semibold hover:bg-violet-50" title={`移除「${name}」筛选`} onClick={() => { const next = new Set(selectedJobIds); next.delete(id); setSelectedJobIds(next); setFocusJobId([...next].at(-1) ?? null); }}>{name} ×</button>)}
-            <button type="button" className="rounded border border-violet-200 bg-white px-2 py-1 font-semibold hover:bg-violet-50" onClick={() => { setSelectedJobIds(new Set()); setFocusJobId(null); setSearchTerm(''); }}>显示全部</button>
+            <button type="button" className="rounded border border-violet-200 bg-white px-2 py-1 font-semibold hover:bg-violet-50" onClick={() => { setSelectedJobIds(new Set()); setFocusJobId(null); setSearchTerm(''); setSourceFilter('all'); }}>显示全部</button>
           </span>}
         </div>
       </div>
@@ -468,7 +488,7 @@ export function JobStartupOrderModal({
                     <div className="min-w-0">
                       <div className="line-clamp-2 break-all text-sm font-bold leading-5 text-slate-900">{node.name}</div>
                       <div className="mt-1 text-[10px] text-slate-500">作业 ID：{node.id}</div>
-                      <div className="mt-0.5 text-[10px] font-semibold text-sky-700">来源：{node.sourceTypes.join('、') || '未识别'}</div>
+                      <div className="mt-0.5 text-[10px] font-semibold text-sky-700">来源：{jobSourceLabel(node)}</div>
                     </div>
                   </div>
                   <div className="mt-2 space-y-1 border-t border-slate-100 pt-1.5">
