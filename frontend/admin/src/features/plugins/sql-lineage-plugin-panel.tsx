@@ -3,8 +3,8 @@
 import { Modal, Tooltip } from '@/components/ui';
 import { useListJobLineage, type JobLineageResponse } from '@/shared/api';
 import { toast } from '@/lib/toast';
-import { ArrowDown, ArrowRight, ArrowUp, Check, Copy, ExternalLink, GitBranch, Loader2, Minus, Plus, RotateCcw, Search } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDown, ArrowRight, ArrowUp, Check, Copy, ExternalLink, GitBranch, Loader2, Maximize, Minus, Plus, RotateCcw, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 type Edge = JobLineageResponse & { sourceTable: string; targetTable: string };
 
@@ -83,29 +83,60 @@ function buildLineageCanvas(edges: Edge[], selectedTable: string) {
     layer.push(key);
     layers.set(level, layer);
   });
+  layers.forEach((keys) => keys.sort((a, b) => {
+    const aSelected = nodes.get(a)?.label === selectedTable;
+    const bSelected = nodes.get(b)?.label === selectedTable;
+    if (aSelected !== bSelected) return aSelected ? -1 : 1;
+    return nodes.get(a)!.label.localeCompare(nodes.get(b)!.label);
+  }));
+  const predecessors = new Map([...nodes.keys()].map((key) => [key, [] as string[]]));
+  links.forEach(({ source, target }) => predecessors.get(target)?.push(source));
+  const ranks = new Map<string, number>();
+  const updateRanks = (level: number) => layers.get(level)?.forEach((key, index) => ranks.set(key, index));
+  layers.forEach((_, level) => updateRanks(level));
+  const sortByNeighbors = (level: number, neighbors: Map<string, string[]>) => {
+    const keys = layers.get(level);
+    if (!keys) return;
+    const priorRanks = new Map(keys.map((key, index) => [key, index]));
+    keys.sort((a, b) => {
+      const aSelected = nodes.get(a)?.label === selectedTable;
+      const bSelected = nodes.get(b)?.label === selectedTable;
+      if (aSelected !== bSelected) return aSelected ? -1 : 1;
+      const averageRank = (key: string) => {
+        const values = (neighbors.get(key) ?? []).map((neighbor) => ranks.get(neighbor)).filter((rank): rank is number => rank != null);
+        return values.length ? values.reduce((sum, rank) => sum + rank, 0) / values.length : null;
+      };
+      const aRank = averageRank(a);
+      const bRank = averageRank(b);
+      if (aRank != null && bRank != null && aRank !== bRank) return aRank - bRank;
+      if (aRank != null && bRank == null) return -1;
+      if (aRank == null && bRank != null) return 1;
+      return priorRanks.get(a)! - priorRanks.get(b)!;
+    });
+    updateRanks(level);
+  };
+  const maxLevel = Math.max(0, ...layers.keys());
+  for (let pass = 0; pass < 4; pass += 1) {
+    for (let level = 1; level <= maxLevel; level += 1) sortByNeighbors(level, predecessors);
+    for (let level = maxLevel - 1; level >= 0; level -= 1) sortByNeighbors(level, outgoing);
+  }
   const positioned: CanvasNode[] = [];
   layers.forEach((keys, level) => {
-    keys.sort((a, b) => {
-      const aNode = nodes.get(a)!;
-      const bNode = nodes.get(b)!;
-      if (aNode.label === selectedTable) return -1;
-      if (bNode.label === selectedTable) return 1;
-      return aNode.label.localeCompare(bNode.label);
-    });
     keys.forEach((key, row) => positioned.push({ ...nodes.get(key)!, level, row }));
   });
   return { nodes: positioned, links: [...links.values()] };
 }
 
-function LineageCanvas({ edges, selectedTable, onSelectTable }: {
+function LineageCanvas({ edges, selectedTable, pathFilterTables, onSelectTable, onTogglePathFilter }: {
   edges: Edge[];
   selectedTable: string;
+  pathFilterTables: string[];
   onSelectTable: (table: string) => void;
+  onTogglePathFilter: (table: string) => void;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number; pointerId: number; moved: boolean } | null>(null);
   const suppressClickRef = useRef(false);
-  const didInitializePanRef = useRef(false);
   const [dragging, setDragging] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [copiedTable, setCopiedTable] = useState<string | null>(null);
@@ -115,8 +146,17 @@ function LineageCanvas({ edges, selectedTable, onSelectTable }: {
   const nodeHeight = 100;
   const rowGap = 56;
   const left = 160;
-  const top = 120;
   const byKey = new Map(graph.nodes.map((node) => [node.key, node]));
+  const longRouteIndexes = new Map<string, number>();
+  graph.links.forEach((link) => {
+    const source = byKey.get(link.source);
+    const target = byKey.get(link.target);
+    if (!source || !target) return;
+    if (target.level <= source.level || target.level > source.level + 1) {
+      longRouteIndexes.set(link.key, longRouteIndexes.size);
+    }
+  });
+  const top = 120 + longRouteIndexes.size * 10;
   const position = (node: CanvasNode) => ({
     x: left + node.level * (nodeWidth + columnGap),
     y: top + node.row * (nodeHeight + rowGap),
@@ -124,12 +164,12 @@ function LineageCanvas({ edges, selectedTable, onSelectTable }: {
   const maxLevel = Math.max(0, ...graph.nodes.map((node) => node.level));
   const maxRow = Math.max(0, ...graph.nodes.map((node) => node.row));
   const width = Math.max(800, left * 2 + (maxLevel + 1) * nodeWidth + maxLevel * columnGap);
-  const height = Math.max(560, top * 2 + (maxRow + 1) * nodeHeight + maxRow * rowGap);
+  const height = Math.max(560, top + 120 + (maxRow + 1) * nodeHeight + maxRow * rowGap);
 
   const zoomAround = (nextZoom: number, clientX?: number, clientY?: number) => {
     const viewport = viewportRef.current;
     if (!viewport) return;
-    const boundedZoom = Math.max(0.5, Math.min(2, Math.round(nextZoom * 100) / 100));
+    const boundedZoom = Math.max(0.1, Math.min(2, Math.round(nextZoom * 100) / 100));
     if (boundedZoom === zoom) return;
     const rect = viewport.getBoundingClientRect();
     const offsetX = (clientX ?? rect.left + rect.width / 2) - rect.left;
@@ -143,15 +183,21 @@ function LineageCanvas({ edges, selectedTable, onSelectTable }: {
     });
   };
 
-  useEffect(() => {
+  const fitCanvas = useCallback(() => {
     const viewport = viewportRef.current;
-    if (!viewport || didInitializePanRef.current) return;
-    viewport.scrollLeft = left;
-    viewport.scrollTop = Math.min(top, viewport.scrollHeight - viewport.clientHeight);
-    didInitializePanRef.current = true;
-  }, [height, left, top, width]);
+    if (!viewport) return;
+    const availableWidth = Math.max(1, viewport.clientWidth - 32);
+    const availableHeight = Math.max(1, viewport.clientHeight - 32);
+    setZoom(Math.max(0.1, Math.min(1, availableWidth / width, availableHeight / height)));
+    viewport.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+  }, [height, width]);
 
-  return <div className="relative min-h-[560px] overflow-hidden rounded-xl border border-border-subtle bg-slate-50/70">
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(fitCanvas);
+    return () => window.cancelAnimationFrame(frame);
+  }, [fitCanvas, selectedTable]);
+
+  return <div className="relative h-[min(72vh,840px)] min-h-[560px] overflow-hidden rounded-xl border border-border-subtle bg-slate-50/70">
     <div
     ref={viewportRef}
     className={`absolute inset-0 overflow-auto ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
@@ -232,9 +278,19 @@ function LineageCanvas({ edges, selectedTable, onSelectTable }: {
           const curveDirection = endY >= startY ? 1 : -1;
           const curveDip = Math.min(18, Math.max(10, Math.abs(endY - startY) * 0.12));
           const labelWidth = columnGap - 12;
+          const labelHeight = Math.min(112, Math.max(52, link.jobs.length * 16 + 8));
+          const labelX = startX + (columnGap - labelWidth) / 2;
+          const labelY = (startY + endY) / 2 - labelHeight - 8;
+          const longRouteIndex = longRouteIndexes.get(link.key);
+          const path = longRouteIndex == null
+            ? `M ${startX} ${startY} C ${startX + bend} ${startY + curveDip * curveDirection}, ${endX - bend} ${endY + curveDip * curveDirection}, ${endX} ${endY}`
+            : (() => {
+              const laneY = top - 20 - longRouteIndex * 10;
+              return `M ${startX} ${startY} C ${startX + 24} ${startY}, ${startX + 24} ${laneY}, ${startX + 48} ${laneY} L ${endX - 48} ${laneY} C ${endX - 24} ${laneY}, ${endX - 24} ${endY}, ${endX} ${endY}`;
+            })();
           return <g key={link.key}>
-            <path d={`M ${startX} ${startY} C ${startX + bend} ${startY + curveDip * curveDirection}, ${endX - bend} ${endY + curveDip * curveDirection}, ${endX} ${endY}`} fill="none" stroke="#928bd0" strokeWidth="1.6" strokeLinecap="round" markerEnd="url(#lineage-canvas-arrow)" />
-            <foreignObject x={(startX + endX) / 2 - labelWidth / 2} y={(startY + endY) / 2 - 60} width={labelWidth} height="52">
+            <path d={path} fill="none" stroke="#928bd0" strokeWidth="1.35" strokeOpacity="0.82" strokeLinecap="round" markerEnd="url(#lineage-canvas-arrow)" />
+            <foreignObject x={labelX} y={labelY} width={labelWidth} height={labelHeight}>
               <div className="pointer-events-auto flex h-full flex-col items-center justify-center gap-0.5 rounded-md border border-indigo-100 bg-white px-1.5 text-center shadow-sm">
                 {link.jobs.map((job) => {
                   const href = jobHref(job.jobId, job.displayId);
@@ -250,8 +306,13 @@ function LineageCanvas({ edges, selectedTable, onSelectTable }: {
       </svg>
       {graph.nodes.map((node) => {
         const { x, y } = position(node);
-        return <div key={node.key} className={`absolute rounded-xl border shadow-sm transition hover:shadow-md ${node.label === selectedTable ? 'border-violet-400 bg-violet-50 ring-2 ring-violet-200' : 'border-slate-200 bg-white'}`} style={{ left: x, top: y, width: nodeWidth, height: nodeHeight }}>
-          <button type="button" onClick={() => onSelectTable(node.label)} aria-label={`查看 ${node.label} 的血缘`} className="flex h-full w-full cursor-grab flex-col justify-center rounded-xl px-3 py-2.5 pr-10 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
+        const pathSelected = pathFilterTables.includes(node.label);
+        const currentSelected = !pathFilterTables.length && node.label === selectedTable;
+        return <div key={node.key} className={`absolute rounded-xl border shadow-sm transition hover:shadow-md ${pathSelected ? 'border-amber-400 bg-amber-50 ring-2 ring-amber-200' : currentSelected ? 'border-violet-400 bg-violet-50 ring-2 ring-violet-200' : 'border-slate-200 bg-white'}`} style={{ left: x, top: y, width: nodeWidth, height: nodeHeight }}>
+          <button type="button" onClick={(event) => {
+            if (event.shiftKey || event.ctrlKey || event.metaKey) onTogglePathFilter(node.label);
+            else onSelectTable(node.label);
+          }} aria-label={`${pathSelected ? '取消筛选' : '查看'} ${node.label} 的血缘；按住 Shift、Ctrl 或 Command 多选筛选`} aria-pressed={pathSelected} className="flex h-full w-full cursor-grab flex-col justify-center rounded-xl px-3 py-2.5 pr-10 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
           <span className="mb-1 text-[9px] font-bold uppercase tracking-wide text-violet-500">表</span>
           <span className="break-all font-mono text-[11px] font-semibold leading-4 text-slate-800">{node.label}</span>
           </button>
@@ -271,16 +332,17 @@ function LineageCanvas({ edges, selectedTable, onSelectTable }: {
     </div>
     <div data-canvas-controls className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-white/95 p-1 shadow-md">
       <span className="px-2 text-[10px] text-slate-400">⌘/Ctrl + 滚轮</span>
-      <button type="button" onClick={() => zoomAround(zoom - 0.1)} disabled={zoom <= 0.5} aria-label="缩小画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Minus className="h-4 w-4" /></button>
+      <button type="button" onClick={() => zoomAround(zoom - 0.1)} disabled={zoom <= 0.1} aria-label="缩小画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Minus className="h-4 w-4" /></button>
       <span className="min-w-12 text-center text-xs font-semibold tabular-nums text-slate-600">{Math.round(zoom * 100)}%</span>
       <button type="button" onClick={() => zoomAround(zoom + 0.1)} disabled={zoom >= 2} aria-label="放大画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4" /></button>
+      <button type="button" onClick={fitCanvas} aria-label="适应完整血缘画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-violet-100 hover:text-violet-800"><Maximize className="h-3.5 w-3.5" /></button>
       <button type="button" onClick={() => zoomAround(1)} disabled={zoom === 1} aria-label="重置画布缩放" className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><RotateCcw className="h-3.5 w-3.5" /></button>
     </div>
   </div>;
 }
 
-function collectPathEdges(selectedTable: string, edges: Edge[]) {
-  const included = new Set<number>();
+function collectPathEdges(selectedTables: string[], edges: Edge[]) {
+  if (!selectedTables.length) return [];
   const catalogsByDatabaseTable = new Map<string, Set<string>>();
   edges.flatMap((edge) => [edge.sourceTable, edge.targetTable]).forEach((table) => {
     const parts = table.split('.');
@@ -298,29 +360,54 @@ function collectPathEdges(selectedTable: string, edges: Edge[]) {
     }
     return table.toLocaleLowerCase();
   };
-  const walk = (table: string, upstream: boolean, visitedTables: Set<string>) => {
-    const key = tableKey(table);
-    edges.forEach((edge, index) => {
-      const matches = tableKey(upstream ? edge.targetTable : edge.sourceTable) === key;
-      if (!matches) return;
-      included.add(index);
-      const nextTable = upstream ? edge.sourceTable : edge.targetTable;
-      const nextKey = tableKey(nextTable);
-      if (!visitedTables.has(nextKey)) {
-        visitedTables.add(nextKey);
-        walk(nextTable, upstream, visitedTables);
+  const upstreamEdges = new Map<string, number[]>();
+  const downstreamEdges = new Map<string, number[]>();
+  edges.forEach((edge, index) => {
+    const sourceKey = tableKey(edge.sourceTable);
+    const targetKey = tableKey(edge.targetTable);
+    const incoming = upstreamEdges.get(targetKey) ?? [];
+    const outgoing = downstreamEdges.get(sourceKey) ?? [];
+    incoming.push(index);
+    outgoing.push(index);
+    upstreamEdges.set(targetKey, incoming);
+    downstreamEdges.set(sourceKey, outgoing);
+  });
+  const collectForTable = (selectedTable: string) => {
+    const included = new Set<number>();
+    const walk = (startTable: string, upstream: boolean) => {
+      const visitedTables = new Set([tableKey(startTable)]);
+      const queue = [startTable];
+      for (let cursor = 0; cursor < queue.length; cursor += 1) {
+        const table = queue[cursor];
+        const key = tableKey(table);
+        const edgeIndexes = (upstream ? upstreamEdges : downstreamEdges).get(key) ?? [];
+        edgeIndexes.forEach((index) => {
+          included.add(index);
+          const edge = edges[index];
+          const nextTable = upstream ? edge.sourceTable : edge.targetTable;
+          const nextKey = tableKey(nextTable);
+          if (visitedTables.has(nextKey)) return;
+          visitedTables.add(nextKey);
+          queue.push(nextTable);
+        });
       }
-    });
+    };
+    walk(selectedTable, true);
+    walk(selectedTable, false);
+    return included;
   };
-  const selectedKey = tableKey(selectedTable);
-  walk(selectedTable, true, new Set([selectedKey]));
-  walk(selectedTable, false, new Set([selectedKey]));
+  const paths = selectedTables.map(collectForTable);
+  const included = paths.slice(1).reduce(
+    (intersection, path) => new Set([...intersection].filter((index) => path.has(index))),
+    paths[0],
+  );
   return edges.filter((_, index) => included.has(index));
 }
 
 export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const query = useListJobLineage({ query: { enabled: open } });
   const [selectedTable, setSelectedTable] = useState('');
+  const [pathFilterTables, setPathFilterTables] = useState<string[]>([]);
   const [searchText, setSearchText] = useState('');
   const edges = useMemo(() => {
     const validEdges = (query.data ?? []).filter(
@@ -363,9 +450,28 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
     if (!selectedTable || !tables.includes(selectedTable)) setSelectedTable(tables[0]);
   }, [selectedTable, tables]);
 
+  useEffect(() => {
+    setPathFilterTables((current) => current.filter((table) => tables.includes(table)));
+  }, [tables]);
+
+  const selectTable = (table: string) => {
+    setSelectedTable(table);
+    setPathFilterTables([]);
+  };
+  const togglePathFilterTable = (table: string) => {
+    if (pathFilterTables.includes(table)) {
+      const next = pathFilterTables.filter((selected) => selected !== table);
+      setPathFilterTables(next);
+      if (selectedTable === table && next.length) setSelectedTable(next[next.length - 1]);
+      return;
+    }
+    setSelectedTable(table);
+    setPathFilterTables([...pathFilterTables, table]);
+  };
+
   const upstream = edges.filter((edge) => edge.targetTable === selectedTable);
   const downstream = edges.filter((edge) => edge.sourceTable === selectedTable);
-  const pathEdges = selectedTable ? collectPathEdges(selectedTable, edges) : [];
+  const pathEdges = selectedTable ? collectPathEdges(pathFilterTables.length ? pathFilterTables : [selectedTable], edges) : [];
 
   return <Modal
     open={open}
@@ -395,7 +501,7 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
               const outputCount = edges.filter((edge) => edge.sourceTable === table).length;
               const tableJobs = jobsByTable.get(table) ?? [];
               const active = table === selectedTable;
-              return <button key={table} type="button" onClick={() => setSelectedTable(table)} aria-pressed={active} className={`mb-1 w-full rounded-lg border px-3 py-2.5 text-left transition ${active ? 'border-violet-200 bg-white shadow-sm ring-1 ring-violet-100' : 'border-transparent hover:border-border-subtle hover:bg-white'}`}>
+              return <button key={table} type="button" onClick={() => selectTable(table)} aria-pressed={active} className={`mb-1 w-full rounded-lg border px-3 py-2.5 text-left transition ${active ? 'border-violet-200 bg-white shadow-sm ring-1 ring-violet-100' : 'border-transparent hover:border-border-subtle hover:bg-white'}`}>
                 <div className={`break-all font-mono text-xs leading-5 ${active ? 'font-bold text-violet-900' : 'font-medium text-slate-700'}`}>{table}</div>
                 <div className="mt-1.5 flex gap-3 text-[10px] font-semibold text-slate-400"><span>上游 {inputCount}</span><span>下游 {outputCount}</span></div>
                 <Tooltip content={<div className="max-w-72 whitespace-pre-line break-all text-xs leading-5">{tableJobs.length ? tableJobs.join('\n') : '未知'}</div>}>
@@ -440,7 +546,7 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
                   <div className="min-w-0 rounded-xl border border-sky-200 bg-white p-3">
                     <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-sky-800"><ArrowUp className="h-3.5 w-3.5" />上游输入表</div>
                     {upstream.length ? <ul className="max-h-56 space-y-2 overflow-auto">{upstream.map((edge, index) => <li key={`up-${edge.jobId}-${edge.statementIndex}-${edge.sourceTable}-${index}`} className="rounded-lg bg-sky-50 px-2.5 py-2">
-                      <button type="button" onClick={() => setSelectedTable(edge.sourceTable)} aria-label={`查看 ${edge.sourceTable} 的血缘`} className="break-all text-left font-mono text-[11px] font-semibold leading-4 text-sky-950 hover:text-sky-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">{edge.sourceTable}</button>
+                      <button type="button" onClick={() => selectTable(edge.sourceTable)} aria-label={`查看 ${edge.sourceTable} 的血缘`} className="break-all text-left font-mono text-[11px] font-semibold leading-4 text-sky-950 hover:text-sky-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">{edge.sourceTable}</button>
                       <div className="mt-1 break-words text-[10px] text-slate-500">作业：<JobInfoLink jobId={edge.jobId} displayId={edge.jobDisplayId} name={edge.jobName || `#${edge.jobId}`} /></div>
                     </li>)}</ul> : <p className="rounded-lg border border-dashed border-sky-100 px-2 py-5 text-center text-[10px] leading-4 text-slate-400">没有直接上游表</p>}
                   </div>
@@ -454,7 +560,7 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
                   <div className="min-w-0 rounded-xl border border-emerald-200 bg-white p-3">
                     <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-emerald-800"><ArrowDown className="h-3.5 w-3.5" />下游输出表</div>
                     {downstream.length ? <ul className="max-h-56 space-y-2 overflow-auto">{downstream.map((edge, index) => <li key={`down-${edge.jobId}-${edge.statementIndex}-${edge.targetTable}-${index}`} className="rounded-lg bg-emerald-50 px-2.5 py-2">
-                      <button type="button" onClick={() => setSelectedTable(edge.targetTable)} aria-label={`查看 ${edge.targetTable} 的血缘`} className="break-all text-left font-mono text-[11px] font-semibold leading-4 text-emerald-950 hover:text-emerald-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">{edge.targetTable}</button>
+                      <button type="button" onClick={() => selectTable(edge.targetTable)} aria-label={`查看 ${edge.targetTable} 的血缘`} className="break-all text-left font-mono text-[11px] font-semibold leading-4 text-emerald-950 hover:text-emerald-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">{edge.targetTable}</button>
                       <div className="mt-1 break-words text-[10px] text-slate-500">作业：<JobInfoLink jobId={edge.jobId} displayId={edge.jobDisplayId} name={edge.jobName || `#${edge.jobId}`} /></div>
                     </li>)}</ul> : <p className="rounded-lg border border-dashed border-emerald-100 px-2 py-5 text-center text-[10px] leading-4 text-slate-400">没有直接下游表</p>}
                   </div>
@@ -464,9 +570,14 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
               <section>
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-violet-900"><GitBranch className="h-4 w-4" />涉及的完整血缘路径</div>
-                  <span className="text-[11px] text-slate-400">表是节点，作业信息标在线路上；点击表切换查看，拖动画布浏览链路</span>
+                  <span className="text-[11px] text-slate-400">点击表切换查看；按住 Shift、Ctrl 或 Command 多选并逐层过滤</span>
                 </div>
-                {pathEdges.length ? <LineageCanvas edges={pathEdges} selectedTable={selectedTable} onSelectTable={setSelectedTable} /> : <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-slate-400">该表目前没有已保存的上下游关系</p>}
+                {pathFilterTables.length ? <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] text-amber-800">
+                  <span>已选 {pathFilterTables.length} 张表，显示共同血缘：</span>
+                  {pathFilterTables.map((table) => <button key={table} type="button" onClick={() => togglePathFilterTable(table)} className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 font-mono hover:bg-amber-100">{table} ×</button>)}
+                  <button type="button" onClick={() => setPathFilterTables([])} className="rounded px-2 py-1 font-semibold text-slate-500 underline hover:text-slate-800">清除筛选</button>
+                </div> : null}
+                {pathEdges.length ? <LineageCanvas edges={pathEdges} selectedTable={selectedTable} pathFilterTables={pathFilterTables} onSelectTable={selectTable} onTogglePathFilter={togglePathFilterTable} /> : <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-slate-400">{pathFilterTables.length ? '所选表之间没有共同的血缘路径，请取消部分选择。' : '该表目前没有已保存的上下游关系'}</p>}
               </section>
             </div>
           </div>
