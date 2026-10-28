@@ -45,7 +45,7 @@ const PLUGIN_META = {
   },
   'flink-sql-lineage': {
     icon: GitBranch,
-    actionLabel: '查看血缘',
+    actionLabel: '表血缘',
   },
 } as const;
 
@@ -210,10 +210,10 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
           {scope === 'workspace' && plugin.installed && plugin.pluginKey === 'flink-sql-lineage' ? <div className="mt-4 flex flex-wrap justify-end gap-2">
             <Button variant="secondary" disabled={!canRebuildLineage || rebuildLineage.isPending} title={canRebuildLineage ? '重新提取当前工作空间已标记作业的表关系' : '需要 flink-job:update 权限'} onClick={() => void handleRebuildLineage()}>
               {rebuildLineage.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-              {rebuildLineage.isPending ? '正在生成…' : '生成全部血缘'}
+              {rebuildLineage.isPending ? '正在生成…' : '生成'}
             </Button>
-            <Button variant="secondary" onClick={() => setStartupOrderOpen(true)}><ListOrdered className="h-4 w-4" />查看作业启动顺序</Button>
-            <Button variant="secondary" onClick={() => setLineageOpen(true)}><GitBranch className="h-4 w-4" />查看血缘</Button>
+            <Button variant="secondary" onClick={() => setStartupOrderOpen(true)}><ListOrdered className="h-4 w-4" />作业血缘</Button>
+            <Button variant="secondary" onClick={() => setLineageOpen(true)}><GitBranch className="h-4 w-4" />表血缘</Button>
             <SqlLineagePluginPanel open={lineageOpen} onOpenChange={setLineageOpen} />
             <JobStartupOrderModal open={startupOrderOpen} onOpenChange={setStartupOrderOpen} />
           </div> : null}

@@ -6,7 +6,10 @@ import { exportDebeziumJob, importDebeziumJob } from '@/features/resource-center
 import { Tooltip } from '@/components/ui';
 import { collectAllPages } from '@/shared/api/pagination';
 import { useMemo, useState } from 'react';
+import { useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { useGetDebeziumCdcJob } from '@/shared/api';
 import { Activity, Cable, ListTree, Pencil, Trash2 } from 'lucide-react';
 import { Button, ConfirmModal } from '@/components/ui';
 import { TablePagination } from '@/components/data-display/table-shell';
@@ -77,6 +80,11 @@ import {
 import type { SortOrder } from '@/components/data-display/table-column-controls';
 
 export function DebeziumConnectorsPanel() {
+  const searchParams = useSearchParams();
+  const requestedJobId = Number(searchParams.get('jobId') ?? 0);
+  const requestedJobQuery = useGetDebeziumCdcJob(requestedJobId, {
+    query: { enabled: Number.isSafeInteger(requestedJobId) && requestedJobId > 0 },
+  });
   const [connectorKeyword, setConnectorKeyword] = useState('');
   const [connectorPage, setConnectorPage] = useState(1);
   const [connectorPageSize, setConnectorPageSize] = useState(10);
@@ -140,6 +148,15 @@ export function DebeziumConnectorsPanel() {
   const [connectorForm, setConnectorForm] = useState<DebeziumConnectorFormState>(emptyDebeziumConnectorForm);
   const [jobForm, setJobForm] = useState<DebeziumCdcJobFormState>(emptyDebeziumCdcJobForm);
   const [activeTab, setActiveTab] = useState<'connections' | 'jobs'>('connections');
+  useEffect(() => {
+    const requestedJob = requestedJobQuery.data;
+    if (!requestedJobId || requestedJob?.id !== requestedJobId) return;
+    setActiveTab('jobs');
+    setJobKeyword(requestedJob.jobName ?? '');
+    setJobPage(1);
+    setJobStatusFilter('all');
+    setDeploymentStatusFilter('all');
+  }, [requestedJobId, requestedJobQuery.data]);
   const connectorOptionRows = useMemo(() => {
     const byId = new Map<number, DebeziumConnector>();
     for (const connector of connectorOptions) {

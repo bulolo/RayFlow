@@ -2,11 +2,11 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useListJobLineage, type JobLineageResponse } from '@/shared/api';
-import { AlertTriangle, ArrowRight, ListOrdered, Loader2, Move, Search } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ExternalLink, ListOrdered, Loader2, Move, Search } from 'lucide-react';
 import { Modal, Tooltip } from '@/components/ui';
 
 type LineageEdge = JobLineageResponse & { sourceTable: string; targetTable: string };
-type LineageJob = { id: number; name: string; status?: string; sourceTables: string[]; sourceTypes: string[]; targetTables: string[]; level: number; row: number; blocked: boolean };
+type LineageJob = { id: number; displayId: number; name: string; status?: string; sourceTables: string[]; sourceTypes: string[]; targetTables: string[]; level: number; row: number; blocked: boolean };
 type Dependency = { source: number; target: number; tables: string[] };
 type LineageDirection = 'both' | 'upstream' | 'downstream';
 
@@ -35,14 +35,14 @@ function jobSort(a: { id: number; name: string }, b: { id: number; name: string 
 }
 
 function jobSourceLabel(job: Pick<LineageJob, 'id' | 'sourceTypes' | 'sourceTables'>) {
-  const source = job.sourceTypes.join('、') || '未识别';
-  if (job.id < 0) {
-    const schemaPatterns = [...new Set(job.sourceTables.flatMap((table) =>
-      [...table.matchAll(/schema-pattern\(([^)]*)\)/g)].map((match) => match[1]),
-    ))].sort();
-    if (schemaPatterns.length) return `${schemaPatterns.join('、')} 来源`;
-  }
-  return job.id < 0 ? `Debezium · ${source}` : source;
+  const source = job.sourceTypes.map((type) => type === 'SQLSERVER' ? 'SQL Server' : type).join('、') || '未识别';
+  return job.id < 0 ? `Debezium（${source}）` : source;
+}
+
+function jobDetailHref(job: Pick<LineageJob, 'id' | 'displayId'>) {
+  return job.id < 0
+    ? `/resource-center?tab=debezium&jobId=${job.displayId}`
+    : `/development?view=develop&jobId=${job.displayId}`;
 }
 
 function TableListTooltip({ label, tables }: { label: string; tables: string[] }) {
@@ -55,7 +55,7 @@ function TableListTooltip({ label, tables }: { label: string; tables: string[] }
 }
 
 function deriveTopology(lineage: LineageEdge[]) {
-  const jobsById = new Map<number, { id: number; name: string; status?: string; sourceTables: Set<string>; sourceTypes: Set<string>; targetTables: Set<string> }>();
+  const jobsById = new Map<number, { id: number; displayId: number; name: string; status?: string; sourceTables: Set<string>; sourceTypes: Set<string>; targetTables: Set<string> }>();
   const sourcesByTable = new Map<string, Set<number>>();
   const targetsByTable = new Map<string, Set<number>>();
   lineage.forEach((edge) => {
@@ -63,6 +63,7 @@ function deriveTopology(lineage: LineageEdge[]) {
     const existing = jobsById.get(edge.jobId);
     const job = existing ?? {
       id: edge.jobId,
+      displayId: edge.jobDisplayId ?? edge.jobId,
       name: edge.jobName || `作业 #${edge.jobId}`,
       status: edge.status,
       sourceTables: new Set<string>(),
@@ -146,6 +147,7 @@ function deriveTopology(lineage: LineageEdge[]) {
     rowsByLevel.set(level, row + 1);
     return {
       id: job.id,
+      displayId: job.displayId,
       name: job.name,
       status: job.status,
       sourceTables: [...job.sourceTables].sort(),
@@ -303,7 +305,7 @@ export function JobStartupOrderModal({
     <Modal
       open={open}
       onOpenChange={onOpenChange}
-      title="作业启动顺序"
+      title="作业血缘"
       description="仅展示当前标记生成血缘且已有关系记录的作业；依赖层级由上游指向下游。"
       size="fullscreen"
       showFooter={false}
@@ -355,7 +357,7 @@ export function JobStartupOrderModal({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
           <span className="flex items-center gap-2"><ArrowRight className="h-3.5 w-3.5 text-violet-600" />上游作业先于下游作业启动</span>
           <span className="flex items-center gap-1.5"><Move className="h-3.5 w-3.5" />按住拖动平移画布</span>
-          {selectedJobIds.size === 0 ? <span>点击作业节点聚焦，可继续点击收窄关联链路</span> : <span className="flex flex-wrap items-center gap-2 text-violet-700">按所选作业逐层过滤关联链路：{selectedJobNames.map(({ id, name }) => <button key={id} type="button" className="rounded border border-violet-200 bg-white px-2 py-1 font-semibold hover:bg-violet-50" title={`移除「${name}」筛选`} onClick={() => { const next = new Set(selectedJobIds); next.delete(id); setSelectedJobIds(next); setFocusJobId([...next].at(-1) ?? null); }}>{name} ×</button>)}
+          {selectedJobIds.size === 0 ? <span>点击作业节点聚焦，可继续点击收窄关联链路</span> : <span className="flex flex-wrap items-center gap-2 text-violet-700">按所选作业逐层过滤关联链路：{selectedJobNames.map(({ id, name }) => <button key={id} type="button" className="rounded border border-violet-200 bg-white px-2 py-1 font-semibold hover:bg-violet-50" aria-label={`移除「${name}」筛选`} onClick={() => { const next = new Set(selectedJobIds); next.delete(id); setSelectedJobIds(next); setFocusJobId([...next].at(-1) ?? null); }}>{name} ×</button>)}
             <button type="button" className="rounded border border-violet-200 bg-white px-2 py-1 font-semibold hover:bg-violet-50" onClick={() => { setSelectedJobIds(new Set()); setFocusJobId(null); setSearchTerm(''); setSourceFilter('all'); }}>显示全部</button>
           </span>}
         </div>
@@ -469,23 +471,26 @@ export function JobStartupOrderModal({
 
             {topology.nodes.map((node) => {
               const position = point(node);
-              return <button
-                type="button"
+              return <div
                 key={node.id}
                 data-startup-job-id={node.id}
-                aria-pressed={selectedJobIds.has(node.id)}
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={() => {
-                  const next = new Set(selectedJobIds);
-                  if (next.has(node.id)) next.delete(node.id);
-                  else next.add(node.id);
-                  setSelectedJobIds(next);
-                  setFocusJobId(next.has(node.id) ? node.id : [...next].at(-1) ?? null);
-                }}
-                className={`absolute flex flex-col justify-between rounded-xl border p-3 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.blocked ? 'border-rose-300 bg-rose-50' : selectedJobIds.has(node.id) ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-violet-200 bg-white'}`}
+                className="absolute"
                 style={{ left: position.x, top: position.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
-                title={`${node.name}（作业 ID：${node.id}）`}
               >
+                <button
+                  type="button"
+                  aria-pressed={selectedJobIds.has(node.id)}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={() => {
+                    const next = new Set(selectedJobIds);
+                    if (next.has(node.id)) next.delete(node.id);
+                    else next.add(node.id);
+                    setSelectedJobIds(next);
+                    setFocusJobId(next.has(node.id) ? node.id : [...next].at(-1) ?? null);
+                  }}
+                  className={`flex h-full w-full flex-col justify-between rounded-xl border p-3 pr-8 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.blocked ? 'border-rose-300 bg-rose-50' : selectedJobIds.has(node.id) ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-violet-200 bg-white'}`}
+                  aria-label={`${node.name}（作业 ID：${node.displayId}）`}
+                >
                 <div className="min-h-0">
                   <div className="flex items-start gap-2">
                     <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-black ${node.blocked ? 'bg-rose-100 text-rose-700' : 'bg-violet-100 text-violet-800'}`}>
@@ -493,7 +498,7 @@ export function JobStartupOrderModal({
                     </span>
                     <div className="min-w-0">
                       <div className="line-clamp-2 break-all text-sm font-bold leading-5 text-slate-900">{node.name}</div>
-                      <div className="mt-1 text-[10px] text-slate-500">作业 ID：{node.id}</div>
+                      <div className="mt-1 text-[10px] text-slate-500">作业 ID：{node.displayId}</div>
                       <div className="mt-0.5 text-[10px] font-semibold text-sky-700">来源：{jobSourceLabel(node)}</div>
                     </div>
                   </div>
@@ -518,7 +523,11 @@ export function JobStartupOrderModal({
                   </div>
                   <JobRuntimeStatus status={node.status} />
                 </div>
-              </button>;
+                </button>
+                <a href={jobDetailHref(node)} target="_blank" rel="noopener noreferrer" onPointerDown={(event) => event.stopPropagation()} aria-label={`打开作业：${node.name}（ID：${node.displayId}）`} className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-md bg-white/90 text-violet-600 shadow-sm transition-colors hover:bg-violet-100 hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>;
             })}
           </div>
         </div>

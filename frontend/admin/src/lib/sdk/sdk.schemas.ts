@@ -2828,6 +2828,7 @@ export interface PageResponseJobSummaryResponse {
 
 export interface JobLineageResponse {
   jobId?: number;
+  jobDisplayId?: number;
   jobName?: string;
   status?: string;
   sourceTable?: string;

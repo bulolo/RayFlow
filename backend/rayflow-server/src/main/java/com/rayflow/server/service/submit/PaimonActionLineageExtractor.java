@@ -34,19 +34,25 @@ final class PaimonActionLineageExtractor {
     }
 
     static List<FlinkSqlLineageExtractor.Edge> extract(Job job, List<PaimonCatalog> catalogs) {
+        return extract(job, catalogs, Map.of());
+    }
+
+    static List<FlinkSqlLineageExtractor.Edge> extract(
+            Job job, List<PaimonCatalog> catalogs, Map<String, String> sourceTableNamesByKafkaTopic) {
         if (!supports(job)) return List.of();
         String action = PaimonCdcActions.actionName(job.getArgs());
         String[] tokens = K8sFlinkDeploymentManifestBuilder.splitArgs(job.getArgs());
         Map<String, List<String>> options = options(tokens);
         String targetCatalog = targetCatalog(options, catalogs);
-        if (action.startsWith("kafka_sync_")) return extractKafkaSync(action, options, targetCatalog);
+        if (action.startsWith("kafka_sync_")) return extractKafkaSync(action, options, targetCatalog, sourceTableNamesByKafkaTopic);
         return DATABASE_SYNC_SOURCE_OPTIONS.containsKey(action)
                 ? extractDatabaseSync(action, options, targetCatalog)
                 : extractTableSync(action, options, targetCatalog);
     }
 
     private static List<FlinkSqlLineageExtractor.Edge> extractKafkaSync(
-            String action, Map<String, List<String>> options, String targetCatalog) {
+            String action, Map<String, List<String>> options, String targetCatalog,
+            Map<String, String> sourceTableNamesByKafkaTopic) {
         String targetDatabase = singleOption(options, "--database");
         if (!hasText(targetDatabase)) return List.of();
 
@@ -64,7 +70,7 @@ final class PaimonActionLineageExtractor {
         List<FlinkSqlLineageExtractor.Edge> edges = new ArrayList<>();
         if (databaseSync) {
             for (String topic : topics.stream().distinct().toList()) {
-                String targetTable = targetTableForKafkaTopic(topic, targetDatabase, options);
+                String targetTable = targetTableForKafkaTopic(topic, targetDatabase, options, sourceTableNamesByKafkaTopic);
                 if (!hasText(targetTable)) continue;
                 edges.add(new FlinkSqlLineageExtractor.Edge(
                         "kafka://" + topic,
@@ -87,7 +93,8 @@ final class PaimonActionLineageExtractor {
     }
 
     private static String targetTableForKafkaTopic(
-            String topic, String targetDatabase, Map<String, List<String>> options) {
+            String topic, String targetDatabase, Map<String, List<String>> options,
+            Map<String, String> sourceTableNamesByKafkaTopic) {
         String prefix = "ods_" + targetDatabase + "_";
         if (!topic.regionMatches(true, 0, prefix, 0, prefix.length())) return null;
         String sourceTable = topic.substring(prefix.length());
@@ -104,7 +111,10 @@ final class PaimonActionLineageExtractor {
 
         String tablePrefix = valueOrEmpty(singleOption(options, "--table_prefix"));
         String tableSuffix = valueOrEmpty(singleOption(options, "--table_suffix"));
-        return tablePrefix + sourceTable.toUpperCase(Locale.ROOT) + tableSuffix;
+        String actualSourceTableName = sourceTableNamesByKafkaTopic.get(topic.toLowerCase(Locale.ROOT));
+        String targetSourceTable = hasText(actualSourceTableName)
+                ? actualSourceTableName : sourceTable.toUpperCase(Locale.ROOT);
+        return tablePrefix + targetSourceTable + tableSuffix;
     }
 
     private static List<FlinkSqlLineageExtractor.Edge> extractDatabaseSync(

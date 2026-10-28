@@ -7,6 +7,7 @@ import lombok.Data;
 @Builder
 public class JobLineageResponse {
     private Long jobId;
+    private Long jobDisplayId;
     private String jobName;
     private String status;
     private String sourceTable;

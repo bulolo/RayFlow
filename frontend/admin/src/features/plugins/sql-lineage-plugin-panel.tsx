@@ -1,28 +1,273 @@
 'use client';
 
-import { Modal } from '@/components/ui';
+import { Modal, Tooltip } from '@/components/ui';
 import { useListJobLineage, type JobLineageResponse } from '@/shared/api';
-import { ArrowDown, ArrowRight, ArrowUp, GitBranch, Loader2, Search } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowRight, ArrowUp, ExternalLink, GitBranch, Loader2, Search } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 type Edge = JobLineageResponse & { sourceTable: string; targetTable: string };
 
+function jobHref(jobId?: number, displayId?: number) {
+  const id = displayId ?? jobId;
+  if (!id || id < 1) return null;
+  return jobId != null && jobId < 0
+    ? `/resource-center?tab=debezium&jobId=${id}`
+    : `/development?view=develop&jobId=${id}`;
+}
+
+function JobInfoLink({ jobId, displayId, name }: { jobId?: number; displayId?: number; name: string }) {
+  const href = jobHref(jobId, displayId);
+  return href
+    ? <span className="inline-flex items-center gap-1">{name}<a href={href} target="_blank" rel="noopener noreferrer" aria-label={`打开作业：${name}`} className="inline-flex text-indigo-600 hover:text-indigo-900"><ExternalLink className="h-3 w-3" /></a></span>
+    : <span>{name}</span>;
+}
+
+type CanvasNode = {
+  key: string;
+  label: string;
+  level: number;
+  row: number;
+};
+
+type CanvasLink = {
+  key: string;
+  source: string;
+  target: string;
+  jobs: Array<{ name: string; jobId?: number; displayId?: number }>;
+};
+
+function buildLineageCanvas(edges: Edge[], selectedTable: string) {
+  const nodes = new Map<string, Omit<CanvasNode, 'level' | 'row'>>();
+  const links = new Map<string, CanvasLink>();
+  edges.forEach((edge) => {
+    const sourceKey = `table:${edge.sourceTable}`;
+    const targetKey = `table:${edge.targetTable}`;
+    nodes.set(sourceKey, { key: sourceKey, label: edge.sourceTable });
+    nodes.set(targetKey, { key: targetKey, label: edge.targetTable });
+    const linkKey = `${sourceKey}->${targetKey}`;
+    const link = links.get(linkKey) ?? { key: linkKey, source: sourceKey, target: targetKey, jobs: [] };
+    const jobName = edge.jobName || `作业 #${edge.jobId}`;
+    if (!link.jobs.some((job) => job.name === jobName && job.jobId === edge.jobId)) {
+      link.jobs.push({ name: jobName, jobId: edge.jobId, displayId: edge.jobDisplayId ?? edge.jobId });
+    }
+    links.set(linkKey, link);
+  });
+
+  const outgoing = new Map([...nodes.keys()].map((key) => [key, [] as string[]]));
+  const incoming = new Map([...nodes.keys()].map((key) => [key, 0]));
+  links.forEach(({ source, target }) => {
+    outgoing.get(source)?.push(target);
+    incoming.set(target, (incoming.get(target) ?? 0) + 1);
+  });
+  const levels = new Map([...nodes.keys()].map((key) => [key, 0]));
+  const queue = [...nodes.keys()].filter((key) => incoming.get(key) === 0);
+  const visited = new Set<string>();
+  while (queue.length) {
+    const key = queue.shift()!;
+    visited.add(key);
+    outgoing.get(key)?.forEach((target) => {
+      levels.set(target, Math.max(levels.get(target) ?? 0, (levels.get(key) ?? 0) + 1));
+      incoming.set(target, (incoming.get(target) ?? 0) - 1);
+      if (incoming.get(target) === 0) queue.push(target);
+    });
+  }
+  const lastLevel = Math.max(0, ...levels.values());
+  nodes.forEach((_, key) => {
+    if (!visited.has(key)) levels.set(key, lastLevel + 1);
+  });
+
+  const layers = new Map<number, string[]>();
+  levels.forEach((level, key) => {
+    const layer = layers.get(level) ?? [];
+    layer.push(key);
+    layers.set(level, layer);
+  });
+  const positioned: CanvasNode[] = [];
+  layers.forEach((keys, level) => {
+    keys.sort((a, b) => {
+      const aNode = nodes.get(a)!;
+      const bNode = nodes.get(b)!;
+      if (aNode.label === selectedTable) return -1;
+      if (bNode.label === selectedTable) return 1;
+      return aNode.label.localeCompare(bNode.label);
+    });
+    keys.forEach((key, row) => positioned.push({ ...nodes.get(key)!, level, row }));
+  });
+  return { nodes: positioned, links: [...links.values()] };
+}
+
+function LineageCanvas({ edges, selectedTable, onSelectTable }: {
+  edges: Edge[];
+  selectedTable: string;
+  onSelectTable: (table: string) => void;
+}) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number; pointerId: number; moved: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
+  const didInitializePanRef = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  const graph = useMemo(() => buildLineageCanvas(edges, selectedTable), [edges, selectedTable]);
+  const nodeWidth = 180;
+  const columnGap = 144;
+  const nodeHeight = 100;
+  const rowGap = 56;
+  const left = 160;
+  const top = 120;
+  const byKey = new Map(graph.nodes.map((node) => [node.key, node]));
+  const position = (node: CanvasNode) => ({
+    x: left + node.level * (nodeWidth + columnGap),
+    y: top + node.row * (nodeHeight + rowGap),
+  });
+  const maxLevel = Math.max(0, ...graph.nodes.map((node) => node.level));
+  const maxRow = Math.max(0, ...graph.nodes.map((node) => node.row));
+  const width = Math.max(800, left * 2 + (maxLevel + 1) * nodeWidth + maxLevel * columnGap);
+  const height = Math.max(560, top * 2 + (maxRow + 1) * nodeHeight + maxRow * rowGap);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || didInitializePanRef.current) return;
+    viewport.scrollLeft = left;
+    viewport.scrollTop = Math.min(top, viewport.scrollHeight - viewport.clientHeight);
+    didInitializePanRef.current = true;
+  }, [height, left, top, width]);
+
+  return <div
+    ref={viewportRef}
+    className={`min-h-[560px] flex-1 overflow-auto rounded-xl border border-border-subtle bg-slate-50/70 ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+    style={{ touchAction: 'none' }}
+    onPointerDown={(event) => {
+      if (event.button !== 0 || (event.target instanceof Element && event.target.closest('a'))) return;
+      const viewport = viewportRef.current;
+      if (!viewport) return;
+      dragRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        scrollLeft: viewport.scrollLeft,
+        scrollTop: viewport.scrollTop,
+        pointerId: event.pointerId,
+        moved: false,
+      };
+    }}
+    onPointerMove={(event) => {
+      const drag = dragRef.current;
+      const viewport = viewportRef.current;
+      if (!drag || !viewport || drag.pointerId !== event.pointerId) return;
+      const deltaX = event.clientX - drag.x;
+      const deltaY = event.clientY - drag.y;
+      if (!drag.moved && Math.hypot(deltaX, deltaY) < 5) return;
+      if (!drag.moved) {
+        drag.moved = true;
+        viewport.setPointerCapture(event.pointerId);
+        setDragging(true);
+      }
+      viewport.scrollLeft = drag.scrollLeft - deltaX * 1.25;
+      viewport.scrollTop = drag.scrollTop - deltaY * 1.25;
+      event.preventDefault();
+    }}
+    onPointerUp={(event) => {
+      const didMove = dragRef.current?.moved ?? false;
+      dragRef.current = null;
+      setDragging(false);
+      if (didMove) {
+        suppressClickRef.current = true;
+        window.setTimeout(() => { suppressClickRef.current = false; }, 0);
+      }
+      if (viewportRef.current?.hasPointerCapture(event.pointerId)) viewportRef.current.releasePointerCapture(event.pointerId);
+    }}
+    onPointerCancel={() => { dragRef.current = null; setDragging(false); }}
+    onClickCapture={(event) => {
+      if (!suppressClickRef.current) return;
+      suppressClickRef.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }}
+    onWheel={(event) => {
+      if (!event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      if (!viewportRef.current) return;
+      viewportRef.current.scrollLeft += event.deltaY;
+      event.preventDefault();
+    }}
+  >
+    <div className="relative" style={{ width, height }}>
+      <svg className="pointer-events-none absolute inset-0" width={width} height={height} aria-hidden="true">
+        <defs><marker id="lineage-canvas-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M1,1 L7,4 L1,7" fill="none" stroke="#928bd0" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></marker></defs>
+        {graph.links.map((link) => {
+          const from = byKey.get(link.source);
+          const to = byKey.get(link.target);
+          if (!from || !to) return null;
+          const fromPosition = position(from);
+          const toPosition = position(to);
+          const startX = fromPosition.x + nodeWidth;
+          const startY = fromPosition.y + nodeHeight / 2;
+          const endX = toPosition.x;
+          const endY = toPosition.y + nodeHeight / 2;
+          const bend = Math.max(40, (endX - startX) * 0.46);
+          const curveDirection = endY >= startY ? 1 : -1;
+          const curveDip = Math.min(18, Math.max(10, Math.abs(endY - startY) * 0.12));
+          const labelWidth = columnGap - 12;
+          return <g key={link.key}>
+            <path d={`M ${startX} ${startY} C ${startX + bend} ${startY + curveDip * curveDirection}, ${endX - bend} ${endY + curveDip * curveDirection}, ${endX} ${endY}`} fill="none" stroke="#928bd0" strokeWidth="1.6" strokeLinecap="round" markerEnd="url(#lineage-canvas-arrow)" />
+            <foreignObject x={(startX + endX) / 2 - labelWidth / 2} y={(startY + endY) / 2 - 60} width={labelWidth} height="52">
+              <div className="pointer-events-auto flex h-full flex-col items-center justify-center gap-0.5 rounded-md border border-indigo-100 bg-white px-1.5 text-center shadow-sm">
+                {link.jobs.map((job) => {
+                  const href = jobHref(job.jobId, job.displayId);
+                  return <div key={`${job.jobId}-${job.name}`} className="flex max-w-full items-start justify-center gap-1">
+                    <span className="max-h-[30px] min-w-0 overflow-hidden break-all text-[8px] font-semibold leading-[10px] text-indigo-800" aria-label={`${job.name}（作业 ID：${job.displayId ?? '未知'}）`}>{job.name}<span className="ml-1 font-normal text-slate-400">#{job.displayId}</span></span>
+                    {href ? <a href={href} target="_blank" rel="noopener noreferrer" onPointerDown={(event) => event.stopPropagation()} aria-label={`打开作业：${job.name}（ID：${job.displayId}）`} className="mt-0.5 shrink-0 text-indigo-600 hover:text-indigo-900"><ExternalLink className="h-2.5 w-2.5" /></a> : null}
+                  </div>;
+                })}
+              </div>
+            </foreignObject>
+          </g>;
+        })}
+      </svg>
+      {graph.nodes.map((node) => {
+        const { x, y } = position(node);
+        return <button key={node.key} type="button" onClick={() => onSelectTable(node.label)} aria-label={`查看 ${node.label} 的血缘`} className={`absolute flex cursor-grab flex-col justify-center rounded-xl border px-3 py-2.5 text-left shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.label === selectedTable ? 'border-violet-400 bg-violet-50 ring-2 ring-violet-200' : 'border-slate-200 bg-white'}`} style={{ left: x, top: y, width: nodeWidth, height: nodeHeight }}>
+          <span className="mb-1 text-[9px] font-bold uppercase tracking-wide text-violet-500">表</span>
+          <span className="break-all font-mono text-[11px] font-semibold leading-4 text-slate-800">{node.label}</span>
+        </button>;
+      })}
+    </div>
+  </div>;
+}
+
 function collectPathEdges(selectedTable: string, edges: Edge[]) {
   const included = new Set<number>();
+  const catalogsByDatabaseTable = new Map<string, Set<string>>();
+  edges.flatMap((edge) => [edge.sourceTable, edge.targetTable]).forEach((table) => {
+    const parts = table.split('.');
+    if (parts.length !== 3 || table.includes('://')) return;
+    const key = `${parts[1]}.${parts[2]}`.toLocaleLowerCase();
+    const catalogs = catalogsByDatabaseTable.get(key) ?? new Set<string>();
+    catalogs.add(parts[0].toLocaleLowerCase());
+    catalogsByDatabaseTable.set(key, catalogs);
+  });
+  const tableKey = (table: string) => {
+    const parts = table.split('.');
+    if (parts.length === 3 && !table.includes('://')) {
+      const databaseTable = `${parts[1]}.${parts[2]}`.toLocaleLowerCase();
+      if ((catalogsByDatabaseTable.get(databaseTable)?.size ?? 0) > 1) return databaseTable;
+    }
+    return table.toLocaleLowerCase();
+  };
   const walk = (table: string, upstream: boolean, visitedTables: Set<string>) => {
+    const key = tableKey(table);
     edges.forEach((edge, index) => {
-      const matches = upstream ? edge.targetTable === table : edge.sourceTable === table;
+      const matches = tableKey(upstream ? edge.targetTable : edge.sourceTable) === key;
       if (!matches) return;
       included.add(index);
       const nextTable = upstream ? edge.sourceTable : edge.targetTable;
-      if (!visitedTables.has(nextTable)) {
-        visitedTables.add(nextTable);
+      const nextKey = tableKey(nextTable);
+      if (!visitedTables.has(nextKey)) {
+        visitedTables.add(nextKey);
         walk(nextTable, upstream, visitedTables);
       }
     });
   };
-  walk(selectedTable, true, new Set([selectedTable]));
-  walk(selectedTable, false, new Set([selectedTable]));
+  const selectedKey = tableKey(selectedTable);
+  walk(selectedTable, true, new Set([selectedKey]));
+  walk(selectedTable, false, new Set([selectedKey]));
   return edges.filter((_, index) => included.has(index));
 }
 
@@ -30,9 +275,21 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
   const query = useListJobLineage({ query: { enabled: open } });
   const [selectedTable, setSelectedTable] = useState('');
   const [searchText, setSearchText] = useState('');
-  const edges = useMemo(() => (query.data ?? []).filter(
-    (edge): edge is Edge => Boolean(edge.sourceTable && edge.targetTable),
-  ), [query.data]);
+  const edges = useMemo(() => {
+    const validEdges = (query.data ?? []).filter(
+      (edge): edge is Edge => Boolean(edge.sourceTable && edge.targetTable),
+    );
+    const physicalPaimonNames = new Map<string, string>();
+    validEdges.forEach((edge) => {
+      if (edge.sourceType?.toLocaleLowerCase() !== 'kafka' || !edge.targetTable.toLocaleLowerCase().startsWith('paimon.')) return;
+      physicalPaimonNames.set(edge.targetTable.toLocaleLowerCase(), edge.targetTable);
+    });
+    return validEdges.map((edge) => ({
+      ...edge,
+      sourceTable: physicalPaimonNames.get(edge.sourceTable.toLocaleLowerCase()) ?? edge.sourceTable,
+      targetTable: physicalPaimonNames.get(edge.targetTable.toLocaleLowerCase()) ?? edge.targetTable,
+    }));
+  }, [query.data]);
   const tables = useMemo(() => [...new Set(edges.flatMap((edge) => [edge.sourceTable, edge.targetTable]))].sort(), [edges]);
   const jobsByTable = useMemo(() => {
     const names = new Map<string, Set<string>>();
@@ -66,8 +323,8 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
   return <Modal
     open={open}
     onOpenChange={onOpenChange}
-    title="作业血缘"
-    description="查看 Flink 作业已生成的表关系，以及已启用 Debezium 作业的源表到 Kafka Topic 关系。"
+    title="表血缘"
+    description="查看表的上下游关系和完整数据流向，作业信息用于说明处理节点。"
     size="fullscreen"
     showFooter={false}
     bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden p-0"
@@ -94,7 +351,9 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
               return <button key={table} type="button" onClick={() => setSelectedTable(table)} aria-pressed={active} className={`mb-1 w-full rounded-lg border px-3 py-2.5 text-left transition ${active ? 'border-violet-200 bg-white shadow-sm ring-1 ring-violet-100' : 'border-transparent hover:border-border-subtle hover:bg-white'}`}>
                 <div className={`break-all font-mono text-xs leading-5 ${active ? 'font-bold text-violet-900' : 'font-medium text-slate-700'}`}>{table}</div>
                 <div className="mt-1.5 flex gap-3 text-[10px] font-semibold text-slate-400"><span>上游 {inputCount}</span><span>下游 {outputCount}</span></div>
-                <div title={tableJobs.join('、')} className="mt-1 truncate text-[10px] leading-4 text-slate-500">作业：{tableJobs.slice(0, 2).join('、') || '未知'}{tableJobs.length > 2 ? ` +${tableJobs.length - 2}` : ''}</div>
+                <Tooltip content={<div className="max-w-72 whitespace-pre-line break-all text-xs leading-5">{tableJobs.length ? tableJobs.join('\n') : '未知'}</div>}>
+                  <div className="mt-1 truncate text-[10px] leading-4 text-slate-500">作业：{tableJobs.slice(0, 2).join('、') || '未知'}{tableJobs.length > 2 ? ` +${tableJobs.length - 2}` : ''}</div>
+                </Tooltip>
               </button>;
             })}
             {!visibleTables.length ? <p className="px-3 py-8 text-center text-xs text-slate-400">没有匹配的表</p> : null}
@@ -103,11 +362,11 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
 
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white">
           {query.isLoading ? <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />正在读取已保存的血缘关系…</div>
-            : query.error ? <div className="m-6 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">读取作业血缘失败，请稍后重试。</div>
+            : query.error ? <div className="m-6 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">读取表血缘失败，请稍后重试。</div>
             : !tables.length ? <div className="m-6 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-slate-50 text-center">
             <GitBranch className="h-9 w-9 text-slate-300" />
-            <p className="mt-3 text-sm font-semibold text-slate-600">还没有可展示的作业表关系</p>
-            <p className="mt-1 max-w-lg text-xs leading-5 text-slate-400">请在 Flink 作业配置中勾选“生成血缘关系”，再点击插件卡片的“生成全部血缘”。已启用且配置了明确表清单的 Debezium 作业会自动显示源表到 Kafka Topic 的关系。</p>
+            <p className="mt-3 text-sm font-semibold text-slate-600">还没有可展示的表关系</p>
+            <p className="mt-1 max-w-lg text-xs leading-5 text-slate-400">请在 Flink 作业配置中勾选“生成血缘关系”，再点击插件卡片的“生成”。已启用且配置了明确表清单的 Debezium 作业会自动显示源表到 Kafka Topic 的关系。</p>
           </div> : <>
           <div className="shrink-0 border-b border-border-subtle px-5 py-4 sm:px-7">
             <div className="flex flex-wrap items-start justify-between gap-4">
@@ -134,8 +393,8 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
                   <div className="min-w-0 rounded-xl border border-sky-200 bg-white p-3">
                     <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-sky-800"><ArrowUp className="h-3.5 w-3.5" />上游输入表</div>
                     {upstream.length ? <ul className="max-h-56 space-y-2 overflow-auto">{upstream.map((edge, index) => <li key={`up-${edge.jobId}-${edge.statementIndex}-${edge.sourceTable}-${index}`} className="rounded-lg bg-sky-50 px-2.5 py-2">
-                      <div className="break-all font-mono text-[11px] font-semibold leading-4 text-sky-950">{edge.sourceTable}</div>
-                      <div className="mt-1 break-words text-[10px] text-slate-500">作业：{edge.jobName || `#${edge.jobId}`}</div>
+                      <button type="button" onClick={() => setSelectedTable(edge.sourceTable)} aria-label={`查看 ${edge.sourceTable} 的血缘`} className="break-all text-left font-mono text-[11px] font-semibold leading-4 text-sky-950 hover:text-sky-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">{edge.sourceTable}</button>
+                      <div className="mt-1 break-words text-[10px] text-slate-500">作业：<JobInfoLink jobId={edge.jobId} displayId={edge.jobDisplayId} name={edge.jobName || `#${edge.jobId}`} /></div>
                     </li>)}</ul> : <p className="rounded-lg border border-dashed border-sky-100 px-2 py-5 text-center text-[10px] leading-4 text-slate-400">没有直接上游表</p>}
                   </div>
                   <div className="flex items-center justify-center text-violet-400"><ArrowRight className="h-5 w-5 rotate-90 md:rotate-0" /></div>
@@ -148,8 +407,8 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
                   <div className="min-w-0 rounded-xl border border-emerald-200 bg-white p-3">
                     <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-emerald-800"><ArrowDown className="h-3.5 w-3.5" />下游输出表</div>
                     {downstream.length ? <ul className="max-h-56 space-y-2 overflow-auto">{downstream.map((edge, index) => <li key={`down-${edge.jobId}-${edge.statementIndex}-${edge.targetTable}-${index}`} className="rounded-lg bg-emerald-50 px-2.5 py-2">
-                      <div className="break-all font-mono text-[11px] font-semibold leading-4 text-emerald-950">{edge.targetTable}</div>
-                      <div className="mt-1 break-words text-[10px] text-slate-500">作业：{edge.jobName || `#${edge.jobId}`}</div>
+                      <button type="button" onClick={() => setSelectedTable(edge.targetTable)} aria-label={`查看 ${edge.targetTable} 的血缘`} className="break-all text-left font-mono text-[11px] font-semibold leading-4 text-emerald-950 hover:text-emerald-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">{edge.targetTable}</button>
+                      <div className="mt-1 break-words text-[10px] text-slate-500">作业：<JobInfoLink jobId={edge.jobId} displayId={edge.jobDisplayId} name={edge.jobName || `#${edge.jobId}`} /></div>
                     </li>)}</ul> : <p className="rounded-lg border border-dashed border-emerald-100 px-2 py-5 text-center text-[10px] leading-4 text-slate-400">没有直接下游表</p>}
                   </div>
                 </div>
@@ -158,16 +417,9 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
               <section>
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-violet-900"><GitBranch className="h-4 w-4" />涉及的完整血缘路径</div>
-                  <span className="text-[11px] text-slate-400">沿上游和下游表递归连接</span>
+                  <span className="text-[11px] text-slate-400">表是节点，作业信息标在线路上；点击表切换查看，拖动画布浏览链路</span>
                 </div>
-                {pathEdges.length ? <ul className="grid gap-2 xl:grid-cols-2">{pathEdges.map((edge, index) => <li key={`path-${edge.jobId}-${edge.statementIndex}-${edge.sourceTable}-${edge.targetTable}-${index}`} className={`rounded-xl border p-3 ${edge.sourceTable === selectedTable || edge.targetTable === selectedTable ? 'border-violet-200 bg-violet-50/50' : 'border-border-subtle bg-white'}`}>
-                  <div className="grid grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)] items-center gap-2">
-                    <div className="min-w-0 rounded-lg border border-sky-100 bg-sky-50 px-2.5 py-2 font-mono text-[10px] leading-4 text-sky-900"><div className="mb-1 text-[9px] font-bold uppercase tracking-wide text-sky-500">上游</div><div className="break-all">{edge.sourceTable}</div></div>
-                    <ArrowRight className="h-4 w-4 justify-self-center text-violet-400" />
-                    <div className="min-w-0 rounded-lg border border-emerald-100 bg-emerald-50 px-2.5 py-2 font-mono text-[10px] leading-4 text-emerald-900"><div className="mb-1 text-[9px] font-bold uppercase tracking-wide text-emerald-600">下游</div><div className="break-all">{edge.targetTable}</div></div>
-                  </div>
-                  <div className="mt-2 flex items-center gap-1.5 border-t border-border-subtle pt-2 text-[10px] text-slate-500"><GitBranch className="h-3 w-3 shrink-0 text-violet-500" /><span className="truncate">Flink SQL 作业：{edge.jobName || `#${edge.jobId}`}</span></div>
-                </li>)}</ul> : <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-slate-400">该表目前没有已保存的上下游关系</p>}
+                {pathEdges.length ? <LineageCanvas edges={pathEdges} selectedTable={selectedTable} onSelectTable={setSelectedTable} /> : <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-slate-400">该表目前没有已保存的上下游关系</p>}
               </section>
             </div>
           </div>

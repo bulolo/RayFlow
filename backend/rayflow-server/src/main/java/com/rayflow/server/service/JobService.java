@@ -46,7 +46,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -230,6 +232,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 response.add(JobLineageResponse.builder()
                         // Debezium and Flink jobs use separate ID sequences. Negative IDs keep graph node IDs distinct.
                         .jobId(-job.getId())
+                        .jobDisplayId(job.getId())
                         .jobName(job.getJobName())
                         .status(job.getStatus())
                         .sourceTable(edge.sourceTable())
@@ -242,7 +245,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         return response;
     }
 
-    private int rebuildStoredLineage(Job job, List<PaimonCatalog> catalogs) {
+    private int rebuildStoredLineage(Job job, List<PaimonCatalog> catalogs, Map<String, String> sourceTableNamesByKafkaTopic) {
         jobLineageMapper.deleteForJob(job.getId(), job.getTenantId());
         Job resolvedJob = new Job();
         resolvedJob.setJobType(job.getJobType());
@@ -250,7 +253,8 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         resolvedJob.setTenantId(job.getTenantId());
         resolvedJob.setContent(variableService.renderText(job.getContent(), job.getTenantId(), Map.of(), false));
         resolvedJob.setArgs(variableService.renderText(job.getArgs(), job.getTenantId(), Map.of(), false));
-        List<FlinkSqlLineageExtractor.Edge> edges = FlinkJobLineageExtractor.extract(resolvedJob, catalogs);
+        List<FlinkSqlLineageExtractor.Edge> edges = FlinkJobLineageExtractor.extract(
+                resolvedJob, catalogs, sourceTableNamesByKafkaTopic);
         for (FlinkSqlLineageExtractor.Edge edge : edges) {
             JobLineage lineage = new JobLineage();
             lineage.setTenantId(job.getTenantId());
@@ -276,6 +280,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .eq(Job::getDeleted, 0));
         List<PaimonCatalog> catalogs = paimonCatalogMapper.selectList(
                 new LambdaQueryWrapper<PaimonCatalog>().eq(PaimonCatalog::getTenantId, tenantId));
+        Map<String, String> sourceTableNamesByKafkaTopic = loadDebeziumSourceTableNames(tenantId);
         int processedJobCount = 0;
         int relationCount = 0;
         for (Job job : candidateJobs) {
@@ -284,12 +289,37 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 continue;
             }
             processedJobCount++;
-            relationCount += rebuildStoredLineage(job, catalogs);
+            relationCount += rebuildStoredLineage(job, catalogs, sourceTableNamesByKafkaTopic);
         }
         return JobLineageRebuildResponse.builder()
                 .processedJobCount(processedJobCount)
                 .relationCount(relationCount)
                 .build();
+    }
+
+    private Map<String, String> loadDebeziumSourceTableNames(Long tenantId) {
+        Map<String, Set<String>> sourceNamesByTopic = new HashMap<>();
+        List<DebeziumCdcJob> debeziumJobs = debeziumCdcJobMapper.selectList(new LambdaQueryWrapper<DebeziumCdcJob>()
+                .eq(DebeziumCdcJob::getTenantId, tenantId)
+                .eq(DebeziumCdcJob::getStatus, "ACTIVE")
+                .eq(DebeziumCdcJob::getDeleted, 0));
+        for (DebeziumCdcJob job : debeziumJobs) {
+            for (FlinkSqlLineageExtractor.Edge edge : DebeziumLineageExtractor.extract(job, objectMapper)) {
+                String target = edge.targetTable();
+                if (!target.startsWith("kafka://")) continue;
+                String source = edge.sourceTable();
+                int lastSeparator = Math.max(source.lastIndexOf('.'), source.lastIndexOf('/'));
+                if (lastSeparator < 0 || lastSeparator == source.length() - 1) continue;
+                String topic = target.substring("kafka://".length()).toLowerCase(Locale.ROOT);
+                sourceNamesByTopic.computeIfAbsent(topic, ignored -> new LinkedHashSet<>())
+                        .add(source.substring(lastSeparator + 1));
+            }
+        }
+        Map<String, String> uniqueNamesByTopic = new HashMap<>();
+        sourceNamesByTopic.forEach((topic, names) -> {
+            if (names.size() == 1) uniqueNamesByTopic.put(topic, names.iterator().next());
+        });
+        return uniqueNamesByTopic;
     }
 
     private void enrichCurrentRunningVersionSummary(List<Job> jobs, Long tenantId) {
