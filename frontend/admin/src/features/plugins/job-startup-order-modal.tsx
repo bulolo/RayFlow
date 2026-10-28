@@ -35,6 +35,70 @@ function jobSort(a: { id: number; name: string }, b: { id: number; name: string 
   return a.name.localeCompare(b.name) || a.id - b.id;
 }
 
+function orderJobsByDependencies(nodes: LineageJob[], dependencies: Dependency[]) {
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const layers = new Map<number, number[]>();
+  nodes.forEach((node) => {
+    const layer = layers.get(node.level) ?? [];
+    layer.push(node.id);
+    layers.set(node.level, layer);
+  });
+  layers.forEach((ids) => ids.sort((a, b) => jobSort(nodeById.get(a)!, nodeById.get(b)!)));
+
+  const incoming = new Map(nodes.map((node) => [node.id, [] as number[]]));
+  const outgoing = new Map(nodes.map((node) => [node.id, [] as number[]]));
+  dependencies.forEach(({ source, target }) => {
+    incoming.get(target)?.push(source);
+    outgoing.get(source)?.push(target);
+  });
+  const ranks = new Map<number, number>();
+  const updateRanks = (level: number) => layers.get(level)?.forEach((id, row) => ranks.set(id, row));
+  layers.forEach((_, level) => updateRanks(level));
+  const sortLayer = (level: number, neighbors: Map<number, number[]>, isRelevant: (neighbor: LineageJob) => boolean) => {
+    const ids = layers.get(level);
+    if (!ids) return;
+    const oldOrder = new Map(ids.map((id, row) => [id, row]));
+    const averageRank = (id: number) => {
+      const node = nodeById.get(id)!;
+      const neighborRanks = (neighbors.get(id) ?? [])
+        .map((neighborId) => nodeById.get(neighborId))
+        .filter((neighbor): neighbor is LineageJob => Boolean(neighbor && isRelevant(neighbor)))
+        .map((neighbor) => ranks.get(neighbor.id))
+        .filter((rank): rank is number => rank != null);
+      return neighborRanks.length
+        ? neighborRanks.reduce((sum, rank) => sum + rank, 0) / neighborRanks.length
+        : null;
+    };
+    ids.sort((a, b) => {
+      const aRank = averageRank(a);
+      const bRank = averageRank(b);
+      if (aRank != null && bRank != null && aRank !== bRank) return aRank - bRank;
+      if (aRank != null && bRank == null) return -1;
+      if (aRank == null && bRank != null) return 1;
+      return oldOrder.get(a)! - oldOrder.get(b)!;
+    });
+    updateRanks(level);
+  };
+
+  const maxLevel = Math.max(0, ...layers.keys());
+  for (let pass = 0; pass < 4; pass += 1) {
+    for (let level = 1; level <= maxLevel; level += 1) {
+      sortLayer(level, incoming, (neighbor) => neighbor.level < level);
+    }
+    for (let level = maxLevel - 1; level >= 0; level -= 1) {
+      sortLayer(level, outgoing, (neighbor) => neighbor.level > level);
+    }
+  }
+
+  const rowsByLevel = new Map<number, number>();
+  return [...layers.values()].flatMap((ids) => ids.map((id) => {
+    const node = nodeById.get(id)!;
+    const row = rowsByLevel.get(node.level) ?? 0;
+    rowsByLevel.set(node.level, row + 1);
+    return { ...node, row };
+  }));
+}
+
 function jobSourceLabel(job: Pick<LineageJob, 'id' | 'sourceTypes' | 'sourceTables'>) {
   const source = job.sourceTypes.map((type) => type === 'SQLSERVER' ? 'SQL Server' : type).join('、') || '未识别';
   return job.id < 0 ? `Debezium（${source}）` : source;
@@ -141,11 +205,8 @@ function deriveTopology(lineage: LineageEdge[]) {
   const blockedIds = new Set(jobs.filter((job) => (incomingCount.get(job.id) ?? 0) > 0).map((job) => job.id));
   const lastLevel = ordered.length ? Math.max(...ordered.map((id) => levels.get(id) ?? 0)) : -1;
   blockedIds.forEach((id) => levels.set(id, lastLevel + 1));
-  const rowsByLevel = new Map<number, number>();
   const nodes: LineageJob[] = jobs.map((job) => {
     const level = levels.get(job.id) ?? 0;
-    const row = rowsByLevel.get(level) ?? 0;
-    rowsByLevel.set(level, row + 1);
     return {
       id: job.id,
       displayId: job.displayId,
@@ -155,7 +216,7 @@ function deriveTopology(lineage: LineageEdge[]) {
       sourceTypes: [...job.sourceTypes].sort(),
       targetTables: [...job.targetTables].sort(),
       level,
-      row,
+      row: 0,
       blocked: blockedIds.has(job.id),
     };
   });
@@ -164,7 +225,8 @@ function deriveTopology(lineage: LineageEdge[]) {
     return { source, target, tables: [...tables].sort() };
   });
 
-  return { nodes, dependencies, blockedCount: blockedIds.size, levelCount: Math.max(1, ...nodes.map((node) => node.level + 1)) };
+  const orderedNodes = orderJobsByDependencies(nodes, dependencies);
+  return { nodes: orderedNodes, dependencies, blockedCount: blockedIds.size, levelCount: Math.max(1, ...nodes.map((node) => node.level + 1)) };
 }
 
 function assignVisibleLevels(nodes: LineageJob[], dependencies: Dependency[]) {
@@ -191,13 +253,11 @@ function assignVisibleLevels(nodes: LineageJob[], dependencies: Dependency[]) {
   nodes.forEach((node) => {
     if (!visited.has(node.id)) levels.set(node.id, lastLevel + 1);
   });
-  const rowsByLevel = new Map<number, number>();
-  return nodes.map((node) => {
+  const leveledNodes = nodes.map((node) => {
     const level = levels.get(node.id) ?? 0;
-    const row = rowsByLevel.get(level) ?? 0;
-    rowsByLevel.set(level, row + 1);
-    return { ...node, level, row };
+    return { ...node, level, row: 0 };
   });
+  return orderJobsByDependencies(leveledNodes, dependencies);
 }
 
 const NODE_WIDTH = 288;
@@ -220,6 +280,7 @@ export function JobStartupOrderModal({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const canvasStageRef = useRef<HTMLDivElement>(null);
   const [canvasZoom, setCanvasZoom] = useState(1);
+  const [hoveredDependencyKey, setHoveredDependencyKey] = useState<string | null>(null);
   const [copiedJobId, setCopiedJobId] = useState<number | null>(null);
   const [selectedJobIds, setSelectedJobIds] = useState<Set<number>>(() => new Set());
   const [focusJobId, setFocusJobId] = useState<number | null>(null);
@@ -317,6 +378,13 @@ export function JobStartupOrderModal({
     x: offsetX + LEFT + node.level * (NODE_WIDTH + COLUMN_GAP),
     y: offsetY + topPadding + node.row * (NODE_HEIGHT + ROW_GAP),
   });
+  const dependencyEntries = topology.dependencies
+    .map((dependency, edgeIndex) => ({ dependency, edgeIndex }))
+    .sort((a, b) => {
+      const aHovered = `${a.dependency.source}:${a.dependency.target}` === hoveredDependencyKey;
+      const bHovered = `${b.dependency.source}:${b.dependency.target}` === hoveredDependencyKey;
+      return Number(aHovered) - Number(bHovered);
+    });
 
   const zoomCanvas = (nextZoom: number, clientX?: number, clientY?: number) => {
     const container = scrollContainerRef.current;
@@ -417,6 +485,7 @@ export function JobStartupOrderModal({
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
           <span className="flex items-center gap-2"><ArrowRight className="h-3.5 w-3.5 text-violet-600" />上游作业先于下游作业启动</span>
+          <span>跨层连线表示目标作业还有更深的前置依赖</span>
           <span className="flex items-center gap-1.5"><Move className="h-3.5 w-3.5" />按住拖动平移画布</span>
           <span>Ctrl/⌘ + 滚轮缩放</span>
           {selectedJobIds.size === 0 ? <span>点击作业节点聚焦，可继续点击收窄关联链路</span> : <span className="flex flex-wrap items-center gap-2 text-violet-700">聚焦链路（按当前可见关系重排层级）：{selectedJobNames.map(({ id, name }) => <button key={id} type="button" className="rounded border border-violet-200 bg-white px-2 py-1 font-semibold hover:bg-violet-50" aria-label={`移除「${name}」筛选`} onClick={() => { const next = new Set(selectedJobIds); next.delete(id); setSelectedJobIds(next); setFocusJobId([...next].at(-1) ?? null); }}>{name} ×</button>)}
@@ -483,10 +552,12 @@ export function JobStartupOrderModal({
                   <path d="M 0 0 L 8 4 L 0 8 Q 2 4 0 0" fill="#e11d48" />
                 </marker>
               </defs>
-              {topology.dependencies.map((dependency, edgeIndex) => {
+              {dependencyEntries.map(({ dependency, edgeIndex }) => {
                 const source = nodesById.get(dependency.source);
                 const target = nodesById.get(dependency.target);
                 if (!source || !target) return null;
+                const dependencyKey = `${dependency.source}:${dependency.target}`;
+                const hovered = dependencyKey === hoveredDependencyKey;
                 const from = point(source);
                 const to = point(target);
                 const route = edgeRoutes.routes.get(`${dependency.source}:${dependency.target}`);
@@ -514,16 +585,22 @@ export function JobStartupOrderModal({
                   })();
                 const blocked = source.blocked || target.blocked;
                 return <g key={`${dependency.source}-${dependency.target}`}>
-                  <path d={path} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" />
+                  <path d={path} fill="none" stroke="white" strokeWidth={hovered ? 6 : 3} strokeLinecap="round" pointerEvents="none" />
                   <path
                     d={path}
                     fill="none"
-                    stroke={blocked ? '#e11d48' : '#8b5cf6'}
-                    strokeWidth={blocked ? 1.6 : 1.75}
+                    stroke={hovered ? (blocked ? '#be123c' : '#5b21b6') : blocked ? '#e11d48' : '#8b5cf6'}
+                    strokeWidth={hovered ? 3.2 : blocked ? 1.6 : 1.75}
+                    strokeOpacity={hovered ? 1 : 0.9}
                     strokeLinecap="round"
                     strokeDasharray={blocked ? '5 5' : undefined}
                     markerEnd={`url(#startup-order-arrow${blocked ? '-cycle' : ''})`}
                     vectorEffect="non-scaling-stroke"
+                    pointerEvents="stroke"
+                    className="cursor-pointer"
+                    onPointerEnter={() => setHoveredDependencyKey(dependencyKey)}
+                    onPointerLeave={() => setHoveredDependencyKey((current) => current === dependencyKey ? null : current)}
+                    aria-label={`${source.name} 依赖 ${target.name}；涉及表：${dependency.tables.join('、')}`}
                   >
                     <title>{`${source.name} → ${target.name}；依赖依据：${dependency.tables.join('、')}`}</title>
                   </path>
@@ -557,11 +634,11 @@ export function JobStartupOrderModal({
                     setSelectedJobIds(next);
                     setFocusJobId(next.has(node.id) ? node.id : [...next].at(-1) ?? null);
                   }}
-                  className={`flex h-full w-full flex-col justify-between rounded-xl border p-3 pr-16 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.blocked ? 'border-rose-300 bg-rose-50' : selectedJobIds.has(node.id) ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-violet-200 bg-white'}`}
+                  className={`flex h-full w-full flex-col justify-between rounded-xl border p-3 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.blocked ? 'border-rose-300 bg-rose-50' : selectedJobIds.has(node.id) ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-violet-200 bg-white'}`}
                   aria-label={`${node.name}（作业 ID：${node.displayId}）`}
                 >
                 <div className="min-h-0">
-                  <div className="flex items-start gap-2">
+                  <div className="flex items-start gap-2 pr-14">
                     <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-black ${node.blocked ? 'bg-rose-100 text-rose-700' : 'bg-violet-100 text-violet-800'}`}>
                       {node.blocked ? <AlertTriangle className="h-4 w-4" /> : node.level + 1}
                     </span>
@@ -586,9 +663,9 @@ export function JobStartupOrderModal({
                     </Tooltip>
                   </div>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <div className={`text-[10px] font-semibold ${node.blocked ? 'text-rose-700' : 'text-violet-700'}`}>
-                    {node.blocked ? '循环依赖或受循环阻塞' : `第 ${node.level + 1} 层启动`}
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <div className={`min-w-0 truncate text-[10px] font-semibold ${node.blocked ? 'text-rose-700' : 'text-violet-700'}`}>
+                    {node.blocked ? '循环依赖阻塞' : `第 ${node.level + 1} 层启动`}
                   </div>
                   <JobRuntimeStatus status={node.status} />
                 </div>

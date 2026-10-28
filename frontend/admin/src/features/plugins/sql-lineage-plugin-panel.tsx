@@ -140,6 +140,7 @@ function LineageCanvas({ edges, selectedTable, pathFilterTables, onSelectTable, 
   const [dragging, setDragging] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [copiedTable, setCopiedTable] = useState<string | null>(null);
+  const [hoveredLinkKey, setHoveredLinkKey] = useState<string | null>(null);
   const graph = useMemo(() => buildLineageCanvas(edges, selectedTable), [edges, selectedTable]);
   const nodeWidth = 180;
   const columnGap = 144;
@@ -156,6 +157,9 @@ function LineageCanvas({ edges, selectedTable, pathFilterTables, onSelectTable, 
       longRouteIndexes.set(link.key, longRouteIndexes.size);
     }
   });
+  const renderedLinks = graph.links
+    .map((link) => ({ link }))
+    .sort((a, b) => Number(a.link.key === hoveredLinkKey) - Number(b.link.key === hoveredLinkKey));
   const top = 120 + longRouteIndexes.size * 10;
   const position = (node: CanvasNode) => ({
     x: left + node.level * (nodeWidth + columnGap),
@@ -264,7 +268,7 @@ function LineageCanvas({ edges, selectedTable, pathFilterTables, onSelectTable, 
       <div className="absolute left-0 top-0 origin-top-left" style={{ width, height, transform: `scale(${zoom})` }}>
       <svg className="pointer-events-none absolute inset-0" width={width} height={height} aria-hidden="true">
         <defs><marker id="lineage-canvas-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M1,1 L7,4 L1,7" fill="none" stroke="#928bd0" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></marker></defs>
-        {graph.links.map((link) => {
+        {renderedLinks.map(({ link }) => {
           const from = byKey.get(link.source);
           const to = byKey.get(link.target);
           if (!from || !to) return null;
@@ -288,8 +292,9 @@ function LineageCanvas({ edges, selectedTable, pathFilterTables, onSelectTable, 
               const laneY = top - 20 - longRouteIndex * 10;
               return `M ${startX} ${startY} C ${startX + 24} ${startY}, ${startX + 24} ${laneY}, ${startX + 48} ${laneY} L ${endX - 48} ${laneY} C ${endX - 24} ${laneY}, ${endX - 24} ${endY}, ${endX} ${endY}`;
             })();
+          const hovered = link.key === hoveredLinkKey;
           return <g key={link.key}>
-            <path d={path} fill="none" stroke="#928bd0" strokeWidth="1.35" strokeOpacity="0.82" strokeLinecap="round" markerEnd="url(#lineage-canvas-arrow)" />
+            <path d={path} fill="none" stroke={hovered ? '#5b21b6' : '#928bd0'} strokeWidth={hovered ? 3 : 1.35} strokeOpacity={hovered ? 1 : 0.82} strokeLinecap="round" markerEnd="url(#lineage-canvas-arrow)" pointerEvents="stroke" className="cursor-pointer" onPointerEnter={() => setHoveredLinkKey(link.key)} onPointerLeave={() => setHoveredLinkKey((current) => current === link.key ? null : current)} aria-label={`血缘连线：${link.jobs.map((job) => job.name).join('、')}`} />
             <foreignObject x={labelX} y={labelY} width={labelWidth} height={labelHeight}>
               <div className="pointer-events-auto flex h-full flex-col items-center justify-center gap-0.5 rounded-md border border-indigo-100 bg-white px-1.5 text-center shadow-sm">
                 {link.jobs.map((job) => {
