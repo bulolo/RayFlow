@@ -162,11 +162,11 @@ public class BuiltinPluginService {
                 "/development?view=ops&plugin=rayflow-migration"));
         values.put(FLINK_SQL_LINEAGE, new Definition(
                 FLINK_SQL_LINEAGE,
-                "Flink SQL 血缘",
-                "汇总工作空间内 Flink SQL 作业已保存的表级输入输出关系，并按表连接成完整血缘。",
+                "数据血缘",
+                "汇总 Flink SQL、Paimon CDC 与已启用 Debezium 作业的表级读写关系，展示表间数据流向和作业依赖。",
                 "WORKSPACE_APP",
                 "1.0.0",
-                "点击“生成全部血缘”，为当前工作空间的 Flink SQL 作业生成或更新表级关系。作业保存后如需更新血缘，请再次执行生成。",
+                "点击“生成”更新已标记的 Flink SQL 和 Paimon CDC 作业关系；已启用的 Debezium 作业会自动纳入表血缘。",
                 null));
         return Collections.unmodifiableMap(values);
     }

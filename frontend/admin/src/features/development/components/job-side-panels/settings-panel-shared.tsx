@@ -65,7 +65,7 @@ export function JobBasicSettingsFields({
           />
           <span>
             <span className="font-medium text-foreground">生成血缘关系</span>
-            <span className="mt-0.5 block text-muted-foreground">在“生成全部血缘”时包含此作业</span>
+            <span className="mt-0.5 block text-muted-foreground">点击插件卡片的“生成”时包含此作业</span>
           </span>
         </label>
       ) : null}

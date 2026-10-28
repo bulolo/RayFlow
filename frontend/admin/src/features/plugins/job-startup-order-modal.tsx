@@ -501,7 +501,7 @@ export function JobStartupOrderModal({
       ) : !topology.nodes.length ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
           <ListOrdered className="h-8 w-8 text-slate-300" />
-          {searchTerm.trim() ? <><p>没有名称包含“{searchTerm.trim()}”的作业。</p><button type="button" className="mt-1 rounded border border-violet-200 bg-white px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50" onClick={() => setSearchTerm('')}>清除搜索</button></> : selectedJobIds.size > 0 ? <><p>所选作业之间没有共同的关联血缘链路。</p><p className="text-xs">移除一个筛选条件，或点击“显示全部”查看完整拓扑。</p></> : <><p>当前没有包含作业的已保存血缘关系。</p><p className="text-xs">请标记需要生成血缘的 SQL 作业，再点击“生成全部血缘”。</p></>}
+          {searchTerm.trim() ? <><p>没有名称包含“{searchTerm.trim()}”的作业。</p><button type="button" className="mt-1 rounded border border-violet-200 bg-white px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50" onClick={() => setSearchTerm('')}>清除搜索</button></> : selectedJobIds.size > 0 ? <><p>所选作业之间没有共同的关联血缘链路。</p><p className="text-xs">移除一个筛选条件，或点击“显示全部”查看完整拓扑。</p></> : <><p>当前没有包含作业的已保存血缘关系。</p><p className="text-xs">请标记需要生成血缘的 SQL 作业，再点击“生成”。</p></>}
         </div>
       ) : (
         <div className="relative min-h-0 flex-1">

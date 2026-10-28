@@ -80,9 +80,9 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
   const handleRebuildLineage = async () => {
     try {
       const result = await rebuildLineage.mutateAsync();
-      toast.success(`已扫描 ${result.processedJobCount ?? 0} 个受支持且启用血缘的 Flink 作业，生成 ${result.relationCount ?? 0} 条血缘关系`);
+      toast.success(`已扫描 ${result.processedJobCount ?? 0} 个受支持且启用血缘的作业，生成 ${result.relationCount ?? 0} 条表关系`);
     } catch (error) {
-      toast.error(getErrorMessage(error, '生成 Flink 作业血缘失败'));
+      toast.error(getErrorMessage(error, '生成数据血缘失败'));
     }
   };
   useEffect(() => {
