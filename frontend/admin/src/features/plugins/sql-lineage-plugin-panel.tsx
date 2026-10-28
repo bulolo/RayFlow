@@ -2,7 +2,8 @@
 
 import { Modal, Tooltip } from '@/components/ui';
 import { useListJobLineage, type JobLineageResponse } from '@/shared/api';
-import { ArrowDown, ArrowRight, ArrowUp, ExternalLink, GitBranch, Loader2, Search } from 'lucide-react';
+import { toast } from '@/lib/toast';
+import { ArrowDown, ArrowRight, ArrowUp, Check, Copy, ExternalLink, GitBranch, Loader2, Minus, Plus, RotateCcw, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 type Edge = JobLineageResponse & { sourceTable: string; targetTable: string };
@@ -106,6 +107,8 @@ function LineageCanvas({ edges, selectedTable, onSelectTable }: {
   const suppressClickRef = useRef(false);
   const didInitializePanRef = useRef(false);
   const [dragging, setDragging] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [copiedTable, setCopiedTable] = useState<string | null>(null);
   const graph = useMemo(() => buildLineageCanvas(edges, selectedTable), [edges, selectedTable]);
   const nodeWidth = 180;
   const columnGap = 144;
@@ -123,6 +126,23 @@ function LineageCanvas({ edges, selectedTable, onSelectTable }: {
   const width = Math.max(800, left * 2 + (maxLevel + 1) * nodeWidth + maxLevel * columnGap);
   const height = Math.max(560, top * 2 + (maxRow + 1) * nodeHeight + maxRow * rowGap);
 
+  const zoomAround = (nextZoom: number, clientX?: number, clientY?: number) => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const boundedZoom = Math.max(0.5, Math.min(2, Math.round(nextZoom * 100) / 100));
+    if (boundedZoom === zoom) return;
+    const rect = viewport.getBoundingClientRect();
+    const offsetX = (clientX ?? rect.left + rect.width / 2) - rect.left;
+    const offsetY = (clientY ?? rect.top + rect.height / 2) - rect.top;
+    const graphX = (viewport.scrollLeft + offsetX) / zoom;
+    const graphY = (viewport.scrollTop + offsetY) / zoom;
+    setZoom(boundedZoom);
+    window.requestAnimationFrame(() => {
+      viewport.scrollLeft = graphX * boundedZoom - offsetX;
+      viewport.scrollTop = graphY * boundedZoom - offsetY;
+    });
+  };
+
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport || didInitializePanRef.current) return;
@@ -131,12 +151,13 @@ function LineageCanvas({ edges, selectedTable, onSelectTable }: {
     didInitializePanRef.current = true;
   }, [height, left, top, width]);
 
-  return <div
+  return <div className="relative min-h-[560px] overflow-hidden rounded-xl border border-border-subtle bg-slate-50/70">
+    <div
     ref={viewportRef}
-    className={`min-h-[560px] flex-1 overflow-auto rounded-xl border border-border-subtle bg-slate-50/70 ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+    className={`absolute inset-0 overflow-auto ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
     style={{ touchAction: 'none' }}
     onPointerDown={(event) => {
-      if (event.button !== 0 || (event.target instanceof Element && event.target.closest('a'))) return;
+      if (event.button !== 0 || (event.target instanceof Element && event.target.closest('a, [data-canvas-controls]'))) return;
       const viewport = viewportRef.current;
       if (!viewport) return;
       dragRef.current = {
@@ -182,13 +203,19 @@ function LineageCanvas({ edges, selectedTable, onSelectTable }: {
       event.stopPropagation();
     }}
     onWheel={(event) => {
+      if (event.ctrlKey || event.metaKey) {
+        event.preventDefault();
+        zoomAround(zoom + (event.deltaY < 0 ? 0.1 : -0.1), event.clientX, event.clientY);
+        return;
+      }
       if (!event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
       if (!viewportRef.current) return;
       viewportRef.current.scrollLeft += event.deltaY;
       event.preventDefault();
     }}
   >
-    <div className="relative" style={{ width, height }}>
+    <div className="relative" style={{ width: width * zoom, height: height * zoom }}>
+      <div className="absolute left-0 top-0 origin-top-left" style={{ width, height, transform: `scale(${zoom})` }}>
       <svg className="pointer-events-none absolute inset-0" width={width} height={height} aria-hidden="true">
         <defs><marker id="lineage-canvas-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M1,1 L7,4 L1,7" fill="none" stroke="#928bd0" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></marker></defs>
         {graph.links.map((link) => {
@@ -223,11 +250,31 @@ function LineageCanvas({ edges, selectedTable, onSelectTable }: {
       </svg>
       {graph.nodes.map((node) => {
         const { x, y } = position(node);
-        return <button key={node.key} type="button" onClick={() => onSelectTable(node.label)} aria-label={`查看 ${node.label} 的血缘`} className={`absolute flex cursor-grab flex-col justify-center rounded-xl border px-3 py-2.5 text-left shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.label === selectedTable ? 'border-violet-400 bg-violet-50 ring-2 ring-violet-200' : 'border-slate-200 bg-white'}`} style={{ left: x, top: y, width: nodeWidth, height: nodeHeight }}>
+        return <div key={node.key} className={`absolute rounded-xl border shadow-sm transition hover:shadow-md ${node.label === selectedTable ? 'border-violet-400 bg-violet-50 ring-2 ring-violet-200' : 'border-slate-200 bg-white'}`} style={{ left: x, top: y, width: nodeWidth, height: nodeHeight }}>
+          <button type="button" onClick={() => onSelectTable(node.label)} aria-label={`查看 ${node.label} 的血缘`} className="flex h-full w-full cursor-grab flex-col justify-center rounded-xl px-3 py-2.5 pr-10 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
           <span className="mb-1 text-[9px] font-bold uppercase tracking-wide text-violet-500">表</span>
           <span className="break-all font-mono text-[11px] font-semibold leading-4 text-slate-800">{node.label}</span>
-        </button>;
+          </button>
+          <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => {
+            event.stopPropagation();
+            void navigator.clipboard.writeText(node.label).then(() => {
+              setCopiedTable(node.key);
+              window.setTimeout(() => setCopiedTable((current) => current === node.key ? null : current), 1200);
+            }).catch(() => toast.error('复制失败，请检查浏览器剪贴板权限'));
+          }} aria-label={`复制表名：${node.label}`} className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-md bg-white/90 text-slate-500 shadow-sm hover:bg-violet-100 hover:text-violet-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
+            {copiedTable === node.key ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+          </button>
+        </div>;
       })}
+      </div>
+    </div>
+    </div>
+    <div data-canvas-controls className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-white/95 p-1 shadow-md">
+      <span className="px-2 text-[10px] text-slate-400">⌘/Ctrl + 滚轮</span>
+      <button type="button" onClick={() => zoomAround(zoom - 0.1)} disabled={zoom <= 0.5} aria-label="缩小画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Minus className="h-4 w-4" /></button>
+      <span className="min-w-12 text-center text-xs font-semibold tabular-nums text-slate-600">{Math.round(zoom * 100)}%</span>
+      <button type="button" onClick={() => zoomAround(zoom + 0.1)} disabled={zoom >= 2} aria-label="放大画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4" /></button>
+      <button type="button" onClick={() => zoomAround(1)} disabled={zoom === 1} aria-label="重置画布缩放" className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><RotateCcw className="h-3.5 w-3.5" /></button>
     </div>
   </div>;
 }

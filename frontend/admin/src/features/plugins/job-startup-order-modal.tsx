@@ -2,8 +2,9 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useListJobLineage, type JobLineageResponse } from '@/shared/api';
-import { AlertTriangle, ArrowRight, ExternalLink, ListOrdered, Loader2, Move, Search } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, Copy, ExternalLink, ListOrdered, Loader2, Minus, Move, Plus, RotateCcw, Search } from 'lucide-react';
 import { Modal, Tooltip } from '@/components/ui';
+import { toast } from '@/lib/toast';
 
 type LineageEdge = JobLineageResponse & { sourceTable: string; targetTable: string };
 type LineageJob = { id: number; displayId: number; name: string; status?: string; sourceTables: string[]; sourceTypes: string[]; targetTables: string[]; level: number; row: number; blocked: boolean };
@@ -166,6 +167,39 @@ function deriveTopology(lineage: LineageEdge[]) {
   return { nodes, dependencies, blockedCount: blockedIds.size, levelCount: Math.max(1, ...nodes.map((node) => node.level + 1)) };
 }
 
+function assignVisibleLevels(nodes: LineageJob[], dependencies: Dependency[]) {
+  const outgoing = new Map(nodes.map((node) => [node.id, [] as number[]]));
+  const incoming = new Map(nodes.map((node) => [node.id, 0]));
+  dependencies.forEach(({ source, target }) => {
+    if (!outgoing.has(source) || !incoming.has(target)) return;
+    outgoing.get(source)!.push(target);
+    incoming.set(target, (incoming.get(target) ?? 0) + 1);
+  });
+  const levels = new Map(nodes.map((node) => [node.id, 0]));
+  const queue = nodes.filter((node) => incoming.get(node.id) === 0).map((node) => node.id);
+  const visited = new Set<number>();
+  while (queue.length) {
+    const source = queue.shift()!;
+    visited.add(source);
+    outgoing.get(source)?.forEach((target) => {
+      levels.set(target, Math.max(levels.get(target) ?? 0, (levels.get(source) ?? 0) + 1));
+      incoming.set(target, (incoming.get(target) ?? 0) - 1);
+      if (incoming.get(target) === 0) queue.push(target);
+    });
+  }
+  const lastLevel = Math.max(0, ...levels.values());
+  nodes.forEach((node) => {
+    if (!visited.has(node.id)) levels.set(node.id, lastLevel + 1);
+  });
+  const rowsByLevel = new Map<number, number>();
+  return nodes.map((node) => {
+    const level = levels.get(node.id) ?? 0;
+    const row = rowsByLevel.get(level) ?? 0;
+    rowsByLevel.set(level, row + 1);
+    return { ...node, level, row };
+  });
+}
+
 const NODE_WIDTH = 288;
 const NODE_HEIGHT = 172;
 const COLUMN_GAP = 150;
@@ -184,6 +218,9 @@ export function JobStartupOrderModal({
 }) {
   const dragRef = useRef<{ pointerId: number; x: number; y: number; left: number; top: number } | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const canvasStageRef = useRef<HTMLDivElement>(null);
+  const [canvasZoom, setCanvasZoom] = useState(1);
+  const [copiedJobId, setCopiedJobId] = useState<number | null>(null);
   const [selectedJobIds, setSelectedJobIds] = useState<Set<number>>(() => new Set());
   const [focusJobId, setFocusJobId] = useState<number | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -219,12 +256,17 @@ export function JobStartupOrderModal({
     const dependencies = fullTopology.dependencies.filter((edge) =>
       visibleIds.has(edge.source) && visibleIds.has(edge.target),
     );
-    const rowsByLevel = new Map<number, number>();
-    const visibleNodes = nodes.map((node) => {
-      const row = rowsByLevel.get(node.level) ?? 0;
-      rowsByLevel.set(node.level, row + 1);
-      return { ...node, row };
-    });
+    const focusedView = focusedJobIds != null && !search;
+    const visibleNodes = focusedView
+      ? assignVisibleLevels(nodes, dependencies)
+      : (() => {
+        const rowsByLevel = new Map<number, number>();
+        return nodes.map((node) => {
+          const row = rowsByLevel.get(node.level) ?? 0;
+          rowsByLevel.set(node.level, row + 1);
+          return { ...node, row };
+        });
+      })();
     return {
       nodes: visibleNodes,
       dependencies,
@@ -275,6 +317,25 @@ export function JobStartupOrderModal({
     x: offsetX + LEFT + node.level * (NODE_WIDTH + COLUMN_GAP),
     y: offsetY + topPadding + node.row * (NODE_HEIGHT + ROW_GAP),
   });
+
+  const zoomCanvas = (nextZoom: number, clientX?: number, clientY?: number) => {
+    const container = scrollContainerRef.current;
+    const stage = canvasStageRef.current;
+    if (!container || !stage) return;
+    const boundedZoom = Math.max(0.5, Math.min(2, Math.round(nextZoom * 100) / 100));
+    if (boundedZoom === canvasZoom) return;
+    const containerRect = container.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const anchorX = clientX ?? containerRect.left + container.clientWidth / 2;
+    const anchorY = clientY ?? containerRect.top + container.clientHeight / 2;
+    const graphX = (anchorX - stageRect.left) / canvasZoom;
+    const graphY = (anchorY - stageRect.top) / canvasZoom;
+    setCanvasZoom(boundedZoom);
+    requestAnimationFrame(() => {
+      container.scrollLeft += graphX * (boundedZoom - canvasZoom);
+      container.scrollTop += graphY * (boundedZoom - canvasZoom);
+    });
+  };
 
   useEffect(() => {
     if (selectedJobIds.size === 0) return;
@@ -357,7 +418,8 @@ export function JobStartupOrderModal({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
           <span className="flex items-center gap-2"><ArrowRight className="h-3.5 w-3.5 text-violet-600" />上游作业先于下游作业启动</span>
           <span className="flex items-center gap-1.5"><Move className="h-3.5 w-3.5" />按住拖动平移画布</span>
-          {selectedJobIds.size === 0 ? <span>点击作业节点聚焦，可继续点击收窄关联链路</span> : <span className="flex flex-wrap items-center gap-2 text-violet-700">按所选作业逐层过滤关联链路：{selectedJobNames.map(({ id, name }) => <button key={id} type="button" className="rounded border border-violet-200 bg-white px-2 py-1 font-semibold hover:bg-violet-50" aria-label={`移除「${name}」筛选`} onClick={() => { const next = new Set(selectedJobIds); next.delete(id); setSelectedJobIds(next); setFocusJobId([...next].at(-1) ?? null); }}>{name} ×</button>)}
+          <span>Ctrl/⌘ + 滚轮缩放</span>
+          {selectedJobIds.size === 0 ? <span>点击作业节点聚焦，可继续点击收窄关联链路</span> : <span className="flex flex-wrap items-center gap-2 text-violet-700">聚焦链路（按当前可见关系重排层级）：{selectedJobNames.map(({ id, name }) => <button key={id} type="button" className="rounded border border-violet-200 bg-white px-2 py-1 font-semibold hover:bg-violet-50" aria-label={`移除「${name}」筛选`} onClick={() => { const next = new Set(selectedJobIds); next.delete(id); setSelectedJobIds(next); setFocusJobId([...next].at(-1) ?? null); }}>{name} ×</button>)}
             <button type="button" className="rounded border border-violet-200 bg-white px-2 py-1 font-semibold hover:bg-violet-50" onClick={() => { setSelectedJobIds(new Set()); setFocusJobId(null); setSearchTerm(''); setSourceFilter('all'); }}>显示全部</button>
           </span>}
         </div>
@@ -373,9 +435,10 @@ export function JobStartupOrderModal({
           {searchTerm.trim() ? <><p>没有名称包含“{searchTerm.trim()}”的作业。</p><button type="button" className="mt-1 rounded border border-violet-200 bg-white px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50" onClick={() => setSearchTerm('')}>清除搜索</button></> : selectedJobIds.size > 0 ? <><p>所选作业之间没有共同的关联血缘链路。</p><p className="text-xs">移除一个筛选条件，或点击“显示全部”查看完整拓扑。</p></> : <><p>当前没有包含作业的已保存血缘关系。</p><p className="text-xs">请标记需要生成血缘的 SQL 作业，再点击“生成全部血缘”。</p></>}
         </div>
       ) : (
+        <div className="relative min-h-0 flex-1">
         <div
           ref={scrollContainerRef}
-          className="min-h-0 flex-1 touch-none cursor-grab overflow-auto bg-slate-50/60 p-4 select-none active:cursor-grabbing sm:p-6"
+          className="absolute inset-0 touch-none cursor-grab overflow-auto bg-slate-50/60 p-4 select-none active:cursor-grabbing sm:p-6"
           onPointerDown={(event) => {
             if (event.button !== 0) return;
             dragRef.current = {
@@ -397,6 +460,11 @@ export function JobStartupOrderModal({
             if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
           }}
           onPointerCancel={() => { dragRef.current = null; }}
+          onWheel={(event) => {
+            if (!event.ctrlKey && !event.metaKey) return;
+            event.preventDefault();
+            zoomCanvas(canvasZoom + (event.deltaY < 0 ? 0.1 : -0.1), event.clientX, event.clientY);
+          }}
         >
           {topology.blockedCount ? (
             <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
@@ -404,7 +472,8 @@ export function JobStartupOrderModal({
               <span>有 {topology.blockedCount} 个作业处于循环依赖或受循环依赖阻塞的部分，已放在拓扑图末端并标红，无法给出完整启动顺序。</span>
             </div>
           ) : null}
-          <div className="relative rounded-xl border border-border-subtle bg-white shadow-sm" style={{ width: canvasWidth, height: canvasHeight }}>
+          <div className="relative" style={{ width: canvasWidth * canvasZoom, height: canvasHeight * canvasZoom }}>
+          <div ref={canvasStageRef} className="absolute left-0 top-0 origin-top-left rounded-xl border border-border-subtle bg-white shadow-sm" style={{ width: canvasWidth, height: canvasHeight, transform: `scale(${canvasZoom})` }}>
             <svg className="pointer-events-none absolute inset-0" width={canvasWidth} height={canvasHeight} aria-label="作业依赖连线">
               <defs>
                 <marker id="startup-order-arrow" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto" markerUnits="userSpaceOnUse">
@@ -488,7 +557,7 @@ export function JobStartupOrderModal({
                     setSelectedJobIds(next);
                     setFocusJobId(next.has(node.id) ? node.id : [...next].at(-1) ?? null);
                   }}
-                  className={`flex h-full w-full flex-col justify-between rounded-xl border p-3 pr-8 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.blocked ? 'border-rose-300 bg-rose-50' : selectedJobIds.has(node.id) ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-violet-200 bg-white'}`}
+                  className={`flex h-full w-full flex-col justify-between rounded-xl border p-3 pr-16 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.blocked ? 'border-rose-300 bg-rose-50' : selectedJobIds.has(node.id) ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-violet-200 bg-white'}`}
                   aria-label={`${node.name}（作业 ID：${node.displayId}）`}
                 >
                 <div className="min-h-0">
@@ -524,12 +593,30 @@ export function JobStartupOrderModal({
                   <JobRuntimeStatus status={node.status} />
                 </div>
                 </button>
+                <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => {
+                  event.stopPropagation();
+                  void navigator.clipboard.writeText(node.name).then(() => {
+                    setCopiedJobId(node.id);
+                    window.setTimeout(() => setCopiedJobId((current) => current === node.id ? null : current), 1200);
+                  }).catch(() => toast.error('复制失败，请检查浏览器剪贴板权限'));
+                }} aria-label={`复制作业名：${node.name}`} className="absolute right-9 top-2 inline-flex h-6 w-6 items-center justify-center rounded-md bg-white/90 text-slate-500 shadow-sm transition-colors hover:bg-violet-100 hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
+                  {copiedJobId === node.id ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                </button>
                 <a href={jobDetailHref(node)} target="_blank" rel="noopener noreferrer" onPointerDown={(event) => event.stopPropagation()} aria-label={`打开作业：${node.name}（ID：${node.displayId}）`} className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-md bg-white/90 text-violet-600 shadow-sm transition-colors hover:bg-violet-100 hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>;
             })}
           </div>
+          </div>
+        </div>
+        <div className="absolute bottom-3 right-3 z-20 inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-white/95 p-1 shadow-md">
+          <span className="px-2 text-[10px] text-slate-400">⌘/Ctrl + 滚轮</span>
+          <button type="button" onClick={() => zoomCanvas(canvasZoom - 0.1)} disabled={canvasZoom <= 0.5} aria-label="缩小作业血缘画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Minus className="h-4 w-4" /></button>
+          <span className="min-w-12 text-center text-xs font-semibold tabular-nums text-slate-600">{Math.round(canvasZoom * 100)}%</span>
+          <button type="button" onClick={() => zoomCanvas(canvasZoom + 0.1)} disabled={canvasZoom >= 2} aria-label="放大作业血缘画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4" /></button>
+          <button type="button" onClick={() => zoomCanvas(1)} disabled={canvasZoom === 1} aria-label="重置作业血缘画布缩放" className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><RotateCcw className="h-3.5 w-3.5" /></button>
+        </div>
         </div>
       )}
     </Modal>
