@@ -15,6 +15,8 @@ import org.mockito.ArgumentCaptor;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_MODE_TOPOLOGY;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_FAILED;
@@ -30,12 +32,72 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SchedulerWorkflowRunnerTest {
+
+    @Test
+    void startsIndependentDagNodesConcurrently() {
+        SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
+        RemoteShellExecutionService shellService = mock(RemoteShellExecutionService.class);
+        SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
+                mock(JobRuntimeService.class), mock(JobService.class), mock(JobVersionService.class), mock(JobStatusSyncService.class),
+                mock(JobAlertService.class), executionMapper, mock(SchedulerNodeExecutionMapper.class), mock(SchedulerWorkflowVariableMapper.class),
+                mock(SchedulerExecutionLogService.class), new SchedulerWorkflowGraphPolicy(), mock(SchedulerWorkflowAlertService.class), shellService,
+                mock(SchedulerStarRocksSqlService.class), mock(VariableService.class));
+        SchedulerWorkflow workflow = new SchedulerWorkflow();
+        workflow.setId(1L);
+        workflow.setTenantId(2L);
+        workflow.setExecutionMode(EXECUTION_MODE_TOPOLOGY);
+        SchedulerExecution execution = new SchedulerExecution();
+        execution.setId(10L);
+        execution.setTenantId(2L);
+        execution.setStatus(EXECUTION_STATUS_PENDING);
+        List<SchedulerWorkflowNode> nodes = List.of(shellNode("first"), shellNode("second"));
+        SchedulerNodeExecution firstExecution = shellNodeExecution("first", 30L);
+        SchedulerNodeExecution secondExecution = shellNodeExecution("second", 31L);
+        CountDownLatch bothStarted = new CountDownLatch(2);
+        doAnswer(invocation -> {
+            bothStarted.countDown();
+            if (!bothStarted.await(2, TimeUnit.SECONDS)) {
+                throw new AssertionError("independent nodes were not started concurrently");
+            }
+            return new RemoteShellExecutionService.ShellResult(0, "ok\n", "", false, false);
+        }).when(shellService).executeScript(anyString(), eq(9L), eq(2L), anyString(), any(), any(), eq(0));
+        when(executionMapper.update(any(), any())).thenReturn(1);
+        when(executionMapper.selectById(10L)).thenReturn(execution);
+
+        runner.execute(workflow, execution, nodes, List.of(), Map.of(
+                "first", firstExecution,
+                "second", secondExecution), Map.of());
+
+        assertEquals(EXECUTION_STATUS_SUCCESS, firstExecution.getStatus());
+        assertEquals(EXECUTION_STATUS_SUCCESS, secondExecution.getStatus());
+    }
+
+    private SchedulerWorkflowNode shellNode(String nodeKey) {
+        SchedulerWorkflowNode node = new SchedulerWorkflowNode();
+        node.setNodeKey(nodeKey);
+        node.setNodeType("SHELL");
+        node.setServerConnectionId(9L);
+        node.setShellScript("echo ok");
+        return node;
+    }
+
+    private SchedulerNodeExecution shellNodeExecution(String nodeKey, long id) {
+        SchedulerNodeExecution nodeExecution = new SchedulerNodeExecution();
+        nodeExecution.setId(id);
+        nodeExecution.setExecutionId(10L);
+        nodeExecution.setWorkflowId(1L);
+        nodeExecution.setTenantId(2L);
+        nodeExecution.setNodeKey(nodeKey);
+        nodeExecution.setNodeType("SHELL");
+        return nodeExecution;
+    }
 
     @Test
     void executesRemoteShellNodeAndStoresSuccess() {

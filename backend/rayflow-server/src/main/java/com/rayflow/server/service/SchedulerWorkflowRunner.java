@@ -29,7 +29,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_MODE_SERIAL_QUEUE;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_CANCELED;
@@ -223,41 +226,81 @@ public class SchedulerWorkflowRunner {
         }
         int failedCount = 0;
         int skippedCount = 0;
-        List<String> executionOrder = EXECUTION_MODE_SERIAL_QUEUE.equals(workflow.getExecutionMode())
+        boolean serialQueue = EXECUTION_MODE_SERIAL_QUEUE.equals(workflow.getExecutionMode());
+        List<String> executionOrder = serialQueue
                 ? nodes.stream().map(SchedulerWorkflowNode::getNodeKey).toList()
                 : graphPolicy.topologicalOrder(nodes, edges);
+        Map<String, Integer> levels = new HashMap<>();
+        if (!serialQueue) {
+            for (String nodeKey : executionOrder) {
+                int level = 0;
+                for (SchedulerWorkflowEdge edge : edges) {
+                    if (edge != null && nodeKey.equals(edge.getToNodeKey())) {
+                        level = Math.max(level, levels.getOrDefault(edge.getFromNodeKey(), 0) + 1);
+                    }
+                }
+                levels.put(nodeKey, level);
+            }
+        }
+        Map<Integer, List<String>> batches = new java.util.TreeMap<>();
         for (String nodeKey : executionOrder) {
-            assertExecutionRunning(execution.getId());
-            SchedulerWorkflowNode node = nodeByKey.get(nodeKey);
-            SchedulerNodeExecution nodeExecution = nodeExecutions.get(nodeKey);
-            if (node == null || nodeExecution == null) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "调度节点不存在: " + nodeKey);
-            }
-            if (!EXECUTION_MODE_SERIAL_QUEUE.equals(workflow.getExecutionMode())
-                    && !graphPolicy.dependenciesSatisfied(
-                            nodeKey,
-                            edges,
-                            nodeExecutions,
+            batches.computeIfAbsent(serialQueue ? batches.size() : levels.getOrDefault(nodeKey, 0), ignored -> new java.util.ArrayList<>()).add(nodeKey);
+        }
+        ExecutorService parallelExecutor = serialQueue ? null : Executors.newFixedThreadPool(Math.max(1, nodes.size()));
+        try {
+            for (List<String> batch : batches.values()) {
+                assertExecutionRunning(execution.getId());
+                List<CompletableFuture<RuntimeException>> running = new java.util.ArrayList<>();
+                for (String nodeKey : batch) {
+                    SchedulerWorkflowNode node = nodeByKey.get(nodeKey);
+                    SchedulerNodeExecution nodeExecution = nodeExecutions.get(nodeKey);
+                    if (node == null || nodeExecution == null) {
+                        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "调度节点不存在: " + nodeKey);
+                    }
+                    if (!serialQueue && !graphPolicy.dependenciesSatisfied(
+                            nodeKey, edges, nodeExecutions,
                             FAILURE_STRATEGY_CONTINUE_NEXT.equals(workflow.getFailureStrategy()))) {
-                markNodeSkipped(nodeExecution, "依赖条件未满足，节点跳过执行");
-                executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_SKIPPED", "依赖条件未满足，节点跳过执行");
-                skippedCount++;
-                continue;
-            }
-            if (!defaultBoolean(node.getExecutionEnabled(), NODE_EXECUTION_ENABLED_DEFAULT)) {
-                markNodeSkipped(nodeExecution, "节点已设置为禁止执行，本次自动跳过");
-                executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_DISABLED_SKIPPED", "节点已设置为禁止执行，本次自动跳过");
-                skippedCount++;
-                continue;
-            }
-            try {
-                executeSingleNode(execution, node, nodeExecution, workflowVariables);
-            } catch (RuntimeException e) {
-                failedCount++;
-                if (!FAILURE_STRATEGY_CONTINUE_NEXT.equals(workflow.getFailureStrategy())) {
-                    throw e;
+                        markNodeSkipped(nodeExecution, "依赖条件未满足，节点跳过执行");
+                        executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_SKIPPED", "依赖条件未满足，节点跳过执行");
+                        skippedCount++;
+                        continue;
+                    }
+                    if (!defaultBoolean(node.getExecutionEnabled(), NODE_EXECUTION_ENABLED_DEFAULT)) {
+                        markNodeSkipped(nodeExecution, "节点已设置为禁止执行，本次自动跳过");
+                        executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_DISABLED_SKIPPED", "节点已设置为禁止执行，本次自动跳过");
+                        skippedCount++;
+                        continue;
+                    }
+                    if (serialQueue) {
+                        try {
+                            executeSingleNode(execution, node, nodeExecution, workflowVariables);
+                        } catch (RuntimeException e) {
+                            failedCount++;
+                            if (!FAILURE_STRATEGY_CONTINUE_NEXT.equals(workflow.getFailureStrategy())) throw e;
+                        }
+                    } else {
+                        running.add(CompletableFuture.supplyAsync(() -> {
+                            try {
+                                executeSingleNode(execution, node, nodeExecution, workflowVariables);
+                                return null;
+                            } catch (RuntimeException e) {
+                                return e;
+                            }
+                        }, parallelExecutor));
+                    }
+                }
+                for (CompletableFuture<RuntimeException> future : running) {
+                    RuntimeException failure = future.join();
+                    if (failure != null) {
+                        failedCount++;
+                        if (!FAILURE_STRATEGY_CONTINUE_NEXT.equals(workflow.getFailureStrategy())) {
+                            throw failure;
+                        }
+                    }
                 }
             }
+        } finally {
+            if (parallelExecutor != null) parallelExecutor.shutdown();
         }
         return new ExecutionOutcome(failedCount, skippedCount);
     }
