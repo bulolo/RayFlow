@@ -500,7 +500,7 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
     open={open}
     onOpenChange={onOpenChange}
     title="表血缘"
-    description="展示表与作业节点的上下游关系。"
+    description="展示基于各作业当前已保存草稿 SQL 生成的上下游关系；草稿与已发布版本可能不同，实际运行请以发布版本为准。"
     size="fullscreen"
     showFooter={false}
     bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden p-0"

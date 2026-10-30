@@ -873,6 +873,11 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         updateById(nextJob);
         if (!Boolean.TRUE.equals(nextJob.getGenerateLineage()) || !FlinkJobLineageExtractor.supports(nextJob)) {
             jobLineageMapper.deleteForJob(nextJob.getId(), nextJob.getTenantId());
+        } else {
+            List<PaimonCatalog> catalogs = paimonCatalogMapper.selectList(
+                    new LambdaQueryWrapper<PaimonCatalog>().eq(PaimonCatalog::getTenantId, tenantId));
+            Map<String, String> sourceTableNamesByKafkaTopic = loadDebeziumSourceTableNames(tenantId);
+            rebuildStoredLineage(nextJob, catalogs, sourceTableNamesByKafkaTopic);
         }
     }
 

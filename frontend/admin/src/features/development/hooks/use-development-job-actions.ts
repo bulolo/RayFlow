@@ -9,7 +9,6 @@ import {
   getListFlinkSavepointsQueryKey,
   getJobVersion,
   listFlinkSavepoints,
-  listJobLineage,
   listJobVersions,
   type JobResponse,
   type JobRequest,
@@ -391,22 +390,16 @@ export function useDevelopmentJobActions({
     const sourcesTask = (async () => {
       if (job.jobType !== 'SQL') return;
       try {
-        const [versions, lineageRows] = await Promise.all([
-          listJobVersions(jobId),
-          listJobLineage().catch(() => []),
-        ]);
+        const versions = await listJobVersions(jobId);
         const latestVersion = versions[0];
         const latestVersionId = latestVersion?.id;
-        const versionDetail = latestVersionId !== undefined ? await getJobVersion(jobId, latestVersionId) : undefined;
-        const publishedSql = versionDetail?.snapshot?.content ?? job.content;
-        const lineageSources = lineageRows
-          .filter((row) => row.jobId === jobId && row.sourceType?.toLowerCase().includes('paimon'))
-          .map((row) => row.sourceTable?.trim())
-          .filter((table): table is string => Boolean(table));
-        const sourceTables = [...lineageSources, ...extractPaimonSourceTables(publishedSql)];
-        setRunPaimonSourceTables([...new Set(sourceTables)].sort());
-      } catch {
-        setRunPaimonSourceTables(extractPaimonSourceTables(job.content));
+        if (latestVersionId === undefined) throw new Error('找不到已发布版本');
+        const versionDetail = await getJobVersion(jobId, latestVersionId);
+        const publishedSql = versionDetail.snapshot?.content;
+        setRunPaimonSourceTables(extractPaimonSourceTables(publishedSql));
+      } catch (error) {
+        setRunPaimonSourceTables([]);
+        toast.error(getErrorMessage(error, '加载已发布版本的 Paimon 源表失败'));
       }
     })().finally(() => setRunPaimonSourcesLoading(false));
     await Promise.all([savepointsTask, sourcesTask]);

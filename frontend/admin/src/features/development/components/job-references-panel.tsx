@@ -30,7 +30,7 @@ export function JobReferencesPanel({ job }: { job: JobResponse | null }) {
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-50 text-violet-700"><GitBranch className="h-3.5 w-3.5" /></div>
           <div>
             <h3 className="text-xs font-bold text-slate-800">SQL 表血缘</h3>
-            <p className="mt-0.5 text-[10px] text-slate-400">最近一次生成的输入与输出关系</p>
+            <p className="mt-0.5 text-[10px] text-slate-400">当前已保存草稿 SQL 的关系；运行以发布版本为准</p>
           </div>
         </div>
         <div className="flex gap-1 text-[10px] font-bold"><span className="rounded-full bg-sky-50 px-2 py-1 text-sky-700">上游 {sources.length}</span><span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-700">下游 {targets.length}</span></div>

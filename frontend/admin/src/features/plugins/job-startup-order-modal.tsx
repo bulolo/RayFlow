@@ -61,7 +61,6 @@ function orderJobsByDependencies(nodes: LineageJob[], dependencies: Dependency[]
     if (!ids) return;
     const oldOrder = new Map(ids.map((id, row) => [id, row]));
     const averageRank = (id: number) => {
-      const node = nodeById.get(id)!;
       const neighborRanks = (neighbors.get(id) ?? [])
         .map((neighborId) => nodeById.get(neighborId))
         .filter((neighbor): neighbor is LineageJob => Boolean(neighbor && isRelevant(neighbor)))
@@ -157,12 +156,24 @@ function deriveTopology(lineage: LineageEdge[]) {
   const incomingCount = new Map<number, number>(jobs.map((job) => [job.id, 0]));
   const dependencyTables = new Map<string, Set<string>>();
   const allTables = new Set([...sourcesByTable.keys(), ...targetsByTable.keys()]);
-  const unqualifiedTables = new Set([...allTables]
-    .filter((table) => !table.includes('.'))
-    .map((table) => table.toLowerCase()));
+  const qualifiedTablesByLeaf = new Map<string, Set<string>>();
+  allTables.forEach((table) => {
+    const normalized = table.trim().toLowerCase();
+    if (!normalized.includes('.')) return;
+    const leaf = normalized.split('.').at(-1) ?? normalized;
+    const candidates = qualifiedTablesByLeaf.get(leaf) ?? new Set<string>();
+    candidates.add(normalized);
+    qualifiedTablesByLeaf.set(leaf, candidates);
+  });
   const canonicalTable = (table: string) => {
-    const leaf = table.split('.').at(-1) ?? table;
-    return unqualifiedTables.has(leaf.toLowerCase()) ? leaf.toLowerCase() : table;
+    const normalized = table.trim().toLowerCase();
+    const leaf = normalized.split('.').at(-1) ?? normalized;
+    const candidates = qualifiedTablesByLeaf.get(leaf);
+    // Resolve an unqualified name only when it maps to one qualified table.
+    // Collapsing every catalog/database with the same leaf name creates false
+    // job dependencies and incorrectly pushes otherwise independent jobs into
+    // later startup layers.
+    return candidates?.size === 1 ? [...candidates][0] : normalized;
   };
   const writersByCanonicalTable = new Map<string, Set<number>>();
   const readersByCanonicalTable = new Map<string, Set<number>>();
@@ -258,8 +269,14 @@ function assignVisibleLevels(nodes: LineageJob[], dependencies: Dependency[]) {
   nodes.forEach((node) => {
     if (!visited.has(node.id)) levels.set(node.id, lastLevel + 1);
   });
+  // Cycles can leave the initially assigned level 0 empty (for example, when
+  // every visible job belongs to a cycle). Reindex only levels that contain
+  // visible jobs so the canvas never renders blank startup columns.
+  const compactLevels = new Map(
+    [...new Set(levels.values())].sort((a, b) => a - b).map((level, index) => [level, index]),
+  );
   const leveledNodes = nodes.map((node) => {
-    const level = levels.get(node.id) ?? 0;
+    const level = compactLevels.get(levels.get(node.id) ?? 0) ?? 0;
     return { ...node, level, row: 0 };
   });
   return orderJobsByDependencies(leveledNodes, dependencies);
@@ -327,17 +344,7 @@ export function JobStartupOrderModal({
     const dependencies = fullTopology.dependencies.filter((edge) =>
       visibleIds.has(edge.source) && visibleIds.has(edge.target),
     );
-    const focusedView = focusedJobIds != null && !search;
-    const visibleNodes = focusedView
-      ? assignVisibleLevels(nodes, dependencies)
-      : (() => {
-        const rowsByLevel = new Map<number, number>();
-        return nodes.map((node) => {
-          const row = rowsByLevel.get(node.level) ?? 0;
-          rowsByLevel.set(node.level, row + 1);
-          return { ...node, row };
-        });
-      })();
+    const visibleNodes = assignVisibleLevels(nodes, dependencies);
     return {
       nodes: visibleNodes,
       dependencies,
@@ -445,7 +452,7 @@ export function JobStartupOrderModal({
       open={open}
       onOpenChange={onOpenChange}
       title="作业血缘"
-      description="仅展示当前标记生成血缘且已有关系记录的作业；依赖层级由上游指向下游。"
+      description="基于各作业当前已保存的草稿 SQL 血缘推导依赖层级；草稿与已发布版本可能不同，实际运行请以发布版本为准。"
       size="fullscreen"
       showFooter={false}
       bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden p-0"

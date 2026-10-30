@@ -1,6 +1,7 @@
 package com.rayflow.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rayflow.server.mapper.DebeziumCdcJobMapper;
 import com.rayflow.server.mapper.FlinkCheckpointHistoryMapper;
 import com.rayflow.server.mapper.FlinkSavepointMapper;
 import com.rayflow.server.mapper.JobExecutionMapper;
@@ -36,6 +37,8 @@ class JobServiceTenantTest {
     @Test
     void updatesDraftDefinitionWhileJobIsRunning() {
         JobMapper jobMapper = mock(JobMapper.class);
+        PaimonCatalogMapper catalogMapper = mock(PaimonCatalogMapper.class);
+        DebeziumCdcJobMapper debeziumMapper = mock(DebeziumCdcJobMapper.class);
         FlinkClusterService clusterService = mock(FlinkClusterService.class);
         TenantAccessService tenantAccessService = mock(TenantAccessService.class);
         JobVersionService versionService = mock(JobVersionService.class);
@@ -47,7 +50,7 @@ class JobServiceTenantTest {
                 mock(JobExecutionService.class),
                 mock(JobExecutionMapper.class),
                 mock(JobLineageMapper.class),
-                mock(PaimonCatalogMapper.class),
+                catalogMapper,
                 mock(VariableService.class),
                 mock(FlinkSavepointMapper.class),
                 mock(FlinkCheckpointHistoryMapper.class),
@@ -66,6 +69,9 @@ class JobServiceTenantTest {
                 mock(SchedulerNodeExecutionMapper.class),
                 new ObjectMapper());
         ReflectionTestUtils.setField(service, "baseMapper", jobMapper);
+        ReflectionTestUtils.setField(service, "debeziumCdcJobMapper", debeziumMapper);
+        when(catalogMapper.selectList(any())).thenReturn(List.of());
+        when(debeziumMapper.selectList(any())).thenReturn(List.of());
 
         Job existing = definition("SELECT 1");
         existing.setId(7L);

@@ -732,7 +732,7 @@ export function DevelopmentModals({
                       <p className="mt-1 text-[11px] leading-5 text-muted-foreground">default 保留该表 SQL 原配置；未识别或未选择的表不追加参数。只作用于源表，不修改 Paimon sink。</p>
                     </div>
                     {runPaimonSourcesLoading ? (
-                      <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">正在从本次发布版本的 SQL 和表血缘识别 Paimon 源表……</p>
+                      <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">正在从本次实际运行的发布版本 SQL 识别 Paimon 源表……</p>
                     ) : runPaimonSourceTables.length ? runPaimonSourceTables.map((table) => {
                       const selection = runPaimonStartupByTable[table] ?? { mode: '', time: '', snapshotId: '' };
                       const timestampMillis = selection.time ? new Date(selection.time).getTime() : undefined;
