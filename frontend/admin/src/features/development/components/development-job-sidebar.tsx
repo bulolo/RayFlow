@@ -88,7 +88,7 @@ export function DevelopmentJobSidebar({
           <input
             value={jobSearch}
             onChange={(event) => onJobSearchChange(event.target.value)}
-            placeholder="搜索作业..."
+            placeholder="搜索作业或标签..."
             className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-slate-400"
           />
         </div>
