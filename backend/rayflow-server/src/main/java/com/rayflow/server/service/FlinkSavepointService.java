@@ -111,12 +111,34 @@ public class FlinkSavepointService {
 
     public List<FlinkSavepointRecordResponse> listByJob(Long jobId) {
         Job job = jobService.getRequired(jobId);
-        FlinkCluster cluster = resolveRuntimeCluster(job);
-        if (FlinkK8sMode.isApplication(cluster)) {
-            syncLatestK8sSavepoint(job, cluster);
-        } else {
-            syncStandaloneSavepoints(job, cluster);
+        if (hasPendingSavepoints(job)) {
+            try {
+                FlinkCluster cluster = resolveRuntimeCluster(job);
+                if (FlinkK8sMode.isApplication(cluster)) {
+                    syncLatestK8sSavepoint(job, cluster);
+                } else {
+                    syncStandaloneSavepoints(job, cluster);
+                }
+            } catch (BusinessException exception) {
+                // Savepoint history is stored in RayFlow. A missing old runtime must not
+                // make this read-only list fail; leave pending records unchanged for now.
+                log.warn("Skip pending Savepoint sync because runtime is unavailable: jobId={}, error={}",
+                        job.getId(), exception.getMessage());
+            }
         }
+        return listStoredSavepoints(job);
+    }
+
+    private boolean hasPendingSavepoints(Job job) {
+        Long count = flinkSavepointMapper.selectCount(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkSavepoint>lambdaQuery()
+                        .eq(FlinkSavepoint::getJobId, job.getId())
+                        .eq(FlinkSavepoint::getTenantId, job.getTenantId())
+                        .in(FlinkSavepoint::getStatus, "TRIGGERED", "SUSPENDING", "TRIGGERING"));
+        return count != null && count > 0;
+    }
+
+    private List<FlinkSavepointRecordResponse> listStoredSavepoints(Job job) {
         int retention = systemDefaultsService.savepointRetention(job.getTenantId());
         return flinkSavepointMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkSavepoint>lambdaQuery()
                         .eq(FlinkSavepoint::getJobId, job.getId())
