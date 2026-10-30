@@ -369,7 +369,7 @@ class FlinkDependencyServiceTest {
     @Test void staleTaskRecoveryFinishesItemStatusesAsWellAsTheParentTask() {
         when(db.queryForList(anyString())).thenReturn(List.of());
         service.dispatch();
-        verify(db).update(contains("INTERVAL '10 minutes'"), contains("任务心跳超时"));
+        verify(db).update(contains("INTERVAL '2 minutes'"), contains("任务心跳超时"));
     }
 
     private void customDeletionService() {

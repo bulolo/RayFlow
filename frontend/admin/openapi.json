@@ -22491,6 +22491,18 @@
             "minimum": 0,
             "type": "integer",
             "format": "int32"
+          },
+          "startDelaySeconds": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "downstreamDelaySeconds": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 86400
           }
         }
       },
@@ -22632,6 +22644,14 @@
             "format": "int32"
           },
           "positionY": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startDelaySeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "downstreamDelaySeconds": {
             "type": "integer",
             "format": "int32"
           }
@@ -24885,6 +24905,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "k8sRuntimeStatus": {
+            "type": "string"
           }
         }
       },

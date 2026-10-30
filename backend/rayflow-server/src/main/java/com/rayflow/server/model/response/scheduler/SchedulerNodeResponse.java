@@ -30,6 +30,8 @@ public class SchedulerNodeResponse {
     private String jobLatestVersionImagePublishStatus;
     private Integer maxRetries;
     private Integer retryInterval;
+    private Integer startDelaySeconds;
+    private Integer downstreamDelaySeconds;
     private Integer timeoutMinutes;
     private String onTimeout;
     private Boolean executionEnabled;
@@ -49,6 +51,8 @@ public class SchedulerNodeResponse {
                 .jobType(node.getJobType())
                 .maxRetries(node.getMaxRetries())
                 .retryInterval(node.getRetryInterval())
+                .startDelaySeconds(node.getStartDelaySeconds())
+                .downstreamDelaySeconds(node.getDownstreamDelaySeconds())
                 .timeoutMinutes(node.getTimeoutMinutes())
                 .onTimeout(node.getOnTimeout())
                 .executionEnabled(node.getExecutionEnabled())

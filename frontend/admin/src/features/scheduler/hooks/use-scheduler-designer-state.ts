@@ -108,6 +108,8 @@ export function useSchedulerDesignerState({
         y,
         maxRetries: 0,
         retryInterval: 60,
+        startDelaySeconds: 0,
+        downstreamDelaySeconds: 0,
         timeoutMinutes: job.type === 'SHELL' ? 30 : job.type === 'STARROCKS_SQL' ? 10 : 0,
         onTimeout: job.type === 'SHELL' ? 'KILL_AND_ALARM' : 'ALARM_ONLY',
         executionEnabled: true,

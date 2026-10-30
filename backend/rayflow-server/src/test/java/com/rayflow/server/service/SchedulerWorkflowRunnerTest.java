@@ -5,9 +5,11 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.SchedulerExecutionMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowVariableMapper;
+import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.SchedulerExecution;
 import com.rayflow.server.model.entity.SchedulerNodeExecution;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
+import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -77,6 +79,64 @@ class SchedulerWorkflowRunnerTest {
 
         assertEquals(EXECUTION_STATUS_SUCCESS, firstExecution.getStatus());
         assertEquals(EXECUTION_STATUS_SUCCESS, secondExecution.getStatus());
+    }
+
+    @Test
+    void streamingFlinkNodeCompletesOnSubmissionAndReleasesDownstream() {
+        JobRuntimeService jobRuntimeService = mock(JobRuntimeService.class);
+        SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
+        SchedulerNodeExecutionMapper nodeExecutionMapper = mock(SchedulerNodeExecutionMapper.class);
+        RemoteShellExecutionService shellService = mock(RemoteShellExecutionService.class);
+        SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
+                jobRuntimeService, mock(JobService.class), mock(JobVersionService.class), mock(JobStatusSyncService.class),
+                mock(JobAlertService.class), executionMapper, nodeExecutionMapper, mock(SchedulerWorkflowVariableMapper.class),
+                mock(SchedulerExecutionLogService.class), new SchedulerWorkflowGraphPolicy(), mock(SchedulerWorkflowAlertService.class), shellService,
+                mock(SchedulerStarRocksSqlService.class), mock(VariableService.class));
+        SchedulerWorkflow workflow = new SchedulerWorkflow();
+        workflow.setId(1L);
+        workflow.setTenantId(2L);
+        workflow.setExecutionMode(EXECUTION_MODE_TOPOLOGY);
+        SchedulerExecution execution = new SchedulerExecution();
+        execution.setId(10L);
+        execution.setTenantId(2L);
+        execution.setStatus(EXECUTION_STATUS_PENDING);
+
+        SchedulerWorkflowNode streamNode = new SchedulerWorkflowNode();
+        streamNode.setNodeKey("stream");
+        streamNode.setNodeType("FLINK");
+        streamNode.setJobId(20L);
+        SchedulerWorkflowNode downstreamNode = shellNode("after-stream");
+        SchedulerWorkflowEdge edge = new SchedulerWorkflowEdge();
+        edge.setFromNodeKey("stream");
+        edge.setToNodeKey("after-stream");
+
+        SchedulerNodeExecution streamExecution = new SchedulerNodeExecution();
+        streamExecution.setId(30L);
+        streamExecution.setExecutionId(10L);
+        streamExecution.setWorkflowId(1L);
+        streamExecution.setTenantId(2L);
+        streamExecution.setNodeKey("stream");
+        streamExecution.setNodeType("FLINK");
+        SchedulerNodeExecution downstreamExecution = shellNodeExecution("after-stream", 31L);
+        Job runtimeJob = new Job();
+        runtimeJob.setRuntimeMode("STREAMING");
+        runtimeJob.setFlinkJobId("flink-stream-id");
+
+        when(executionMapper.update(any(), any())).thenReturn(1);
+        when(executionMapper.selectById(10L)).thenReturn(execution);
+        when(jobRuntimeService.startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any())).thenReturn(runtimeJob);
+        when(shellService.executeScript(eq("scheduler-node:31"), eq(9L), eq(2L), eq("echo ok"), any(), any(), eq(0)))
+                .thenReturn(new RemoteShellExecutionService.ShellResult(0, "ok\n", "", false, false));
+
+        runner.execute(workflow, execution, List.of(streamNode, downstreamNode), List.of(edge),
+                Map.of("stream", streamExecution, "after-stream", downstreamExecution), Map.of());
+
+        assertEquals(EXECUTION_STATUS_SUCCESS, streamExecution.getStatus());
+        assertEquals(EXECUTION_STATUS_SUCCESS, downstreamExecution.getStatus());
+        assertEquals("flink-stream-id", streamExecution.getFlinkRuntimeJobId());
+        verify(nodeExecutionMapper, times(2)).updateById(streamExecution);
+        verify(shellService).executeScript(eq("scheduler-node:31"), eq(9L), eq(2L), eq("echo ok"), any(), any(), eq(0));
+        verify(jobRuntimeService).startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any());
     }
 
     private SchedulerWorkflowNode shellNode(String nodeKey) {

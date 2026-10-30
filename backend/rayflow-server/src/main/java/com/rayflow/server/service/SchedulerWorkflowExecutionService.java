@@ -683,6 +683,8 @@ public class SchedulerWorkflowExecutionService {
         node.setJobType(response.getJobType());
         node.setMaxRetries(defaultInt(response.getMaxRetries(), 0));
         node.setRetryInterval(defaultInt(response.getRetryInterval(), 60));
+        node.setStartDelaySeconds(defaultInt(response.getStartDelaySeconds(), 0));
+        node.setDownstreamDelaySeconds(defaultInt(response.getDownstreamDelaySeconds(), 0));
         node.setTimeoutMinutes(defaultInt(response.getTimeoutMinutes(), 0));
         node.setOnTimeout(defaultString(response.getOnTimeout(), TIMEOUT_POLICY_ALARM_ONLY));
         node.setExecutionEnabled(defaultBoolean(response.getExecutionEnabled(), NODE_EXECUTION_ENABLED_DEFAULT));

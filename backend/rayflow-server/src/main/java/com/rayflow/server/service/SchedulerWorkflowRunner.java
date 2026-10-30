@@ -224,6 +224,10 @@ public class SchedulerWorkflowRunner {
         for (SchedulerWorkflowNode node : nodes) {
             nodeByKey.put(node.getNodeKey(), node);
         }
+        Set<String> nodesWithDownstream = edges.stream()
+                .filter(edge -> edge != null && StringUtils.hasText(edge.getFromNodeKey()))
+                .map(SchedulerWorkflowEdge::getFromNodeKey)
+                .collect(java.util.stream.Collectors.toSet());
         int failedCount = 0;
         int skippedCount = 0;
         boolean serialQueue = EXECUTION_MODE_SERIAL_QUEUE.equals(workflow.getExecutionMode());
@@ -273,7 +277,9 @@ public class SchedulerWorkflowRunner {
                     }
                     if (serialQueue) {
                         try {
-                            executeSingleNode(execution, node, nodeExecution, workflowVariables);
+                            executeSingleNodeWithDelays(
+                                    execution, node, nodeExecution, workflowVariables,
+                                    nodesWithDownstream.contains(nodeKey));
                         } catch (RuntimeException e) {
                             failedCount++;
                             if (!FAILURE_STRATEGY_CONTINUE_NEXT.equals(workflow.getFailureStrategy())) throw e;
@@ -281,7 +287,9 @@ public class SchedulerWorkflowRunner {
                     } else {
                         running.add(CompletableFuture.supplyAsync(() -> {
                             try {
-                                executeSingleNode(execution, node, nodeExecution, workflowVariables);
+                                executeSingleNodeWithDelays(
+                                        execution, node, nodeExecution, workflowVariables,
+                                        nodesWithDownstream.contains(nodeKey));
                                 return null;
                             } catch (RuntimeException e) {
                                 return e;
@@ -326,6 +334,53 @@ public class SchedulerWorkflowRunner {
             return;
         }
         executeSingleFlinkNode(execution, node, nodeExecution, workflowVariables);
+    }
+
+    private void executeSingleNodeWithDelays(
+            SchedulerExecution execution,
+            SchedulerWorkflowNode node,
+            SchedulerNodeExecution nodeExecution,
+            Map<String, String> workflowVariables,
+            boolean hasDownstream) {
+        waitNodeDelay(execution, nodeExecution, defaultInt(node.getStartDelaySeconds(), 0),
+                "NODE_START_DELAY", "节点启动延迟");
+        try {
+            executeSingleNode(execution, node, nodeExecution, workflowVariables);
+        } finally {
+            if (hasDownstream) {
+                waitNodeDelay(execution, nodeExecution, defaultInt(node.getDownstreamDelaySeconds(), 0),
+                        "NODE_DOWNSTREAM_DELAY", "下游放行延迟");
+            }
+        }
+    }
+
+    private void waitNodeDelay(
+            SchedulerExecution execution,
+            SchedulerNodeExecution nodeExecution,
+            int delaySeconds,
+            String eventPrefix,
+            String description) {
+        if (delaySeconds <= 0) {
+            return;
+        }
+        String message = description + "，等待 " + delaySeconds + " 秒";
+        if ("NODE_START_DELAY".equals(eventPrefix)) {
+            nodeExecution.setMessage(message);
+            nodeExecutionMapper.updateById(nodeExecution);
+        }
+        executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", eventPrefix, message);
+        long deadline = System.nanoTime() + delaySeconds * 1_000_000_000L;
+        while (true) {
+            assertExecutionRunning(execution.getId());
+            long remainingNanos = deadline - System.nanoTime();
+            if (remainingNanos <= 0) {
+                break;
+            }
+            long sleepMillis = Math.min(1000L, Math.max(1L, remainingNanos / 1_000_000L));
+            ThreadSleeper.sleepOrThrow(sleepMillis, "工作流运行被中断");
+        }
+        executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", eventPrefix + "_FINISHED",
+                description + "结束");
     }
 
     private void executeSingleStarRocksSqlNode(
@@ -441,9 +496,26 @@ public class SchedulerWorkflowRunner {
                         execution.getCreatedBy());
                 assertExecutionRunning(execution.getId());
                 nodeExecution.setFlinkRuntimeJobId(runtimeJob.getFlinkJobId());
-                nodeExecution.setMessage("Flink 作业已提交，等待运行终态: " + runtimeJob.getFlinkJobId());
+                boolean streamingJob = "STREAMING".equalsIgnoreCase(runtimeJob.getRuntimeMode());
+                String runtimeReference = StringUtils.hasText(runtimeJob.getFlinkJobId())
+                        ? "Flink Job ID: " + runtimeJob.getFlinkJobId()
+                        : StringUtils.hasText(runtimeJob.getK8sDeploymentName())
+                                ? "K8s Deployment: " + runtimeJob.getK8sDeploymentName()
+                                : "Flink Job ID 尚未分配";
+                if (streamingJob) {
+                    nodeExecution.setStatus(EXECUTION_STATUS_SUCCESS);
+                    nodeExecution.setMessage("Flink 流作业已提交，工作流继续执行；运行状态请在作业列表查看（" + runtimeReference + "）");
+                    nodeExecution.setFinishedAt(LocalDateTime.now());
+                } else {
+                    nodeExecution.setMessage("Flink 批作业已提交，等待运行终态（" + runtimeReference + "）");
+                }
                 nodeExecutionMapper.updateById(nodeExecution);
-                executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_SUBMITTED", nodeExecution.getMessage());
+                executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO",
+                        streamingJob ? "NODE_STREAMING_SUBMITTED" : "NODE_SUBMITTED", nodeExecution.getMessage());
+
+                if (streamingJob) {
+                    return;
+                }
 
                 Job finishedJob = waitForTerminalJobStatus(runtimeJob, node, execution.getId(), execution.getTenantId(), nodeExecution, nodeStartedAt);
                 if (FLINK_STATUS_FINISHED.equals(finishedJob.getStatus())) {

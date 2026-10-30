@@ -73,6 +73,8 @@ public class SchedulerDefinitionValidator {
             if (!nodeKeys.add(nodeKey)) {
                 duplicateNodes.add(nodeKey);
             }
+            validateDelay(node.getStartDelaySeconds(), "启动延迟", nodeKey, errors);
+            validateDelay(node.getDownstreamDelaySeconds(), "下游延迟", nodeKey, errors);
             if (com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_STARROCKS_SQL.equals(node.getNodeType())) {
                 validateStarRocksSqlJobNode(node, nodeKey, tenantId, validateJobs, errors);
                 continue;
@@ -104,6 +106,12 @@ public class SchedulerDefinitionValidator {
             errors.add("节点标识重复: " + String.join(", ", duplicateNodes));
         }
         return nodeKeys;
+    }
+
+    private void validateDelay(Integer seconds, String label, String nodeKey, List<String> errors) {
+        if (seconds != null && (seconds < 0 || seconds > 86400)) {
+            errors.add("节点 " + nodeKey + " 的" + label + "需在 0 到 86400 秒之间");
+        }
     }
 
     private void validateStarRocksSqlJobNode(SchedulerNodeRequest node, String nodeKey, Long tenantId, boolean validateJobs, List<String> errors) {

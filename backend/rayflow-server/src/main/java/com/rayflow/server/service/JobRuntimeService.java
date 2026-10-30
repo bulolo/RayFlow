@@ -159,7 +159,6 @@ public class JobRuntimeService {
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         Job job = getRequiredForTenantForUpdate(id, tenantId);
         rejectUdfExecution(job);
-        validatePaimonStartupOverride(job, savepointPath, paimonStartupMode, paimonStartupTimestampMillis, paimonStartupSnapshotId, paimonStartupOverrides);
         if (!PublishStatus.PUBLISHED.value().equals(job.getPublishStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请先发布最新版本后再运行");
         }
@@ -171,6 +170,9 @@ public class JobRuntimeService {
                     "作业当前状态为 " + job.getStatus() + "，请先取消现有运行实例后再启动");
         }
         JobVersion version = jobVersionService.latestVersionRequired(job.getId(), tenantId);
+        Job publishedSnapshot = jobVersionService.readSnapshot(version, job);
+        validatePaimonStartupOverride(publishedSnapshot, savepointPath, paimonStartupMode,
+                paimonStartupTimestampMillis, paimonStartupSnapshotId, paimonStartupOverrides);
         JobExecution execution = jobExecutionService.createSubmitting(
                 job.getId(), version.getId(), version.getVersionName(), tenantId, operatorId, job.getClusterId());
         job.setCurrentExecutionId(execution.getId());
@@ -874,7 +876,7 @@ public class JobRuntimeService {
 
     private record PaimonTableStartupOverride(String table, String mode, Long timestampMillis, Long snapshotId) { }
 
-    private String appendRunnerArgument(String args, String name, Long value) {
+    private String appendRunnerArgument(String args, String name, Object value) {
         String existing = args == null ? "" : args.trim();
         return (existing.isEmpty() ? "" : existing + " ") + name + " " + value;
     }

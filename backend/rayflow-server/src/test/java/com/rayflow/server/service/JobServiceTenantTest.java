@@ -103,14 +103,16 @@ class JobServiceTenantTest {
     void tenantLookupDoesNotRequireRequestTenantContext() {
         JobMapper jobMapper = mock(JobMapper.class);
         JobVersionMapper versionMapper = mock(JobVersionMapper.class);
+        JobExecutionMapper executionMapper = mock(JobExecutionMapper.class);
         TenantAccessService tenantAccessService = mock(TenantAccessService.class);
         JobExecutionService executionService = mock(JobExecutionService.class);
+        when(executionService.getBaseMapper()).thenReturn(executionMapper);
         JobService service = new JobService(
                 mock(FlinkClusterService.class),
                 tenantAccessService,
                 mock(K8sOperatorApplicationSubmitter.class),
                 executionService,
-                mock(JobExecutionMapper.class),
+                executionMapper,
                 mock(JobLineageMapper.class),
                 mock(PaimonCatalogMapper.class),
                 mock(VariableService.class),
@@ -141,6 +143,7 @@ class JobServiceTenantTest {
         execution.setVersionName("V3");
         when(jobMapper.selectOne(any())).thenReturn(job);
         when(versionMapper.selectLatestSummaries(3L, List.of(7L))).thenReturn(List.of());
+        when(executionMapper.selectLastRunTimes(List.of(7L), 3L)).thenReturn(List.of());
         when(executionService.listRuntimeVersionReferences(List.of(11L), 3L)).thenReturn(List.of(execution));
 
         Job result = service.getRequiredForTenant(7L, 3L);

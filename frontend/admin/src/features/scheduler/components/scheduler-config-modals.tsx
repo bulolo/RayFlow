@@ -438,6 +438,8 @@ export function NodeConfigModal({
       ? job.type === 'STARROCKS_SQL'
       : job.type === 'SQL' || job.type === 'JAR');
   const selectedJob = compatibleJobs.find((job) => job.id === node.jobId);
+  const isStreamingFlinkNode = node.nodeType === 'FLINK'
+    && (selectedJob?.runtimeMode ?? node.jobRuntimeMode) === 'STREAMING';
   const jobOptions = [
     ...(selectedJob
       ? []
@@ -552,6 +554,11 @@ export function NodeConfigModal({
                 latestVersionImagePublishStatus={selectedJob?.latestVersionImagePublishStatus ?? node.jobLatestVersionImagePublishStatus}
               />
             </div>
+            {isStreamingFlinkNode ? (
+              <p className="mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] leading-5 text-blue-900">
+                流作业提交成功后，此节点即完成并放行下游；流作业会继续运行，可在作业列表查看状态。节点重试仅用于提交失败，不监控后续运行故障。
+              </p>
+            ) : null}
             {node.nodeType === 'STARROCKS_SQL' && <p className="mt-2 text-xs leading-5 text-muted-foreground">
               工作流只绑定作业；连接、SQL 类型和可选结果断言均从该作业的最新已发布版本读取。SQL 执行错误或结果断言不满足时，节点失败并按工作流告警配置通知。
             </p>}
@@ -569,6 +576,27 @@ export function NodeConfigModal({
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
+            <Field
+              label="满足依赖后延迟启动（秒）"
+              type="number"
+              min={0}
+              max={86400}
+              value={node.startDelaySeconds}
+              onChange={(event) => onNodeChange({ ...node, startDelaySeconds: Number(event.target.value) })}
+              hint="根节点从工作流触发时开始计时；最多 24 小时。"
+            />
+            <Field
+              label="完成后延迟下游（秒）"
+              type="number"
+              min={0}
+              max={86400}
+              value={node.downstreamDelaySeconds}
+              onChange={(event) => onNodeChange({ ...node, downstreamDelaySeconds: Number(event.target.value) })}
+              hint={`${isStreamingFlinkNode ? '流作业提交成功' : '节点结束'}后再放行下游；无下游节点时不生效。最多 24 小时。`}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
             <div>
               <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">最大容错重试次数</span>
               <Select
@@ -585,26 +613,28 @@ export function NodeConfigModal({
             <Field label="重试间隔时长 (秒)" type="number" value={node.retryInterval} onChange={(event) => onNodeChange({ ...node, retryInterval: Number(event.target.value) })} min={10} />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="超时判定时间 (分钟)" type="number" value={node.timeoutMinutes} onChange={(event) => onNodeChange({ ...node, timeoutMinutes: Number(event.target.value) })} placeholder="0 代表不限" min={0} />
-            {node.nodeType === 'STARROCKS_SQL' ? (
-              <p className="self-center rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900">
-                到达超时时间后，JDBC 驱动会尝试取消当前 SQL；此策略不适用于 Flink 作业。
-              </p>
-            ) : <div>
-              <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">超时处理策略</span>
-              <Select
-                value={node.onTimeout}
-                onValueChange={(value) => onNodeChange({ ...node, onTimeout: value as WorkflowNode['onTimeout'] })}
-                options={node.nodeType === 'SHELL' ? [
-                  { label: '超时后断开 Shell 会话', value: 'KILL_AND_ALARM' },
-                ] : [
-                  { label: '仅标记节点超时', value: 'ALARM_ONLY' },
-                  { label: '超时后取消 Flink 作业', value: 'KILL_AND_ALARM' },
-                ]}
-              />
-            </div>}
-          </div>
+          {!isStreamingFlinkNode ? (
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="超时判定时间 (分钟)" type="number" value={node.timeoutMinutes} onChange={(event) => onNodeChange({ ...node, timeoutMinutes: Number(event.target.value) })} placeholder="0 代表不限" min={0} />
+              {node.nodeType === 'STARROCKS_SQL' ? (
+                <p className="self-center rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900">
+                  到达超时时间后，JDBC 驱动会尝试取消当前 SQL；此策略不适用于 Flink 作业。
+                </p>
+              ) : <div>
+                <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">超时处理策略</span>
+                <Select
+                  value={node.onTimeout}
+                  onValueChange={(value) => onNodeChange({ ...node, onTimeout: value as WorkflowNode['onTimeout'] })}
+                  options={node.nodeType === 'SHELL' ? [
+                    { label: '超时后断开 Shell 会话', value: 'KILL_AND_ALARM' },
+                  ] : [
+                    { label: '仅标记节点超时', value: 'ALARM_ONLY' },
+                    { label: '超时后取消 Flink 作业', value: 'KILL_AND_ALARM' },
+                  ]}
+                />
+              </div>}
+            </div>
+          ) : null}
           {node.nodeType === 'STARROCKS_SQL' ? (
             <p className="-mt-2 text-[11px] leading-5 text-muted-foreground">数据变更 SQL 不会自动重试，避免超时或连接中断后重复写入；查询 SQL 按节点配置重试，断言不满足会使节点失败。</p>
           ) : null}

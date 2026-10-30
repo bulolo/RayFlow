@@ -151,6 +151,8 @@ public class SchedulerWorkflowDefinitionService {
             }
             node.setMaxRetries(defaultInt(nodeRequest.getMaxRetries(), 0));
             node.setRetryInterval(defaultInt(nodeRequest.getRetryInterval(), 60));
+            node.setStartDelaySeconds(defaultInt(nodeRequest.getStartDelaySeconds(), 0));
+            node.setDownstreamDelaySeconds(defaultInt(nodeRequest.getDownstreamDelaySeconds(), 0));
             node.setTimeoutMinutes(defaultInt(nodeRequest.getTimeoutMinutes(), 0));
             node.setOnTimeout(defaultString(nodeRequest.getOnTimeout(), TIMEOUT_POLICY_ALARM_ONLY));
             node.setExecutionEnabled(defaultBoolean(nodeRequest.getExecutionEnabled(), NODE_EXECUTION_ENABLED_DEFAULT));
@@ -416,6 +418,8 @@ public class SchedulerWorkflowDefinitionService {
         request.setJobId(node.getJobId());
         request.setMaxRetries(node.getMaxRetries());
         request.setRetryInterval(node.getRetryInterval());
+        request.setStartDelaySeconds(node.getStartDelaySeconds());
+        request.setDownstreamDelaySeconds(node.getDownstreamDelaySeconds());
         request.setTimeoutMinutes(node.getTimeoutMinutes());
         request.setOnTimeout(node.getOnTimeout());
         request.setExecutionEnabled(defaultBoolean(node.getExecutionEnabled(), NODE_EXECUTION_ENABLED_DEFAULT));
@@ -446,6 +450,8 @@ public class SchedulerWorkflowDefinitionService {
         request.setJobId(node.getJobId());
         request.setMaxRetries(node.getMaxRetries());
         request.setRetryInterval(node.getRetryInterval());
+        request.setStartDelaySeconds(node.getStartDelaySeconds());
+        request.setDownstreamDelaySeconds(node.getDownstreamDelaySeconds());
         request.setTimeoutMinutes(node.getTimeoutMinutes());
         request.setOnTimeout(node.getOnTimeout());
         request.setExecutionEnabled(node.getExecutionEnabled());

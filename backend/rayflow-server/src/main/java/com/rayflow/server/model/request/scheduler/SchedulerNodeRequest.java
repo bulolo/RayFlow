@@ -1,6 +1,7 @@
 package com.rayflow.server.model.request.scheduler;
 
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -29,6 +30,14 @@ public class SchedulerNodeRequest {
 
     @Min(value = 1, message = "重试间隔不能小于 1 秒")
     private Integer retryInterval = 60;
+
+    @Min(value = 0, message = "启动延迟不能小于 0 秒")
+    @Max(value = 86400, message = "启动延迟不能超过 86400 秒")
+    private Integer startDelaySeconds = 0;
+
+    @Min(value = 0, message = "下游延迟不能小于 0 秒")
+    @Max(value = 86400, message = "下游延迟不能超过 86400 秒")
+    private Integer downstreamDelaySeconds = 0;
 
     @Min(value = 0, message = "超时时间不能小于 0")
     private Integer timeoutMinutes = 0;

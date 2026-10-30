@@ -223,7 +223,7 @@ class JobRuntimeServiceTest {
 
         assertEquals(JobStatus.CANCELED.value(), job.getStatus());
         verify(remoteShellExecutionService).cancelExecution("job:41");
-        verify(jobExecutionService).syncCanceled(41L);
+        verify(jobExecutionService).syncCanceled(41L, null);
         verify(flinkClusterService, never()).getRequiredForTenant(any(), any());
     }
 
@@ -298,7 +298,7 @@ class JobRuntimeServiceTest {
         service.cancelJob(8L);
 
         verify(k8sOperatorApplicationSubmitter).cancel(runtime, "runtime-deployment");
-        verify(jobExecutionService).syncCanceled(19L);
+        verify(jobExecutionService).syncCanceled(19L, null);
         assertEquals(JobStatus.CANCELED.value(), job.getStatus());
     }
 

@@ -368,7 +368,8 @@ export function useDevelopmentJobActions({
   }
 
   async function handleRunJob(job: JobResponse) {
-    if (!job.id) return;
+    const jobId = job.id;
+    if (!jobId) return;
     if (!canRunPublishedJob(job)) {
       toast.info(runPublishedJobDisabledReason(job));
       return;
@@ -383,7 +384,7 @@ export function useDevelopmentJobActions({
     setRunSavepointsLoading(supportsSavepoints);
     setRunPaimonSourcesLoading(job.jobType === 'SQL');
     if (!supportsSavepoints) return;
-    const savepointsTask = listFlinkSavepoints(job.id)
+    const savepointsTask = listFlinkSavepoints(jobId)
       .then((rows) => setRunSavepoints(rows.filter((row) => row.status?.toUpperCase() === 'COMPLETED' && Boolean(row.location))))
       .catch((error) => toast.error(getErrorMessage(error, '加载 Savepoint 列表失败')))
       .finally(() => setRunSavepointsLoading(false));
@@ -391,14 +392,15 @@ export function useDevelopmentJobActions({
       if (job.jobType !== 'SQL') return;
       try {
         const [versions, lineageRows] = await Promise.all([
-          listJobVersions(job.id),
+          listJobVersions(jobId),
           listJobLineage().catch(() => []),
         ]);
         const latestVersion = versions[0];
-        const versionDetail = latestVersion?.id ? await getJobVersion(job.id, latestVersion.id) : undefined;
+        const latestVersionId = latestVersion?.id;
+        const versionDetail = latestVersionId !== undefined ? await getJobVersion(jobId, latestVersionId) : undefined;
         const publishedSql = versionDetail?.snapshot?.content ?? job.content;
         const lineageSources = lineageRows
-          .filter((row) => row.jobId === job.id && row.sourceType?.toLowerCase().includes('paimon'))
+          .filter((row) => row.jobId === jobId && row.sourceType?.toLowerCase().includes('paimon'))
           .map((row) => row.sourceTable?.trim())
           .filter((table): table is string => Boolean(table));
         const sourceTables = [...lineageSources, ...extractPaimonSourceTables(publishedSql)];

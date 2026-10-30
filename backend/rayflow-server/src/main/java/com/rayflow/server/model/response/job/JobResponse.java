@@ -32,6 +32,7 @@ public class JobResponse {
     private Long currentExecutionId;
     private String flinkJobId;
     private String k8sDeploymentName;
+    private String k8sRuntimeStatus;
     private String status;
     private String publishStatus;
     private String content;
@@ -91,6 +92,7 @@ public class JobResponse {
                 .currentExecutionId(job.getCurrentExecutionId())
                 .flinkJobId(job.getFlinkJobId())
                 .k8sDeploymentName(job.getK8sDeploymentName())
+                .k8sRuntimeStatus(job.getK8sRuntimeStatus())
                 .status(job.getStatus())
                 .publishStatus(job.getPublishStatus())
                 .content(job.getContent())

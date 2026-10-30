@@ -68,6 +68,10 @@ public class Job {
     /** K8s Application 对应的 FlinkDeployment 名称 */
     private String k8sDeploymentName;
 
+    /** 当前执行的 K8s Operator 状态摘要，仅用于列表展示 */
+    @TableField(exist = false)
+    private String k8sRuntimeStatus;
+
     /** 作业状态: CREATED / SUBMITTING / RUNNING / FINISHED / FAILED / CANCELED / SUSPENDED */
     private String status;
 

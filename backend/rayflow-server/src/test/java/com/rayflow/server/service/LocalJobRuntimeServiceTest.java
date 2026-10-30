@@ -77,7 +77,7 @@ class LocalJobRuntimeServiceTest {
         verify(starRocksSqlService).execute("job:81", 18L, 4L, "DELETE FROM staging_orders", "COMMAND", 0);
         verify(executionService).markLocalTerminalIfActive(execution, JobStatus.FINISHED.value(), "影响行数：5");
         verify(alertService).notifyStatusChange(
-                eq(job), eq(JobStatus.RUNNING.value()), eq(JobStatus.FINISHED.value()), isNull(), isNull());
+                eq(job), eq(JobStatus.RUNNING.value()), eq(JobStatus.FINISHED.value()), isNull(), eq("影响行数：5"));
     }
 
     @Test

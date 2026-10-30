@@ -2,6 +2,7 @@ import { Tooltip } from '@/components/ui';
 import { Activity, FileCode2, Layers3 } from 'lucide-react';
 import type { JobResponse } from '@/shared/api';
 import { jobTypeLabel, runtimeModeLabel } from '@/shared/domain/job-labels';
+import { splitJobTags } from '@/features/development/components/job-ops-view-cells';
 
 type JobTreeItemProps = {
   active: boolean;
@@ -23,6 +24,7 @@ export function JobTreeItem({
   onSelect,
 }: JobTreeItemProps) {
   const statusMeta = getJobStatusMeta(job.status);
+  const tags = splitJobTags(job.jobTags);
   const runtimeMode = runtimeModeLabel(job.runtimeMode);
   const RuntimeModeIcon = job.runtimeMode === 'BATCH' ? Layers3 : Activity;
   const runtimeModeClass = job.runtimeMode === 'BATCH'
@@ -34,7 +36,7 @@ export function JobTreeItem({
       className="group relative min-w-0"
       onContextMenu={(event) => onContextMenu(event, job)}
     >
-      <Tooltip asChild content={job.description || job.jobName || ''}><button
+      <button
         type="button"
         draggable={Boolean(job.id)}
         onClick={() => onSelect(job)}
@@ -66,11 +68,27 @@ export function JobTreeItem({
               /></Tooltip>
             </span>
           </span>
-          <span className={`block truncate text-[10px] leading-4 ${active ? 'text-white/75' : 'text-muted-foreground'}`}>
-            {job.description || '暂无描述'}
-          </span>
+          {tags.length ? (
+            <Tooltip asChild content={`标签：${tags.join(' / ')}`}><span className="mt-0.5 flex min-w-0 items-center gap-1 overflow-hidden">
+              {tags.map((tag) => (
+                <span
+                  key={tag}
+                  className={`max-w-[76px] shrink-0 truncate rounded border px-1 py-0 text-[9px] font-semibold leading-3 ${active
+                    ? 'border-white/25 bg-white/10 text-white/85'
+                    : 'border-slate-200 bg-slate-50 text-slate-500'}`}
+                >
+                  {tag}
+                </span>
+              ))}
+            </span></Tooltip>
+          ) : null}
+          {job.description ? (
+            <Tooltip asChild content={job.description}><span className={`mt-0.5 block truncate text-[9px] leading-3 ${active ? 'text-white/65' : 'text-muted-foreground'}`}>
+              {job.description}
+            </span></Tooltip>
+          ) : null}
         </span>
-      </button></Tooltip>
+      </button>
       <Tooltip asChild content="作业操作"><button
         type="button"
         aria-label={`打开${job.jobName || ''}作业操作`}

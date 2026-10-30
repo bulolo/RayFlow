@@ -64,6 +64,8 @@ export interface WorkflowNode {
   y: number;
   maxRetries: number;
   retryInterval: number;
+  startDelaySeconds: number;
+  downstreamDelaySeconds: number;
   timeoutMinutes: number;
   onTimeout: 'ALARM_ONLY' | 'KILL_AND_ALARM';
   executionEnabled: boolean;

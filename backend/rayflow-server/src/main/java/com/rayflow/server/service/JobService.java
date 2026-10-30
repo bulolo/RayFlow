@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.DebeziumCdcJobMapper;
@@ -164,6 +165,57 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         enrichActorNames(jobs);
         enrichLatestVersionSummary(jobs, tenantId);
         enrichCurrentRunningVersionSummary(jobs, tenantId);
+        enrichCurrentK8sRuntimeStatus(jobs, tenantId);
+    }
+
+    private void enrichCurrentK8sRuntimeStatus(List<Job> jobs, Long tenantId) {
+        List<Long> k8sJobIds = jobs.stream()
+                .filter(job -> "k8s-application".equalsIgnoreCase(job.getExecutionMode()))
+                .map(Job::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        if (k8sJobIds.isEmpty()) return;
+        Map<Long, String> snapshots = jobExecutionMapper.selectCurrentOperatorSnapshots(k8sJobIds, tenantId).stream()
+                .filter(execution -> execution.getJobId() != null && execution.getOperatorStatusSnapshot() != null)
+                .collect(Collectors.toMap(JobExecution::getJobId, JobExecution::getOperatorStatusSnapshot));
+        jobs.stream()
+                .filter(job -> "k8s-application".equalsIgnoreCase(job.getExecutionMode()))
+                .forEach(job -> job.setK8sRuntimeStatus(resolveK8sRuntimeStatus(
+                        job, snapshots.get(job.getId()))));
+    }
+
+    private String resolveK8sRuntimeStatus(Job job, String snapshot) {
+        String jobStatus = StringUtils.hasText(job.getStatus()) ? job.getStatus().trim().toUpperCase(Locale.ROOT) : "";
+        if (Set.of("FAILED", "ERROR").contains(jobStatus)) return "ABNORMAL";
+        if (Set.of("FINISHED", "CANCELED", "CANCELLED", "SUSPENDED").contains(jobStatus)) return jobStatus;
+        if (!StringUtils.hasText(job.getK8sDeploymentName())) return "NOT_RUNNING";
+        if (!StringUtils.hasText(snapshot)) return "UNKNOWN";
+        try {
+            JsonNode status = objectMapper.readTree(snapshot);
+            String jobState = jsonStatusValue(status, "jobState");
+            String lifecycleState = jsonStatusValue(status, "lifecycleState");
+            String jobManagerStatus = jsonStatusValue(status, "jobManagerDeploymentStatus");
+            if (("SUBMITTING".equals(jobStatus) || "RUNNING".equals(jobStatus))
+                    && (Set.of("CREATED", "INITIALIZING", "RECONCILING").contains(jobState)
+                    || Set.of("DEPLOYING", "DEPLOYED", "UPGRADING", "RECONCILING").contains(lifecycleState)
+                    || Set.of("DEPLOYING", "DEPLOYED_NOT_READY", "MISSING").contains(jobManagerStatus))) {
+                return "DEPLOYING";
+            }
+            if ("RUNNING".equals(jobStatus)
+                    && "RUNNING".equals(jobState)
+                    && Set.of("", "STABLE").contains(lifecycleState)
+                    && Set.of("", "READY").contains(jobManagerStatus)) {
+                return "RUNNING";
+            }
+            return "UNKNOWN";
+        } catch (Exception e) {
+            log.debug("Cannot parse current K8s operator status: jobId={}, error={}", job.getId(), e.getMessage());
+            return "UNKNOWN";
+        }
+    }
+
+    private String jsonStatusValue(JsonNode status, String field) {
+        return status.path(field).asText("").trim().toUpperCase(Locale.ROOT);
     }
 
     private void enrichLastRunTimes(List<Job> jobs, Long tenantId) {
@@ -513,6 +565,8 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                             """));
             case "deploying" -> query
                     .in(Job::getStatus, "SUBMITTING", "RUNNING")
+                    .isNotNull(Job::getK8sDeploymentName)
+                    .ne(Job::getK8sDeploymentName, "")
                     .apply(k8sStatusExistsSql("""
                             UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) IN ('CREATED', 'INITIALIZING', 'RECONCILING')
                             OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) IN ('DEPLOYING', 'DEPLOYED', 'UPGRADING', 'RECONCILING')

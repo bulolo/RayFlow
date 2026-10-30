@@ -321,6 +321,16 @@ export interface SchedulerNodeRequest {
   positionX?: number;
   /** @minimum 0 */
   positionY?: number;
+  /**
+     * @minimum 0
+     * @maximum 86400
+     */
+  startDelaySeconds?: number;
+  /**
+     * @minimum 0
+     * @maximum 86400
+     */
+  downstreamDelaySeconds?: number;
 }
 
 export interface SchedulerEdgeRequest {
@@ -378,6 +388,8 @@ export interface SchedulerNodeResponse {
   executionEnabled?: boolean;
   positionX?: number;
   positionY?: number;
+  startDelaySeconds?: number;
+  downstreamDelaySeconds?: number;
 }
 
 export interface SchedulerEdgeResponse {
@@ -1529,6 +1541,7 @@ export interface JobResponse {
   schedulerWorkflowNames?: string[];
   lineageSources?: string[];
   lineageTargets?: string[];
+  k8sRuntimeStatus?: string;
 }
 
 export interface OpenApiKeyRequest {
@@ -4476,7 +4489,13 @@ export type TriggerFlinkSavepoint500 = { [key: string]: unknown };
 
 export type StartJobParams = {
 savepointPath?: string;
+/**
+ * 本次启动的 Paimon 表级设置（JSON 数组），仅影响指定源表
+ */
 paimonStartupOverrides?: string;
+/**
+ * from-timestamp 模式的起始时间（Unix 毫秒）
+ */
 paimonStartupTimestampMillis?: number;
 };
 
@@ -4490,7 +4509,13 @@ export type StartJob500 = { [key: string]: unknown };
 
 export type StartJobAsyncParams = {
 savepointPath?: string;
+/**
+ * 本次启动的 Paimon 表级设置（JSON 数组），仅影响指定源表
+ */
 paimonStartupOverrides?: string;
+/**
+ * from-timestamp 模式的起始时间（Unix 毫秒）
+ */
 paimonStartupTimestampMillis?: number;
 };
 

@@ -30,6 +30,8 @@ public class SchedulerWorkflowNode {
     private String workflowName;
     private Integer maxRetries;
     private Integer retryInterval;
+    private Integer startDelaySeconds;
+    private Integer downstreamDelaySeconds;
     private Integer timeoutMinutes;
     private String onTimeout;
     private Boolean executionEnabled;

@@ -37,6 +37,29 @@ public interface JobExecutionMapper extends BaseMapper<JobExecution> {
             """)
     List<JobExecution> selectLastRunTimes(@Param("jobIds") List<Long> jobIds, @Param("tenantId") Long tenantId);
 
+    @Results({
+            @Result(property = "jobId", column = "jobId"),
+            @Result(property = "operatorStatusSnapshot", column = "operatorStatusSnapshot")
+    })
+    @Select("""
+            <script>
+            SELECT j.id AS "jobId", e.operator_status_snapshot AS "operatorStatusSnapshot"
+              FROM rf_job j
+              LEFT JOIN rf_job_execution e
+                ON e.id = j.current_execution_id
+               AND e.job_id = j.id
+               AND e.tenant_id = j.tenant_id
+               AND e.deleted = 0
+             WHERE j.tenant_id = #{tenantId}
+               AND j.deleted = 0
+               AND j.id IN
+               <foreach collection='jobIds' item='jobId' open='(' separator=',' close=')'>#{jobId}</foreach>
+            </script>
+            """)
+    List<JobExecution> selectCurrentOperatorSnapshots(
+            @Param("jobIds") List<Long> jobIds,
+            @Param("tenantId") Long tenantId);
+
     @Delete("DELETE FROM rf_job_execution WHERE job_id = #{jobId} AND tenant_id = #{tenantId}")
     int hardDeleteByJob(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);
 

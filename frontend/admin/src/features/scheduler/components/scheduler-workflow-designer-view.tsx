@@ -82,6 +82,12 @@ function isLinearWorkflowGraph(nodes: WorkflowNode[], edges: WorkflowEdge[]) {
 
 function nodeRuntimeBadges(node: WorkflowNode) {
   const badges: Array<{ label: string; tone: 'neutral' | 'warning' | 'danger' }> = [];
+  if (node.startDelaySeconds > 0) {
+    badges.push({ label: `延迟启动 ${node.startDelaySeconds}s`, tone: 'neutral' });
+  }
+  if (node.downstreamDelaySeconds > 0) {
+    badges.push({ label: `下游延迟 ${node.downstreamDelaySeconds}s`, tone: 'neutral' });
+  }
   if (node.maxRetries !== defaultNodeMaxRetries) {
     badges.push({ label: node.maxRetries > 0 ? `重试 ${node.maxRetries} 次` : '不重试', tone: 'warning' });
   }

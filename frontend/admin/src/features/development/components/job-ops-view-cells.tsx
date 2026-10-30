@@ -3,7 +3,7 @@
 import { Activity, Layers3 } from 'lucide-react';
 import { type JobResponse } from '@/shared/api';
 import { Badge, Tooltip } from '@/components/ui';
-import { isActiveJobStatus, jobStatusLabel, jobStatusTone, runtimeModeLabel } from '@/shared/domain/job-labels';
+import { jobStatusLabel, jobStatusTone, runtimeModeLabel } from '@/shared/domain/job-labels';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { flinkJobAlertRuleCompactLabel, formatFlinkJobAlertRules } from '@/features/development/lib/job-alerts';
 
@@ -138,7 +138,8 @@ export function K8sOpsSummary({ job }: { job: JobResponse }) {
   if (!isK8sApplicationJob(job)) {
     return <span className="text-xs font-semibold text-slate-300 select-none">-</span>;
   }
-  if (!job.k8sDeploymentName) {
+  const k8sStatus = job.k8sRuntimeStatus ?? (job.k8sDeploymentName ? 'UNKNOWN' : 'NOT_RUNNING');
+  if (k8sStatus === 'NOT_RUNNING') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-400 shadow-sm select-none">
         <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
@@ -146,14 +147,31 @@ export function K8sOpsSummary({ job }: { job: JobResponse }) {
       </span>
     );
   }
-  const tone = jobStatusTone(job.status);
-  const dotClass = isActiveJobStatus(job.status) ? 'bg-emerald-500' : 'bg-slate-400';
+  const k8sStatusLabel = ({
+    ABNORMAL: '异常',
+    CANCELED: '已取消',
+    CANCELLED: '已取消',
+    DEPLOYING: '部署中',
+    FINISHED: '已完成',
+    NOT_RUNNING: '未运行',
+    RUNNING: '运行中',
+    SUBMITTING: '提交中',
+    SUSPENDED: '已暂停',
+    UNKNOWN: '状态未知',
+  } as Record<string, string>)[k8sStatus] ?? '状态未知';
+  const tone = k8sStatus === 'RUNNING' ? 'success'
+    : k8sStatus === 'ABNORMAL' ? 'danger'
+      : ['DEPLOYING', 'SUBMITTING', 'SUSPENDED'].includes(k8sStatus) ? 'warning'
+        : jobStatusTone(job.status);
+  const dotClass = k8sStatus === 'RUNNING' ? 'bg-emerald-500'
+    : ['DEPLOYING', 'SUBMITTING'].includes(k8sStatus) ? 'bg-amber-500' : 'bg-slate-400';
   return (
     <Tooltip
       side="top"
       tooltipClassName="w-72 whitespace-pre-line text-left leading-5"
       content={[
-        `状态: ${jobStatusLabel(job.status)}`,
+        `K8s 状态: ${k8sStatusLabel}`,
+        `作业状态: ${jobStatusLabel(job.status)}`,
         `FlinkDeployment: ${job.k8sDeploymentName}`,
         `Flink Job ID: ${job.flinkJobId || '等待回写'}`,
         '来源: 后端 watcher 定时同步数据库；诊断详情请点操作列的“诊断”。',
@@ -161,7 +179,7 @@ export function K8sOpsSummary({ job }: { job: JobResponse }) {
     >
       <Badge tone={tone} className="cursor-help select-none gap-1.5 px-2 py-1 text-[10px]">
         <span className={['h-1.5 w-1.5 rounded-full shrink-0', dotClass].join(' ')} />
-        K8s {jobStatusLabel(job.status)}
+        K8s {k8sStatusLabel}
       </Badge>
     </Tooltip>
   );
