@@ -165,9 +165,12 @@ public class OpenApiService {
     }
 
     private JobExportDocument.JobDefinition definition(Job job) {
-        return JobExportDocument.JobDefinition.builder().id(job.getId())
+        return JobExportDocument.JobDefinition.builder()
                 .jobName(job.getJobName()).jobGroup(job.getJobGroup())
                 .jobType(job.getJobType()).content(job.getContent()).generateLineage(job.getGenerateLineage())
+                .runtimeMode(job.getRuntimeMode())
+                .description(job.getDescription()).jobTags(job.getJobTags()).docUrl(job.getDocUrl())
+                .alertRule(job.getAlertRule())
                 .parallelism(job.getParallelism())
                 .mainClass(job.getMainClass()).args(job.getArgs()).jarUri(job.getJarUri())
                 .executionMode(job.getExecutionMode()).flinkConfig(job.getFlinkConfig())

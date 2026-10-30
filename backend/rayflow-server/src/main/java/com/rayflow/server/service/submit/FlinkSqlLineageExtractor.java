@@ -16,6 +16,7 @@ public final class FlinkSqlLineageExtractor {
     private static final Pattern TARGET = Pattern.compile("(?is)\\bINSERT\\s+(?:(?:OVERWRITE\\s+INTO)|(?:INTO)|(?:OVERWRITE))\\s+(?:TABLE\\s+)?(" + TABLE + ")");
     private static final Pattern CREATE_TABLE_TARGET = Pattern.compile("(?is)\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?(?:TEMPORARY\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(" + TABLE + ")");
     private static final Pattern CREATE_CATALOG_TARGET = Pattern.compile("(?is)\\bCREATE\\s+(?:CATALOG|TEMPORARY\\s+CATALOG)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(" + IDENTIFIER + ")");
+    private static final Pattern PAIMON_CATALOG_VARIABLE = Pattern.compile("\\$\\{([\\p{L}\\p{N}_$-]*paimon[\\p{L}\\p{N}_$-]*-catalog)}", Pattern.CASE_INSENSITIVE);
     private static final Pattern CONNECTOR_OPTION = Pattern.compile("(?is)['\"](?:connector|type)['\"]\\s*=\\s*['\"]([^'\"]+)['\"]");
     private static final Pattern CONNECTOR_NAME = Pattern.compile("(?is)['\"]connector['\"]\\s*=\\s*['\"]([^'\"]+)['\"]");
     private static final Pattern CATALOG_DEFAULT_DATABASE = Pattern.compile("(?is)['\"]default-database['\"]\\s*=\\s*['\"]([^'\"]+)['\"]");
@@ -37,7 +38,7 @@ public final class FlinkSqlLineageExtractor {
     private FlinkSqlLineageExtractor() { }
 
     public static List<Edge> extract(String sql) {
-        List<String> statements = FlinkSqlStatementInspector.splitStatements(sql);
+        List<String> statements = FlinkSqlStatementInspector.splitStatements(expandPaimonCatalogVariables(sql));
         List<Edge> edges = new ArrayList<>();
         String currentCatalog = "default_catalog";
         String currentDatabase = "default_database";
@@ -138,6 +139,22 @@ public final class FlinkSqlLineageExtractor {
             }
         }
         return List.copyOf(edges);
+    }
+
+    private static String expandPaimonCatalogVariables(String sql) {
+        if (sql == null || sql.isEmpty()) return sql;
+        Matcher matcher = PAIMON_CATALOG_VARIABLE.matcher(sql);
+        StringBuffer expanded = new StringBuffer();
+        while (matcher.find()) {
+            String variableName = matcher.group(1);
+            String catalog = variableName.substring(0, variableName.length() - "-catalog".length());
+            String quotedCatalog = "`" + catalog.replace("`", "``") + "`";
+            String replacement = "CREATE CATALOG " + quotedCatalog + " WITH ('type' = 'paimon');\n"
+                    + "USE CATALOG " + quotedCatalog + ";";
+            matcher.appendReplacement(expanded, Matcher.quoteReplacement(replacement));
+        }
+        matcher.appendTail(expanded);
+        return expanded.toString();
     }
 
     private static String sourceAlias(String sql, int sourceEnd) {

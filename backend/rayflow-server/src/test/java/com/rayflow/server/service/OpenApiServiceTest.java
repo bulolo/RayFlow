@@ -92,6 +92,9 @@ class OpenApiServiceTest {
         Job job = new Job(); job.setId(21L); job.setJobName("orders"); job.setJobGroup("dwd"); job.setJobType("JAR");
         job.setContent("orders.jar"); job.setMainClass("com.example.OrdersJob"); job.setArgs("[\"--prod\"]");
         job.setJarUri("local:///opt/flink/usrlib/orders.jar");
+        job.setDescription("生产订单汇总作业"); job.setJobTags("production,orders");
+        job.setDocUrl("https://docs.example.com/orders"); job.setRuntimeMode("BATCH");
+        job.setAlertRule("FAILED,FINISHED");
         when(configMapper.selectOne(any())).thenReturn(config);
         when(keyMapper.selectOne(any())).thenReturn(key);
         when(tenantMapper.selectById(2L)).thenReturn(tenant);
@@ -102,12 +105,17 @@ class OpenApiServiceTest {
 
         assertThat(document.getSourceWorkspaceSlug()).isEqualTo("prod");
         assertThat(document.getJobs()).singleElement().satisfies(value -> {
-            assertThat(value.getId()).isEqualTo(21L);
+            assertThat(value.getId()).isNull();
             assertThat(value.getJobName()).isEqualTo("orders");
             assertThat(value.getContent()).isEqualTo("orders.jar");
             assertThat(value.getMainClass()).isEqualTo("com.example.OrdersJob");
             assertThat(value.getArgs()).isEqualTo("[\"--prod\"]");
             assertThat(value.getJarUri()).isEqualTo("local:///opt/flink/usrlib/orders.jar");
+            assertThat(value.getDescription()).isEqualTo("生产订单汇总作业");
+            assertThat(value.getJobTags()).isEqualTo("production,orders");
+            assertThat(value.getDocUrl()).isEqualTo("https://docs.example.com/orders");
+            assertThat(value.getRuntimeMode()).isEqualTo("BATCH");
+            assertThat(value.getAlertRule()).isEqualTo("FAILED,FINISHED");
         });
     }
 

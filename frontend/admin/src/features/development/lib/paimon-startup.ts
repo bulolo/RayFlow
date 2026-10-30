@@ -79,6 +79,16 @@ export function extractPaimonSourceTables(sql: string | undefined) {
     parts: splitIdentifier(match[1] ?? '').map((part) => part.toLowerCase()),
     catalogOnly: /^\s*USE\s+CATALOG\b/iu.test(match[0]),
   }));
+  // Catalog variables expand to CREATE CATALOG ...; USE CATALOG ... .
+  // Source discovery runs against unexpanded SQL, so preserve that context here.
+  const catalogVariablePattern = /\$\{([\p{L}\p{N}_$-]*paimon[\p{L}\p{N}_$-]*-catalog)\}/giu;
+  for (const match of visibleSql.matchAll(catalogVariablePattern)) {
+    const catalog = (match[1] ?? '').slice(0, -'-catalog'.length).toLowerCase();
+    if (!catalog) continue;
+    paimonCatalogs.set(catalog, 'default');
+    useStatements.push({ offset: match.index ?? 0, parts: [catalog], catalogOnly: true });
+  }
+  useStatements.sort((left, right) => left.offset - right.offset);
 
   const tables = new Set<string>();
   for (const match of visibleSql.matchAll(TABLE_REFERENCE)) {

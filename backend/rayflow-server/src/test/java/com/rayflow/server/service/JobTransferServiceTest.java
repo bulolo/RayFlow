@@ -352,10 +352,14 @@ class JobTransferServiceTest {
     @Test
     void batchImportPassesOnlyFreshDefinitionsToCreate() {
         FlinkCluster targetCluster = cluster(17L, "prod");
+        JobExportDocument.JobDefinition orders = sqlDefinition("orders", "prod");
+        orders.setDescription("订单处理");
+        orders.setJobTags("production,orders");
+        orders.setDocUrl("https://docs.example.com/orders");
         JobExportDocument document = JobExportDocument.builder()
                 .schemaVersion(JobTransferService.SCHEMA_VERSION)
                 .kind(JobTransferService.DOCUMENT_KIND)
-                .jobs(List.of(sqlDefinition("orders", "prod"), sqlDefinition("events", "prod")))
+                .jobs(List.of(orders, sqlDefinition("events", "prod")))
                 .build();
         when(flinkClusterService.listCurrentTenantClusters()).thenReturn(List.of(targetCluster));
         when(flinkJarResourceService.listCurrentTenantResources()).thenReturn(List.of());
@@ -374,6 +378,11 @@ class JobTransferServiceTest {
 
         assertThat(result.getImportedCount()).isEqualTo(2);
         assertThat(result.getJobs()).extracting("jobName").containsExactly("orders", "events");
+        assertThat(result.getJobs()).first().satisfies(job -> {
+            assertThat(job.getDescription()).isEqualTo("订单处理");
+            assertThat(job.getJobTags()).isEqualTo("production,orders");
+            assertThat(job.getDocUrl()).isEqualTo("https://docs.example.com/orders");
+        });
         assertThat(result.getJobs()).allSatisfy(job -> {
             assertThat(job.getStatus()).isEqualTo("CREATED");
             assertThat(job.getPublishStatus()).isEqualTo("UNPUBLISHED");
