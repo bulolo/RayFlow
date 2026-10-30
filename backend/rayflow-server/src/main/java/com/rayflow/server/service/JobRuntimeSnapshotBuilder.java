@@ -1,6 +1,7 @@
 package com.rayflow.server.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
@@ -34,6 +35,10 @@ public class JobRuntimeSnapshotBuilder {
     private final ObjectMapper objectMapper;
 
     public String buildSubmitPayload(Job job, FlinkCluster cluster, JobVersion version) {
+        return buildSubmitPayload(job, cluster, version, null);
+    }
+
+    public String buildSubmitPayload(Job job, FlinkCluster cluster, JobVersion version, String paimonStartupOverrides) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("submitter", job.getSubmitType());
         payload.put("jobId", job.getId());
@@ -70,6 +75,10 @@ public class JobRuntimeSnapshotBuilder {
         payload.put("applicationImage", job.getApplicationImage());
         payload.put("sql", "SQL".equalsIgnoreCase(job.getJobType()) ? job.getContent() : null);
         try {
+            if (StringUtils.hasText(paimonStartupOverrides)) {
+                payload.put("paimonStartupOverrides", objectMapper.readValue(
+                        paimonStartupOverrides, new TypeReference<List<Map<String, Object>>>() {}));
+            }
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(payload);
         } catch (JsonProcessingException e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业提交参数快照序列化失败");

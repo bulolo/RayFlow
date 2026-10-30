@@ -24,6 +24,9 @@ public final class FlinkSqlLineageExtractor {
     private static final Pattern USE_DATABASE = Pattern.compile("(?is)^\\s*USE\\s+(" + DATABASE_REFERENCE + ")\\s*;?\\s*$");
     private static final Pattern CTAS_QUERY = Pattern.compile("(?is)\\bAS\\s+(?=(?:SELECT|WITH|VALUES)\\b)");
     private static final Pattern SOURCE = Pattern.compile("(?is)\\b(?:FROM|JOIN)\\s+(" + TABLE + ")");
+    private static final Pattern INLINE_VALUES = Pattern.compile("(?is)\\bVALUES\\b");
+    private static final Pattern SOURCE_CLAUSE = Pattern.compile("(?is)\\b(?:FROM|JOIN)\\b");
+    private static final Pattern QUERY = Pattern.compile("(?is)\\b(?:SELECT|WITH)\\b");
     private static final Pattern SOURCE_ALIAS = Pattern.compile("(?is)^\\s+(?:AS\\s+)?(" + IDENTIFIER + ")(?![\\p{L}\\p{N}_$])");
     private static final Pattern CTE = Pattern.compile("(?is)(?:\\bWITH\\s+(?:RECURSIVE\\s+)?|,\\s*)(" + IDENTIFIER + ")(?:\\s*\\([^)]*\\))?\\s+AS\\s*\\(");
     private static final Set<String> SOURCE_ALIAS_KEYWORDS = Set.of(
@@ -113,6 +116,24 @@ public final class FlinkSqlLineageExtractor {
                     String sourceType = sourceTypesByTable.getOrDefault(qualifiedSource, sourceTypesByCatalog.get(currentCatalog));
                     Edge edge = new Edge(qualifiedSource, target, i + 1, sourceType);
                     if (!edges.contains(edge)) edges.add(edge);
+                }
+            }
+            if (sources.isEmpty()) {
+                String sourceTable = null;
+                String sourceType = null;
+                if (INLINE_VALUES.matcher(visibleSql).find()) {
+                    sourceTable = "values://inline";
+                    sourceType = "VALUES";
+                } else if (SOURCE_CLAUSE.matcher(visibleSql).find()) {
+                    sourceTable = "unknown://source";
+                    sourceType = "UNKNOWN";
+                } else if (QUERY.matcher(visibleSql).find()) {
+                    sourceTable = "literal://inline";
+                    sourceType = "LITERAL";
+                }
+                if (sourceTable != null) {
+                    Edge literalOrUnresolvedSource = new Edge(sourceTable, target, i + 1, sourceType);
+                    if (!edges.contains(literalOrUnresolvedSource)) edges.add(literalOrUnresolvedSource);
                 }
             }
         }

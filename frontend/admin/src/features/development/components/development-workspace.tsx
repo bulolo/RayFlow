@@ -222,11 +222,17 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
     setSavepointTarget,
     setRunJob,
     handleRunJobSubmit,
-    setRunSavepointPath,
+    handleRunPaimonTableStartupChange,
+    handleRunPaimonStartupEnabledChange,
+    handleRunSavepointPathChange,
     setStopJobs,
     handleStopJobSubmit,
     setStopWithSavepoint,
     runJob,
+    runPaimonSourceTables,
+    runPaimonStartupByTable,
+    runPaimonSourcesLoading,
+    runPaimonStartupEnabled,
     runSavepointPath,
     runSavepoints,
     runSavepointsLoading,
@@ -706,13 +712,19 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
           if (!open) setRunJob(null);
         }}
         onRunJobSubmit={handleRunJobSubmit}
-        onRunSavepointPathChange={setRunSavepointPath}
+        onRunPaimonTableStartupChange={handleRunPaimonTableStartupChange}
+        onRunPaimonStartupEnabledChange={handleRunPaimonStartupEnabledChange}
+        onRunSavepointPathChange={handleRunSavepointPathChange}
         onStopJobOpenChange={(open) => {
           if (!open) setStopJobs([]);
         }}
         onStopJobSubmit={handleStopJobSubmit}
         onStopWithSavepointChange={setStopWithSavepoint}
         runJob={runJob}
+        runPaimonSourceTables={runPaimonSourceTables}
+        runPaimonStartupByTable={runPaimonStartupByTable}
+        runPaimonSourcesLoading={runPaimonSourcesLoading}
+        runPaimonStartupEnabled={runPaimonStartupEnabled}
         runSavepointPath={runSavepointPath}
         runSavepoints={runSavepoints}
         runSavepointsLoading={runSavepointsLoading}

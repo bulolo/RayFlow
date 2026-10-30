@@ -44,6 +44,12 @@ public class RayFlowSqlRunner {
             return;
         }
 
+        String paimonStartupMode = parameters.get("paimon-startup-mode");
+        if (paimonStartupMode != null && !paimonStartupMode.isBlank()) {
+            sql = prependPaimonStartupStatements(sql, paimonStartupMode,
+                    parameters.get("paimon-startup-timestamp-millis"), parameters.get("paimon-startup-snapshot-id"));
+        }
+
         StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
         int parallelism = parseInt(parameters.get("parallelism"), 1);
         if (parallelism > 0) {
@@ -79,6 +85,27 @@ public class RayFlowSqlRunner {
         }
         applyPipelineName(tableEnv, jobName);
         statementSet.execute();
+    }
+
+    private static String prependPaimonStartupStatements(String sql, String mode, String timestamp, String snapshotId) {
+        String normalizedMode = mode.trim().toLowerCase(Locale.ROOT);
+        if (!List.of("default", "latest-full", "latest", "from-timestamp", "from-snapshot", "from-snapshot-full").contains(normalizedMode)) {
+            throw new IllegalArgumentException("Unsupported Paimon startup mode: " + mode);
+        }
+        String content = sql == null ? "" : sql.trim();
+        if ("default".equals(normalizedMode)) return content;
+        StringBuilder statements = new StringBuilder("SET 'scan.mode' = '").append(normalizedMode).append("';");
+        if (timestamp != null && !timestamp.isBlank()) {
+            long timestampMillis = Long.parseLong(timestamp);
+            if (timestampMillis < 0) throw new IllegalArgumentException("Paimon startup timestamp must be non-negative");
+            statements.append("\nSET 'scan.timestamp-millis' = '").append(timestampMillis).append("';");
+        }
+        if (snapshotId != null && !snapshotId.isBlank()) {
+            long id = Long.parseLong(snapshotId);
+            if (id < 1) throw new IllegalArgumentException("Paimon snapshot ID must be greater than zero");
+            statements.append("\nSET 'scan.snapshot-id' = '").append(id).append("';");
+        }
+        return content.isEmpty() ? statements.toString() : statements + "\n\n" + content;
     }
 
     private static String readSqlFile(String sqlFile) {

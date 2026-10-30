@@ -225,16 +225,22 @@ public class JobController {
     @PostMapping("/jobs/{id}:start")
     public R<JobResponse> start(
             @PathVariable Long id,
-            @RequestParam(name = "savepointPath", required = false) String savepointPath) {
-        return R.ok(JobResponse.from(jobRuntimeService.startJob(id, savepointPath)));
+            @RequestParam(name = "savepointPath", required = false) String savepointPath,
+            @RequestParam(name = "paimonStartupOverrides", required = false) String paimonStartupOverrides,
+            @RequestParam(name = "paimonStartupTimestampMillis", required = false) Long paimonStartupTimestampMillis) {
+        String startupMode = paimonStartupTimestampMillis == null ? null : "from-timestamp";
+        return R.ok(JobResponse.from(jobRuntimeService.startJob(id, savepointPath, startupMode, paimonStartupTimestampMillis, null, paimonStartupOverrides)));
     }
 
     @Operation(summary = "异步启动作业", description = "立即返回持久化 executionId；提交结果通过执行详情接口查询", operationId = "startJobAsync")
     @PostMapping("/jobs/{id}:startAsync")
     public R<JobExecutionResponse> startAsync(
             @PathVariable Long id,
-            @RequestParam(name = "savepointPath", required = false) String savepointPath) {
-        return R.ok(JobExecutionResponse.from(jobRuntimeService.startJobAsync(id, savepointPath)));
+            @RequestParam(name = "savepointPath", required = false) String savepointPath,
+            @RequestParam(name = "paimonStartupOverrides", required = false) String paimonStartupOverrides,
+            @RequestParam(name = "paimonStartupTimestampMillis", required = false) Long paimonStartupTimestampMillis) {
+        String startupMode = paimonStartupTimestampMillis == null ? null : "from-timestamp";
+        return R.ok(JobExecutionResponse.from(jobRuntimeService.startJobAsync(id, savepointPath, startupMode, paimonStartupTimestampMillis, null, paimonStartupOverrides)));
     }
 
     @Operation(summary = "调试作业草稿", operationId = "debugJob")

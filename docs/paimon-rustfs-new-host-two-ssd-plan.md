@@ -1,223 +1,175 @@
-# Paimon 写入瓶颈调查与新主机 + 2 块 SSD + RustFS 方案
+# dataCenter-02 部署 RustFS 与新 Paimon 湖仓
 
-## 1. 目标与结论
+## 背景与目标
 
-为 Flink/Paimon 增加一台专用对象存储主机，先安装两块 SSD 并部署 RustFS；将 Paimon 使用的 MinIO S3 endpoint 从 `192.168.103.162:9010` 切换到新 RustFS endpoint。磁盘扩容按“新增 RustFS 存储池”规划，不能把现有存储池当作可在线加盘的 RAID 卷。
+- **问题背景：** 当前 Flink 作业读写 Paimon 湖较慢，checkpoint 耗时长，存储访问网络也慢；这些现象的瓶颈来源尚未区分，可能涉及磁盘 IO、网络或 Flink/Paimon 作业本身。
+- **方案：** 在 dataCenter-02 全新部署 RustFS，为 Paimon 新建湖仓。使用现有 `/mnt/data` 数据 SSD（确认可专用后）和待采购、挂载到 `/mnt/data2` 的独立 SSD，组成一个单节点双盘 SNMD 存储池；Paimon S3 流量规划经 3.x 网络到 dataCenter-02 的 `nic0`。
+- **针对的改进：** 新 RustFS 与原存储主机隔离；同一 SNMD 池的两块物理 SSD 共同承载对象 IO，目标是分摊单盘负载；S3 流量切到规划的 3.x 路径。prod 主机仍是 1GbE，每台的网络速率不会因更换交换机而超过 1Gbps。
+- **验证与限制：** 只有实际瓶颈落在存储盘或可改善的网络路径时，Paimon 读写和 checkpoint 才可能改善；不预设吞吐翻倍。用相同 Flink 作业对比 Paimon 读写吞吐、checkpoint 时间、网络吞吐/RTT、Flink backpressure 和两盘 IO。双盘 EC:1 提供有限的单盘故障保护，但坏一盘后不能继续写；整机故障仍会中断服务，纠删码也不能替代独立备份。
 
-此方案的主要目标是**让 Paimon 对象 IO 离开旧主机 `/mnt/data` 的共享 NVMe**。已观测到旧盘忙碌度高，MinIO 进程是采样窗口内主要可见 IO 进程。新主机和新盘有机会降低存储等待，但不会自动减少 Paimon 的小文件数量或 S3 请求数，切换后仍需通过同一 Flink 作业压测确认端到端收益。
+### 旧 Paimon 存储与 3.x 网络实测
 
-## 2. 现状证据
+2026-10-29 对旧存储主机 dataCenter-01 做只读核查。旧 Paimon 读写通过 3.x 访问 MinIO：`192.168.3.162:9010`。MinIO 的 9010 端口发布在所有网卡地址，因此 103.x 地址 `192.168.103.162:9010` 也能访问同一服务，但不是当前 Paimon 读写所走的路径。MinIO 数据目录 `/mnt/data/minio-data/data` 位于一块 4TB ZHITAI TiPlus7100s NVMe（XFS，已用约 2.6TB，70%）。本节重点评估 `/mnt/data` 磁盘和 3.x `eth0` 路径。
 
-| 项目 | 当前观测 |
+| 检查项 | 实测结果 | 判断 |
+| --- | --- | --- |
+| 旧 Paimon 数据盘 `/mnt/data` | 连续数个 1 秒 `iostat` 样本中 `%util` 约 91–100%；写等待约 5–12ms，读写请求较小 | 旧盘当时持续繁忙，磁盘 IO 值得作为主要瓶颈验证；主机运行其他容器，短采样不能把全部 IO 归给 Paimon |
+| 旧 Paimon S3 网络 | 作业经 `192.168.3.162:9010` 访问；9010 同时发布在 103.x 网卡上 | 当前 Paimon 流量走 3.x `eth0`；103.x 可访问同一 MinIO 服务，但不承载这批作业的读写 |
+| 3.x 网口 | `eth0` 为 `192.168.3.162/23`，Intel I219-LM，全双工 `1000Mb/s`，MTU 1500；到 `192.168.3.164` 的路由选择 `eth0` | 162 的 3.x 口是千兆，链路理论上限约 125MB/s（每个方向）；计划中的 164 3.x 通信路径会经过此网段 |
+| 3.x 短时流量 | 10 秒采样：RX 约 46.7MB/s，TX 约 31.8MB/s | 采样时未接近千兆线速；这是 `eth0` 总流量，不是 Paimon 专属流量或业务高峰值 |
+| 3.x 连通性 | 到网关 `192.168.2.1` 连续 5 次 ping，0% 丢包，平均 RTT 2.315ms；`rx_missed_errors` 在后续 10 秒没有增加 | 仅能说明这次短测到网关正常，不代表到 164 或 S3 的端到端性能 |
+
+**对新方案的含义：** `/mnt/data` 的短时 IO 观测支持优先验证存储盘压力；旧 Paimon 通过 3.x 访问，因此 `eth0` 是当前作业的实际存储网络路径。10 秒采样显示该口当时未接近千兆线速，但这是网卡汇总流量而非 Paimon 专属流量，不能代表 90 个作业的峰值。新方案将 RustFS endpoint 放到 3.x（`192.168.3.164:9000`）后，应从实际运行 Flink 作业的主机测到 164 的网络吞吐、RTT，并用同一批 Paimon 作业验证端到端读写和 checkpoint。162 的 3.x 网口只有 1GbE，而新方案的 164 `nic0` 规划为 10GbE；prod 作业主机仍各受 1GbE 限制。RustFS 双盘可能缓解磁盘端 IO，但不能据本次短时采样承诺整体提速。[RustFS SNMD 说明](https://rustfs.org/installation/linux/single-node-multiple-disk) · [Paimon 小文件与流式写入](https://paimon.apache.org/docs/master/learn-paimon/small-files/) · [Flink Checkpoint 指标与调优](https://nightlies.apache.org/flink/flink-docs-stable/ops/state/large_state_tuning.html)
+
+## dataCenter-02 资源现状与评估
+
+| 项目 | 已知情况 |
 | --- | --- |
-| Paimon endpoint | MinIO：`192.168.103.162:9010` |
-| MinIO 数据路径 | `/mnt/data/minio-data/data` |
-| 底层设备 | 单块 NVMe：`/dev/nvme1n1`，挂载 `/mnt/data` |
-| `/mnt/data` 同盘数据 | `nfs-data` 约 1.8 TB、`nfs` 约 192 GB，以及 MinIO 数据 |
-| 最新设备采样 | 15 个 1 秒样本中 `%util` 约 79.9%–99.5%，`w_await` 约 3.7–20.5 ms；设备写入约 0.7–16.2 MB/s |
-| 最新进程 IO 采样 | MinIO 平均读约 0.98 MB/s、写约 2.4 MB/s；NFS 线程合计写约 0.22 MB/s |
-| MinIO `lakedata` bucket | 529,054 个对象，约 77.48 GB；平均对象约 146 KB |
-| `lakedata` 对象大小 | 约 84% 小于 1 MB；约 46% 小于 64 KB；约 16% 小于 1 KB |
-| MinIO API 15 秒窗口 | GET +32,087、HEAD +6,202、LIST +1,765、PUT +421；HEAD 4xx +1,106；均为实例全局请求数，并非单表指标 |
+| 系统 | Rocky Linux 10.2（内核标识 `el10_2`） |
+| 系统盘 | Samsung NVMe，约 512GB；承载系统、`/home` 和启动分区，不纳入 RustFS 数据池 |
+| 数据盘 1（现有） | ZHITAI TiPro9000 4TB NVMe，PCIe 5.0 x4，XFS 挂载 `/mnt/data`；已用约 74GB。是否可分配给 RustFS待确认 |
+| 数据盘 2（待采购） | 独立 4TB SSD；计划格式化为 XFS 并挂载到 `/mnt/data2`，与数据盘 1 组成双盘池 |
+| 数据盘读速 | 4GiB 只读顺序读取约 9.3GB/s；这是裸盘读数，不代表 S3 或 Paimon 吞吐 |
+| 存储网卡 | `nic0` 为 10GbE；计划配置为 `192.168.3.164`（3.x），当前尚未配置 IPv4 地址 |
 
-这些数据支持“小对象多、对象请求频繁、旧盘繁忙”的判断。最新采样约在 17:02:12–17:02:28；15 秒内 MinIO 全局约有 28 次 PUT/s、2,139 次 GET/s、414 次 HEAD/s 和 118 次 LIST/s。同一主机的 NVMe 大部分时间忙碌，写延迟明显高于读延迟。设备吞吐没有持续达到顺序带宽极限，更像是随机/小 IO 与对象元数据请求下的延迟或 IOPS 压力。
+`/mnt/data` 位于 `/dev/nvme0n1`，`/home` 位于另一块物理盘 `/dev/nvme1n1`。因此可临时用 `/mnt/data` 和 `/home` 验证单节点双盘 SNMD 的启动及 S3/Paimon 功能；但 `/home` 所在盘同时承载系统和启动分区，会产生 I/O 竞争，系统盘故障也会导致服务不可用，不能据此评估正式性能或作为最终数据盘。正式部署前，确认 `/mnt/data` 可专用于 RustFS；若不能，则采购两块专用数据 SSD。
 
-MinIO 自启动以来的 PUT 请求 TTFB 累计分布中，约 75% 在 50 ms 内返回，约 91% 在 100 ms 内，约 99.6% 在 250 ms 内。该数据为实例级历史统计，混有其他 bucket，也不等于 Flink checkpoint/commit 的端到端时间；它说明不能仅凭磁盘 `%util` 就断言每个 PUT 都非常慢。
+prod-01/02/03 保留现有 1GbE 网卡即可接入新交换机，但每台到 dataCenter-02 的链路仍受 1Gbps 限制，是否升级应以实测为准。
 
-但 MinIO 还承载 `starrocks` 等 bucket，API 请求计数是实例全局的，不能直接认定这些请求都来自 Paimon。当前 NFS 写入约 0.22 MB/s，远低于 MinIO 进程观测到的写入；因此 NFS 共盘是额外竞争条件，但现有采样不支持它是主要实时写入者。`lakedata` 的 bucket 级对象统计证明对象小且多，但包含历史对象/元数据，不能代替 Paimon 单表 live-file 统计。
+## 选型结论：当前采用单节点双盘 SNMD
 
-### 当前瓶颈判断
+当前要解决的是 Paimon 湖 IO 集中在单盘的问题。单节点双盘 SNMD 已能让 RustFS 把对象 IO 分布到两块物理盘；在 dataCenter-02 增加一块 SSD 即可实现，不必为分摊磁盘 IO 另建存储节点。**选择 SNMD，是为了用较简单的单机结构分摊双盘 IO，同时避免 MNMD 所需的节点间高速网络和集群配置；这不代表 SNMD 一定比 MNMD 快。SNMD 仍需要客户端到存储的网络，prod 主机的 1GbE 会限制各自访问 RustFS 的速度。**
 
-- **已确认：** Paimon 指向 MinIO；MinIO 数据位于单块繁忙 NVMe；S3 请求频率高；`lakedata` 小对象很多。
-- **最可能：** 对象数量和高 API 请求率会放大 MinIO 的数据及元数据 IO；单盘忙碌和写等待是可能的存储侧瓶颈。新主机专供 Paimon 可以隔离当前 MinIO 中其他 bucket 的流量及旧盘上的其他负载。
-- **尚未确认：** 不能仅凭全局 MinIO 指标把请求归到 Paimon writer，也没有本次 Flink 的 checkpoint/backpressure 或 `$files` 结果。历史 PUT TTFB 多数较低，但它不能反映整次 Paimon checkpoint/commit 的耗时。因此“小文件高频 IO 是 Paimon 写慢的唯一原因”尚未证实；Flink writer/compaction、其他 bucket 流量和 checkpoint 配置也可能贡献负载。
-- **对新主机方案的含义：** 新 RustFS 专供 Paimon、旧 MinIO 继续承载其他 bucket 流量，可把 Paimon 的对象请求和物理盘负载隔离。它是针对已观察到的共享存储路径的合理方案，但写入收益必须以 checkpoint/commit 对照为准；Paimon 自身的高文件数和请求量仍需治理。
+### 为什么用两块盘
 
-## 3. 目标架构
+- **分摊 IO：** 单盘时，所有对象 IO 都落在同一块物理盘；两块独立盘加入同一个 SNMD 池后，RustFS 将对象分片分布到两盘，让存储读写使用两块盘的 IO 能力。目标是降低单盘排队，不承诺吞吐翻倍。
+- **增加盘故障保护：** 双盘默认 EC:1，数据分片和校验分片分布在两盘；坏一盘后仍可读取，但无法继续写入。容量折损见下表。
+- **为什么不是继续单盘：** 单盘 SNSD 不做纠删码；一旦磁盘故障，数据可能丢失，也无法分摊到第二块盘。
 
-```mermaid
-flowchart LR
-    subgraph COMPUTE["Flink 集群"]
-        JM["JobManager\n提交与 checkpoint 协调"]
-        TM["TaskManager 并行任务\nPaimon Source / Sink"]
-        JM --> TM
-    end
+MNMD 的主要价值是把磁盘、CPU 和网卡扩展到多台机器，并把纠删码保护扩展到节点故障域。若要求一台存储主机故障后 Paimon 仍能持续写入，应评估至少 4 节点的 MNMD；只有两节点各一盘时，EC:1 丢失一个节点后仍不能继续写入。若当前只需分摊两块盘的 IO，MNMD 会额外引入节点间网络和集群运维，暂时没有必要。
 
-    subgraph NET["存储网：优先 10GbE 或更高"]
-        API["S3 API\n新 RustFS endpoint :9000"]
-    end
+## 方案对比：两节点各一盘 vs 单节点双盘
 
-    subgraph STORE["新增专用对象存储主机"]
-        RF["RustFS\n只承载 Paimon 湖存储"]
-        POOL["RustFS 存储池\n独立 SSD / XFS 数据路径"]
-        ADMIN["RustFS Console :9001\n仅管理网开放"]
-        RF --> POOL
-        ADMIN -. 管理 .-> RF
-    end
+| 对比项 | 两节点各一盘（MNMD） | 单节点双盘（SNMD，本方案） |
+| --- | --- | --- |
+| 磁盘与数据布局 | 两个节点各一块盘；同一纠删码集跨节点分布数据分片和校验分片 | 一台机器两块盘；纠删码集在本机两盘间分布数据分片和校验分片 |
+| Paimon 湖 IO | 两台机器的磁盘、CPU 和网卡可共同承载负载；增加节点间网络路径和运维复杂度 | 两块盘可分摊磁盘 IO；主机 CPU、内存和网卡仍是共享资源，架构更简单 |
+| 网络要求 | 两节点必须互通；RustFS 节点间通信与 S3 共用 TCP 9000。需稳定、低延迟的节点间链路；生产网络建议至少 10GbE，官方硬件指南的入门配置为双 25GbE | 无节点间流量，只需客户端访问 RustFS；S3 流量使用 dataCenter-02 的 3.x `nic0` |
+| 故障影响 | 两节点各一盘时，节点故障等于失去一个分片；EC:1 下仍可读，但不能继续写 | 单盘故障后仍可读，但不能继续写；整机故障时整个存储服务不可用 |
+| 可用容量 | 两块 4TB 盘按 EC:1 估算约 4TB | 两块 4TB 盘按 EC:1 估算约 4TB |
+| 扩容与运维 | 可增加节点和磁盘，但拓扑、网络及纠删码布局更复杂 | 通过新增存储池扩容；每个新池至少两块独立盘，维护单台主机 |
 
-    TM -->|"S3：数据文件、manifest、snapshot"| API
-    API --> RF
+两种两盘布局都能分摊磁盘 IO，不能仅凭拓扑判断哪种 Paimon 吞吐更高；需按相同作业实测。[RustFS 部署模式](https://docs.rustfs.com/en/installation/linux) · [节点间网络与端口](https://docs.rustfs.com/en/operations/status-check) · [生产网络硬件指南](https://docs.rustfs.com/en/installation/requirement/checklists/hardware-checklists) · [纠删码说明](https://github.com/rustfs/docs.rustfs.com/blob/main/content/en/installation/requirement/ec-configuration.md)
+
+## 后续改造方向
+
+### 首次部署：单节点双盘 SNMD
+
+使用两块不同的物理 SSD，分别挂载 XFS，再创建一个双盘 SNMD 存储池：现有 `/mnt/data` 和待采购的新盘 `/mnt/data2`。若 `/mnt/data` 仍承载其他数据或服务、不能分配给 RustFS，则需再准备两块专用数据盘。不要把同一块盘上的两个目录当作双盘。
+
+### 后续扩容
+
+不能给现有池直接加盘。每次扩容至少准备两块独立 SSD，分别格式化为 XFS 并持久挂载；准备空目录 `/mnt/data3/rustfs_data`、`/mnt/data4/rustfs_data`，映射到容器内 `/data/rustfs2`、`/data/rustfs3`。保持原池 `/data/rustfs{0...1}` 的路径、顺序和 set 宽度不变，在 `RUSTFS_VOLUMES` 末尾追加新池：
+
+```yaml
+RUSTFS_VOLUMES: "/data/rustfs{0...1} /data/rustfs{2...3}"
 ```
 
-RustFS 与 Flink 建议位于同一低延迟、高带宽网络。新存储主机只承载 RustFS 及必要监控，避免再把 Kafka、NFS、数据库等 IO 密集型服务放在同一组数据盘上。
+同时在 Compose 中将 `/mnt/data3/rustfs_data` 绑定到 `/data/rustfs2`，将 `/mnt/data4/rustfs_data` 绑定到 `/data/rustfs3`。
 
-## 4. 两块 SSD 起步与后续扩容
+按该版本扩容流程重启 RustFS，再检查池状态和 S3 读写。新写入会按 RustFS 的池放置策略分布到可用池；已有对象仍留在原池，不会因重启自动迁移。需要均衡旧对象时，再执行 rebalance。RustFS 目前不支持每次只加一块盘扩展此双盘布局。[扩容生命周期说明](https://github.com/rustfs/rustfs/blob/main/docs/operations/cluster-lifecycle-operations.md)
 
-### 设计原则
+### 网络
 
-采用 **JBOD（每块 SSD 独立分区、独立 XFS 挂载）+ RustFS 管理的数据路径**，不把两块盘合并成 RAID0。这样新增磁盘时不会先遇到 RAID 卷扩容/重建问题，也符合 RustFS 对直接使用独立磁盘路径的建议。每块盘使用稳定挂载点，例如 `/srv/rustfs/pool0/disk0`、`/srv/rustfs/pool0/disk1`；所有盘独占 RustFS，不放 NFS、Kafka 或其他服务数据。
+**Paimon 存储流量走 3.x 网络：**
 
-### 扩容语义与重要限制
+```text
+prod-01（1GbE，3.x）──┐
+prod-02（1GbE，3.x）──┼── 新万兆交换机 ──10GbE── nic0（dataCenter-02，192.168.3.164，RustFS S3）
+prod-03（1GbE，3.x）──┘
 
-RustFS 当前的扩容方式是**新增存储池**：已有 pool 不能原地增加磁盘；新 pool 至少需要两个盘路径，并且必须满足所用 RustFS 版本认可的纠删码/set 布局。新增 pool 后需把完整的新 pool 配置追加到所有节点的启动参数并按版本要求重启/验证。新写入会被分配到可用 pool；旧对象仍留在原 pool，需要显式 rebalance 才会搬迁，rebalance 会消耗磁盘和网络 IO。[RustFS 集群生命周期与扩容说明](https://github.com/rustfs/rustfs/blob/main/docs/operations/cluster-lifecycle-operations.md)
+prod 主机到存储各自仍是 1Gbps；三台同时访问时，汇总理论上限约 3Gbps。
+RustFS endpoint 使用 `http://192.168.3.164:9000`；prod 主机的 3.x 地址由网络规划分配。
+```
 
-因此，“未来可扩容”在这里指**可通过加盘路径组成新 pool 扩展 RustFS 容量与写入承载**，不是给原 pool 热插盘后自动扩大，也不承诺旧对象自动均衡。保持每次扩容至少两块同规格 SSD，预留机箱槽位、PCIe 通道、电源和散热；按需扩容时应安排维护窗口，先确认 pool 布局兼容、备份和 rebalance 影响。
+- prod-01/02/03 的现有 1GbE 数据口接新交换机千兆端口；dataCenter-02 的 `nic0` 接交换机万兆端口。确认上联接入 3.x 网络，端口和线缆支持对应速率。
+- `nic0` 配置 `192.168.3.164`；prod 主机配置网络规划分配的 3.x 地址，确保 Paimon S3 请求走 3.x 网络。
+- 从每台 prod 主机到 dataCenter-02 测 `iperf3` 和 RTT，再跑 S3/Paimon 实际读写。MTU 先保持 1500。
 
-### 两盘读写结论和容量影响
+## RustFS 初始部署配置
 
-**明确结论：两块盘组成一个 RustFS 双盘 erasure set 后，Paimon 的对象写入会在两盘上写分片，因此两盘都会承载写 IO。**RustFS 的实现允许 erasure set 宽度为 2；官方 EC 配置说明 2 盘自动使用 `EC:1`，即 1 个数据分片 + 1 个校验分片。单个对象的两个分片分别落在 set 的两块盘上。[RustFS erasure coding 实现说明](https://github.com/rustfs/rustfs/blob/main/docs/architecture/erasure-coding.md) · [RustFS EC 配置说明](https://github.com/rustfs/docs.rustfs.com/blob/main/content/en/installation/requirement/ec-configuration.md)
-
-读取方面，双盘 EC:1 只需一个数据分片即可完成读取，所以**不能保证每次单对象读取都同时读两盘**；但对象分片位置会分布到两盘，整体多对象/并发读会利用两盘。读负载的实际均衡程度受 RustFS 调度、对象访问热度及 Paimon 文件分布影响，应通过两盘各自的 `iostat` 及同一 Flink 作业验证。
-
-两盘自动 EC:1 的理论原始容量利用率约 50%（还需扣除文件系统、元数据和运行余量）。该布局提供单盘分片冗余；虽然本次方案不以单盘故障保护为目标，但 RustFS 自动 parity 会按双盘 set 采用 EC:1。不要为追求容量或性能擅自将 parity 设为 0；若要改变 parity，需评估版本支持、对象耐久性与容量后单独验证。
-
-RustFS SNMD 安装页的示例使用四盘，但当前 EC 配置与实现资料明确支持 2–16 盘的 set，双盘 EC:1 有效。部署时固定 RustFS 版本，并在上线检查中核对实际 pool/set 宽度为 2、STANDARD parity 为 EC:1、两盘均在线。[RustFS SNMD 安装说明](https://rustfs.org/installation/linux/single-node-multiple-disk)
-
-### 主机和磁盘要求
-
-- Linux 服务器；SSD 接入本机 PCIe/NVMe，优先使用相同规格、相同容量和耐久等级。
-- 两块盘独占给 RustFS，分别格式化并挂载为独立 XFS 路径；不使用 NFS/网络块存储或 RAID0 作为 RustFS 数据目录。
-- 配置稳定设备标识、开机自动挂载、SMART/温度/错误监控。
-- Flink 到新 RustFS 的网络带宽要能承载实际对象请求并发；避免跨拥塞链路。
-- 文件系统与 RustFS pool 配置完成后，使用目标 RustFS 版本验证 S3 PUT/GET/LIST、multipart、read-after-write 和 Paimon snapshot 提交流程，并确认两块盘都出现对象数据 IO。
-
-## 5. RustFS 服务部署
-
-选择并固定经验证的 RustFS 镜像版本，不使用 `latest`。创建独立强随机访问密钥，放到受限权限的环境文件或 Secret 管理系统，不要提交到 Git。
-
-Compose 示例：
+Compose 配置放在系统卷 `/home/rustfs/docker-compose.yaml`，访问密钥保存在同目录权限为 `600` 的 `.env` 文件；对象数据仍放在数据盘。固定 RustFS 镜像版本，不使用 `latest`。以下配置需要两块独立数据 SSD 已挂载：
 
 ```yaml
 services:
-  rustfs:
-    image: rustfs/rustfs:<已验证版本>
-    container_name: paimon-rustfs
+  rustfs-checkpoint:
+    image: rustfs/rustfs:1.0.4
+    container_name: rustfs_checkpoint
     restart: unless-stopped
     environment:
-      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
-      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?Set RUSTFS_ACCESS_KEY in .env}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?Set RUSTFS_SECRET_KEY in .env}
       RUSTFS_CONSOLE_ENABLE: "true"
-      # 两盘组成一个 pool/set；按固定版本验证展开格式和实际 pool/set 宽度。
-      RUSTFS_VOLUMES: "/data/pool0/disk{0...1}"
+      RUSTFS_VOLUMES: "/data/rustfs{0...1}"
+      RUSTFS_CONSOLE_ADDRESS: "0.0.0.0:9001"
     ports:
-      - "<存储网IP>:9000:9000"
-      - "<管理网IP>:9001:9001"
+      - "192.168.3.164:9000:9000"
+      - "127.0.0.1:9001:9001"
     volumes:
-      - /srv/rustfs/pool0/disk0:/data/pool0/disk0
-      - /srv/rustfs/pool0/disk1:/data/pool0/disk1
+      - type: bind
+        source: /mnt/data/rustfs_data
+        target: /data/rustfs0
+        bind:
+          create_host_path: false
+          selinux: Z
+      - type: bind
+        source: /mnt/data2/rustfs_data
+        target: /data/rustfs1
+        bind:
+          create_host_path: false
+          selinux: Z
     stop_grace_period: 1m
 ```
 
-Docker 容器官方示例使用 `/data` 作为数据路径，S3 API 默认监听 9000，Console 默认监听 9001。容器以 UID `10001` 运行时，挂载目录需要对该 UID 可写；管理 Console 限制在管理网访问。[RustFS Docker 安装说明](https://rustfs.org/installation/docker/)
+启动前确认 `/mnt/data/rustfs_data` 位于现有数据 SSD 上，且该盘已确认可分配给 RustFS；确认待采购 SSD 已挂载到 `/mnt/data2`，再创建空目录 `/mnt/data2/rustfs_data`。两个 RustFS 数据目录必须在不同物理 SSD 上，且权限正确。Compose 长格式绑定会在数据源不存在时阻止启动，避免误把系统盘目录当成数据盘。启动前还需将 `192.168.3.164` 配置到 `nic0`；9000 仅绑定该 3.x 地址，9001 仅绑定本机回环地址，通过 SSH 隧道管理。S3 当前使用 HTTP；若启用 HTTPS，需配置证书并同步修改 Paimon endpoint。若现有 `/mnt/data` 不能分配给 RustFS，需将第一条数据路径改为另一块专用 SSD 上的目录。
 
-示例中的两盘展开格式要以固定版本文档/启动验证为准。RustFS 官方 SNMD 示例通过 `RUSTFS_VOLUMES` 配置多盘路径；Compose 镜像的入口和环境变量传递方式也要按选定镜像验证。启动后检查实际 set 宽度及 EC parity，并用两个设备的独立 IO 指标确认写入分片都落盘。正式上线时启用 HTTPS，或由可信内网代理终止 TLS；9000 仅允许 Flink 和必要客户端访问，9001 仅允许管理员访问。
+部署后核对 pool/set 宽度和 EC parity。未来扩容时按固定版本文档追加一个至少两盘的新 pool，不改变 `pool0` 的路径或 set 宽度。
 
-后续加盘时，每次至少增加两个独立 XFS 数据路径，按 RustFS 文档创建新 pool，并在维护窗口将新 pool 追加到 RustFS 配置。启动参数、pool 顺序和旧盘路径必须保持一致；扩容后核验 pool 状态及 S3 读写，再评估是否执行 rebalance。rebalance 前确认备份、容量余量及业务 IO 窗口。
+## 新建 Paimon 湖仓
 
-## 6. Paimon endpoint 配置
-
-Paimon 使用 S3 文件系统插件连接兼容 S3 的对象存储。确保 Flink 集群中 `paimon-s3` 插件和 Paimon/Flink 版本匹配。SQL Catalog 配置示例：
+在 Flink 环境安装与当前 Flink/Paimon 版本匹配的 `paimon-s3` 插件，为新 RustFS 创建空 bucket（例如 `lakedata`），再创建新的 Catalog：
 
 ```sql
 CREATE CATALOG paimon_rustfs WITH (
   'type' = 'paimon',
   'warehouse' = 's3://lakedata/production',
-  's3.endpoint' = 'http://<新RustFS存储网IP>:9000',
+  's3.endpoint' = 'http://192.168.3.164:9000',
   's3.access-key' = '<PAIMON_ACCESS_KEY>',
   's3.secret-key' = '<PAIMON_SECRET_KEY>',
   's3.path.style.access' = 'true'
 );
 ```
 
-Paimon 官方 S3 配置使用 `s3.endpoint`、`s3.access-key`、`s3.secret-key`；S3 兼容服务在虚拟主机式寻址不可用时可启用 `s3.path.style.access=true`。具体参数要用当前 Paimon 版本验证。[Apache Paimon S3 文件系统配置](https://paimon.apache.org/docs/1.4/maintenance/filesystems/)
+将 endpoint 配成 Flink 可访问的 RustFS 存储网地址。Catalog 凭据必须与 RustFS 凭据一致，或使用已获该 bucket 访问权限的专用账号。新表从空状态创建，按新环境配置启动 Flink 作业。
 
-切换时保持 bucket 名和 object key 前缀一致，例如 `s3://lakedata/production/...`。需要更新所有读写端：Flink SQL Gateway/提交配置、JobManager/TaskManager 运行配置、独立查询作业以及其他读取 Paimon 的引擎。
+## 部署与验收
 
-## 7. 对象迁移和切换
+1. 核对 dataCenter-02 的 CPU、内存、操作系统、磁盘目录、现有服务和端口。
+2. 从 Flink 主机测到 dataCenter-02 的网络吞吐和 RTT。
+3. 确认两块盘为不同物理 SSD、`/mnt/data2` 已挂载，并准备 `.env` 凭据及网络访问控制。
+4. 在 `/home/rustfs` 启动 Compose：`docker compose up -d`；创建 bucket，验证 S3 PUT、GET、LIST 和 multipart。
+5. 创建新 Paimon Catalog、空表和作业，验证首个 snapshot、后续 checkpoint、snapshot 读取及 `$files` 查询。
+6. 记录 Paimon 写入吞吐、checkpoint/commit 时间、backpressure、磁盘 IO、温度及网络利用率。
 
-不要直接复制 MinIO 后端内部目录。通过 S3 API 或受支持的对象迁移工具复制对象，并校验对象数、总字节数、抽样内容哈希及 Paimon snapshot 可读性。
+验收要求：新 Paimon 湖仓可正常读写；checkpoint 和 snapshot 稳定完成；凭据、TLS、自启和监控已配置；网络和磁盘没有持续成为瓶颈。裸盘 9.3GB/s 读速不能替代 S3/Paimon 端到端测试。
 
-1. **建立基线：** 记录旧 MinIO 的 Paimon 写入吞吐、checkpoint duration、commit/snapshot 时间、Flink backpressure、S3 请求率，以及旧盘 `%util`、`w_await`、`aqu-sz`。
-2. **部署新 RustFS：** 完成 SSD 布局、TLS、凭据、bucket `lakedata` 和 S3 API 连通性检查。
-3. **做初次复制：** 可在旧服务继续运行时先复制大部分对象；比较源/目标对象数量和总量，记录差异。
-4. **短暂停止 Paimon 写入：** 等待正在进行的 checkpoint/commit 完成，记录最新 snapshot ID。
-5. **复制增量并校验：** 同步最后增量对象；确认 Paimon 当前表的 `$files`、`$snapshots` 可查询，抽样读取成功。
-6. **切换 endpoint：** 更新所有 Paimon reader/writer 的 endpoint 和新凭据，确认 Warehouse 路径及 bucket key 不变，然后恢复写入。
-7. **观察与回滚窗口：** 旧 MinIO 暂时保持只读，不立即删除或清空。如果新服务错误或 Paimon 读写校验失败，暂停新写入并按回滚步骤恢复旧 endpoint；不能让新旧两端同时接受不受控的写入。
-8. **确认稳定后再清理：** 完成持续观察、数据校验和备份确认后，再决定旧 bucket 保留策略。
+## 参考
 
-## 8. 性能验证与验收
-
-切换前后保持同一 Flink/Paimon 版本、输入数据、表结构、并行度、bucket/分区布局和 checkpoint 间隔。避免同时调整表参数和存储服务，否则难以区分收益来源。
-
-| 指标 | 旧 MinIO | 新 RustFS | 目标判断 |
-| --- | --- | --- | --- |
-| 有效写入吞吐（MB/s） | 基线测量 | 对照测量 | 是否提升 |
-| Checkpoint duration | 基线测量 | 对照测量 | 是否缩短 |
-| Paimon commit/snapshot 可见时间 | 基线测量 | 对照测量 | 是否缩短 |
-| Flink backpressure | 基线测量 | 对照测量 | 是否下降 |
-| S3 PUT/HEAD/LIST/GET 计数与延迟 | 基线测量 | 对照测量 | 请求形态是否相同、延迟是否改善 |
-| 磁盘 `%util`、`w_await`、队列 | 旧 NVMe 采样 | 新设备采样 | 是否消除旧盘等待 |
-| 网络吞吐/RTT | 基线测量 | 对照测量 | 是否成为新瓶颈 |
-
-推荐使用 `iostat -dx 1 60 <设备>` 和 `pidstat -d 1 60` 同步记录主机指标；同时收集 Flink checkpoint 和 MinIO/RustFS Prometheus 指标。若新端点降低 IO 等待但 Paimon commit 时间没有改善，下一步应针对小文件、bucket/分区数量、checkpoint 间隔及 compaction 诊断，不应继续盲目扩盘。
-
-通过 Paimon `$files` 查看单表当前 snapshot 的 live file 大小：
-
-```sql
-SELECT
-  CASE
-    WHEN file_size_in_bytes < 64 * 1024 THEN '<64 KB'
-    WHEN file_size_in_bytes < 1024 * 1024 THEN '64 KB–1 MB'
-    WHEN file_size_in_bytes < 16 * 1024 * 1024 THEN '1–16 MB'
-    ELSE '>=16 MB'
-  END AS size_range,
-  COUNT(*) AS file_count,
-  AVG(file_size_in_bytes) AS avg_file_bytes,
-  SUM(file_size_in_bytes) AS total_file_bytes
-FROM <catalog>.<database>.<table>$files
-GROUP BY
-  CASE
-    WHEN file_size_in_bytes < 64 * 1024 THEN '<64 KB'
-    WHEN file_size_in_bytes < 1024 * 1024 THEN '64 KB–1 MB'
-    WHEN file_size_in_bytes < 16 * 1024 * 1024 THEN '1–16 MB'
-    ELSE '>=16 MB'
-  END
-ORDER BY size_range;
-```
-
-Paimon 官方建议结合 `$files` 文件分布、snapshot 信息和相同 workload 前后对照诊断小文件；调大 `target-file-size` 本身不能保证低流量 checkpoint 写出大文件。[Paimon Streaming Writes and Small Files](https://paimon.apache.org/docs/master/learn-paimon/small-files/)
-
-## 9. 成功标准
-
-- 所有 Paimon writer 和 reader 使用新 RustFS endpoint，warehouse bucket/key 路径一致。
-- 最近的 Paimon snapshot 能从新 RustFS 读取；新提交的 checkpoint 和 snapshot 正常完成。
-- 相同 workload 下，checkpoint/commit 时间或有效写入吞吐有明确改善，且 Flink backpressure 不恶化。
-- 新主机两块 SSD 的 IO 延迟、队列、空间及温度处于可接受范围；存储网不是瓶颈。
-- 旧 MinIO 保持可回滚状态，直到新服务稳定且迁移校验完成。
-
-## 10. 边界与风险
-
-- 这项变更解决的是 Paimon 与旧主机共享 `/mnt/data` 造成的 IO 竞争；小文件带来的对象/API 放大仍会存在。
-- 本方案不提供单盘故障保护；两盘 pool 的故障行为取决于通过验证的 RustFS set 布局，方案依赖旧数据保留和外部备份。
-- RustFS pool 不支持原地加盘；扩容需新增满足布局要求的 pool。两盘 pool 在当前实现中有效，自动 EC:1；新增 pool 后旧对象不会自动搬迁，rebalance 会带来额外 IO。
-- RustFS 与 Paimon 的兼容性、目标版本多盘行为及性能需在真实 Flink 作业中验证；不要只用裸盘 `fio` 结果代替端到端 Paimon 测试。
-- 切换期间需要短暂停止写入，完成最终对象增量复制后再切 endpoint，避免出现新旧存储分叉。
-- 本方案不改旧 MinIO/NFS，不在尚未验证性能收益前删除旧对象。
-
-## 参考文档
-
+- [RustFS 部署模式与生产拓扑](https://docs.rustfs.com/en/installation/linux)
+- [RustFS 可用性与硬件要求](https://rustfs.org/upgrade-scale/availability-and-resiliency)
+- [RustFS 存储池扩容与生命周期](https://github.com/rustfs/rustfs/blob/main/docs/operations/cluster-lifecycle-operations.md)
+- [RustFS 纠删码配置](https://github.com/rustfs/docs.rustfs.com/blob/main/content/en/installation/requirement/ec-configuration.md)
 - [RustFS Docker 安装](https://rustfs.org/installation/docker/)
-- [RustFS 单节点多盘模式](https://rustfs.org/installation/linux/single-node-multiple-disk)
-- [Apache Paimon 1.4 S3 文件系统](https://paimon.apache.org/docs/1.4/maintenance/filesystems/)
-- [Apache Paimon 小文件诊断](https://paimon.apache.org/docs/master/learn-paimon/small-files/)
+- [Apache Paimon S3 文件系统配置](https://paimon.apache.org/docs/1.4/maintenance/filesystems/)
+- [Apache Paimon 小文件与流式写入](https://paimon.apache.org/docs/master/learn-paimon/small-files/)
+- [Apache Flink 大状态与 Checkpoint 调优](https://nightlies.apache.org/flink/flink-docs-stable/ops/state/large_state_tuning.html)

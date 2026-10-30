@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.5.0
+ * OpenAPI spec version: 1.5.1
  */
 export interface WorkspaceRoleRequest {
   /**
@@ -2830,6 +2830,7 @@ export interface JobLineageResponse {
   jobId?: number;
   jobDisplayId?: number;
   jobName?: string;
+  runtimeModeSnapshot?: string;
   status?: string;
   sourceTable?: string;
   sourceType?: string;
@@ -4475,6 +4476,8 @@ export type TriggerFlinkSavepoint500 = { [key: string]: unknown };
 
 export type StartJobParams = {
 savepointPath?: string;
+paimonStartupOverrides?: string;
+paimonStartupTimestampMillis?: number;
 };
 
 export type StartJob400 = { [key: string]: unknown };
@@ -4487,6 +4490,8 @@ export type StartJob500 = { [key: string]: unknown };
 
 export type StartJobAsyncParams = {
 savepointPath?: string;
+paimonStartupOverrides?: string;
+paimonStartupTimestampMillis?: number;
 };
 
 export type StartJobAsync400 = { [key: string]: unknown };

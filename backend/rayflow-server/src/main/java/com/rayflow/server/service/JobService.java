@@ -220,8 +220,10 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         List<JobLineage> edges = storedEdges.stream().filter(edge -> lineageJobs.containsKey(edge.getJobId())).toList();
         List<JobLineageResponse> response = edges.stream().map(edge -> JobLineageResponse.builder()
                 .jobId(edge.getJobId()).jobName(lineageJobs.get(edge.getJobId()).getJobName())
+                .runtimeModeSnapshot(edge.getRuntimeModeSnapshot())
                 .status(lineageJobs.get(edge.getJobId()).getStatus())
-                .sourceTable(edge.getSourceTable()).sourceType(edge.getSourceType()).targetTable(edge.getTargetTable())
+                .sourceTable(lineageSourceLabel(edge))
+                .sourceType(edge.getSourceType()).targetTable(edge.getTargetTable())
                 .statementIndex(edge.getStatementIndex()).build()).collect(Collectors.toList());
         List<DebeziumCdcJob> debeziumJobs = debeziumCdcJobMapper.selectList(new LambdaQueryWrapper<DebeziumCdcJob>()
                 .eq(DebeziumCdcJob::getTenantId, tenantId)
@@ -234,6 +236,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                         .jobId(-job.getId())
                         .jobDisplayId(job.getId())
                         .jobName(job.getJobName())
+                        .runtimeModeSnapshot("STREAMING")
                         .status(job.getStatus())
                         .sourceTable(edge.sourceTable())
                         .sourceType(edge.sourceType())
@@ -243,6 +246,13 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             }
         }
         return response;
+    }
+
+    private String lineageSourceLabel(JobLineage edge) {
+        if ("VALUES".equalsIgnoreCase(edge.getSourceType())) return "常量值";
+        if ("LITERAL".equalsIgnoreCase(edge.getSourceType())) return "常量表达式";
+        if ("UNKNOWN".equalsIgnoreCase(edge.getSourceType())) return "未识别来源";
+        return edge.getSourceTable();
     }
 
     private int rebuildStoredLineage(Job job, List<PaimonCatalog> catalogs, Map<String, String> sourceTableNamesByKafkaTopic) {
@@ -259,6 +269,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             JobLineage lineage = new JobLineage();
             lineage.setTenantId(job.getTenantId());
             lineage.setJobId(job.getId());
+            lineage.setRuntimeModeSnapshot(job.getRuntimeMode());
             lineage.setSourceTable(edge.sourceTable());
             lineage.setSourceType(edge.sourceType());
             lineage.setTargetTable(edge.targetTable());
@@ -273,7 +284,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         List<Job> candidateJobs = baseMapper.selectList(new LambdaQueryWrapper<Job>()
                 .select(Job::getId, Job::getTenantId, Job::getJobType, Job::getContent,
-                        Job::getMainClass, Job::getArgs)
+                        Job::getMainClass, Job::getArgs, Job::getRuntimeMode)
                 .eq(Job::getTenantId, tenantId)
                 .in(Job::getJobType, "SQL", "JAR")
                 .eq(Job::getGenerateLineage, true)

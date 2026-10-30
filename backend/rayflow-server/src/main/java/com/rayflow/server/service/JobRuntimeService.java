@@ -21,6 +21,7 @@ import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import com.rayflow.server.service.submit.RestFlinkJobSubmitter;
 import com.rayflow.server.service.submit.SqlGatewayFlinkJobSubmitter;
 import com.rayflow.server.service.submit.FlinkJobSubmissionResult;
+import com.rayflow.server.service.submit.FlinkSqlLineageExtractor;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
@@ -102,6 +103,21 @@ public class JobRuntimeService {
 
     @Transactional(noRollbackFor = BusinessException.class)
     public Job startJob(Long id, String savepointPath) {
+        return startJob(id, savepointPath, null);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public Job startJob(Long id, String savepointPath, Long paimonStartupTimestampMillis) {
+        return startJob(id, savepointPath, paimonStartupTimestampMillis == null ? null : "from-timestamp", paimonStartupTimestampMillis, null);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public Job startJob(Long id, String savepointPath, String paimonStartupMode, Long paimonStartupTimestampMillis, Long paimonStartupSnapshotId) {
+        return startJob(id, savepointPath, paimonStartupMode, paimonStartupTimestampMillis, paimonStartupSnapshotId, null);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public Job startJob(Long id, String savepointPath, String paimonStartupMode, Long paimonStartupTimestampMillis, Long paimonStartupSnapshotId, String paimonStartupOverrides) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         Job job = getRequiredForTenantForUpdate(id, tenantId);
@@ -115,7 +131,7 @@ public class JobRuntimeService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
         }
         JobVersion version = jobVersionService.latestVersionRequired(job.getId(), job.getTenantId());
-        return startJob(job, tenantId, version, Map.of(), operatorId, savepointPath);
+        return startJob(job, tenantId, version, Map.of(), operatorId, savepointPath, null, paimonStartupMode, paimonStartupTimestampMillis, paimonStartupSnapshotId, paimonStartupOverrides);
     }
 
     /**
@@ -124,10 +140,26 @@ public class JobRuntimeService {
      */
     @Transactional(noRollbackFor = BusinessException.class)
     public JobExecution startJobAsync(Long id, String savepointPath) {
+        return startJobAsync(id, savepointPath, null);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public JobExecution startJobAsync(Long id, String savepointPath, Long paimonStartupTimestampMillis) {
+        return startJobAsync(id, savepointPath, paimonStartupTimestampMillis == null ? null : "from-timestamp", paimonStartupTimestampMillis, null);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public JobExecution startJobAsync(Long id, String savepointPath, String paimonStartupMode, Long paimonStartupTimestampMillis, Long paimonStartupSnapshotId) {
+        return startJobAsync(id, savepointPath, paimonStartupMode, paimonStartupTimestampMillis, paimonStartupSnapshotId, null);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public JobExecution startJobAsync(Long id, String savepointPath, String paimonStartupMode, Long paimonStartupTimestampMillis, Long paimonStartupSnapshotId, String paimonStartupOverrides) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         Job job = getRequiredForTenantForUpdate(id, tenantId);
         rejectUdfExecution(job);
+        validatePaimonStartupOverride(job, savepointPath, paimonStartupMode, paimonStartupTimestampMillis, paimonStartupSnapshotId, paimonStartupOverrides);
         if (!PublishStatus.PUBLISHED.value().equals(job.getPublishStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请先发布最新版本后再运行");
         }
@@ -150,7 +182,7 @@ public class JobRuntimeService {
             try {
                 Job current = getRequiredForTenant(id, tenantId);
                 JobVersion currentVersion = jobVersionService.getVersionRequired(id, version.getId(), tenantId);
-                startJob(current, tenantId, currentVersion, Map.of(), operatorId, savepointPath, execution);
+                startJob(current, tenantId, currentVersion, Map.of(), operatorId, savepointPath, execution, paimonStartupMode, paimonStartupTimestampMillis, paimonStartupSnapshotId, paimonStartupOverrides);
             } catch (Exception e) {
                 failAsyncSubmission(id, tenantId, execution, e);
                 log.warn("Asynchronous job submission failed: jobId={}, executionId={}, error={}", id, execution.getId(), e.getMessage());
@@ -401,7 +433,7 @@ public class JobRuntimeService {
             Map<String, String> variableOverrides,
             Long operatorId,
             String savepointPath) {
-        return startJob(job, tenantId, version, variableOverrides, operatorId, savepointPath, null);
+        return startJob(job, tenantId, version, variableOverrides, operatorId, savepointPath, null, null, null, null, null);
     }
 
     private Job startJob(
@@ -412,6 +444,21 @@ public class JobRuntimeService {
             Long operatorId,
             String savepointPath,
             JobExecution existingExecution) {
+        return startJob(job, tenantId, version, variableOverrides, operatorId, savepointPath, existingExecution, null, null, null, null);
+    }
+
+    private Job startJob(
+            Job job,
+            Long tenantId,
+            JobVersion version,
+            Map<String, String> variableOverrides,
+            Long operatorId,
+            String savepointPath,
+            JobExecution existingExecution,
+            String paimonStartupMode,
+            Long paimonStartupTimestampMillis,
+            Long paimonStartupSnapshotId,
+            String paimonStartupOverrides) {
         rejectUdfExecution(job);
         boolean nonFlinkJob = "SHELL".equalsIgnoreCase(job.getJobType()) || "STARROCKS_SQL".equalsIgnoreCase(job.getJobType());
         if (existingExecution == null && !nonFlinkJob && JobStatus.isActive(job.getStatus())) {
@@ -424,6 +471,7 @@ public class JobRuntimeService {
         Job runtimeJob = version == null
                 ? runtimeSnapshotBuilder.copyJobForRuntime(job, variableOverrides)
                 : runtimeSnapshotBuilder.copyJobForRuntime(jobVersionService.readSnapshot(version, job), variableOverrides);
+        validatePaimonStartupOverride(runtimeJob, savepointPath, paimonStartupMode, paimonStartupTimestampMillis, paimonStartupSnapshotId, paimonStartupOverrides);
         if ("SHELL".equalsIgnoreCase(runtimeJob.getJobType())) {
             return localJobRuntimeService.startShellJob(job, runtimeJob, tenantId, version, operatorId);
         }
@@ -436,6 +484,8 @@ public class JobRuntimeService {
         // Savepoint selection is an execution-time decision and must not mutate the
         // persisted job definition.
         runtimeJob.setSavepointPath(StringUtils.hasText(savepointPath) ? savepointPath.trim() : null);
+        applyPaimonStartupOverride(runtimeJob, paimonStartupMode, paimonStartupTimestampMillis, paimonStartupSnapshotId);
+        applyPaimonTableStartupOverrides(runtimeJob, paimonStartupOverrides);
         applyCheckpointRetention(runtimeJob, tenantId);
         JobDefinitionPolicy.normalize(runtimeJob);
         JobDefinitionPolicy.validateRuntimeCompatibility(runtimeJob, cluster);
@@ -449,6 +499,13 @@ public class JobRuntimeService {
         boolean k8sApplication = FlinkK8sMode.isApplication(runtimeJob);
         if (k8sApplication) {
             runtimeSnapshotBuilder.prepareK8sApplicationRuntimeJob(runtimeJob, cluster, version);
+        }
+        if (paimonStartupMode != null && !paimonStartupMode.isBlank() && !"default".equalsIgnoreCase(paimonStartupMode.trim())
+                && "SQL".equalsIgnoreCase(runtimeJob.getJobType())
+                && !"SQL_GATEWAY".equalsIgnoreCase(runtimeJob.getSubmitType())) {
+            runtimeJob.setArgs(appendRunnerArgument(runtimeJob.getArgs(), "--paimon-startup-mode", paimonStartupMode));
+            if (paimonStartupTimestampMillis != null) runtimeJob.setArgs(appendRunnerArgument(runtimeJob.getArgs(), "--paimon-startup-timestamp-millis", paimonStartupTimestampMillis));
+            if (paimonStartupSnapshotId != null) runtimeJob.setArgs(appendRunnerArgument(runtimeJob.getArgs(), "--paimon-startup-snapshot-id", paimonStartupSnapshotId));
         }
         String suspendedDeploymentName = "SUSPENDED".equalsIgnoreCase(job.getStatus())
                 ? job.getK8sDeploymentName() : null;
@@ -468,7 +525,8 @@ public class JobRuntimeService {
         job.setStatus(JobStatus.SUBMITTING.value());
         updateJobRuntimeState(job, true);
         jobRuntimeHistoryPruner.prune(job.getId(), tenantId);
-        jobExecutionService.attachSubmitPayload(execution, runtimeSnapshotBuilder.buildSubmitPayload(runtimeJob, cluster, version));
+        jobExecutionService.attachSubmitPayload(execution,
+                runtimeSnapshotBuilder.buildSubmitPayload(runtimeJob, cluster, version, paimonStartupOverrides));
 
         // A user may cancel while this asynchronous submission is waiting in the
         // queue. Do not create a remote Flink job after that cancellation.
@@ -675,6 +733,150 @@ public class JobRuntimeService {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
         return job;
+    }
+
+    private void validatePaimonStartupOverride(Job job, String savepointPath, String mode, Long timestampMillis, Long snapshotId, String tableOverridesJson) {
+        List<PaimonTableStartupOverride> tableOverrides = parsePaimonTableStartupOverrides(tableOverridesJson);
+        if (!tableOverrides.isEmpty()) {
+            if (StringUtils.hasText(mode)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不能同时设置作业级时间戳和表级 Paimon 启动模式");
+            }
+            if (!"SQL".equalsIgnoreCase(job.getJobType())) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 启动模式目前仅支持 Flink SQL 作业");
+            }
+            if (StringUtils.hasText(savepointPath)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不能同时选择 Savepoint 恢复和 Paimon 启动模式");
+            }
+            java.util.Set<String> paimonSources = FlinkSqlLineageExtractor.extract(job.getContent()).stream()
+                    .filter(edge -> "Paimon".equalsIgnoreCase(edge.sourceType())
+                            || edge.sourceTable().toLowerCase(java.util.Locale.ROOT).startsWith("paimon."))
+                    .map(edge -> edge.sourceTable().toLowerCase(java.util.Locale.ROOT))
+                    .collect(java.util.stream.Collectors.toSet());
+            for (PaimonTableStartupOverride override : tableOverrides) {
+                if (!paimonSources.contains(override.table().toLowerCase(java.util.Locale.ROOT))) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未在作业 SQL 中识别到 Paimon 源表：" + override.table());
+                }
+            }
+        }
+        if (!StringUtils.hasText(mode)) {
+            if (timestampMillis != null || snapshotId != null) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "选择 Paimon 启动模式后才能设置时间戳或 Snapshot ID");
+            }
+            return;
+        }
+        String normalizedMode = mode.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("default", "latest-full", "latest", "from-timestamp", "from-snapshot", "from-snapshot-full").contains(normalizedMode)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持的 Paimon 启动模式");
+        }
+        if ("from-timestamp".equals(normalizedMode) && timestampMillis == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "from-timestamp 模式需要提供时间戳");
+        }
+        if (!"from-timestamp".equals(normalizedMode) && timestampMillis != null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "只有 from-timestamp 模式可以设置时间戳");
+        }
+        if (timestampMillis != null && timestampMillis < 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 启动时间戳不能早于 Unix 纪元");
+        }
+        if (("from-snapshot".equals(normalizedMode) || "from-snapshot-full".equals(normalizedMode))
+                && (snapshotId == null || snapshotId < 1)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), normalizedMode + " 模式需要有效的 Snapshot ID");
+        }
+        if (snapshotId != null && snapshotId < 1) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Snapshot ID 必须大于 0");
+        }
+        if (!"from-snapshot".equals(normalizedMode) && !"from-snapshot-full".equals(normalizedMode) && snapshotId != null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "只有 from-snapshot 和 from-snapshot-full 模式可以设置 Snapshot ID");
+        }
+        if (!"SQL".equalsIgnoreCase(job.getJobType())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 启动模式目前仅支持 Flink SQL 作业");
+        }
+        if (StringUtils.hasText(savepointPath)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不能同时选择 Savepoint 恢复和 Paimon 启动模式");
+        }
+    }
+
+    private void applyPaimonStartupOverride(Job job, String mode, Long timestampMillis, Long snapshotId) {
+        if (!StringUtils.hasText(mode) || "default".equalsIgnoreCase(mode.trim()) || !"SQL".equalsIgnoreCase(job.getJobType())
+                || !"SQL_GATEWAY".equalsIgnoreCase(job.getSubmitType())) return;
+        String normalizedMode = mode.trim().toLowerCase(java.util.Locale.ROOT);
+        StringBuilder override = new StringBuilder("SET 'scan.mode' = '").append(normalizedMode).append("';");
+        if (timestampMillis != null) override.append("\nSET 'scan.timestamp-millis' = '").append(timestampMillis).append("';");
+        if (snapshotId != null) override.append("\nSET 'scan.snapshot-id' = '").append(snapshotId).append("';");
+        String content = job.getContent() == null ? "" : job.getContent().trim();
+        job.setContent(content.isEmpty() ? override.toString() : override + "\n\n" + content);
+    }
+
+    private List<PaimonTableStartupOverride> parsePaimonTableStartupOverrides(String json) {
+        if (!StringUtils.hasText(json)) return List.of();
+        try {
+            List<PaimonTableStartupOverride> overrides = objectMapper.readValue(
+                    json, new TypeReference<List<PaimonTableStartupOverride>>() {});
+            if (overrides == null) return List.of();
+            java.util.Set<String> seenTables = new java.util.HashSet<>();
+            for (PaimonTableStartupOverride override : overrides) {
+                if (override == null || !StringUtils.hasText(override.table()) || !StringUtils.hasText(override.mode())) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 表级启动设置缺少表名或 scan.mode");
+                }
+                String table = override.table().trim();
+                String[] parts = table.split("\\.", -1);
+                if (parts.length != 3 || java.util.Arrays.stream(parts).anyMatch(part -> !part.matches("[\\p{L}_][\\p{L}\\p{N}_$-]*"))) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 表名必须是 catalog.database.table 格式：" + table);
+                }
+                if (!seenTables.add(table.toLowerCase(java.util.Locale.ROOT))) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 表不能重复设置：" + table);
+                }
+                String mode = override.mode().trim().toLowerCase(java.util.Locale.ROOT);
+                if (!java.util.Set.of("latest-full", "latest", "from-timestamp", "from-snapshot", "from-snapshot-full").contains(mode)) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持的 Paimon scan.mode：" + mode);
+                }
+                if ("from-timestamp".equals(mode)) {
+                    if (override.timestampMillis() == null || override.timestampMillis() < 0 || override.snapshotId() != null) {
+                        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), table + " 的 from-timestamp 设置无效");
+                    }
+                } else if (override.timestampMillis() != null) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), table + " 只有 from-timestamp 模式可设置时间戳");
+                }
+                if ("from-snapshot".equals(mode) || "from-snapshot-full".equals(mode)) {
+                    if (override.snapshotId() == null || override.snapshotId() < 1) {
+                        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), table + " 需要有效的 Snapshot ID");
+                    }
+                } else if (override.snapshotId() != null) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), table + " 只有 from-snapshot 模式可设置 Snapshot ID");
+                }
+            }
+            return overrides;
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 表级启动设置格式无效");
+        }
+    }
+
+    private void applyPaimonTableStartupOverrides(Job job, String json) {
+        if (!"SQL".equalsIgnoreCase(job.getJobType())) return;
+        List<PaimonTableStartupOverride> overrides = parsePaimonTableStartupOverrides(json);
+        if (overrides.isEmpty()) return;
+        StringBuilder statements = new StringBuilder();
+        for (PaimonTableStartupOverride override : overrides) {
+            String prefix = "paimon." + override.table() + ".scan.";
+            appendSetStatement(statements, prefix + "mode", override.mode());
+            if (override.timestampMillis() != null) appendSetStatement(statements, prefix + "timestamp-millis", override.timestampMillis().toString());
+            if (override.snapshotId() != null) appendSetStatement(statements, prefix + "snapshot-id", override.snapshotId().toString());
+        }
+        String content = job.getContent() == null ? "" : job.getContent().trim();
+        job.setContent(content.isEmpty() ? statements.toString() : statements + "\n\n" + content);
+    }
+
+    private void appendSetStatement(StringBuilder sql, String key, String value) {
+        if (sql.length() > 0) sql.append('\n');
+        sql.append("SET '").append(key).append("' = '").append(value).append("';");
+    }
+
+    private record PaimonTableStartupOverride(String table, String mode, Long timestampMillis, Long snapshotId) { }
+
+    private String appendRunnerArgument(String args, String name, Long value) {
+        String existing = args == null ? "" : args.trim();
+        return (existing.isEmpty() ? "" : existing + " ") + name + " " + value;
     }
 
     private Job getRequiredForTenantForUpdate(Long id, Long tenantId) {

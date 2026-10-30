@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.rayflow</groupId>
         <artifactId>rayflow</artifactId>
-        <version>1.5.0</version>
+        <version>1.5.1</version>
     </parent>
 
     <artifactId>rayflow-flink-sql-runner</artifactId>

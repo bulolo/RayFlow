@@ -2,12 +2,14 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useListJobLineage, type JobLineageResponse } from '@/shared/api';
-import { AlertTriangle, ArrowRight, Check, Copy, ExternalLink, ListOrdered, Loader2, Minus, Move, Plus, RotateCcw, Search } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowRight, Check, Copy, ExternalLink, Layers3, ListOrdered, Loader2, Minus, Move, Plus, RotateCcw, Search } from 'lucide-react';
 import { Modal, Tooltip } from '@/components/ui';
 import { toast } from '@/lib/toast';
+import { LineageModeIcon, LineageRealtimeIndicator } from './lineage-job-indicators';
+import { jobStatusLabel } from '@/shared/domain/job-labels';
 
 type LineageEdge = JobLineageResponse & { sourceTable: string; targetTable: string };
-type LineageJob = { id: number; displayId: number; name: string; status?: string; sourceTables: string[]; sourceTypes: string[]; targetTables: string[]; level: number; row: number; blocked: boolean };
+type LineageJob = { id: number; displayId: number; name: string; status?: string; runtimeModeSnapshot?: string; sourceTables: string[]; sourceTypes: string[]; targetTables: string[]; level: number; row: number; blocked: boolean };
 type Dependency = { source: number; target: number; tables: string[] };
 type LineageDirection = 'both' | 'upstream' | 'downstream';
 
@@ -100,7 +102,7 @@ function orderJobsByDependencies(nodes: LineageJob[], dependencies: Dependency[]
 }
 
 function jobSourceLabel(job: Pick<LineageJob, 'id' | 'sourceTypes' | 'sourceTables'>) {
-  const source = job.sourceTypes.map((type) => type === 'SQLSERVER' ? 'SQL Server' : type).join('、') || '未识别';
+  const source = job.sourceTypes.map((type) => type === 'SQLSERVER' ? 'SQL Server' : type === 'VALUES' ? '常量值' : type === 'LITERAL' ? '常量表达式' : type === 'UNKNOWN' ? '未识别来源' : type).join('、') || '未识别';
   return job.id < 0 ? `Debezium（${source}）` : source;
 }
 
@@ -120,7 +122,7 @@ function TableListTooltip({ label, tables }: { label: string; tables: string[] }
 }
 
 function deriveTopology(lineage: LineageEdge[]) {
-  const jobsById = new Map<number, { id: number; displayId: number; name: string; status?: string; sourceTables: Set<string>; sourceTypes: Set<string>; targetTables: Set<string> }>();
+  const jobsById = new Map<number, { id: number; displayId: number; name: string; status?: string; runtimeModeSnapshot?: string; sourceTables: Set<string>; sourceTypes: Set<string>; targetTables: Set<string> }>();
   const sourcesByTable = new Map<string, Set<number>>();
   const targetsByTable = new Map<string, Set<number>>();
   lineage.forEach((edge) => {
@@ -131,11 +133,13 @@ function deriveTopology(lineage: LineageEdge[]) {
       displayId: edge.jobDisplayId ?? edge.jobId,
       name: edge.jobName || `作业 #${edge.jobId}`,
       status: edge.status,
+      runtimeModeSnapshot: edge.runtimeModeSnapshot,
       sourceTables: new Set<string>(),
       sourceTypes: new Set<string>(),
       targetTables: new Set<string>(),
     };
     job.status = edge.status ?? job.status;
+    job.runtimeModeSnapshot = edge.runtimeModeSnapshot ?? job.runtimeModeSnapshot;
     job.sourceTables.add(edge.sourceTable);
     if (edge.sourceType) job.sourceTypes.add(edge.sourceType);
     job.targetTables.add(edge.targetTable);
@@ -212,6 +216,7 @@ function deriveTopology(lineage: LineageEdge[]) {
       displayId: job.displayId,
       name: job.name,
       status: job.status,
+      runtimeModeSnapshot: job.runtimeModeSnapshot,
       sourceTables: [...job.sourceTables].sort(),
       sourceTypes: [...job.sourceTypes].sort(),
       targetTables: [...job.targetTables].sort(),
@@ -261,9 +266,9 @@ function assignVisibleLevels(nodes: LineageJob[], dependencies: Dependency[]) {
 }
 
 const NODE_WIDTH = 288;
-const NODE_HEIGHT = 172;
+const NODE_HEIGHT = 204;
 const COLUMN_GAP = 150;
-const ROW_GAP = 68;
+const ROW_GAP = 44;
 const LEFT = 64;
 const TOP = 144;
 const MIN_CANVAS_WIDTH = 2600;
@@ -286,6 +291,7 @@ export function JobStartupOrderModal({
   const [focusJobId, setFocusJobId] = useState<number | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [sourceFilter, setSourceFilter] = useState('all');
+  const [runtimeModeFilter, setRuntimeModeFilter] = useState<'all' | 'STREAMING' | 'BATCH' | 'UNKNOWN'>('all');
   const [lineageDirection, setLineageDirection] = useState<LineageDirection>('both');
   const lineageQuery = useListJobLineage({ query: { enabled: open, refetchInterval: 5000 } });
   const edges = useMemo(
@@ -309,9 +315,13 @@ export function JobStartupOrderModal({
     const search = searchTerm.trim().toLocaleLowerCase();
     const nodes = fullTopology.nodes.filter((node) => {
       const matchesSource = sourceFilter === 'all' || jobSourceLabel(node) === sourceFilter;
+      const matchesRuntimeMode = runtimeModeFilter === 'all'
+        || (runtimeModeFilter === 'UNKNOWN'
+          ? node.runtimeModeSnapshot !== 'STREAMING' && node.runtimeModeSnapshot !== 'BATCH'
+          : node.runtimeModeSnapshot === runtimeModeFilter);
       const matchesSearch = !search || node.name.toLocaleLowerCase().includes(search);
       const matchesFocus = Boolean(search) || !focusedJobIds || focusedJobIds.has(node.id);
-      return matchesSource && matchesSearch && matchesFocus;
+      return matchesSource && matchesRuntimeMode && matchesSearch && matchesFocus;
     });
     const visibleIds = new Set(nodes.map((node) => node.id));
     const dependencies = fullTopology.dependencies.filter((edge) =>
@@ -334,7 +344,7 @@ export function JobStartupOrderModal({
       blockedCount: nodes.filter((node) => node.blocked).length,
       levelCount: Math.max(1, ...visibleNodes.map((node) => node.level + 1)),
     };
-  }, [fullTopology, focusedJobIds, searchTerm, sourceFilter]);
+  }, [fullTopology, focusedJobIds, searchTerm, sourceFilter, runtimeModeFilter]);
   const nodesById = useMemo(() => new Map(topology.nodes.map((node) => [node.id, node])), [topology.nodes]);
   const edgeRoutes = useMemo(() => {
     const outgoing = new Map<number, string[]>();
@@ -446,6 +456,17 @@ export function JobStartupOrderModal({
           <span className="rounded-full bg-white px-3 py-1.5 font-semibold text-slate-700 shadow-sm">作业 {topology.nodes.length}</span>
           <span className="rounded-full bg-white px-3 py-1.5 font-semibold text-slate-700 shadow-sm">依赖 {topology.dependencies.length}</span>
           <span className="rounded-full bg-violet-50 px-3 py-1.5 font-semibold text-violet-800 shadow-sm">启动层级 {topology.levelCount}</span>
+          <div className="flex h-8 items-center rounded-md border border-slate-200 bg-white p-0.5 shadow-sm" role="group" aria-label="按作业流批模式过滤">
+            {([['all', '全部'], ['STREAMING', '流'], ['BATCH', '批'], ['UNKNOWN', '未知']] as const).map(([mode, label]) => <button
+              key={mode}
+              type="button"
+              aria-pressed={runtimeModeFilter === mode}
+              onClick={() => setRuntimeModeFilter(mode)}
+              aria-label={mode === 'STREAMING' ? '只看流处理作业' : mode === 'BATCH' ? '只看批处理作业' : `作业模式筛选：${label}`}
+              title={mode === 'STREAMING' ? '流处理' : mode === 'BATCH' ? '批处理' : label}
+              className={`h-7 rounded px-2 text-[11px] font-semibold transition-colors ${runtimeModeFilter === mode ? 'bg-violet-100 text-violet-800' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'}`}
+            >{mode === 'STREAMING' ? <Activity className="h-3.5 w-3.5" aria-hidden="true" /> : mode === 'BATCH' ? <Layers3 className="h-3.5 w-3.5" aria-hidden="true" /> : label}</button>)}
+          </div>
           <label className="flex h-8 items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 text-slate-400 shadow-sm focus-within:border-violet-300 focus-within:ring-2 focus-within:ring-violet-100">
             <Search className="h-3.5 w-3.5 shrink-0" />
             <input
@@ -635,7 +656,7 @@ export function JobStartupOrderModal({
                     setFocusJobId(next.has(node.id) ? node.id : [...next].at(-1) ?? null);
                   }}
                   className={`flex h-full w-full flex-col justify-between rounded-xl border p-3 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${node.blocked ? 'border-rose-300 bg-rose-50' : selectedJobIds.has(node.id) ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-violet-200 bg-white'}`}
-                  aria-label={`${node.name}（作业 ID：${node.displayId}）`}
+                  aria-label={`${node.name}（作业 ID：${node.displayId}，${node.runtimeModeSnapshot === 'STREAMING' ? '流处理' : node.runtimeModeSnapshot === 'BATCH' ? '批处理' : '模式未知'}，${jobStatusLabel(node.status)}）`}
                 >
                 <div className="min-h-0">
                   <div className="flex items-start gap-2 pr-14">
@@ -644,7 +665,7 @@ export function JobStartupOrderModal({
                     </span>
                     <div className="min-w-0">
                       <div className="line-clamp-2 break-all text-sm font-bold leading-5 text-slate-900">{node.name}</div>
-                      <div className="mt-1 text-[10px] text-slate-500">作业 ID：{node.displayId}</div>
+                      <div className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-500">作业 ID：{node.displayId}<LineageModeIcon mode={node.runtimeModeSnapshot} className="h-3.5 w-3.5" /></div>
                       <div className="mt-0.5 text-[10px] font-semibold text-sky-700">来源：{jobSourceLabel(node)}</div>
                     </div>
                   </div>
@@ -667,7 +688,7 @@ export function JobStartupOrderModal({
                   <div className={`min-w-0 truncate text-[10px] font-semibold ${node.blocked ? 'text-rose-700' : 'text-violet-700'}`}>
                     {node.blocked ? '循环依赖阻塞' : `第 ${node.level + 1} 层启动`}
                   </div>
-                  <JobRuntimeStatus status={node.status} />
+                  <span className="inline-flex shrink-0 items-center gap-1.5"><LineageRealtimeIndicator refreshSeconds={5} /><JobRuntimeStatus status={node.status} /></span>
                 </div>
                 </button>
                 <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => {

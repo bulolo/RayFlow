@@ -7,7 +7,10 @@ import {
   getGetJobQueryKey,
   getListJobVersionsQueryKey,
   getListFlinkSavepointsQueryKey,
+  getJobVersion,
   listFlinkSavepoints,
+  listJobLineage,
+  listJobVersions,
   type JobResponse,
   type JobRequest,
   type FlinkSavepointRecordResponse,
@@ -24,6 +27,7 @@ import { getErrorMessage } from '@/lib/error-message';
 import { isK8sApplicationJob, isK8sSessionJob } from '@/features/development/lib/execution-mode';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
 import { jobNameError } from '@/features/development/lib/job-name';
+import { extractPaimonSourceTables } from '@/features/development/lib/paimon-startup';
 
 type MutationWithId = {
   mutateAsync: (input: { id: number }) => Promise<unknown>;
@@ -190,6 +194,10 @@ export function useDevelopmentJobActions({
   const [runJob, setRunJob] = useState<JobResponse | null>(null);
   const [runSavepoints, setRunSavepoints] = useState<FlinkSavepointRecordResponse[]>([]);
   const [runSavepointPath, setRunSavepointPath] = useState('');
+  const [runPaimonSourceTables, setRunPaimonSourceTables] = useState<string[]>([]);
+  const [runPaimonStartupByTable, setRunPaimonStartupByTable] = useState<Record<string, { mode: string; time: string; snapshotId: string }>>({});
+  const [runPaimonSourcesLoading, setRunPaimonSourcesLoading] = useState(false);
+  const [runPaimonStartupEnabled, setRunPaimonStartupEnabled] = useState(false);
   const [runSavepointsLoading, setRunSavepointsLoading] = useState(false);
   const [runSubmitting, setRunSubmitting] = useState(false);
 
@@ -367,26 +375,72 @@ export function useDevelopmentJobActions({
     }
     setRunJob(job);
     setRunSavepointPath('');
+    setRunPaimonSourceTables([]);
+    setRunPaimonStartupByTable({});
+    setRunPaimonStartupEnabled(false);
     setRunSavepoints([]);
     const supportsSavepoints = job.jobType === 'SQL' || job.jobType === 'JAR';
     setRunSavepointsLoading(supportsSavepoints);
+    setRunPaimonSourcesLoading(job.jobType === 'SQL');
     if (!supportsSavepoints) return;
-    try {
-      const rows = await listFlinkSavepoints(job.id);
-      setRunSavepoints(rows.filter((row) => row.status?.toUpperCase() === 'COMPLETED' && Boolean(row.location)));
-    } catch (error) {
-      toast.error(getErrorMessage(error, '加载 Savepoint 列表失败'));
-    } finally {
-      setRunSavepointsLoading(false);
-    }
+    const savepointsTask = listFlinkSavepoints(job.id)
+      .then((rows) => setRunSavepoints(rows.filter((row) => row.status?.toUpperCase() === 'COMPLETED' && Boolean(row.location))))
+      .catch((error) => toast.error(getErrorMessage(error, '加载 Savepoint 列表失败')))
+      .finally(() => setRunSavepointsLoading(false));
+    const sourcesTask = (async () => {
+      if (job.jobType !== 'SQL') return;
+      try {
+        const [versions, lineageRows] = await Promise.all([
+          listJobVersions(job.id),
+          listJobLineage().catch(() => []),
+        ]);
+        const latestVersion = versions[0];
+        const versionDetail = latestVersion?.id ? await getJobVersion(job.id, latestVersion.id) : undefined;
+        const publishedSql = versionDetail?.snapshot?.content ?? job.content;
+        const lineageSources = lineageRows
+          .filter((row) => row.jobId === job.id && row.sourceType?.toLowerCase().includes('paimon'))
+          .map((row) => row.sourceTable?.trim())
+          .filter((table): table is string => Boolean(table));
+        const sourceTables = [...lineageSources, ...extractPaimonSourceTables(publishedSql)];
+        setRunPaimonSourceTables([...new Set(sourceTables)].sort());
+      } catch {
+        setRunPaimonSourceTables(extractPaimonSourceTables(job.content));
+      }
+    })().finally(() => setRunPaimonSourcesLoading(false));
+    await Promise.all([savepointsTask, sourcesTask]);
   }
 
-  async function runPublishedJob(job: JobResponse, savepointPath: string) {
+  async function runPublishedJob(job: JobResponse, savepointPath: string, startupByTable: Record<string, { mode: string; time: string; snapshotId: string }>) {
     if (!job.id) return;
     withOperatingFlag(setOperatingJobIds, [job.id], 'run');
     setRunSubmitting(true);
     try {
-      const params = savepointPath?.trim() ? { savepointPath: savepointPath.trim() } : undefined;
+      const paimonStartupOverrides = [] as Array<{ table: string; mode: string; timestampMillis?: number; snapshotId?: number }>;
+      for (const [table, selection] of Object.entries(startupByTable)) {
+        if (!selection.mode || selection.mode === 'default') continue;
+        const timestampMillis = selection.time ? new Date(selection.time).getTime() : undefined;
+        if (selection.mode === 'from-timestamp' && (timestampMillis === undefined || !Number.isFinite(timestampMillis))) {
+          toast.error(`${table}：from-timestamp 模式需要有效的起始时间`);
+          return;
+        }
+        const snapshotId = selection.snapshotId.trim() ? Number(selection.snapshotId) : undefined;
+        if (['from-snapshot', 'from-snapshot-full'].includes(selection.mode)
+          && (!Number.isSafeInteger(snapshotId) || (snapshotId ?? 0) < 1)) {
+          toast.error(`${table}：${selection.mode} 模式需要有效的 Snapshot ID`);
+          return;
+        }
+        paimonStartupOverrides.push({
+          table,
+          mode: selection.mode,
+          ...(timestampMillis !== undefined ? { timestampMillis } : {}),
+          ...(snapshotId !== undefined ? { snapshotId } : {}),
+        });
+      }
+      const params = savepointPath?.trim()
+        ? { savepointPath: savepointPath.trim() }
+        : paimonStartupOverrides.length
+          ? { paimonStartupOverrides: JSON.stringify(paimonStartupOverrides) }
+          : undefined;
       if (isK8sSessionJob(job)) {
         const execution = await startJobAsync(job.id, params);
         await jobsRefetch();
@@ -410,7 +464,33 @@ export function useDevelopmentJobActions({
 
   async function handleRunJobSubmit() {
     if (!runJob) return;
-    await runPublishedJob(runJob, runSavepointPath);
+    await runPublishedJob(runJob, runSavepointPath, runPaimonStartupEnabled ? runPaimonStartupByTable : {});
+  }
+
+  function handleRunSavepointPathChange(value: string) {
+    setRunSavepointPath(value);
+    if (value) {
+      setRunPaimonStartupByTable({});
+      setRunPaimonStartupEnabled(false);
+    }
+  }
+
+  function handleRunPaimonStartupEnabledChange(enabled: boolean) {
+    setRunPaimonStartupEnabled(enabled);
+    if (enabled) setRunSavepointPath('');
+    else setRunPaimonStartupByTable({});
+  }
+
+  function handleRunPaimonTableStartupChange(table: string, field: 'mode' | 'time' | 'snapshotId', value: string) {
+    setRunPaimonStartupByTable((previous) => ({
+      ...previous,
+      [table]: {
+        ...(previous[table] ?? { mode: '', time: '', snapshotId: '' }),
+        [field]: value,
+        ...(field === 'mode' ? { time: '', snapshotId: '' } : {}),
+      },
+    }));
+    if (value) setRunSavepointPath('');
   }
 
   async function handlePublishJob(job: JobResponse) {
@@ -747,6 +827,10 @@ export function useDevelopmentJobActions({
     operatingJobIds,
     runJob,
     runSavepointPath,
+    runPaimonSourceTables,
+    runPaimonStartupByTable,
+    runPaimonSourcesLoading,
+    runPaimonStartupEnabled,
     runSavepoints,
     runSavepointsLoading,
     runSubmitting,
@@ -756,7 +840,9 @@ export function useDevelopmentJobActions({
     setNewJob,
     setSavepointTarget,
     setRunJob,
-    setRunSavepointPath,
+    handleRunPaimonTableStartupChange,
+    handleRunPaimonStartupEnabledChange,
+    handleRunSavepointPathChange,
     setStopJobs,
     setStopWithSavepoint,
     stopJobs,

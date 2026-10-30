@@ -67,11 +67,17 @@ export function DevelopmentModals({
   onSavepointTargetChange,
   onRunJobOpenChange,
   onRunJobSubmit,
+  onRunPaimonTableStartupChange,
+  onRunPaimonStartupEnabledChange,
   onRunSavepointPathChange,
   onStopJobOpenChange,
   onStopJobSubmit,
   onStopWithSavepointChange,
   runJob,
+  runPaimonSourceTables,
+  runPaimonStartupByTable,
+  runPaimonSourcesLoading,
+  runPaimonStartupEnabled,
   runSavepointPath,
   runSavepoints,
   runSavepointsLoading,
@@ -122,11 +128,17 @@ export function DevelopmentModals({
   onSavepointTargetChange: (value: string) => void;
   onRunJobOpenChange: (open: boolean) => void;
   onRunJobSubmit: () => void;
+  onRunPaimonTableStartupChange: (table: string, field: 'mode' | 'time' | 'snapshotId', value: string) => void;
+  onRunPaimonStartupEnabledChange: (enabled: boolean) => void;
   onRunSavepointPathChange: (value: string) => void;
   onStopJobOpenChange: (open: boolean) => void;
   onStopJobSubmit: (reason: string) => void;
   onStopWithSavepointChange: (checked: boolean) => void;
   runJob: JobResponse | null;
+  runPaimonSourceTables: string[];
+  runPaimonStartupByTable: Record<string, { mode: string; time: string; snapshotId: string }>;
+  runPaimonSourcesLoading: boolean;
+  runPaimonStartupEnabled: boolean;
   runSavepointPath: string;
   runSavepoints: FlinkSavepointRecordResponse[];
   runSavepointsLoading: boolean;
@@ -142,6 +154,7 @@ export function DevelopmentModals({
   const hasToken = useAuthStore((state) => state.authenticated);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [selectedTemplateCategory, setSelectedTemplateCategory] = useState('');
+  const runPaimonBatch = runJob?.runtimeMode === 'BATCH';
   const channels = useDevelopmentNotificationChannels(hasToken);
   const templates = useDevelopmentJobTemplates(hasToken && createOpen, newJob.jobType ?? 'SQL');
   const serverConnections = useQuery({
@@ -663,8 +676,8 @@ export function DevelopmentModals({
         submitLoading={runSubmitting}
         title={`${runJob?.jobType === 'STARROCKS_SQL' ? '运行 StarRocks SQL 作业' : runJob?.jobType === 'SHELL' ? '运行 Shell 作业' : '启动 Flink 作业'} · ${runJob?.jobName ?? ''}`}
         onSubmit={onRunJobSubmit}
-        disabled={runSavepointsLoading || runSubmitting}
-        size="narrow"
+        disabled={runSavepointsLoading || (runPaimonStartupEnabled && runPaimonSourcesLoading) || runSubmitting}
+        size="xl"
       >
         <div className="space-y-3">
           <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5">
@@ -683,7 +696,12 @@ export function DevelopmentModals({
                 value={runSavepointPath}
                 onValueChange={onRunSavepointPathChange}
                 options={[
-                  { label: '不使用 Savepoint（空状态启动）', value: '' },
+                  {
+                    label: Object.values(runPaimonStartupByTable).some((selection) => Boolean(selection.mode))
+                      ? '不使用 Savepoint（使用 Paimon 表级启动设置）'
+                      : '不使用 Savepoint（空状态启动）',
+                    value: '',
+                  },
                   ...runSavepoints.map((row) => ({
                     label: `${formatBackendUtcDateTime(row.createdAt)} · ${row.location}`,
                     value: row.location ?? '',
@@ -691,8 +709,102 @@ export function DevelopmentModals({
                 ]}
               />
               {runSavepointsLoading ? <p className="text-xs font-medium text-muted-foreground">正在加载 Savepoint……</p> : null}
-              {!runSavepointsLoading && !runSavepoints.length ? <p className="text-xs font-medium text-muted-foreground">当前没有可用的已完成 Savepoint，默认从空状态启动。</p> : null}
-              {!runSavepointPath ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium leading-5 text-amber-800">作业将从空状态启动，不恢复之前的计算状态。</p> : null}
+              {!runSavepointPath && !runSavepointsLoading && !runSavepoints.length ? <p className="text-xs font-medium text-muted-foreground">当前没有可用的已完成 Savepoint，作业将从空状态启动。</p> : null}
+              {runJob?.jobType === 'SQL' ? (
+                <>
+                  <div className="space-y-3">
+                    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border bg-slate-50 p-3">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-primary focus:ring-primary/20"
+                        checked={runPaimonStartupEnabled}
+                        onChange={(event) => onRunPaimonStartupEnabledChange(event.target.checked)}
+                        disabled={Boolean(runSavepointPath)}
+                      />
+                      <span>
+                        <span className="block text-xs font-bold text-slate-700">启用 Paimon 源表启动模式</span>
+                        <span className="mt-1 block text-[11px] leading-5 text-muted-foreground">开启后可逐表设置 scan.mode；关闭时沿用 SQL 中各表原配置。</span>
+                      </span>
+                    </label>
+                    {runPaimonStartupEnabled ? <>
+                    <div>
+                      <p className="text-xs font-bold text-slate-700">选择需要覆盖的 Paimon 源表</p>
+                      <p className="mt-1 text-[11px] leading-5 text-muted-foreground">default 保留该表 SQL 原配置；未识别或未选择的表不追加参数。只作用于源表，不修改 Paimon sink。</p>
+                    </div>
+                    {runPaimonSourcesLoading ? (
+                      <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">正在从本次发布版本的 SQL 和表血缘识别 Paimon 源表……</p>
+                    ) : runPaimonSourceTables.length ? runPaimonSourceTables.map((table) => {
+                      const selection = runPaimonStartupByTable[table] ?? { mode: '', time: '', snapshotId: '' };
+                      const timestampMillis = selection.time ? new Date(selection.time).getTime() : undefined;
+                      const tablePath = table.split('.');
+                      const tableNameSupported = tablePath.length === 3
+                        && tablePath.every((part) => /^[\p{L}_][\p{L}\p{N}_$-]*$/u.test(part));
+                      const optionPrefix = tableNameSupported ? `paimon.${tablePath.join('.')}` : null;
+                      return (
+                        <div key={table} className="space-y-2 rounded-lg border border-border bg-slate-50 p-3">
+                          <p className="break-all font-mono text-xs font-semibold text-slate-800">{table}</p>
+                          <SelectField
+                            label="scan.mode"
+                            value={selection.mode}
+                            onValueChange={(value) => onRunPaimonTableStartupChange(table, 'mode', value)}
+                            disabled={Boolean(runSavepointPath) || !tableNameSupported}
+                            options={[
+                              { label: 'default：沿用该表 SQL 配置，由 Paimon 自动判断', value: '' },
+                              { label: runPaimonBatch ? 'latest-full：读取最新完整快照' : 'latest-full：先读最新完整快照，再读后续变更', value: 'latest-full' },
+                              { label: runPaimonBatch ? 'latest：等同读取最新完整快照' : 'latest：只读启动后的新变更', value: 'latest' },
+                              { label: runPaimonBatch ? 'from-timestamp：读取该时间对应的快照' : 'from-timestamp：从时间戳读变更', value: 'from-timestamp' },
+                              { label: runPaimonBatch ? 'from-snapshot：读取指定 Snapshot' : 'from-snapshot：从 Snapshot 后读变更', value: 'from-snapshot' },
+                              { label: runPaimonBatch ? 'from-snapshot-full：读取指定 Snapshot' : 'from-snapshot-full：先读指定 Snapshot，再读后续变更', value: 'from-snapshot-full' },
+                            ]}
+                          />
+                          {!tableNameSupported ? <p className="text-[11px] leading-5 text-amber-800">该表名无法安全转换成 Paimon 表级动态配置键，请先调整为标准 catalog.database.table 名称。</p> : null}
+                          {selection.mode === 'from-timestamp' ? <Field
+                            label="起始时间"
+                            type="datetime-local"
+                            value={selection.time}
+                            onChange={(event) => onRunPaimonTableStartupChange(table, 'time', event.target.value)}
+                            disabled={Boolean(runSavepointPath)}
+                            hint={`按浏览器本地时区填写。${runPaimonBatch ? '批处理读取该时间对应的快照。' : '流处理从该时间读后续变更，不先读完整快照。'}需确认该时间范围内的 Paimon 快照仍保留。`}
+                          /> : null}
+                          {['from-snapshot', 'from-snapshot-full'].includes(selection.mode) ? <Field
+                            label="Snapshot ID"
+                            type="number"
+                            min="1"
+                            value={selection.snapshotId}
+                            onChange={(event) => onRunPaimonTableStartupChange(table, 'snapshotId', event.target.value)}
+                            disabled={Boolean(runSavepointPath)}
+                            hint={runPaimonBatch
+                              ? '批处理读取指定 Snapshot，不持续读取后续变更。'
+                              : selection.mode === 'from-snapshot'
+                                ? '从该 Snapshot 之后读取变更，不先读取完整快照。'
+                                : '先读取该 Snapshot 的完整状态，再继续读取后续变更。'}
+                          /> : null}
+                          {selection.mode && optionPrefix ? (
+                            <div className="rounded-md border border-blue-200 bg-blue-50 p-2 text-[11px] leading-5 text-blue-900">
+                              <p className="font-semibold">本次临时注入，不修改已发布 SQL</p>
+                              <pre className="mt-1 overflow-x-auto rounded bg-white/80 p-2 font-mono">{[
+                                `SET '${optionPrefix}.scan.mode' = '${selection.mode}';`,
+                                selection.mode === 'from-timestamp' && Number.isFinite(timestampMillis)
+                                  ? `SET '${optionPrefix}.scan.timestamp-millis' = '${timestampMillis}';`
+                                  : null,
+                                ['from-snapshot', 'from-snapshot-full'].includes(selection.mode) && selection.snapshotId
+                                  ? `SET '${optionPrefix}.scan.snapshot-id' = '${selection.snapshotId}';`
+                                  : null,
+                              ].filter(Boolean).join('\n')}</pre>
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    }) : (
+                      <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">
+                        未识别到 Paimon 源表，本次不注入表级启动配置；请确认 SQL 血缘已生成，或表使用了可识别的 Paimon catalog。
+                      </div>
+                    )}
+                    {runSavepointPath ? <p className="text-xs font-medium text-muted-foreground">选择了 Savepoint 恢复，本次不应用表级 Paimon 启动设置。</p> : null}
+                    </> : null}
+                  </div>
+                </>
+              ) : !runSavepointPath && !runSavepointsLoading && runSavepoints.length > 0 ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium leading-5 text-amber-800">作业将从空状态启动，不恢复之前的计算状态。</p> : null}
             </>
           ) : runJob?.jobType === 'STARROCKS_SQL' ? (
             <div className={`rounded-lg px-3 py-2.5 text-xs leading-5 ${runJob.starrocksStatementType === 'COMMAND' ? 'border border-amber-200 bg-amber-50 text-amber-900' : 'border border-slate-200 bg-slate-50 text-slate-600'}`}>

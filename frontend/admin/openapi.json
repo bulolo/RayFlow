@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.5.0"
+    "version": "1.5.1"
   },
   "servers": [
     {
@@ -11015,6 +11015,25 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "paimonStartupOverrides",
+            "in": "query",
+            "description": "本次启动的 Paimon 表级设置（JSON 数组），仅影响指定源表",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paimonStartupTimestampMillis",
+            "in": "query",
+            "description": "from-timestamp 模式的起始时间（Unix 毫秒）",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
           }
         ],
         "responses": {
@@ -11095,6 +11114,25 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "paimonStartupOverrides",
+            "in": "query",
+            "description": "本次启动的 Paimon 表级设置（JSON 数组），仅影响指定源表",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paimonStartupTimestampMillis",
+            "in": "query",
+            "description": "from-timestamp 模式的起始时间（Unix 毫秒）",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -28387,6 +28425,9 @@
             "format": "int64"
           },
           "jobName": {
+            "type": "string"
+          },
+          "runtimeModeSnapshot": {
             "type": "string"
           },
           "status": {
