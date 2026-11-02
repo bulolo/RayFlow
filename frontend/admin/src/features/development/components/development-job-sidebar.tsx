@@ -176,7 +176,7 @@ export function DevelopmentJobSidebar({
               根目录
             </div>
             {ungroupedJobs.length > 0 ? (
-              <div className="mb-3 space-y-1">
+              <div className="mb-3 space-y-0.5">
                 {ungroupedJobs.map((job) => (
                   <JobTreeItem
                     key={job.id ?? job.jobName}

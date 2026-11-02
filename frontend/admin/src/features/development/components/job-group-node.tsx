@@ -96,7 +96,7 @@ export function JobGroupNode({
         <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{node.total}</span>
       </button>
       {!collapsed && (
-        <div className="space-y-1">
+        <div className="space-y-0.5">
           {node.children.map((child) => (
             <JobGroupNode
               key={child.key}

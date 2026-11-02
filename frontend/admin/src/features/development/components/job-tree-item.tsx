@@ -1,5 +1,5 @@
 import { Tooltip } from '@/components/ui';
-import { Activity, FileCode2, Layers3 } from 'lucide-react';
+import { Activity, FileCode2, Layers3, UserRound } from 'lucide-react';
 import type { JobResponse } from '@/shared/api';
 import { jobTypeLabel, runtimeModeLabel } from '@/shared/domain/job-labels';
 import { splitJobTags } from '@/features/development/components/job-ops-view-cells';
@@ -25,6 +25,7 @@ export function JobTreeItem({
 }: JobTreeItemProps) {
   const statusMeta = getJobStatusMeta(job.status);
   const tags = splitJobTags(job.jobTags);
+  const creatorName = job.creatorName?.trim() || (job.createdBy ? `用户 #${job.createdBy}` : '未知');
   const runtimeMode = runtimeModeLabel(job.runtimeMode);
   const RuntimeModeIcon = job.runtimeMode === 'BATCH' ? Layers3 : Activity;
   const runtimeModeClass = job.runtimeMode === 'BATCH'
@@ -43,15 +44,15 @@ export function JobTreeItem({
         onDragStart={(event) => onDragStart(event, job)}
         onDragEnd={onDragEnd}
 
-        className={`flex w-full min-w-0 items-start gap-2 overflow-hidden rounded-lg border py-1.5 pr-9 text-left transition ${
+        className={`flex h-16 w-full min-w-0 items-start gap-1.5 overflow-hidden rounded-lg border py-1 pr-8 text-left transition ${
           active ? 'border-primary bg-primary text-white shadow-sm' : 'border-border-subtle bg-white hover:border-primary/20 hover:shadow-sm'
         }`}
         style={{ paddingLeft: `${12 + level * 14}px` }}
       >
         <FileCode2 className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${active ? 'text-white' : 'text-primary'}`} />
-        <span className="min-w-0 flex-1">
+        <span className="grid min-w-0 flex-1 grid-rows-[18px_16px_14px] gap-y-[3px]">
           <span className="flex min-w-0 items-center justify-between gap-2">
-            <span className="block min-w-0 flex-1 truncate text-[12px] font-bold leading-5">{job.jobName || '-'}</span>
+            <span className="block min-w-0 flex-1 truncate text-[12px] font-bold leading-[18px]">{job.jobName || '-'}</span>
             <span className={`inline-flex shrink-0 items-center gap-1.5 text-[10px] font-semibold ${active ? 'text-white/80' : 'text-muted-foreground'}`}>
               <span className="truncate">{jobTypeLabel(job.jobType)}</span>
               {runtimeMode !== '-' ? (
@@ -68,25 +69,33 @@ export function JobTreeItem({
               /></Tooltip>
             </span>
           </span>
-          {tags.length ? (
-            <Tooltip asChild content={`标签：${tags.join(' / ')}`}><span className="mt-0.5 flex min-w-0 items-center gap-1 overflow-hidden">
-              {tags.map((tag) => (
-                <span
-                  key={tag}
-                  className={`max-w-[76px] shrink-0 truncate rounded border px-1 py-0 text-[9px] font-semibold leading-3 ${active
-                    ? 'border-white/25 bg-white/10 text-white/85'
-                    : 'border-slate-200 bg-slate-50 text-slate-500'}`}
-                >
-                  {tag}
-                </span>
-              ))}
+          <span className="flex h-4 min-w-0 items-center gap-1 overflow-hidden">
+            {tags.length ? (
+              <Tooltip asChild content={`标签：${tags.join(' / ')}`}><span className="flex min-w-0 items-center gap-1 overflow-hidden">
+                {tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className={`max-w-[76px] shrink-0 truncate rounded border px-1 py-0 text-[9px] font-semibold leading-3 ${active
+                      ? 'border-white/25 bg-white/10 text-white/85'
+                      : 'border-slate-200 bg-slate-50 text-slate-500'}`}
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </span></Tooltip>
+            ) : <span className={`text-[9px] leading-3 ${active ? 'text-white/50' : 'text-slate-400'}`}>暂无标签</span>}
+          </span>
+          <span className="flex min-w-0 items-center gap-2 text-[10px] leading-[14px]">
+            {job.description ? (
+              <Tooltip asChild content={job.description}><span className={`min-w-0 flex-1 truncate ${active ? 'text-white/65' : 'text-muted-foreground'}`}>
+                {job.description}
+              </span></Tooltip>
+            ) : <span className={`min-w-0 flex-1 truncate ${active ? 'text-white/50' : 'text-slate-400'}`}>暂无描述</span>}
+            <Tooltip asChild content={`创建人：${creatorName}`}><span className={`flex max-w-[45%] shrink-0 items-center gap-1 truncate ${active ? 'text-white/70' : 'text-slate-500'}`}>
+              <UserRound aria-hidden="true" className="h-3 w-3 shrink-0 opacity-70" />
+              <span className="truncate font-semibold">{creatorName}</span>
             </span></Tooltip>
-          ) : null}
-          {job.description ? (
-            <Tooltip asChild content={job.description}><span className={`mt-0.5 block truncate text-[9px] leading-3 ${active ? 'text-white/65' : 'text-muted-foreground'}`}>
-              {job.description}
-            </span></Tooltip>
-          ) : null}
+          </span>
         </span>
       </button>
       <Tooltip asChild content="作业操作"><button

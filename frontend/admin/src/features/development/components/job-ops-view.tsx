@@ -329,7 +329,6 @@ export function JobOpsView({
                   <SortHeader field="updatedAt" label="更新时间 / 更新人" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>
                 <th className="px-5 py-2 font-semibold">最后运行</th>
-                <th className="px-5 py-2 font-semibold">创建人</th>
                 <th className="px-5 py-2 text-right font-semibold">操作</th>
               </tr>
             </thead>
@@ -540,13 +539,6 @@ export function JobOpsView({
                       <Tooltip content={`${formatBackendUtcDateTime(job.lastRunTime)} · ${job.lastRunName || '未知'}`}>
                         <div className="truncate">{formatBackendUtcDateTime(job.lastRunTime)}</div>
                         {job.lastRunTime ? <div className="mt-0.5 truncate text-[11px] text-slate-400">运行人：{job.lastRunName || '-'}</div> : null}
-                      </Tooltip>
-                    </td>
-                    <td className="max-w-[160px] px-5 py-2 text-xs font-semibold text-slate-500">
-                      <Tooltip content={job.creatorName || (job.createdBy ? `用户 #${job.createdBy}` : '未知')}>
-                        <div className="truncate">
-                          {job.creatorName || (job.createdBy ? `用户 #${job.createdBy}` : '-')}
-                        </div>
                       </Tooltip>
                     </td>
                     <td className="px-5 py-2">
