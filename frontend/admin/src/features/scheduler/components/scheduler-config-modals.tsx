@@ -508,7 +508,7 @@ export function NodeConfigModal({
               publishStatus={selectedJob?.publishStatus ?? node.jobPublishStatus}
               latestVersion={selectedJob?.latestVersion ?? node.jobLatestVersion}
             />
-            <p className="text-xs leading-5 text-muted-foreground">目标服务器、工作目录和脚本由 Shell 作业的发布版本决定；请在开发运维中修改并重新发布。</p>
+            <p className="text-xs leading-5 text-muted-foreground">目标服务器、工作目录和脚本在节点执行时读取 Shell 作业的最新已发布版本；发布 Shell 作业后无需重新发布工作流。</p>
           </>
         ) : (
           <div>

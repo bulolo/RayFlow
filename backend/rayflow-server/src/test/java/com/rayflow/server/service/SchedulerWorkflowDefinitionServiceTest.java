@@ -218,6 +218,10 @@ class SchedulerWorkflowDefinitionServiceTest {
             var newBean = new BeanWrapperImpl(pair[1]);
             for (var property : oldBean.getPropertyDescriptors()) {
                 String name = property.getName();
+                if (pair[0] == node && List.of("serverConnectionId", "shellScript", "shellWorkingDirectory").contains(name)) {
+                    assertNull(newBean.getPropertyValue(name), name);
+                    continue;
+                }
                 if (List.of("id","workflowId","createdAt","updatedAt","deleted").contains(name)) continue;
                 assertEquals(oldBean.getPropertyValue(name), newBean.getPropertyValue(name), name);
             }

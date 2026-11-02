@@ -18,7 +18,6 @@ import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.SchedulerWorkflowVariable;
-import com.rayflow.server.model.entity.ServerConnection;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerEdgeRequest;
@@ -71,6 +70,11 @@ public class SchedulerWorkflowDefinitionService {
         for (var sourceNode : listNodes(source.getId(), source.getTenantId())) {
             var node = new SchedulerWorkflowNode();
             BeanUtils.copyProperties(sourceNode, node, excluded);
+            if (NODE_TYPE_SHELL.equals(sourceNode.getNodeType())) {
+                node.setServerConnectionId(null);
+                node.setShellScript(null);
+                node.setShellWorkingDirectory(null);
+            }
             node.setWorkflowId(target.getId());
             node.setTenantId(target.getTenantId());
             nodeMapper.insert(node);
@@ -133,11 +137,8 @@ public class SchedulerWorkflowDefinitionService {
                 }
                 JobVersion version = jobVersionService.latestVersionRequired(job.getId(), tenantId);
                 Job snapshot = jobVersionService.readSnapshot(version, job);
-                ServerConnection connection = serverConnectionService.getRequiredForTenant(snapshot.getServerConnectionId(), tenantId);
+                serverConnectionService.getRequiredForTenant(snapshot.getServerConnectionId(), tenantId);
                 node.setJobId(job.getId());
-                node.setServerConnectionId(connection.getId());
-                node.setShellScript(snapshot.getContent());
-                node.setShellWorkingDirectory(defaultString(snapshot.getShellWorkingDirectory(), null));
                 node.setJobName(job.getJobName());
                 node.setJobType(NODE_TYPE_SHELL);
             } else {

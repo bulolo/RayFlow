@@ -579,6 +579,7 @@ public class SchedulerWorkflowRunner {
         RuntimeException lastError = null;
         LocalDateTime alertStartedAt = null;
         String alertOutput = null;
+        Job shellSnapshot = null;
         for (int attempt = 0; attempt <= maxRetries; attempt++) {
             assertExecutionRunning(execution.getId());
             if (alertStartedAt == null) {
@@ -592,10 +593,24 @@ public class SchedulerWorkflowRunner {
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, attempt == 0 ? "INFO" : "WARN",
                     attempt == 0 ? "NODE_SHELL_STARTED" : "NODE_RETRYING", nodeExecution.getMessage());
             try {
+                if (shellSnapshot == null) {
+                    Job shellJob = jobService.getRequiredForTenant(node.getJobId(), execution.getTenantId());
+                    JobVersion publishedVersion = jobVersionService.latestVersionRequired(
+                            shellJob.getId(), execution.getTenantId());
+                    shellSnapshot = jobVersionService.readSnapshot(publishedVersion, shellJob);
+                    if (!NODE_TYPE_SHELL.equalsIgnoreCase(shellSnapshot.getJobType())) {
+                        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 作业最新发布版本的作业类型不匹配");
+                    }
+                    nodeExecution.setServerConnectionId(shellSnapshot.getServerConnectionId());
+                    nodeExecutionMapper.updateById(nodeExecution);
+                    executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_SHELL_VERSION",
+                            "使用 Shell 作业已发布版本 " + publishedVersion.getVersionName()
+                                    + "（版本 ID " + publishedVersion.getId() + "）");
+                }
                 RemoteShellExecutionService.ShellResult result = remoteShellExecutionService.executeScript(
                         RemoteShellExecutionService.schedulerNodeExecutionKey(nodeExecution.getId()),
-                        node.getServerConnectionId(), execution.getTenantId(),
-                        node.getShellScript(), node.getShellWorkingDirectory(), workflowVariables,
+                        shellSnapshot.getServerConnectionId(), execution.getTenantId(),
+                        shellSnapshot.getContent(), shellSnapshot.getShellWorkingDirectory(), workflowVariables,
                         defaultInt(node.getTimeoutMinutes(), 0));
                 appendShellOutput(execution, nodeExecution, "STDOUT", result.stdout(), result.stdoutTruncated());
                 appendShellOutput(execution, nodeExecution, "STDERR", result.stderr(), result.stderrTruncated());
