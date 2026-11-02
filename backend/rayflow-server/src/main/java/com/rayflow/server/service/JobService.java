@@ -110,13 +110,14 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                         Job::getParallelism, Job::getClusterId, Job::getServerConnectionId,
                         Job::getStarrocksConnectionId, Job::getStatus,
                         Job::getPublishStatus, Job::getFlinkJobId, Job::getDescription,
-                        Job::getJobTags, Job::getCreatedAt, Job::getUpdatedAt)
+                        Job::getJobTags, Job::getCreatedBy, Job::getCreatedAt, Job::getUpdatedAt)
                 .eq(Job::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .in(permittedJobTypes != null, Job::getJobType, permittedJobTypes)
                 .and(StringUtils.hasText(trimmedKeyword), wrapper -> applyJobKeywordFilter(wrapper, trimmedKeyword))
                 .orderByAsc(Job::getJobName)
                 .orderByAsc(Job::getId)
                 .page(page);
+        enrichActorNames(result.getRecords());
         enrichLatestVersionSummary(result.getRecords());
         enrichSchedulerWorkflowReferences(result.getRecords(), tenantAccessService.requireCurrentTenantId());
         enrichStoredLineage(result.getRecords(), tenantAccessService.requireCurrentTenantId());

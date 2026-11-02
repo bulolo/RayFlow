@@ -5,9 +5,13 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.TenantUserRoleMapper;
 import com.rayflow.server.mapper.WorkspaceRoleMapper;
+import com.rayflow.server.mapper.WorkspaceRolePermissionMapper;
+import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.entity.TenantUserRole;
 import com.rayflow.server.model.entity.WorkspaceRole;
+import com.rayflow.server.model.entity.WorkspaceRolePermission;
 import com.rayflow.server.model.response.tenant.TenantUserResponse;
+import com.rayflow.server.model.enums.PlatformRole;
 import com.rayflow.server.security.WorkspaceRoleDefaults;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,6 +22,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -26,10 +31,17 @@ public class WorkspaceRoleAssignmentService {
 
     private final TenantUserRoleMapper assignmentMapper;
     private final WorkspaceRoleMapper roleMapper;
+    private final WorkspaceRolePermissionMapper permissionMapper;
     private final WorkspaceRoleProvisioner roleProvisioner;
+    private final TenantAccessService tenantAccessService;
 
     @Transactional
     public void replaceAssignments(Long tenantId, Long userId, Collection<Long> requestedRoleIds) {
+        replaceAssignments(tenantId, userId, requestedRoleIds, false);
+    }
+
+    private void replaceAssignments(Long tenantId, Long userId, Collection<Long> requestedRoleIds,
+                                    boolean systemProvisioning) {
         List<Long> roleIds = requestedRoleIds == null
                 ? List.of()
                 : new ArrayList<>(new LinkedHashSet<>(requestedRoleIds));
@@ -40,6 +52,9 @@ public class WorkspaceRoleAssignmentService {
             if (validCount != roleIds.size()) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "所选角色不存在或不属于当前工作空间");
             }
+        }
+        if (!systemProvisioning) {
+            requireAssignmentWithinAuthority(tenantId, userId, roleIds);
         }
         WorkspaceRole adminRole = roleMapper.selectOne(new LambdaQueryWrapper<WorkspaceRole>()
                 .eq(WorkspaceRole::getTenantId, tenantId)
@@ -74,7 +89,66 @@ public class WorkspaceRoleAssignmentService {
                 .findFirst()
                 .orElseThrow();
         WorkspaceRole role = roleProvisioner.ensureRole(tenantId, defaults);
-        replaceAssignments(tenantId, userId, List.of(role.getId()));
+        replaceAssignments(tenantId, userId, List.of(role.getId()), true);
+    }
+
+    private void requireAssignmentWithinAuthority(Long tenantId, Long targetUserId, List<Long> requestedRoleIds) {
+        User actor = tenantAccessService.requireCurrentUser();
+        List<Long> actorRoleIds = assignmentMapper.selectList(new LambdaQueryWrapper<TenantUserRole>()
+                        .eq(TenantUserRole::getTenantId, tenantId)
+                        .eq(TenantUserRole::getUserId, actor.getId()))
+                .stream()
+                .map(TenantUserRole::getRoleId)
+                .toList();
+        List<Long> targetRoleIds = assignmentMapper.selectList(new LambdaQueryWrapper<TenantUserRole>()
+                        .eq(TenantUserRole::getTenantId, tenantId)
+                        .eq(TenantUserRole::getUserId, targetUserId))
+                .stream()
+                .map(TenantUserRole::getRoleId)
+                .toList();
+        Set<Long> addedRoleIds = requestedRoleIds.stream()
+                .filter(roleId -> !targetRoleIds.contains(roleId))
+                .collect(Collectors.toSet());
+        WorkspaceRole adminRole = roleMapper.selectOne(new LambdaQueryWrapper<WorkspaceRole>()
+                .eq(WorkspaceRole::getTenantId, tenantId)
+                .eq(WorkspaceRole::getSystemKey, WorkspaceRoleDefaults.ADMIN));
+        boolean removingAdminRole = adminRole != null && targetRoleIds.contains(adminRole.getId())
+                && !requestedRoleIds.contains(adminRole.getId());
+        boolean actorIsAdmin = PlatformRole.SUPER_ADMIN.equalsIgnoreCase(actor.getRole())
+                || (adminRole != null && actorRoleIds.contains(adminRole.getId()));
+        if (actorIsAdmin) {
+            return;
+        }
+        if (removingAdminRole) {
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "仅工作空间管理员可移除管理员角色");
+        }
+        if (addedRoleIds.isEmpty()) {
+            return;
+        }
+
+        List<WorkspaceRole> addedRoles = roleMapper.selectList(new LambdaQueryWrapper<WorkspaceRole>()
+                .eq(WorkspaceRole::getTenantId, tenantId)
+                .in(WorkspaceRole::getId, addedRoleIds));
+        if (addedRoles.stream().anyMatch(role -> WorkspaceRoleDefaults.ADMIN.equals(role.getSystemKey()))) {
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "仅工作空间管理员可分配管理员角色");
+        }
+
+        Set<String> actorPermissions = actorRoleIds.isEmpty() ? Set.of()
+                : permissionMapper.selectList(new LambdaQueryWrapper<WorkspaceRolePermission>()
+                                .eq(WorkspaceRolePermission::getTenantId, tenantId)
+                                .in(WorkspaceRolePermission::getRoleId, actorRoleIds))
+                        .stream()
+                        .map(WorkspaceRolePermission::getPermissionKey)
+                        .collect(Collectors.toSet());
+        Set<String> addedPermissions = permissionMapper.selectList(new LambdaQueryWrapper<WorkspaceRolePermission>()
+                        .eq(WorkspaceRolePermission::getTenantId, tenantId)
+                        .in(WorkspaceRolePermission::getRoleId, addedRoleIds))
+                .stream()
+                .map(WorkspaceRolePermission::getPermissionKey)
+                .collect(Collectors.toSet());
+        if (!actorPermissions.containsAll(addedPermissions)) {
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "不能分配超出自身工作空间权限范围的角色");
+        }
     }
 
     public void requireNotLastAdministrator(Long tenantId, Long userId) {

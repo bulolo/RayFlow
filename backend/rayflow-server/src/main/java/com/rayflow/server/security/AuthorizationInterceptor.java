@@ -12,6 +12,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.lang.annotation.Annotation;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -20,6 +21,12 @@ import java.util.regex.Pattern;
 public class AuthorizationInterceptor implements HandlerInterceptor {
 
     private static final Pattern JOB_ID_PATH = Pattern.compile("/api/jobs/(\\d+)(?:/|:|$)");
+    private static final Set<String> PATH_OPERATIONS = Set.of(
+            "copy", "export", "import", "transfer", "publish", "rollback", "schedule", "debug", "retry",
+            "retryimagebuild", "startasync", "recoverruntime", "run", "start", "forcecancel", "cancel", "stop",
+            "triggersavepoint", "savepoint", "validate", "check", "test", "deploy", "uninstall", "pause",
+            "resume", "restart", "preview", "query", "ddl", "upload", "password", "role", "assign",
+            "manage", "migrate", "topic");
 
     private final TenantAccessService tenantAccessService;
     private final EditionService editionService;
@@ -157,12 +164,9 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
             return path.substring(colon + 1).replaceAll("[^a-z].*$", "");
         }
         if (path.contains("/topic-config")) return "topic-config";
-        for (String operation : new String[]{"copy", "export", "import", "transfer", "publish", "rollback",
-                "schedule", "debug", "retry", "retryimagebuild", "startasync", "recoverruntime", "run", "start", "forcecancel", "cancel", "stop",
-                "triggersavepoint", "savepoint", "validate", "check", "test", "deploy", "uninstall",
-                "pause", "resume", "restart", "preview", "query", "ddl", "upload", "password",
-                "role", "assign", "manage", "migrate", "topic"}) {
-            if (path.contains(operation)) return operation;
+        for (String segment : path.split("/")) {
+            String normalizedSegment = segment.replaceAll("[^a-z]", "");
+            if (PATH_OPERATIONS.contains(normalizedSegment)) return normalizedSegment;
         }
         return "";
     }

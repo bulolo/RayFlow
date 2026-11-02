@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.5.1"
+    "version": "1.5.2"
   },
   "servers": [
     {
@@ -11019,7 +11019,6 @@
           {
             "name": "paimonStartupOverrides",
             "in": "query",
-            "description": "本次启动的 Paimon 表级设置（JSON 数组），仅影响指定源表",
             "required": false,
             "schema": {
               "type": "string"
@@ -11028,7 +11027,6 @@
           {
             "name": "paimonStartupTimestampMillis",
             "in": "query",
-            "description": "from-timestamp 模式的起始时间（Unix 毫秒）",
             "required": false,
             "schema": {
               "type": "integer",
@@ -11119,7 +11117,6 @@
           {
             "name": "paimonStartupOverrides",
             "in": "query",
-            "description": "本次启动的 Paimon 表级设置（JSON 数组），仅影响指定源表",
             "required": false,
             "schema": {
               "type": "string"
@@ -11128,7 +11125,6 @@
           {
             "name": "paimonStartupTimestampMillis",
             "in": "query",
-            "description": "from-timestamp 模式的起始时间（Unix 毫秒）",
             "required": false,
             "schema": {
               "type": "integer",
@@ -22470,6 +22466,18 @@
             "type": "integer",
             "format": "int32"
           },
+          "startDelaySeconds": {
+            "maximum": 86400,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          },
+          "downstreamDelaySeconds": {
+            "maximum": 86400,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          },
           "timeoutMinutes": {
             "minimum": 0,
             "type": "integer",
@@ -22491,18 +22499,6 @@
             "minimum": 0,
             "type": "integer",
             "format": "int32"
-          },
-          "startDelaySeconds": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 86400
-          },
-          "downstreamDelaySeconds": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 86400
           }
         }
       },
@@ -22629,6 +22625,14 @@
             "type": "integer",
             "format": "int32"
           },
+          "startDelaySeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "downstreamDelaySeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
           "timeoutMinutes": {
             "type": "integer",
             "format": "int32"
@@ -22644,14 +22648,6 @@
             "format": "int32"
           },
           "positionY": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "startDelaySeconds": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "downstreamDelaySeconds": {
             "type": "integer",
             "format": "int32"
           }
@@ -24767,6 +24763,9 @@
           "k8sDeploymentName": {
             "type": "string"
           },
+          "k8sRuntimeStatus": {
+            "type": "string"
+          },
           "status": {
             "type": "string"
           },
@@ -24905,9 +24904,6 @@
             "items": {
               "type": "string"
             }
-          },
-          "k8sRuntimeStatus": {
-            "type": "string"
           }
         }
       },
@@ -28392,6 +28388,13 @@
             "type": "string"
           },
           "latestVersionImagePublishStatus": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creatorName": {
             "type": "string"
           },
           "createdAt": {

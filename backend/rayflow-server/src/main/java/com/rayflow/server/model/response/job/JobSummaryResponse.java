@@ -29,6 +29,8 @@ public class JobSummaryResponse {
     private String jobTags;
     private String latestVersionName;
     private String latestVersionImagePublishStatus;
+    private Long createdBy;
+    private String creatorName;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<String> schedulerWorkflowNames;
@@ -54,6 +56,8 @@ public class JobSummaryResponse {
                 .jobTags(job.getJobTags())
                 .latestVersionName(job.getLatestVersionName())
                 .latestVersionImagePublishStatus(job.getLatestVersionImagePublishStatus())
+                .createdBy(job.getCreatedBy())
+                .creatorName(job.getCreatorName())
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
                 .schedulerWorkflowNames(job.getSchedulerWorkflowNames())

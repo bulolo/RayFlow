@@ -52,18 +52,21 @@ public class JobComparisonSourceController {
     }
 
     @Operation(summary = "测试作业差异对比来源", operationId = "testFlinkJobComparisonSource")
+    @RequireWorkspacePermission("flink-job:transfer")
     @PostMapping("/test")
     public R<JobExportDocument> test() {
         return R.ok(service.test());
     }
 
     @Operation(summary = "实时对比已配置来源", operationId = "compareConfiguredFlinkJobSource")
+    @RequireWorkspacePermission("flink-job:transfer")
     @GetMapping("/comparison")
     public R<JobComparisonResponse> compare() {
         return R.ok(service.compare());
     }
 
     @Operation(summary = "同步来源 RayFlow 作业", operationId = "importFlinkJobSource")
+    @RequireWorkspacePermission("flink-job:transfer")
     @PostMapping("/import")
     public R<JobImportResponse> importJobs(@Valid @RequestBody JobSourceNamesRequest request) {
         return R.ok(service.importJobs(request));

@@ -55,11 +55,14 @@ public class WorkspaceRoleService extends ServiceImpl<WorkspaceRoleMapper, Works
 
     @Transactional
     public WorkspaceRoleResponse createRole(WorkspaceRoleRequest request) {
-        workspacePermissionService.requirePermission("permission:role");
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         String name = normalizeName(request.getName());
         validateUniqueName(name, tenantId, null);
         List<String> permissionKeys = normalizePermissionKeys(request.getPermissionKeys());
+        workspacePermissionService.requirePermission("permission:role");
+        if (!permissionKeys.isEmpty()) {
+            workspacePermissionService.requirePermission("permission:grant");
+        }
 
         WorkspaceRole role = new WorkspaceRole();
         role.setTenantId(tenantId);
@@ -74,7 +77,6 @@ public class WorkspaceRoleService extends ServiceImpl<WorkspaceRoleMapper, Works
 
     @Transactional
     public WorkspaceRoleResponse updateRole(Long id, WorkspaceRoleRequest request) {
-        workspacePermissionService.requirePermission("permission:role");
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         WorkspaceRole role = getRequired(id, tenantId);
         if (WorkspaceRoleDefaults.ADMIN.equals(role.getSystemKey())) {
@@ -82,15 +84,40 @@ public class WorkspaceRoleService extends ServiceImpl<WorkspaceRoleMapper, Works
         }
         String name = normalizeName(request.getName());
         validateUniqueName(name, tenantId, id);
-        List<String> permissionKeys = normalizePermissionKeys(request.getPermissionKeys());
+        List<String> currentPermissionKeys = permissionMapper.selectList(new LambdaQueryWrapper<WorkspaceRolePermission>()
+                        .eq(WorkspaceRolePermission::getTenantId, tenantId)
+                        .eq(WorkspaceRolePermission::getRoleId, role.getId()))
+                .stream()
+                .map(WorkspaceRolePermission::getPermissionKey)
+                .toList();
+        List<String> permissionKeys = request.getPermissionKeys() == null
+                ? WorkspacePermissionCatalog.orderedKeys(currentPermissionKeys)
+                : normalizePermissionKeys(request.getPermissionKeys());
+        boolean metadataChanged = !role.getRoleName().equals(name)
+                || !trimToEmpty(role.getDescription()).equals(trimToEmpty(request.getDescription()));
+        boolean permissionsChanged = !new LinkedHashSet<>(currentPermissionKeys)
+                .equals(new LinkedHashSet<>(permissionKeys));
+        if (metadataChanged) {
+            workspacePermissionService.requirePermission("permission:role");
+        }
+        if (permissionsChanged) {
+            workspacePermissionService.requirePermission("permission:grant");
+        }
+        if (!metadataChanged && !permissionsChanged) {
+            return toResponses(tenantId, List.of(role)).get(0);
+        }
 
-        role.setRoleName(name);
-        role.setDescription(trimToEmpty(request.getDescription()));
-        updateById(role);
-        permissionMapper.delete(new LambdaQueryWrapper<WorkspaceRolePermission>()
-                .eq(WorkspaceRolePermission::getTenantId, tenantId)
-                .eq(WorkspaceRolePermission::getRoleId, role.getId()));
-        savePermissions(tenantId, role.getId(), permissionKeys);
+        if (metadataChanged) {
+            role.setRoleName(name);
+            role.setDescription(trimToEmpty(request.getDescription()));
+            updateById(role);
+        }
+        if (permissionsChanged) {
+            permissionMapper.delete(new LambdaQueryWrapper<WorkspaceRolePermission>()
+                    .eq(WorkspaceRolePermission::getTenantId, tenantId)
+                    .eq(WorkspaceRolePermission::getRoleId, role.getId()));
+            savePermissions(tenantId, role.getId(), permissionKeys);
+        }
         return toResponses(tenantId, List.of(role)).get(0);
     }
 

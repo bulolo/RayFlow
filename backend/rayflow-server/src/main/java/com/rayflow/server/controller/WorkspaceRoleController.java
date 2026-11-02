@@ -46,14 +46,14 @@ public class WorkspaceRoleController {
     }
 
     @Operation(summary = "创建工作空间角色", operationId = "createWorkspaceRole")
-    @RequireWorkspacePermission("permission:role")
+    @RequireWorkspacePermission("permission:read")
     @PostMapping
     public R<WorkspaceRoleResponse> create(@Valid @RequestBody WorkspaceRoleRequest request) {
         return R.ok(workspaceRoleService.createRole(request));
     }
 
     @Operation(summary = "更新工作空间角色及权限项", operationId = "updateWorkspaceRole")
-    @RequireWorkspacePermission("permission:role")
+    @RequireWorkspacePermission("permission:read")
     @PutMapping("/{id}")
     public R<WorkspaceRoleResponse> update(
             @PathVariable Long id,
@@ -62,7 +62,7 @@ public class WorkspaceRoleController {
     }
 
     @Operation(summary = "删除工作空间角色", operationId = "deleteWorkspaceRole")
-    @RequireWorkspacePermission("permission:role")
+    @RequireWorkspacePermission("permission:read")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
         workspaceRoleService.deleteRole(id);

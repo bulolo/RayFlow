@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.5.1
+ * OpenAPI spec version: 1.5.2
  */
 export interface WorkspaceRoleRequest {
   /**
@@ -312,15 +312,6 @@ export interface SchedulerNodeRequest {
   maxRetries?: number;
   /** @minimum 1 */
   retryInterval?: number;
-  /** @minimum 0 */
-  timeoutMinutes?: number;
-  /** @pattern ALARM_ONLY|KILL_AND_ALARM */
-  onTimeout?: string;
-  executionEnabled?: boolean;
-  /** @minimum 0 */
-  positionX?: number;
-  /** @minimum 0 */
-  positionY?: number;
   /**
      * @minimum 0
      * @maximum 86400
@@ -331,6 +322,15 @@ export interface SchedulerNodeRequest {
      * @maximum 86400
      */
   downstreamDelaySeconds?: number;
+  /** @minimum 0 */
+  timeoutMinutes?: number;
+  /** @pattern ALARM_ONLY|KILL_AND_ALARM */
+  onTimeout?: string;
+  executionEnabled?: boolean;
+  /** @minimum 0 */
+  positionX?: number;
+  /** @minimum 0 */
+  positionY?: number;
 }
 
 export interface SchedulerEdgeRequest {
@@ -383,13 +383,13 @@ export interface SchedulerNodeResponse {
   jobLatestVersionImagePublishStatus?: string;
   maxRetries?: number;
   retryInterval?: number;
+  startDelaySeconds?: number;
+  downstreamDelaySeconds?: number;
   timeoutMinutes?: number;
   onTimeout?: string;
   executionEnabled?: boolean;
   positionX?: number;
   positionY?: number;
-  startDelaySeconds?: number;
-  downstreamDelaySeconds?: number;
 }
 
 export interface SchedulerEdgeResponse {
@@ -1501,6 +1501,7 @@ export interface JobResponse {
   currentExecutionId?: number;
   flinkJobId?: string;
   k8sDeploymentName?: string;
+  k8sRuntimeStatus?: string;
   status?: string;
   publishStatus?: string;
   content?: string;
@@ -1541,7 +1542,6 @@ export interface JobResponse {
   schedulerWorkflowNames?: string[];
   lineageSources?: string[];
   lineageTargets?: string[];
-  k8sRuntimeStatus?: string;
 }
 
 export interface OpenApiKeyRequest {
@@ -2827,6 +2827,8 @@ export interface JobSummaryResponse {
   jobTags?: string;
   latestVersionName?: string;
   latestVersionImagePublishStatus?: string;
+  createdBy?: number;
+  creatorName?: string;
   createdAt?: string;
   updatedAt?: string;
   schedulerWorkflowNames?: string[];
@@ -4489,13 +4491,7 @@ export type TriggerFlinkSavepoint500 = { [key: string]: unknown };
 
 export type StartJobParams = {
 savepointPath?: string;
-/**
- * 本次启动的 Paimon 表级设置（JSON 数组），仅影响指定源表
- */
 paimonStartupOverrides?: string;
-/**
- * from-timestamp 模式的起始时间（Unix 毫秒）
- */
 paimonStartupTimestampMillis?: number;
 };
 
@@ -4509,13 +4505,7 @@ export type StartJob500 = { [key: string]: unknown };
 
 export type StartJobAsyncParams = {
 savepointPath?: string;
-/**
- * 本次启动的 Paimon 表级设置（JSON 数组），仅影响指定源表
- */
 paimonStartupOverrides?: string;
-/**
- * from-timestamp 模式的起始时间（Unix 毫秒）
- */
 paimonStartupTimestampMillis?: number;
 };
 

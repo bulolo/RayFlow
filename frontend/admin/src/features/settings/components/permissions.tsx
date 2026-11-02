@@ -45,6 +45,7 @@ export function Permissions() {
     .filter((module) => module.actions.length > 0);
   const nameError = draft ? roleNameError(roles, draft.name, draft.id) : '';
   const canManageRoles = hasWorkspacePermission(currentPermissions.data, 'permission:role');
+  const canGrantPermissions = hasWorkspacePermission(currentPermissions.data, 'permission:grant');
 
   async function submitRole() {
     if (!draft || nameError) return;
@@ -105,7 +106,7 @@ export function Permissions() {
   return <div className="space-y-5">
     <SectionHeader title="角色与权限" description="维护工作空间角色及其权限，并在成员管理中分配角色。" action={canManageRoles ? <Button variant="primary" onClick={() => setDraft({ name: '', description: '' })}><Plus className="mr-1 h-4 w-4" />创建角色</Button> : undefined} />
     <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs leading-6 text-muted-foreground">
-      角色权限由后端接口统一执行。管理员角色始终拥有全部权限且不可修改；预置角色不可删除，仍有成员使用的角色需先解除分配。<Link href="/config-center?tab=access&accessTab=members" className="ml-2 font-semibold text-primary underline">前往成员管理</Link>
+      管理角色用于创建、编辑角色信息和删除自定义角色；绑定角色权限用于修改角色可执行的操作；给成员分配角色由成员管理权限控制。管理员角色始终拥有全部权限且不可修改，预置角色不可删除，仍有成员使用的角色需先解除分配。<Link href="/config-center?tab=access&accessTab=members" className="ml-2 font-semibold text-primary underline">前往成员管理</Link>
     </div>
     <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="space-y-2">
@@ -142,7 +143,7 @@ export function Permissions() {
           {visibleModules.map((module) => <fieldset key={module.key} className="rounded-lg border border-border p-3">
             <legend className="px-1 text-xs font-semibold">{module.label}</legend>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{module.actions.map((action) => <label key={action.key} className="flex cursor-pointer items-start gap-2 text-xs">
-              <input type="checkbox" aria-label={`${module.label}：${action.label}`} className="mt-0.5 accent-primary" checked={selected.permissionKeys.includes(action.key)} disabled={!canManageRoles || selected.systemKey === 'ADMIN' || saveRole.isPending} onChange={(event) => void togglePermission(action.key, event.target.checked)} />
+              <input type="checkbox" aria-label={`${module.label}：${action.label}`} className="mt-0.5 accent-primary" checked={selected.permissionKeys.includes(action.key)} disabled={!canGrantPermissions || selected.systemKey === 'ADMIN' || saveRole.isPending} onChange={(event) => void togglePermission(action.key, event.target.checked)} />
               <span>{action.label}</span>
             </label>)}</div>
           </fieldset>)}
