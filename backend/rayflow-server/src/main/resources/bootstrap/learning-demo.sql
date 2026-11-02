@@ -6,7 +6,10 @@ DECLARE
   v_channel_id BIGINT;
   v_workflow_id BIGINT;
   v_shell_workflow_id BIGINT;
+  v_stream_workflow_id BIGINT;
   v_shell_job_id BIGINT;
+  v_stream_job1_id BIGINT;
+  v_stream_job2_id BIGINT;
   v_learning_server_id BIGINT;
   v_version_id BIGINT;
   v_seed_workflow_definition BOOLEAN := FALSE;
@@ -1237,6 +1240,134 @@ $job$;
         created_by = v_user_id,
         updated_at = CURRENT_TIMESTAMP
     WHERE id = v_version_id;
+  END IF;
+
+  -- Two published stream jobs demonstrate sequential scheduling progression.
+  SELECT id INTO v_stream_job1_id
+  FROM rf_job
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-preview-select-values'
+    AND deleted = 0
+  ORDER BY id
+  LIMIT 1;
+
+  SELECT id INTO v_stream_job2_id
+  FROM rf_job
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-preview-insert-mapping'
+    AND deleted = 0
+  ORDER BY id
+  LIMIT 1;
+
+  SELECT id INTO v_stream_workflow_id
+  FROM rf_scheduler_workflow
+  WHERE tenant_id = v_tenant_id
+    AND workflow_name = 'learning-stream-sequential'
+    AND deleted = 0
+  LIMIT 1;
+
+  IF v_stream_workflow_id IS NULL THEN
+    INSERT INTO rf_scheduler_workflow (
+      workflow_name, description, cron, period, timezone, status, execution_mode,
+      failure_strategy, concurrent_policy, alert_channel_id, alert_rule, tenant_id, created_by
+    )
+    VALUES (
+      'learning-stream-sequential',
+      '学习示例：按依赖顺序提交两个 Flink 流作业，验证前一节点提交成功后再启动后一节点。作业使用 DataGen -> Blackhole，不写入 Paimon；流作业会持续运行，节点成功表示已成功提交。',
+      NULL,
+      '手动触发',
+      v_timezone,
+      'PAUSED',
+      'TOPOLOGY',
+      'BLOCK_ALL',
+      'SERIAL_RUNS',
+      v_channel_id,
+      'FAILED,CANCELED,TRIGGER_FAILED',
+      v_tenant_id,
+      v_user_id
+    )
+    RETURNING id INTO v_stream_workflow_id;
+
+    INSERT INTO rf_scheduler_workflow_node (
+      workflow_id, node_key, job_id, job_name, job_type, max_retries,
+      retry_interval, timeout_minutes, on_timeout, execution_enabled, position_x, position_y, tenant_id
+    )
+    VALUES
+      (v_stream_workflow_id, 'append_stream', v_stream_job1_id, 'learning-preview-select-values', 'SQL', 0, 60, 0, 'ALARM_ONLY', TRUE, 120, 120, v_tenant_id),
+      (v_stream_workflow_id, 'changelog_stream', v_stream_job2_id, 'learning-preview-insert-mapping', 'SQL', 0, 60, 0, 'ALARM_ONLY', TRUE, 500, 120, v_tenant_id);
+
+    INSERT INTO rf_scheduler_workflow_edge (
+      workflow_id, from_node_key, to_node_key, strategy, tenant_id
+    )
+    VALUES
+      (v_stream_workflow_id, 'append_stream', 'changelog_stream', 'WAIT_SUCCESS', v_tenant_id);
+
+    INSERT INTO rf_scheduler_workflow_version (
+      workflow_id, version_no, version_name, snapshot_json, remark, tenant_id, created_by
+    )
+    VALUES (
+      v_stream_workflow_id,
+      1,
+      'V1',
+      jsonb_build_object(
+        'workflow', jsonb_build_object(
+          'id', v_stream_workflow_id,
+          'workflowName', 'learning-stream-sequential',
+          'description', '学习示例：按依赖顺序提交两个 Flink 流作业，验证前一节点提交成功后再启动后一节点。作业使用 DataGen -> Blackhole，不写入 Paimon；流作业会持续运行，节点成功表示已成功提交。',
+          'cron', NULL,
+          'period', '手动触发',
+          'timezone', v_timezone,
+          'status', 'PAUSED',
+          'executionMode', 'TOPOLOGY',
+          'failureStrategy', 'BLOCK_ALL',
+          'concurrentPolicy', 'SERIAL_RUNS',
+          'alertChannelId', v_channel_id,
+          'alertRule', 'FAILED,CANCELED,TRIGGER_FAILED',
+          'nodeCount', 2,
+          'latestVersion', 'V1',
+          'latestExecutionStatus', NULL
+        ),
+        'nodes', jsonb_build_array(
+          jsonb_build_object(
+            'nodeKey', 'append_stream',
+            'jobId', v_stream_job1_id,
+            'jobName', 'learning-preview-select-values',
+            'jobType', 'SQL',
+            'maxRetries', 0,
+            'retryInterval', 60,
+            'timeoutMinutes', 0,
+            'onTimeout', 'ALARM_ONLY',
+            'executionEnabled', TRUE,
+            'positionX', 120,
+            'positionY', 120
+          ),
+          jsonb_build_object(
+            'nodeKey', 'changelog_stream',
+            'jobId', v_stream_job2_id,
+            'jobName', 'learning-preview-insert-mapping',
+            'jobType', 'SQL',
+            'maxRetries', 0,
+            'retryInterval', 60,
+            'timeoutMinutes', 0,
+            'onTimeout', 'ALARM_ONLY',
+            'executionEnabled', TRUE,
+            'positionX', 500,
+            'positionY', 120
+          )
+        ),
+        'edges', jsonb_build_array(
+          jsonb_build_object(
+            'fromNodeKey', 'append_stream',
+            'toNodeKey', 'changelog_stream',
+            'strategy', 'WAIT_SUCCESS'
+          )
+        ),
+        'variables', jsonb_build_array()
+      )::text,
+      '系统初始化双流串行调度学习工作流',
+      v_tenant_id,
+      v_user_id
+    );
   END IF;
 
   SELECT id INTO v_shell_job_id

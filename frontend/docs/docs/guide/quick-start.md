@@ -59,6 +59,7 @@ make setup-dev
 - `learning-paimon-quickstart` Paimon `INSERT INTO` 快速上手作业。
 - `learning-paimon-insert-overwrite` Paimon `INSERT OVERWRITE` 对照作业。
 - `learning-paimon-ods-dwd-dws` 三节点 ODS -> DWD -> DWS 调度学习工作流。
+- `learning-stream-sequential` 两个流作业按依赖顺序提交的调度学习工作流。
 
 
 

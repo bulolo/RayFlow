@@ -236,9 +236,9 @@ RayFlow 当前围绕 **Apache Flink + Apache Paimon + StarRocks + Apache Fluss +
 ### 任务调度
 
 - 工作流可混合编排“开发运维”中的 Flink 作业和服务器上的远程 Shell 脚本。
-- 节点按依赖异步串行推进：上游 Flink 作业或 Shell 脚本结束后才继续下游。
+- 节点按依赖异步推进：批处理和 Shell 节点完成后再启动下游；流作业提交成功后节点即完成并放行下游，Flink 流仍会持续运行。
 - 失败节点会记录运行状态、退出码和执行日志，便于追踪 Flink 提交或远程脚本问题。
-- 开发环境会初始化学习示例：Paimon 快速上手、覆盖写入、维护型 `CALL`、Flink WordCount JAR 作业，以及 `learning-paimon-ods-dwd-dws`、`learning-remote-shell` 调度工作流。`learning-remote-shell` 自动绑定开发 worker 并可直接运行。
+- 开发环境会初始化学习示例：Paimon 快速上手、覆盖写入、维护型 `CALL`、Flink WordCount JAR 作业，以及 `learning-paimon-ods-dwd-dws`、`learning-stream-sequential`、`learning-remote-shell` 调度工作流。`learning-remote-shell` 自动绑定开发 worker 并可直接运行。
 
 ### 多租户与权限
 

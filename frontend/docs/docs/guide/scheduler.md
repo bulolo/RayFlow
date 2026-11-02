@@ -91,6 +91,14 @@ learning-ods-order-events -> learning-dwd-paid-orders -> learning-dws-daily-sale
 
 三个节点均为 Paimon 批处理示例，适合验证发布、DAG 推进、执行日志和失败处理。
 
+系统还会初始化 `learning-stream-sequential`：
+
+```text
+learning-preview-select-values -> learning-preview-insert-mapping
+```
+
+两个已发布的 Flink 流作业使用 DataGen -> Blackhole，不写 Paimon。第一节点提交成功后，调度器才启动第二节点，用于验证流作业节点的依赖推进。节点成功表示 Flink 作业已成功提交，作业本身仍会持续运行；工作流完成后，需在作业运维中分别停止这两个 Flink 作业。
+
 ## 运维建议
 
 - Cron 频率应大于典型执行时长，或明确配置并发策略。
