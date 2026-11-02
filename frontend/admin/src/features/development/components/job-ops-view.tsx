@@ -2,7 +2,7 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
-import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, GitCompare, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
+import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, Filter, GitCompare, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type JobResponse,
   useListServerConnections,
@@ -207,6 +207,14 @@ export function JobOpsView({
   );
   const selectableIdSet = useMemo(() => new Set(selectableIds), [selectableIds]);
   const allCurrentPageSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedJobIdSet.has(id));
+  const hasActiveOpsFilters = Boolean(
+    jobNameKeyword.trim()
+      || tagKeyword.trim()
+      || typeFilterValue !== 'all'
+      || modeFilterValue !== 'all'
+      || statusFilterValue !== 'all'
+      || k8sStatusFilterValue !== 'all',
+  );
   const selectedActiveJobs = useMemo(() => selectedJobs.filter((job) => isActiveJobStatus(job.status)), [selectedJobs]);
   const selectedRunningJobs = useMemo(() => selectedJobs.filter((job) => job.status === 'RUNNING'), [selectedJobs]);
   const selectedPublishTargetJobs = useMemo(
@@ -248,26 +256,53 @@ export function JobOpsView({
         </div>
       </div>
       <div className={`min-h-0 flex-1 overflow-auto p-4 ${selectionMode ? 'pb-24' : ''}`}>
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <label className="relative w-full max-w-xs">
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-2">
+          <label className="relative w-full max-w-[220px]">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               value={jobNameKeyword}
               onChange={(event) => onJobNameKeywordChange(event.target.value)}
-              placeholder="搜索作业名称"
+              placeholder="作业名称"
+              aria-label="按作业名称筛选"
               className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </label>
-          <label className="relative w-full max-w-xs">
+          <label className="relative w-full max-w-[180px]">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               value={tagKeyword}
               onChange={(event) => onTagKeywordChange(event.target.value)}
-              placeholder="搜索标签"
+              placeholder="标签"
+              aria-label="按标签筛选"
               className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </label>
-          {comparisonInstalled ? <Button size="sm" variant="ghost" className="ml-auto h-9" onClick={() => setComparisonOpen(true)}>
+          <span aria-hidden="true" className="mx-0.5 hidden h-6 w-px shrink-0 bg-slate-200 sm:block" />
+          <span className="inline-flex h-8 shrink-0 items-center gap-1.5 px-1 text-xs font-semibold text-slate-500">
+            <Filter className="h-3.5 w-3.5" />筛选
+          </span>
+          <ColumnFilterHeader activeValue={typeFilterValue} label="类型" onChange={onTypeFilterChange} options={typeFilterOptions} />
+          <ColumnFilterHeader activeValue={modeFilterValue} label="模式" onChange={onModeFilterChange} options={modeFilterOptions} />
+          <ColumnFilterHeader activeValue={k8sStatusFilterValue} label="K8s 状态" onChange={onK8sStatusFilterChange} options={k8sStatusFilterOptions} />
+          <ColumnFilterHeader activeValue={statusFilterValue} label="作业状态" onChange={onStatusFilterChange} options={statusFilterOptions} />
+          {hasActiveOpsFilters ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 px-2 text-xs text-slate-500"
+              onClick={() => {
+                onJobNameKeywordChange('');
+                onTagKeywordChange('');
+                onTypeFilterChange('all');
+                onModeFilterChange('all');
+                onStatusFilterChange('all');
+                onK8sStatusFilterChange('all');
+              }}
+            >
+              <X className="h-3.5 w-3.5" />清空
+            </Button>
+          ) : null}
+          {comparisonInstalled ? <Button size="sm" variant="ghost" className="ml-auto h-8" onClick={() => setComparisonOpen(true)}>
             <GitCompare className="h-4 w-4" />差异对比
           </Button> : null}
         </div>
@@ -290,41 +325,13 @@ export function JobOpsView({
                 <th className="px-5 py-2 font-semibold">
                   <SortHeader field="jobName" label="作业名称" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>
-                <th className="px-5 py-2 font-semibold">
-                  <ColumnFilterHeader
-                    activeValue={typeFilterValue}
-                    label="类型"
-                    onChange={onTypeFilterChange}
-                    options={typeFilterOptions}
-                  />
-                </th>
-                <th className="px-5 py-2 font-semibold">
-                  <ColumnFilterHeader
-                    activeValue={modeFilterValue}
-                    label="模式"
-                    onChange={onModeFilterChange}
-                    options={modeFilterOptions}
-                  />
-                </th>
+                <th className="px-5 py-2 font-semibold">类型</th>
+                <th className="px-5 py-2 font-semibold">模式</th>
                 <th className="px-5 py-2 font-semibold">运行目标</th>
-                <th className="px-5 py-2 font-semibold">
-                  <ColumnFilterHeader
-                    activeValue={k8sStatusFilterValue}
-                    label="K8s 状态"
-                    onChange={onK8sStatusFilterChange}
-                    options={k8sStatusFilterOptions}
-                  />
-                </th>
+                <th className="px-5 py-2 font-semibold">K8s 状态</th>
                 <th className="px-5 py-2 font-semibold">运行资源</th>
                 <th className="w-[150px] min-w-[150px] max-w-[150px] px-3 py-2 font-semibold">告警</th>
-                <th className="px-5 py-2 font-semibold">
-                  <ColumnFilterHeader
-                    activeValue={statusFilterValue}
-                    label="作业状态"
-                    onChange={onStatusFilterChange}
-                    options={statusFilterOptions}
-                  />
-                </th>
+                <th className="px-5 py-2 font-semibold">作业状态</th>
                 <th className="px-5 py-2 font-semibold">
                   <SortHeader field="updatedAt" label="更新时间 / 更新人" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>
