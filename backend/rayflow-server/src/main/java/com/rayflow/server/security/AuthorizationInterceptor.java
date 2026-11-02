@@ -48,6 +48,9 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
         }
 
         String path = normalizedPath(request);
+        if (isPublicPlatformSettingsRead(request, path)) {
+            return true;
+        }
         if (platformAdminRequired
                 || isWorkspacePermissionEndpoint(path) || isUnrestrictedAuthenticatedEndpoint(path)) {
             return true;
@@ -173,6 +176,11 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
                 || path.startsWith("/api/auth/")
                 || "/api/tenants/my".equals(path)
                 || path.startsWith("/api/open/v1/");
+    }
+
+    private boolean isPublicPlatformSettingsRead(HttpServletRequest request, String path) {
+        return "GET".equalsIgnoreCase(request.getMethod())
+                && "/api/platform/settings".equals(path);
     }
 
     private String normalizedPath(HttpServletRequest request) {

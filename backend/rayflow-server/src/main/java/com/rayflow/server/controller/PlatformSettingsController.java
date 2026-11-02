@@ -19,7 +19,6 @@ import com.rayflow.server.security.RequirePlatformAdmin;
 @RestController
 @RequestMapping("/api/platform/settings")
 @RequiredArgsConstructor
-@RequirePlatformAdmin
 public class PlatformSettingsController {
 
     private final PlatformSettingsService platformSettingsService;
@@ -32,6 +31,7 @@ public class PlatformSettingsController {
 
     @Operation(summary = "更新平台全局配置", operationId = "updatePlatformSettings")
     @PutMapping
+    @RequirePlatformAdmin
     public R<PlatformSettingsResponse> updateSettings(@Valid @RequestBody PlatformSettingsRequest request) {
         return R.ok(PlatformSettingsResponse.from(platformSettingsService.updateSettings(request)));
     }

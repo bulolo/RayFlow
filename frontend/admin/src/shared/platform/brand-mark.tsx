@@ -1,11 +1,9 @@
 'use client';
 
+import Image from 'next/image';
 import { Waypoints } from 'lucide-react';
+import { useState } from 'react';
 import { cn } from '@/lib/utils';
-
-function logoBackgroundImage(logoUrl: string) {
-  return `url("${logoUrl.replaceAll('"', '%22')}")`;
-}
 
 export function PlatformBrandMark({
   className,
@@ -20,19 +18,27 @@ export function PlatformBrandMark({
   logoUrl: string;
   platformName: string;
 }) {
+  const [failedLogoUrl, setFailedLogoUrl] = useState('');
+  const logoFailed = Boolean(logoUrl) && failedLogoUrl === logoUrl;
+  const showLogo = Boolean(logoUrl) && !logoFailed;
+
   return (
     <div
       className={cn(
         'flex items-center justify-center overflow-hidden rounded-lg shadow-sm',
-        loading || logoUrl ? 'bg-transparent' : 'bg-primary text-white',
+        loading || showLogo ? 'bg-transparent' : 'bg-primary text-white',
         className,
       )}
     >
-      {logoUrl ? (
-        <span
-          aria-label={`${platformName} Logo`}
-          className="h-full w-full bg-contain bg-center bg-no-repeat"
-          style={{ backgroundImage: logoBackgroundImage(logoUrl) }}
+      {showLogo ? (
+        <Image
+          alt={`${platformName} Logo`}
+          className="h-full w-full object-contain"
+          height={96}
+          onError={() => setFailedLogoUrl(logoUrl)}
+          src={logoUrl}
+          unoptimized
+          width={96}
         />
       ) : loading ? (
         <span aria-hidden="true" className="h-full w-full" />

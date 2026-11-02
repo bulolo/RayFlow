@@ -44,9 +44,9 @@ export function PlatformBrandingProvider({ children }: { children: ReactNode }) 
     const settings = normalizePlatformSettings(activeSettings);
     return {
       ...settings,
-      loading: !activeSettings,
+      loading: !activeSettings && settingsQuery.isPending,
     };
-  }, [cachedSettings, settingsQuery.data]);
+  }, [cachedSettings, settingsQuery.data, settingsQuery.isPending]);
 
   useEffect(() => {
     if (settingsQuery.data) {
