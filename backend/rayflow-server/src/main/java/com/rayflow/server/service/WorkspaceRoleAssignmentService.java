@@ -14,6 +14,8 @@ import com.rayflow.server.model.response.tenant.TenantUserResponse;
 import com.rayflow.server.model.enums.PlatformRole;
 import com.rayflow.server.security.WorkspaceRoleDefaults;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +35,7 @@ public class WorkspaceRoleAssignmentService {
     private final WorkspaceRoleMapper roleMapper;
     private final WorkspaceRolePermissionMapper permissionMapper;
     private final WorkspaceRoleProvisioner roleProvisioner;
-    private final TenantAccessService tenantAccessService;
+    private final UserService userService;
 
     @Transactional
     public void replaceAssignments(Long tenantId, Long userId, Collection<Long> requestedRoleIds) {
@@ -93,7 +95,14 @@ public class WorkspaceRoleAssignmentService {
     }
 
     private void requireAssignmentWithinAuthority(Long tenantId, Long targetUserId, List<Long> requestedRoleIds) {
-        User actor = tenantAccessService.requireCurrentUser();
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED);
+        }
+        User actor = userService.findActiveByUsername(authentication.getName());
+        if (actor == null) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED);
+        }
         List<Long> actorRoleIds = assignmentMapper.selectList(new LambdaQueryWrapper<TenantUserRole>()
                         .eq(TenantUserRole::getTenantId, tenantId)
                         .eq(TenantUserRole::getUserId, actor.getId()))
