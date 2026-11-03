@@ -15,6 +15,7 @@ import com.rayflow.server.mapper.DebeziumCdcJobDeploymentMapper;
 import com.rayflow.server.model.entity.DebeziumCdcJob;
 import com.rayflow.server.model.entity.DebeziumCdcJobDeployment;
 import com.rayflow.server.model.entity.DebeziumConnector;
+import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.response.resource.DebeziumCdcJobResponse;
 import com.rayflow.server.model.response.resource.DebeziumRemoteConnectorResponse;
@@ -66,6 +67,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
     private final TenantAccessService tenantAccessService;
     private final DebeziumConnectorService debeziumConnectorService;
     private final DebeziumCdcJobDeploymentMapper deploymentMapper;
+    private final UserService userService;
     private final ObjectMapper objectMapper;
     private final DebeziumCdcSourceTableCheckService cdcSourceTableCheckService;
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -82,15 +84,17 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         List<DebeziumCdcJob> jobs = list(buildTenantJobQuery(
                 keyword, status, connectorId, deploymentStatus, sort, order));
         Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> deploymentsByJobId = loadDeployments(jobs);
+        Map<Long, String> userNames = loadUserDisplayNames(jobs);
         return jobs.stream()
-                .map(job -> toResponse(job, deploymentsByJobId))
+                .map(job -> toResponse(job, deploymentsByJobId, userNames))
                 .toList();
     }
 
     public IPage<DebeziumCdcJobResponse> pageCurrentTenantJobs(Page<DebeziumCdcJob> page, String keyword, String status, Long connectorId, String deploymentStatus, String sort, String order) {
         IPage<DebeziumCdcJob> jobs = page(page, buildTenantJobQuery(keyword, status, connectorId, deploymentStatus, sort, order));
         Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> deploymentsByJobId = loadDeployments(jobs.getRecords());
-        return jobs.convert(job -> toResponse(job, deploymentsByJobId));
+        Map<Long, String> userNames = loadUserDisplayNames(jobs.getRecords());
+        return jobs.convert(job -> toResponse(job, deploymentsByJobId, userNames));
     }
 
     public DebeziumCdcJob getRequired(Long id) {
@@ -107,7 +111,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
 
     public DebeziumCdcJobResponse getResponse(Long id) {
         DebeziumCdcJob job = getRequired(id);
-        return toResponse(job, loadDeployments(List.of(job)));
+        return toResponse(job, loadDeployments(List.of(job)), loadUserDisplayNames(List.of(job)));
     }
 
     public void createJob(DebeziumCdcJob job) {
@@ -115,6 +119,9 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         job.setTenantId(tenantAccessService.requireCurrentTenantId());
         job.setConfig(normalizeConfig(job));
         job.setStatus(normalizeStatus(job.getStatus()));
+        Long currentUserId = tenantAccessService.requireCurrentUser().getId();
+        job.setCreatedBy(currentUserId);
+        job.setUpdatedBy(currentUserId);
         save(job);
     }
 
@@ -123,6 +130,8 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         validateJob(job, id);
         job.setId(existing.getId());
         job.setTenantId(existing.getTenantId());
+        job.setCreatedBy(existing.getCreatedBy());
+        job.setUpdatedBy(tenantAccessService.requireCurrentUser().getId());
         job.setConfig(normalizeConfig(job));
         job.setStatus(normalizeStatus(job.getStatus()));
         updateById(job);
@@ -458,14 +467,34 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
     }
 
     private DebeziumCdcJobResponse toResponse(DebeziumCdcJob job) {
-        return toResponse(job, Map.of());
+        return toResponse(job, Map.of(), Map.of());
     }
 
-    private DebeziumCdcJobResponse toResponse(DebeziumCdcJob job, Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> deploymentsByJobId) {
+    private DebeziumCdcJobResponse toResponse(
+            DebeziumCdcJob job,
+            Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> deploymentsByJobId,
+            Map<Long, String> userNames) {
         DebeziumCdcJobResponse response = DebeziumCdcJobResponse.from(job);
         response.setCdcDetail(parseCdcDetail(job.getCdcDetail()));
         response.setDeployments(deploymentsByJobId.getOrDefault(job.getId(), List.of()));
+        response.setCreatorName(userNames.get(job.getCreatedBy()));
+        response.setUpdaterName(userNames.get(job.getUpdatedBy()));
         return response;
+    }
+
+    private Map<Long, String> loadUserDisplayNames(List<DebeziumCdcJob> jobs) {
+        Set<Long> userIds = new HashSet<>();
+        for (DebeziumCdcJob job : jobs) {
+            if (job.getCreatedBy() != null) userIds.add(job.getCreatedBy());
+            if (job.getUpdatedBy() != null) userIds.add(job.getUpdatedBy());
+        }
+        if (userIds.isEmpty()) return Map.of();
+        return userService.listByIds(userIds).stream()
+                .collect(Collectors.toMap(User::getId, DebeziumCdcJobService::displayName, (left, right) -> left));
+    }
+
+    private static String displayName(User user) {
+        return StringUtils.hasText(user.getNickname()) ? user.getNickname() : user.getUsername();
     }
 
     private Object parseCdcDetail(String cdcDetail) {

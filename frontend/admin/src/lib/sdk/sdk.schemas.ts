@@ -1226,6 +1226,10 @@ export interface StarRocksDeploymentJobResponse {
   sqlContent?: string;
   status?: string;
   description?: string;
+  createdBy?: number;
+  creatorName?: string;
+  updatedBy?: number;
+  updaterName?: string;
   deployments?: StarRocksDeployment[];
   createdAt?: string;
   updatedAt?: string;
@@ -2000,6 +2004,10 @@ export interface DebeziumCdcJobResponse {
   cdcStatus?: string;
   cdcDetail?: DebeziumCdcJobResponseCdcDetail;
   cdcCheckedAt?: string;
+  createdBy?: number;
+  creatorName?: string;
+  updatedBy?: number;
+  updaterName?: string;
   deployments?: DebeziumDeployment[];
   createdAt?: string;
   updatedAt?: string;

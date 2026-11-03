@@ -21,6 +21,10 @@ public class DebeziumCdcJobResponse {
     private String cdcStatus;
     private Object cdcDetail;
     private LocalDateTime cdcCheckedAt;
+    private Long createdBy;
+    private String creatorName;
+    private Long updatedBy;
+    private String updaterName;
     private List<DebeziumDeployment> deployments;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -36,6 +40,8 @@ public class DebeziumCdcJobResponse {
                 .cdcStatus(job.getCdcStatus())
                 .cdcDetail(null)
                 .cdcCheckedAt(job.getCdcCheckedAt())
+                .createdBy(job.getCreatedBy())
+                .updatedBy(job.getUpdatedBy())
                 .deployments(List.of())
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())

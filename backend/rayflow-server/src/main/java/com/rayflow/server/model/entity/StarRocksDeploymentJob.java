@@ -33,6 +33,10 @@ public class StarRocksDeploymentJob {
 
     private String description;
 
+    private Long createdBy;
+
+    private Long updatedBy;
+
     private Long tenantId;
 
     @TableField(fill = FieldFill.INSERT)

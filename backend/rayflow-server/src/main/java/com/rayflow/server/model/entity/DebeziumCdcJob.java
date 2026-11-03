@@ -33,6 +33,10 @@ public class DebeziumCdcJob {
 
     private LocalDateTime cdcCheckedAt;
 
+    private Long createdBy;
+
+    private Long updatedBy;
+
     private Long tenantId;
 
     @TableField(fill = FieldFill.INSERT)

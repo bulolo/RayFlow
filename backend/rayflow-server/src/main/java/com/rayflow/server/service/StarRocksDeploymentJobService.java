@@ -11,6 +11,7 @@ import com.rayflow.server.mapper.StarRocksDeploymentRecordMapper;
 import com.rayflow.server.model.entity.StarRocksConnection;
 import com.rayflow.server.model.entity.StarRocksDeploymentJob;
 import com.rayflow.server.model.entity.StarRocksDeploymentRecord;
+import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.response.resource.StarRocksDeploymentJobResponse;
 import com.rayflow.server.model.response.resource.BatchOperationResponse;
@@ -25,6 +26,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -41,12 +43,14 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
     private final TenantAccessService tenantAccessService;
     private final StarRocksConnectionService connectionService;
     private final StarRocksDeploymentRecordMapper recordMapper;
+    private final UserService userService;
 
     public List<StarRocksDeploymentJobResponse> listCurrentTenantJobs(String keyword, String group) {
         List<StarRocksDeploymentJob> jobs = buildTenantJobQuery(keyword, group).list();
         Map<Long, List<StarRocksDeploymentJobResponse.StarRocksDeployment>> deploymentsByJobId = loadDeployments(jobs);
+        Map<Long, String> userNames = loadUserDisplayNames(jobs);
         return jobs.stream()
-                .map(job -> toResponse(job, deploymentsByJobId))
+                .map(job -> toResponse(job, deploymentsByJobId, userNames))
                 .toList();
     }
 
@@ -56,7 +60,8 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
             String group) {
         IPage<StarRocksDeploymentJob> jobs = buildTenantJobQuery(keyword, group).page(page);
         Map<Long, List<StarRocksDeploymentJobResponse.StarRocksDeployment>> deploymentsByJobId = loadDeployments(jobs.getRecords());
-        return jobs.convert(job -> toResponse(job, deploymentsByJobId));
+        Map<Long, String> userNames = loadUserDisplayNames(jobs.getRecords());
+        return jobs.convert(job -> toResponse(job, deploymentsByJobId, userNames));
     }
 
     public List<String> listGroups() {
@@ -86,7 +91,7 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
 
     public StarRocksDeploymentJobResponse getResponse(Long id) {
         StarRocksDeploymentJob job = getRequired(id);
-        return toResponse(job, loadDeployments(List.of(job)));
+        return toResponse(job, loadDeployments(List.of(job)), loadUserDisplayNames(List.of(job)));
     }
 
     public void createJob(StarRocksDeploymentJob job) {
@@ -95,6 +100,9 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
         job.setObjectType(normalizeObjectType(job.getObjectType()));
         job.setStatus(normalizeStatus(job.getStatus()));
         job.setSortOrder(job.getSortOrder() == null ? 100 : job.getSortOrder());
+        Long currentUserId = tenantAccessService.requireCurrentUser().getId();
+        job.setCreatedBy(currentUserId);
+        job.setUpdatedBy(currentUserId);
         save(job);
     }
 
@@ -103,6 +111,8 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
         validateJob(job, id);
         job.setId(existing.getId());
         job.setTenantId(existing.getTenantId());
+        job.setCreatedBy(existing.getCreatedBy());
+        job.setUpdatedBy(tenantAccessService.requireCurrentUser().getId());
         job.setObjectType(normalizeObjectType(job.getObjectType()));
         job.setStatus(normalizeStatus(job.getStatus()));
         job.setSortOrder(job.getSortOrder() == null ? 100 : job.getSortOrder());
@@ -255,10 +265,30 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
                 .collect(Collectors.groupingBy(StarRocksDeploymentJobResponse.StarRocksDeployment::getJobId));
     }
 
-    private StarRocksDeploymentJobResponse toResponse(StarRocksDeploymentJob job, Map<Long, List<StarRocksDeploymentJobResponse.StarRocksDeployment>> deploymentsByJobId) {
+    private StarRocksDeploymentJobResponse toResponse(
+            StarRocksDeploymentJob job,
+            Map<Long, List<StarRocksDeploymentJobResponse.StarRocksDeployment>> deploymentsByJobId,
+            Map<Long, String> userNames) {
         StarRocksDeploymentJobResponse response = StarRocksDeploymentJobResponse.from(job);
         response.setDeployments(deploymentsByJobId.getOrDefault(job.getId(), List.of()));
+        response.setCreatorName(userNames.get(job.getCreatedBy()));
+        response.setUpdaterName(userNames.get(job.getUpdatedBy()));
         return response;
+    }
+
+    private Map<Long, String> loadUserDisplayNames(List<StarRocksDeploymentJob> jobs) {
+        Set<Long> userIds = new HashSet<>();
+        for (StarRocksDeploymentJob job : jobs) {
+            if (job.getCreatedBy() != null) userIds.add(job.getCreatedBy());
+            if (job.getUpdatedBy() != null) userIds.add(job.getUpdatedBy());
+        }
+        if (userIds.isEmpty()) return Map.of();
+        return userService.listByIds(userIds).stream()
+                .collect(Collectors.toMap(User::getId, StarRocksDeploymentJobService::displayName, (left, right) -> left));
+    }
+
+    private static String displayName(User user) {
+        return StringUtils.hasText(user.getNickname()) ? user.getNickname() : user.getUsername();
     }
 
     private StarRocksDeploymentJobResponse.StarRocksDeployment toDeploymentResponse(StarRocksDeploymentRecord record, StarRocksConnection connection) {

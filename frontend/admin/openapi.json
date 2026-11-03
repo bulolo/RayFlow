@@ -24062,6 +24062,20 @@
           "description": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creatorName": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updaterName": {
+            "type": "string"
+          },
           "deployments": {
             "type": "array",
             "items": {
@@ -25930,6 +25944,20 @@
           "cdcCheckedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creatorName": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updaterName": {
+            "type": "string"
           },
           "deployments": {
             "type": "array",

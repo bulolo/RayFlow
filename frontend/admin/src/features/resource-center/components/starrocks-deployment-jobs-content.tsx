@@ -294,8 +294,8 @@ export function StarRocksDeploymentJobsPanel({
         </div>
       </div>
       <div className="min-h-0 overflow-x-auto">
-        <div className="min-w-[1120px]">
-          <div className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_7.5rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
+        <div className="min-w-[1400px]">
+          <div className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_11rem_11rem_7.5rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
             <span>作业</span>
             <ColumnFilterHeader
               activeValue={groupFilter}
@@ -313,7 +313,8 @@ export function StarRocksDeploymentJobsPanel({
             <span>目标库</span>
             <span>启用状态</span>
             <span>部署状态</span>
-            <span>更新时间</span>
+            <span>创建人 / 创建时间</span>
+            <span>更新人 / 更新时间</span>
             <span className="text-right">操作</span>
           </div>
           {jobsLoading ? (
@@ -331,7 +332,7 @@ export function StarRocksDeploymentJobsPanel({
             return (
               <div
                 key={row.id ?? row.jobName}
-                className="grid cursor-pointer grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_7.5rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50"
+                className="grid cursor-pointer grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_11rem_11rem_7.5rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50"
                 onClick={() => openEdit(row)}
               >
                 <div className="min-w-0">
@@ -343,7 +344,14 @@ export function StarRocksDeploymentJobsPanel({
                 <Tooltip asChild content={row.databaseName || '-'}><span className="break-words text-slate-600">{row.databaseName || '-'}</span></Tooltip>
                 <span><StarRocksJobStatusBadge status={row.status} /></span>
                 <span><StarRocksDeploymentSummary deployments={deployments} /></span>
-                <Tooltip asChild content={formatDateTime(row.updatedAt)}><span className="break-words text-xs font-medium text-slate-500">{formatDateTime(row.updatedAt)}</span></Tooltip>
+                <div className="min-w-0">
+                  <Tooltip asChild content={row.creatorName}><div className="truncate text-xs font-medium text-slate-600">{row.creatorName || '-'}</div></Tooltip>
+                  <Tooltip asChild content={formatDateTime(row.createdAt)}><div className="truncate text-xs text-slate-500">{formatDateTime(row.createdAt)}</div></Tooltip>
+                </div>
+                <div className="min-w-0">
+                  <Tooltip asChild content={row.updaterName}><div className="truncate text-xs font-medium text-slate-600">{row.updaterName || '-'}</div></Tooltip>
+                  <Tooltip asChild content={formatDateTime(row.updatedAt)}><div className="truncate text-xs text-slate-500">{formatDateTime(row.updatedAt)}</div></Tooltip>
+                </div>
                 <div className="flex justify-end gap-2" onClick={(event) => event.stopPropagation()}>
                   <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnection} label={hasDeployableConnection ? '部署' : '已部署到全部连接'} onClick={() => openDeploy(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving} label="编辑" onClick={() => openEdit(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>

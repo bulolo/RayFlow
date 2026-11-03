@@ -20,6 +20,10 @@ public class StarRocksDeploymentJobResponse {
     private String sqlContent;
     private String status;
     private String description;
+    private Long createdBy;
+    private String creatorName;
+    private Long updatedBy;
+    private String updaterName;
     private List<StarRocksDeployment> deployments;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -35,6 +39,8 @@ public class StarRocksDeploymentJobResponse {
                 .sqlContent(job.getSqlContent())
                 .status(job.getStatus())
                 .description(job.getDescription())
+                .createdBy(job.getCreatedBy())
+                .updatedBy(job.getUpdatedBy())
                 .deployments(List.of())
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())

@@ -168,8 +168,8 @@ export function DebeziumDeploymentJobsPanel({
         </div>
       </div>
       <div className="overflow-x-auto">
-        <div className="w-full">
-          <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1.05fr)_minmax(0,1.2fr)_minmax(7.5rem,0.8fr)_4.75rem_5.75rem_6.75rem_7.5rem] items-center gap-3 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
+        <div className="min-w-[1560px]">
+          <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1.05fr)_minmax(0,1.2fr)_minmax(7.5rem,0.8fr)_4.75rem_5.75rem_10rem_10rem_7.5rem] items-center gap-3 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
             <SortHeader
               field="jobName"
               label="作业名称"
@@ -192,6 +192,8 @@ export function DebeziumDeploymentJobsPanel({
               onChange={onJobStatusFilterChange}
               options={debeziumJobStatusFilterOptions}
             />
+            <span>创建人 / 创建时间</span>
+            <span>更新人 / 更新时间</span>
             <SortHeader
               field="updatedAt"
               label="更新时间"
@@ -218,7 +220,7 @@ export function DebeziumDeploymentJobsPanel({
               return (
                 <div
                   key={row.id}
-                  className="grid cursor-pointer grid-cols-[minmax(0,1.35fr)_minmax(0,1.05fr)_minmax(0,1.2fr)_minmax(7.5rem,0.8fr)_4.75rem_5.75rem_6.75rem_7.5rem] items-center gap-3 border-b border-border-subtle px-5 py-2.5 last:border-b-0 text-sm transition hover:bg-slate-50"
+                  className="grid cursor-pointer grid-cols-[minmax(0,1.35fr)_minmax(0,1.05fr)_minmax(0,1.2fr)_minmax(7.5rem,0.8fr)_4.75rem_5.75rem_10rem_10rem_7.5rem] items-center gap-3 border-b border-border-subtle px-5 py-2.5 last:border-b-0 text-sm transition hover:bg-slate-50"
                   onClick={() => onEditJob(row)}
                 >
                   <div className="flex min-w-0 items-start gap-2">
@@ -256,11 +258,22 @@ export function DebeziumDeploymentJobsPanel({
                     </button>
                   </Tooltip>
                   <DebeziumJobStatusBadge status={row.status} />
-                  <Tooltip asChild content={formatDateTime(row.updatedAt)}>
-                    <span className="min-w-0 break-words text-xs font-medium text-slate-500">
-                      {formatDateTime(row.updatedAt)}
-                    </span>
-                  </Tooltip>
+                  <div className="min-w-0">
+                    <Tooltip asChild content={row.creatorName}>
+                      <div className="truncate text-xs font-medium text-slate-600">{row.creatorName || '-'}</div>
+                    </Tooltip>
+                    <Tooltip asChild content={formatDateTime(row.createdAt)}>
+                      <div className="truncate text-xs text-slate-500">{formatDateTime(row.createdAt)}</div>
+                    </Tooltip>
+                  </div>
+                  <div className="min-w-0">
+                    <Tooltip asChild content={row.updaterName}>
+                      <div className="truncate text-xs font-medium text-slate-600">{row.updaterName || '-'}</div>
+                    </Tooltip>
+                    <Tooltip asChild content={formatDateTime(row.updatedAt)}>
+                      <div className="truncate text-xs text-slate-500">{formatDateTime(row.updatedAt)}</div>
+                    </Tooltip>
+                  </div>
                   <span className="flex justify-end gap-2" onClick={(event) => event.stopPropagation()}>
                     <ResourceActionButton
                       disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnector}
