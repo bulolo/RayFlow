@@ -2,13 +2,16 @@
 
 import { Tooltip } from '@/components/ui';
 import { useMemo, useRef, useState } from 'react';
-import { Download, ListTree, MoreHorizontal, Pencil, RefreshCw, Rocket, Search, Trash2, Unplug } from 'lucide-react';
+import { Download, ListTree, MoreHorizontal, Pencil, RefreshCw, Rocket, Search, Trash2, Unplug, WandSparkles } from 'lucide-react';
+import CodeMirror from '@uiw/react-codemirror';
+import { EditorView } from '@codemirror/view';
+import { sql } from '@codemirror/lang-sql';
 import { FloatingMenu } from '@/components/ui/floating-menu';
 import { DeploymentJobImportButton } from './deployment-job-import-button';
 import { exportStarRocksJob, importStarRocksJob } from '../lib/deployment-job-transfer';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type StarRocksConnectionResponse } from '@/shared/api';
-import { Badge, Button, ConfirmModal, Field, Modal, SelectField, Textarea } from '@/components/ui';
+import { Badge, Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import { ColumnFilterHeader } from '@/components/data-display/table-column-controls';
 import { TablePagination } from '@/components/data-display/table-shell';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
@@ -39,6 +42,19 @@ import type {
 import { formatDateTime } from '@/shared/domain/resource-format';
 import { getErrorMessage } from '@/lib/error-message';
 import { toast } from '@/lib/toast';
+
+const starRocksSqlEditorTheme = EditorView.theme({
+  '&': { fontSize: '14px', color: '#1e293b', backgroundColor: '#ffffff' },
+  '.cm-scroller': {
+    fontFamily: 'var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace',
+    lineHeight: '1.7',
+  },
+  '.cm-content': { padding: '14px 0', caretColor: '#2563eb' },
+  '.cm-line': { padding: '0 16px' },
+  '.cm-activeLine': { backgroundColor: '#eff6ff' },
+  '.cm-gutters': { minWidth: '48px', paddingRight: '8px' },
+  '.cm-activeLineGutter': { backgroundColor: '#dbeafe', color: '#1d4ed8' },
+}, { dark: false });
 
 export function StarRocksDeploymentJobsPanel({
   connections,
@@ -405,6 +421,16 @@ function StarRocksDeploymentJobModal({
   title: string;
 }) {
   const canSubmit = Boolean(form.jobName.trim() && form.databaseName.trim() && form.sqlContent.trim());
+  const handleFormatSql = async () => {
+    const normalized = form.sqlContent.replace(/\r\n/g, '\n').trim();
+    if (!normalized) return;
+    try {
+      const { format } = await import('sql-formatter');
+      onFormChange({ ...form, sqlContent: format(normalized, { language: 'sql', keywordCase: 'upper', linesBetweenQueries: 2, tabWidth: 2 }) });
+    } catch {
+      toast.error('SQL 格式化失败，请检查脚本语法');
+    }
+  };
 
   return (
     <Modal disabled={disabled} size="xl" submitDisabled={disabled || !canSubmit} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
@@ -442,15 +468,24 @@ function StarRocksDeploymentJobModal({
           <Field label="描述" value={form.description} onChange={(event) => onFormChange({ ...form, description: event.target.value })} placeholder="例如：实时库存视图" />
         </div>
         <div className="md:col-span-2">
-          <Textarea
-            className="min-h-80 font-mono text-xs"
-            error={open && !form.sqlContent.trim() ? '请输入 StarRocks SQL' : undefined}
-            hint="部署时会将这段 SQL 提交到所选 StarRocks 连接；同一作业已部署的连接不会再次出现在部署目标中。"
-            label="StarRocks SQL"
-            onChange={(event) => onFormChange({ ...form, sqlContent: event.target.value })}
-            required
-            value={form.sqlContent}
-          />
+          <div className="mb-1.5 flex items-center justify-between gap-3">
+            <label className="text-sm font-medium text-foreground">StarRocks SQL <span className="text-red-600">*</span></label>
+            <Button size="sm" variant="secondary" disabled={disabled || !form.sqlContent.trim()} onClick={() => void handleFormatSql()}>
+              <WandSparkles className="mr-1.5 size-3.5" />格式化
+            </Button>
+          </div>
+          <div className={`overflow-hidden rounded-lg border bg-background ${open && !form.sqlContent.trim() ? 'border-red-500' : 'border-border'}`}>
+            <CodeMirror
+              value={form.sqlContent}
+              height="360px"
+              placeholder="输入 StarRocks SQL…"
+              extensions={[sql(), starRocksSqlEditorTheme]}
+              onChange={(value) => onFormChange({ ...form, sqlContent: value })}
+              basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true, bracketMatching: true, closeBrackets: true }}
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">格式化会整理缩进和关键字大小写；部署时按顺序执行 SQL，且同一作业已部署的连接不会再次出现在部署目标中。</p>
+          {open && !form.sqlContent.trim() ? <p className="mt-1 text-xs text-red-600">请输入 StarRocks SQL</p> : null}
         </div>
       </div>
     </Modal>

@@ -21,8 +21,10 @@ import org.springframework.util.StringUtils;
 
 import java.sql.Connection;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -351,10 +353,19 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
     }
 
     private void executeSql(StarRocksConnection connection, String rawSql) throws Exception {
-        String sql = normalizeSingleSql(rawSql);
+        List<String> statements = splitSqlStatements(rawSql);
         try (Connection jdbcConnection = connectionService.openJdbcConnection(connection);
              Statement statement = jdbcConnection.createStatement()) {
-            statement.execute(sql);
+            for (int i = 0; i < statements.size(); i++) {
+                try {
+                    statement.execute(statements.get(i));
+                } catch (Exception e) {
+                    String sqlPreview = statements.get(i).replaceAll("\\s+", " ");
+                    if (sqlPreview.length() > 160) sqlPreview = sqlPreview.substring(0, 160) + "…";
+                    throw new SQLException("前 " + i + " 条 SQL 已成功；第 " + (i + 1)
+                            + "/" + statements.size() + " 条执行失败（" + sqlPreview + "）：" + e.getMessage(), e);
+                }
+            }
         }
     }
 
@@ -386,18 +397,76 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
         };
     }
 
-    private String normalizeSingleSql(String rawSql) {
-        String sql = rawSql == null ? "" : rawSql.trim();
-        if (sql.isBlank()) {
+    private List<String> splitSqlStatements(String rawSql) {
+        String sql = rawSql == null ? "" : rawSql;
+        List<String> statements = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        char quote = 0;
+        boolean lineComment = false;
+        boolean blockComment = false;
+        for (int i = 0; i < sql.length(); i++) {
+            char c = sql.charAt(i);
+            char next = i + 1 < sql.length() ? sql.charAt(i + 1) : 0;
+            if (lineComment) {
+                current.append(c);
+                if (c == '\n') lineComment = false;
+                continue;
+            }
+            if (blockComment) {
+                current.append(c);
+                if (c == '*' && next == '/') {
+                    current.append(next);
+                    i++;
+                    blockComment = false;
+                }
+                continue;
+            }
+            if (quote != 0) {
+                current.append(c);
+                if (c == '\\' && next != 0) {
+                    current.append(next);
+                    i++;
+                } else if (c == quote) {
+                    if (next == quote) {
+                        current.append(next);
+                        i++;
+                    } else {
+                        quote = 0;
+                    }
+                }
+                continue;
+            }
+            if (c == '-' && next == '-') {
+                current.append(c).append(next);
+                i++;
+                lineComment = true;
+            } else if (c == '/' && next == '*') {
+                current.append(c).append(next);
+                i++;
+                blockComment = true;
+            } else if (c == '\'' || c == '"' || c == '`') {
+                quote = c;
+                current.append(c);
+            } else if (c == ';') {
+                addStatement(statements, current);
+            } else {
+                current.append(c);
+            }
+        }
+        if (quote != 0 || blockComment) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 脚本包含未闭合的引号或注释");
+        }
+        addStatement(statements, current);
+        if (statements.isEmpty()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 脚本不能为空");
         }
-        if (sql.endsWith(";")) {
-            sql = sql.substring(0, sql.length() - 1).trim();
-        }
-        if (sql.contains(";")) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "部署作业暂只支持单条 SQL");
-        }
-        return sql;
+        return statements;
+    }
+
+    private void addStatement(List<String> statements, StringBuilder current) {
+        String statement = current.toString().trim();
+        if (!statement.isBlank()) statements.add(statement);
+        current.setLength(0);
     }
 
     private String databaseName(StarRocksDeploymentJob job) {
