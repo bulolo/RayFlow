@@ -32,7 +32,9 @@ import {
   activeStarRocksDeployments,
   activeStarRocksDeploymentsForConnection,
   deployableStarRocksConnections,
+  hasStarRocksDeploymentsNeedingCleanup,
   starRocksDeploymentsForConnection,
+  starRocksDeploymentsNeedingCleanup,
 } from '@/features/resource-center/lib/starrocks-deployment-jobs';
 import type {
   StarRocksDeploymentJob,
@@ -146,9 +148,7 @@ export function StarRocksDeploymentJobsPanel({
   }
 
   function openDrop(job: StarRocksDeploymentJob) {
-    const deployed = contextConnectionId
-      ? activeStarRocksDeploymentsForConnection(job, contextConnectionId)
-      : activeStarRocksDeployments(job);
+    const deployed = starRocksDeploymentsNeedingCleanup(job, contextConnectionId);
     setPendingDropJob(job);
     setSelectedConnectionId(String(deployed[0]?.connectionId ?? ''));
   }
@@ -324,6 +324,10 @@ export function StarRocksDeploymentJobsPanel({
             const hasActiveDeployment = contextConnectionId
               ? activeStarRocksDeploymentsForConnection(row, contextConnectionId).length > 0
               : activeStarRocksDeployments(row).length > 0;
+            const hasActiveDeploymentAnywhere = activeStarRocksDeployments(row).length > 0;
+            const hasDeploymentNeedingCleanup = hasStarRocksDeploymentsNeedingCleanup(row);
+            const hasDeploymentNeedingCleanupForContext = starRocksDeploymentsNeedingCleanup(row, contextConnectionId).length > 0;
+            const hasDeploymentRecords = (row.deployments ?? []).length > 0;
             return (
               <div
                 key={row.id ?? row.jobName}
@@ -351,14 +355,25 @@ export function StarRocksDeploymentJobsPanel({
                   <FloatingMenu align="end" role="menu" aria-label="部署作业操作" width={192} className="overflow-hidden py-1"
                     triggerRef={actionMenuTriggerRef} open={actionMenuKey === String(row.id ?? row.jobName)} onClose={() => setActionMenuKey(null)}>
                     {[
-                      { label: row.objectType === 'DDL' ? 'DDL 不支持卸载' : '卸载', icon: Unplug, disabled: saving || !hasActiveDeployment || row.objectType === 'DDL', run: () => openDrop(row) },
-                      { label: '同步状态', icon: RefreshCw, disabled: saving || !deployments.length, run: () => { void handleSyncJobDeploymentStatus(row); } },
+                      {
+                        label: row.objectType === 'DDL' ? 'DDL 不支持卸载' : hasActiveDeployment ? '卸载' : hasDeploymentNeedingCleanupForContext ? '清理失败部署' : '无待卸载部署',
+                        icon: Unplug,
+                        disabled: saving || !hasDeploymentNeedingCleanupForContext || row.objectType === 'DDL',
+                        run: () => openDrop(row),
+                      },
+                      { label: '同步状态', icon: RefreshCw, disabled: saving || !hasDeploymentRecords, run: () => { void handleSyncJobDeploymentStatus(row); } },
                       { label: '部署详情', icon: ListTree, disabled: !deployments.length, run: () => setViewingJob(row) },
                       { label: '导出作业', icon: Download, disabled: false, run: () => {
                         try { exportStarRocksJob(row); }
                         catch (error) { toast.error(getErrorMessage(error, '导出部署作业失败')); }
                       } },
-                      { label: hasActiveDeployment ? '已部署不能删除' : '删除', icon: Trash2, disabled: saving || hasActiveDeployment, danger: true, run: () => setPendingDeleteJob(row) },
+                      {
+                        label: hasActiveDeploymentAnywhere ? '已部署不能删除' : hasDeploymentNeedingCleanup ? '先清理失败记录' : '删除',
+                        icon: Trash2,
+                        disabled: saving || hasDeploymentNeedingCleanup,
+                        danger: true,
+                        run: () => setPendingDeleteJob(row),
+                      },
                     ].map((action) => (
                       <button key={action.label} type="button" role="menuitem" disabled={action.disabled}
                         className={`flex h-8 w-full items-center gap-2 px-3 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${action.danger ? 'text-rose-600 hover:bg-rose-50' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
