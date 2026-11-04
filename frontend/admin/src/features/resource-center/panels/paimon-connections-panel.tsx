@@ -2,7 +2,8 @@
 
 import { ResourceNameCell } from '@/features/resource-center/components/resource-name-cell';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Activity, Database, Eye, Pencil, Search, Trash2 } from 'lucide-react';
 import {
   type PaimonCatalogResponse,
@@ -35,12 +36,16 @@ import { PaimonBrowserSection } from '@/features/resource-center/components/paim
 import { toast } from '@/lib/toast';
 
 export function PaimonConnectionsPanel() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const paimon = useListPaimonCatalogs();
   const createCatalog = useCreatePaimonCatalog();
   const updateCatalog = useUpdatePaimonCatalog();
   const deleteCatalog = useDeletePaimonCatalog();
   const checkCatalog = useCheckPaimonCatalog();
   const rows = useMemo(() => paimon.data?.list ?? [], [paimon.data?.list]);
+  const requestedConnectionId = searchParams.get('connectionId');
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -50,6 +55,30 @@ export function PaimonConnectionsPanel() {
   const [browsingCatalog, setBrowsingCatalog] = useState<PaimonCatalogResponse | null>(null);
   const [pendingDeleteCatalog, setPendingDeleteCatalog] = useState<PaimonCatalogResponse | null>(null);
   const [form, setForm] = useState<PaimonCatalogFormState>(emptyPaimonForm);
+
+  useEffect(() => {
+    if (!requestedConnectionId || !rows.length) return;
+    const requested = rows.find((row) => String(row.id) === requestedConnectionId);
+    if (!requested) return;
+    // Open the requested catalog once its asynchronous list query resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelectedId(requested.id ?? null);
+    setBrowsingCatalog((current) => current?.id === requested.id ? current : requested);
+  }, [requestedConnectionId, rows]);
+
+  function updateConnectionUrl(connectionId: number | null) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (connectionId === null) params.delete('connectionId');
+    else params.set('connectionId', String(connectionId));
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
+
+  function openCatalog(catalog: PaimonCatalogResponse) {
+    setSelectedId(catalog.id ?? null);
+    setBrowsingCatalog(catalog);
+    if (catalog.id != null) updateConnectionUrl(catalog.id);
+  }
   const filteredRows = useMemo(() => {
     const normalizedKeyword = keyword.trim().toLowerCase();
     if (!normalizedKeyword) return rows;
@@ -206,10 +235,7 @@ export function PaimonConnectionsPanel() {
                 return (
                   <div
                     key={row.id}
-                    onClick={() => {
-                      setSelectedId(row.id ?? null);
-                      setBrowsingCatalog(row);
-                    }}
+                    onClick={() => openCatalog(row)}
                     className={cn(
                       'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_10rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-left text-sm transition-colors',
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
@@ -230,7 +256,7 @@ export function PaimonConnectionsPanel() {
                         label="浏览"
                         onClick={(event) => {
                           event.stopPropagation();
-                          setBrowsingCatalog(row);
+                          openCatalog(row);
                         }}
                       >
                         <Eye className="h-3.5 w-3.5" />
@@ -324,7 +350,10 @@ export function PaimonConnectionsPanel() {
         cancelLabel="关闭"
         size="fullscreen"
         onOpenChange={(open) => {
-          if (!open) setBrowsingCatalog(null);
+          if (!open) {
+            setBrowsingCatalog(null);
+            updateConnectionUrl(null);
+          }
         }}
         open={Boolean(browsingCatalog)}
         showSubmit={false}

@@ -1,6 +1,6 @@
 'use client';
 
-import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Columns3, Database, DatabaseZap, Eye, FileClock, FileText, Layers3, MoreHorizontal, Play, RefreshCw, Search, Table2, X } from 'lucide-react';
 import {
   type StarRocksConnectionResponse,
@@ -26,6 +26,7 @@ import { StarRocksDefinitionPanel, StarRocksRefreshHistoryPanel } from '@/featur
 import { toast } from '@/lib/toast';
 
 const STARROCKS_PREVIEW_LIMIT = 100;
+const starRocksMvStatusKey = (databaseName: string, objectName: string) => `${databaseName}.${objectName}`;
 
 function StarRocksCompactTabButton({
   active,
@@ -66,10 +67,11 @@ export function StarRocksBrowserSection({
   const [selectedDatabase, setSelectedDatabase] = useState<string | null>(null);
   const [selectedObject, setSelectedObject] = useState('');
   const [openObjectMenu, setOpenObjectMenu] = useState('');
-  const [quickObjectAction, setQuickObjectAction] = useState<{ action: 'truncate' | 'drop' | 'pause-refresh'; objectName: string } | null>(null);
+  const [mvActiveStatuses, setMvActiveStatuses] = useState<Record<string, boolean | null>>({});
+  const mvStatusRequestId = useRef(0);
+  const [quickObjectAction, setQuickObjectAction] = useState<{ action: 'truncate' | 'drop'; objectName: string } | null>(null);
   const [treeKeyword, setTreeKeyword] = useState('');
-  const [remoteSearchObjects, setRemoteSearchObjects] = useState<Array<{ catalogName: string; databaseName: string; objectName: string; objectType?: string | null }>>([]);
-  const [isSearchingObjects, setIsSearchingObjects] = useState(false);
+  const [remoteSearchState, setRemoteSearchState] = useState<{ keyword: string; objects: Array<{ catalogName: string; databaseName: string; objectName: string; objectType?: string | null }>; searching: boolean } | null>(null);
   const [treeWidth, setTreeWidth] = useState(352);
   const [activeDetail, setActiveDetail] = useState<StarRocksDetailTab>('definition');
   const [querySql, setQuerySql] = useState('');
@@ -77,6 +79,8 @@ export function StarRocksBrowserSection({
   const [refreshHistoryLoadedKey, setRefreshHistoryLoadedKey] = useState('');
   const refreshParams = refreshVersion > 0 ? { refresh: true } : undefined;
   const executeQuery = useExecuteStarRocksQuery();
+  const mvStatusQuery = useExecuteStarRocksQuery();
+  const queryMvStatuses = mvStatusQuery.mutateAsync;
   const refreshTaskNameQuery = useExecuteStarRocksQuery();
   const refreshHistoryQuery = useExecuteStarRocksQuery();
 
@@ -99,6 +103,10 @@ export function StarRocksBrowserSection({
     },
   });
   const catalogRows = useMemo(() => catalogs.data ?? [], [catalogs.data]);
+  const remoteSearchEnabled = Boolean(treeKeyword.trim() && connectionId && catalogRows.length);
+  const currentRemoteSearch = remoteSearchEnabled && remoteSearchState?.keyword === treeKeyword.trim() ? remoteSearchState : null;
+  const visibleRemoteSearchObjects = currentRemoteSearch?.objects ?? [];
+  const remoteSearchInProgress = currentRemoteSearch?.searching ?? false;
   const effectiveSelectedCatalog = selectedCatalog;
   const selectedCatalogExists = effectiveSelectedCatalog !== null && catalogRows.some((catalog) => catalog.catalogName === effectiveSelectedCatalog);
   const resolvedCatalog = selectedCatalogExists ? effectiveSelectedCatalog ?? '' : '';
@@ -124,6 +132,32 @@ export function StarRocksBrowserSection({
     },
   });
   const objectRows = useMemo(() => objects.data ?? [], [objects.data]);
+  useEffect(() => {
+    const materializedViews = objectRows.filter((object) => object.objectType === 'MATERIALIZED_VIEW' && object.objectName);
+    if (!connectionId || !resolvedDatabase || !materializedViews.length) return;
+    let cancelled = false;
+    const requestId = ++mvStatusRequestId.current;
+    const escapedDatabase = resolvedDatabase.replaceAll("'", "''");
+    void queryMvStatuses({
+      id: connectionId,
+      data: { sql: `SELECT TABLE_NAME, IS_ACTIVE FROM information_schema.materialized_views WHERE TABLE_SCHEMA = '${escapedDatabase}';`, limit: 1000 },
+    }).then((result) => {
+      if (cancelled || requestId !== mvStatusRequestId.current) return;
+      const nextStatuses: Record<string, boolean> = {};
+      for (const row of result.data ?? []) {
+        const entries = Object.entries(row);
+        const name = entries.find(([key]) => key.toLowerCase() === 'table_name')?.[1];
+        const active = entries.find(([key]) => key.toLowerCase() === 'is_active')?.[1];
+        if (name != null && active != null) {
+          nextStatuses[starRocksMvStatusKey(resolvedDatabase, String(name))] = ['true', '1'].includes(String(active).toLowerCase());
+        }
+      }
+      setMvActiveStatuses(nextStatuses);
+    }).catch(() => {
+      if (!cancelled && requestId === mvStatusRequestId.current) setMvActiveStatuses(Object.fromEntries(materializedViews.map((object) => [starRocksMvStatusKey(resolvedDatabase, object.objectName!), null])));
+    });
+    return () => { cancelled = true; };
+  }, [connectionId, objectRows, queryMvStatuses, resolvedDatabase]);
   const selectedObjectExists = objectRows.some((object) => object.objectName === selectedObject);
   const resolvedObject = selectedObjectExists ? selectedObject : '';
   const selectedObjectInfo = objectRows.find((object) => object.objectName === resolvedObject);
@@ -185,11 +219,7 @@ export function StarRocksBrowserSection({
 
   useEffect(() => {
     const keyword = treeKeyword.trim();
-    if (!keyword || !connectionId || !catalogRows.length) {
-      setRemoteSearchObjects([]);
-      setIsSearchingObjects(false);
-      return undefined;
-    }
+    if (!keyword || !connectionId || !catalogRows.length) return undefined;
     let cancelled = false;
     let matchingDatabase: { catalogName: string; databaseName: string } | null = null;
     const searchCatalogs = [...catalogRows].sort((left, right) => {
@@ -197,9 +227,8 @@ export function StarRocksBrowserSection({
       if (right.catalogName === resolvedCatalog) return 1;
       return 0;
     });
-    setRemoteSearchObjects([]);
-    setIsSearchingObjects(true);
     const timer = window.setTimeout(async () => {
+      setRemoteSearchState({ keyword, objects: [], searching: true });
       const matches: Array<{ catalogName: string; databaseName: string; objectName: string; objectType?: string | null }> = [];
       const seen = new Set<string>();
       for (const catalog of searchCatalogs) {
@@ -231,8 +260,7 @@ export function StarRocksBrowserSection({
         }
       }
       if (!cancelled) {
-        setRemoteSearchObjects(matches);
-        setIsSearchingObjects(false);
+        setRemoteSearchState({ keyword, objects: matches, searching: false });
       }
       if (!cancelled && !matches.length && matchingDatabase) {
         setSelectedCatalog(matchingDatabase.catalogName);
@@ -344,14 +372,40 @@ export function StarRocksBrowserSection({
     }
   }
 
-  async function executeObjectCommand(sql: string, successMessage: string) {
-    if (!connectionId) return;
+  async function executeObjectCommand(sql: string, successMessage: string): Promise<boolean> {
+    if (!connectionId) return false;
     try {
       await executeQuery.mutateAsync({ id: connectionId, data: { sql, limit: 1000 } });
       toast.success(successMessage);
       refreshBrowser();
+      return true;
     } catch (error) {
       toast.error(getErrorMessage(error, 'StarRocks 对象操作失败'));
+      return false;
+    }
+  }
+
+  async function reloadMvActiveStatus(databaseName: string, objectName: string) {
+    if (!connectionId) return null;
+    const requestId = ++mvStatusRequestId.current;
+    const escapedDatabase = databaseName.replaceAll("'", "''");
+    const escapedObject = objectName.replaceAll("'", "''");
+    try {
+      const result = await queryMvStatuses({
+        id: connectionId,
+        data: { sql: `SELECT IS_ACTIVE FROM information_schema.materialized_views WHERE TABLE_SCHEMA = '${escapedDatabase}' AND TABLE_NAME = '${escapedObject}';`, limit: 1 },
+      });
+      if (requestId !== mvStatusRequestId.current) return null;
+      const raw = result.data?.[0]
+        ? Object.entries(result.data[0]).find(([key]) => key.toLowerCase() === 'is_active')?.[1]
+        : undefined;
+      if (raw == null) return null;
+      const active = ['true', '1'].includes(String(raw).toLowerCase());
+      setMvActiveStatuses((current) => ({ ...current, [starRocksMvStatusKey(databaseName, objectName)]: active }));
+      return active;
+    } catch {
+      if (requestId === mvStatusRequestId.current) setMvActiveStatuses((current) => ({ ...current, [starRocksMvStatusKey(databaseName, objectName)]: null }));
+      return null;
     }
   }
 
@@ -463,11 +517,11 @@ export function StarRocksBrowserSection({
               <div className="mb-3">
                 <div className="flex h-7 items-center justify-between border-b border-slate-200 px-1">
                   <span className="text-[10px] font-bold tracking-wide text-slate-400">搜索结果</span>
-                  {isSearchingObjects ? <span className="text-[10px] font-medium text-slate-400">搜索中…</span> : <span className="text-[10px] font-semibold text-slate-400">{remoteSearchObjects.length}</span>}
+                  {remoteSearchInProgress ? <span className="text-[10px] font-medium text-slate-400">搜索中…</span> : <span className="text-[10px] font-semibold text-slate-400">{visibleRemoteSearchObjects.length}</span>}
                 </div>
-                {remoteSearchObjects.length ? (
+                {visibleRemoteSearchObjects.length ? (
                   <div className="py-1">
-                    {remoteSearchObjects.map((result) => {
+                    {visibleRemoteSearchObjects.map((result) => {
                       const activeResult = resolvedCatalog === result.catalogName && resolvedDatabase === result.databaseName && resolvedObject === result.objectName;
                       return (
                         <button
@@ -491,7 +545,7 @@ export function StarRocksBrowserSection({
                       );
                     })}
                   </div>
-                ) : isSearchingObjects ? null : (
+                ) : remoteSearchInProgress ? null : (
                   <div className="px-1 py-2 text-[11px] text-slate-400">没有匹配的对象</div>
                 )}
               </div>
@@ -568,6 +622,9 @@ export function StarRocksBrowserSection({
                                           filteredObjectRows.map((object) => {
                                             const objectName = object.objectName ?? '';
                                             const activeObject = resolvedObject === objectName;
+                                            const mvIsActive = object.objectType === 'MATERIALIZED_VIEW' ? mvActiveStatuses[starRocksMvStatusKey(databaseName, objectName)] : undefined;
+                                            const statusTarget = mvIsActive === true ? 'INACTIVE' : 'ACTIVE';
+                                            const statusActionLabel = mvIsActive === true ? '停用' : '启用';
                                             const canRefreshPaimonMetadata = activeCatalogInfo?.catalogType?.trim().toLowerCase() === 'paimon'
                                               && object.objectType !== 'VIEW'
                                               && object.objectType !== 'MATERIALIZED_VIEW';
@@ -598,6 +655,7 @@ export function StarRocksBrowserSection({
                                                   <Table2 className="h-3.5 w-3.5 shrink-0" />
                                                   <Tooltip asChild content={objectName}><span className="min-w-0 flex-1 truncate">{objectName}</span></Tooltip>
                                                   <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectTypeLabel(object.objectType)}</span>
+                                                  {object.objectType === 'MATERIALIZED_VIEW' ? <Tooltip asChild content={mvIsActive === true ? 'ACTIVE（启用）' : mvIsActive === false ? 'INACTIVE（停用）' : '状态未知'}><span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black ${mvIsActive === true ? 'bg-emerald-50 text-emerald-700' : mvIsActive === false ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}`}>{mvIsActive === true ? '启用' : mvIsActive === false ? '停用' : '未知'}</span></Tooltip> : null}
                                                 </button>
                                                 <div className="relative shrink-0 pr-1" data-starrocks-object-menu>
                                                   <Tooltip asChild content="更多操作"><button
@@ -633,18 +691,20 @@ export function StarRocksBrowserSection({
                                                       ) : null}
                                                       {object.objectType === 'MATERIALIZED_VIEW' ? (
                                                         <>
-                                                          <Tooltip asChild content={<code>{buildStarRocksMaterializedViewStatusSql(databaseName, objectName, 'INACTIVE')}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
+                                                          <Tooltip asChild content={<code>{buildStarRocksMaterializedViewStatusSql(databaseName, objectName, statusTarget)}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
                                                             <span className="block"><button
                                                               type="button"
-                                                              disabled={executeQuery.isPending}
-                                                              onClick={() => {
-                                                                setSelectedObject(objectName);
+                                                              disabled={executeQuery.isPending || mvIsActive == null}
+                                                              onClick={async () => {
                                                                 setOpenObjectMenu('');
-                                                                setQuickObjectAction({ action: 'pause-refresh', objectName });
-                                                                setActiveDetail('operations');
+                                                                const succeeded = await executeObjectCommand(
+                                                                  buildStarRocksMaterializedViewStatusSql(databaseName, objectName, statusTarget),
+                                                                  `物化视图已${statusActionLabel}`,
+                                                                );
+                                                                if (succeeded) await reloadMvActiveStatus(databaseName, objectName);
                                                               }}
                                                               className="mt-0.5 flex w-full rounded-md px-2.5 py-2 text-left text-xs font-bold text-amber-800 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                                            >暂停自动刷新</button></span>
+                                                            >{mvIsActive == null ? '状态未知' : statusActionLabel}</button></span>
                                                           </Tooltip>
                                                           <Tooltip asChild content={<code>{buildStarRocksMaterializedViewRefreshSql(resolvedCatalog, databaseName, objectName)}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
                                                           <span className="block"><button
@@ -824,8 +884,10 @@ export function StarRocksBrowserSection({
                 catalogType={activeCatalogInfo?.catalogType}
                 databaseName={resolvedDatabase}
                 disabled={executeQuery.isPending}
+                mvActiveStatus={mvActiveStatuses[starRocksMvStatusKey(resolvedDatabase, resolvedObject)] ?? null}
                 objectName={resolvedObject}
                 objectType={selectedObjectInfo?.objectType}
+                onRefreshMvActiveStatus={reloadMvActiveStatus}
                 partitionsLoading={partitions.isFetching}
                 partitionRows={sortedPartitionRows}
                 quickAction={quickObjectAction?.objectName === resolvedObject ? quickObjectAction.action : null}

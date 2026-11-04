@@ -2,7 +2,8 @@
 
 import { ResourceNameCell } from '@/features/resource-center/components/resource-name-cell';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Activity, DatabaseZap, Eye, Pencil, Search, Trash2 } from 'lucide-react';
 import {
   type StarRocksConnectionRequest,
@@ -32,6 +33,9 @@ import { StarRocksBrowserSection } from '@/features/resource-center/components/s
 import { StarRocksDeploymentJobsPanel } from '@/features/resource-center/components/starrocks-deployment-jobs-content';
 
 export function StarRocksConnectionsPanel() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<'connections' | 'jobs'>('connections');
   const starrocks = useListStarRocksConnections();
   const createConnection = useCreateStarRocksConnection();
@@ -39,6 +43,7 @@ export function StarRocksConnectionsPanel() {
   const deleteConnection = useDeleteStarRocksConnection();
   const checkConnection = useCheckStarRocksConnection();
   const rows = useMemo(() => starrocks.data?.list ?? [], [starrocks.data?.list]);
+  const requestedConnectionId = searchParams.get('connectionId');
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -49,6 +54,33 @@ export function StarRocksConnectionsPanel() {
   const [detailConnection, setDetailConnection] = useState<StarRocksConnectionResponse | null>(null);
   const [pendingDeleteConnection, setPendingDeleteConnection] = useState<StarRocksConnectionResponse | null>(null);
   const [form, setForm] = useState<StarRocksConnectionRequest>(emptyStarRocksForm);
+
+  useEffect(() => {
+    if (!requestedConnectionId || !rows.length) return;
+    const requested = rows.find((row) => String(row.id) === requestedConnectionId);
+    if (!requested) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Open the URL-requested connection after its async list loads.
+    setActiveTab('connections');
+    setSelectedId(requested.id ?? null);
+    setDetailConnection((current) => current?.id === requested.id ? current : requested);
+    setDetailTab('browser');
+  }, [requestedConnectionId, rows]);
+
+  function updateConnectionUrl(connectionId: number | null) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (connectionId === null) params.delete('connectionId');
+    else params.set('connectionId', String(connectionId));
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
+
+  function openConnection(connection: StarRocksConnectionResponse) {
+    setActiveTab('connections');
+    setSelectedId(connection.id ?? null);
+    setDetailConnection(connection);
+    setDetailTab('browser');
+    if (connection.id != null) updateConnectionUrl(connection.id);
+  }
   const filteredRows = useMemo(() => {
     const normalizedKeyword = keyword.trim().toLowerCase();
     if (!normalizedKeyword) return rows;
@@ -219,11 +251,7 @@ export function StarRocksConnectionsPanel() {
                   return (
                     <div
                       key={row.id}
-                      onClick={() => {
-                        setSelectedId(row.id ?? null);
-                        setDetailConnection(row);
-                        setDetailTab('browser');
-                      }}
+                      onClick={() => openConnection(row)}
                       className={cn(
                         'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.4fr)_minmax(0,0.65fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_11rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-left text-sm transition-colors',
                         selected ? 'bg-primary/5' : 'hover:bg-slate-50',
@@ -240,9 +268,7 @@ export function StarRocksConnectionsPanel() {
                           label="详情"
                           onClick={(event) => {
                             event.stopPropagation();
-                            setSelectedId(row.id ?? null);
-                            setDetailConnection(row);
-                            setDetailTab('browser');
+                            openConnection(row);
                           }}
                         >
                           <Eye className="h-3.5 w-3.5" />
@@ -316,7 +342,10 @@ export function StarRocksConnectionsPanel() {
         headerClassName="items-center px-4 py-2.5 sm:px-4"
         size="fullscreen"
         onOpenChange={(open) => {
-          if (!open) setDetailConnection(null);
+          if (!open) {
+            setDetailConnection(null);
+            updateConnectionUrl(null);
+          }
         }}
         open={Boolean(detailConnection)}
         showSubmit={false}

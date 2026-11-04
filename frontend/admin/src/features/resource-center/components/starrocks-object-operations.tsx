@@ -17,22 +17,25 @@ import {
   type StarRocksPartitionOption,
 } from '@/features/resource-center/lib/starrocks-browser-utils';
 
-export function StarRocksObjectOperationsPanel({ catalogName, catalogType, databaseName, disabled, objectName, objectType, onQuickActionHandled, partitionsLoading, partitionRows, quickAction, onExecute }: {
+export function StarRocksObjectOperationsPanel({ catalogName, catalogType, databaseName, disabled, mvActiveStatus, objectName, objectType, onQuickActionHandled, onRefreshMvActiveStatus, partitionsLoading, partitionRows, quickAction, onExecute }: {
   catalogName: string;
   catalogType?: string | null;
   databaseName: string;
   disabled: boolean;
+  mvActiveStatus: boolean | null;
   objectName: string;
   objectType?: string | null;
+  onRefreshMvActiveStatus: (databaseName: string, objectName: string) => Promise<boolean | null>;
   partitionsLoading: boolean;
   partitionRows: Array<Record<string, unknown>>;
-  quickAction?: 'truncate' | 'drop' | 'pause-refresh' | null;
+  quickAction?: 'truncate' | 'drop' | null;
   onQuickActionHandled?: () => void;
-  onExecute: (sql: string, successMessage: string) => void;
+  onExecute: (sql: string, successMessage: string) => Promise<boolean>;
 }) {
   const [pendingDanger, setPendingDanger] = useState<{ label: string; sql: string; successMessage: string } | null>(null);
   const [partitionStart, setPartitionStart] = useState('');
   const [partitionEnd, setPartitionEnd] = useState('');
+  const [loadingMvStatus, setLoadingMvStatus] = useState(false);
   const qualifiedName = `${quoteSqlIdentifier(catalogName)}.${quoteSqlIdentifier(databaseName)}.${quoteSqlIdentifier(objectName)}`;
   const isMaterializedView = objectType === 'MATERIALIZED_VIEW';
   const isView = objectType === 'VIEW';
@@ -44,22 +47,25 @@ export function StarRocksObjectOperationsPanel({ catalogName, catalogType, datab
   const dropSql = isMaterializedView
     ? buildStarRocksMaterializedViewDropSql(catalogName, databaseName, objectName)
     : isView ? `DROP VIEW ${qualifiedName};` : `DROP TABLE ${qualifiedName};`;
-  const pauseRefreshSql = buildStarRocksMaterializedViewStatusSql(databaseName, objectName, 'INACTIVE');
-  const resumeRefreshSql = buildStarRocksMaterializedViewStatusSql(databaseName, objectName, 'ACTIVE');
+  const deactivateMaterializedViewSql = buildStarRocksMaterializedViewStatusSql(databaseName, objectName, 'INACTIVE');
+  const activateMaterializedViewSql = buildStarRocksMaterializedViewStatusSql(databaseName, objectName, 'ACTIVE');
 
   const quickPendingDanger = quickAction === 'truncate' && !isView
     ? { label: '确认清空表', sql: `TRUNCATE TABLE ${qualifiedName};`, successMessage: '表数据已清空' }
-    : quickAction === 'pause-refresh' && isMaterializedView
-      ? { label: '确认暂停物化视图刷新', sql: pauseRefreshSql, successMessage: '物化视图刷新已暂停' }
     : quickAction === 'drop'
       ? { label: '确认删除对象', sql: dropSql, successMessage: '对象已删除' }
       : null;
   const effectivePendingDanger = pendingDanger ?? quickPendingDanger;
 
-  function executeSafe(sql: string, successMessage: string) {
+  async function executeSafe(sql: string, successMessage: string) {
     setPendingDanger(null);
     onQuickActionHandled?.();
-    onExecute(sql, successMessage);
+    const succeeded = await onExecute(sql, successMessage);
+    if (succeeded && (sql === deactivateMaterializedViewSql || sql === activateMaterializedViewSql)) {
+      setLoadingMvStatus(true);
+      await onRefreshMvActiveStatus(databaseName, objectName);
+      setLoadingMvStatus(false);
+    }
   }
 
   function selectPartitionRange(partition: StarRocksPartitionOption) {
@@ -70,7 +76,7 @@ export function StarRocksObjectOperationsPanel({ catalogName, catalogType, datab
 
   return <div className="mx-auto max-w-6xl space-y-4 pb-2">
     {isMaterializedView ? <OperationSection eyebrow="STARROCKS MATERIALIZED VIEW"
-      description="管理刷新任务、自动刷新状态和分区刷新。悬停操作按钮可查看实际执行的 SQL。"
+      description="管理刷新任务、物化视图启用状态和分区刷新。悬停操作按钮可查看实际执行的 SQL。"
       tone="primary" title="刷新控制">
       <div className="grid gap-3">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -84,17 +90,18 @@ export function StarRocksObjectOperationsPanel({ catalogName, catalogType, datab
         <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-3xl">
-            <div className="text-xs font-black text-amber-950">自动刷新状态</div>
-            <div className="mt-1 text-xs font-semibold leading-5 text-amber-800">暂停会将物化视图设为 INACTIVE，停止刷新并关闭查询改写；物化视图仍可被直接查询。恢复会重新设为 ACTIVE。</div>
+            <div className="text-xs font-black text-amber-950">物化视图状态</div>
+            <div className="mt-1 text-xs font-semibold leading-5 text-amber-800">启用后，物化视图按定义自动刷新并参与查询改写。停用会停止自动刷新并关闭查询改写，但仍可直接查询物化视图。</div>
+            <div className="mt-2 text-xs font-bold text-amber-950">当前状态：{loadingMvStatus ? '正在读取…' : mvActiveStatus === null ? '未知' : mvActiveStatus ? '启用' : '停用'}</div>
             </div>
             <div className="grid shrink-0 grid-cols-2 gap-2">
-              <Tooltip asChild content={<code>{pauseRefreshSql}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
-                <span><Button size="sm" variant="ghost" className="text-rose-700 hover:bg-rose-100" disabled={disabled}
-                  onClick={() => setPendingDanger({ label: '确认暂停物化视图刷新', sql: pauseRefreshSql, successMessage: '物化视图刷新已暂停' })}>暂停刷新</Button></span>
+              <Tooltip asChild content={<code>{deactivateMaterializedViewSql}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
+                <span><Button size="sm" variant="ghost" className="text-rose-700 hover:bg-rose-100" disabled={disabled || loadingMvStatus || mvActiveStatus === false || mvActiveStatus === null}
+                  onClick={() => void executeSafe(deactivateMaterializedViewSql, '物化视图已停用')}>停用</Button></span>
               </Tooltip>
-              <Tooltip asChild content={<code>{resumeRefreshSql}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
-                <span><Button size="sm" variant="primary" disabled={disabled}
-                  onClick={() => executeSafe(resumeRefreshSql, '物化视图刷新已恢复')}>恢复刷新</Button></span>
+              <Tooltip asChild content={<code>{activateMaterializedViewSql}</code>} tooltipClassName="max-w-[min(90vw,48rem)] whitespace-pre-wrap break-all">
+                <span><Button size="sm" variant="primary" disabled={disabled || loadingMvStatus || mvActiveStatus === true || mvActiveStatus === null}
+                  onClick={() => executeSafe(activateMaterializedViewSql, '物化视图已启用')}>启用</Button></span>
               </Tooltip>
             </div>
           </div>

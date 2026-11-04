@@ -45,6 +45,8 @@ import { formatDateTime } from '@/shared/domain/resource-format';
 import { getErrorMessage } from '@/lib/error-message';
 import { toast } from '@/lib/toast';
 
+const deploymentJobsGridColumns = 'grid-cols-[minmax(12rem,1.5fr)_minmax(5rem,.55fr)_minmax(5.5rem,.65fr)_minmax(5.5rem,.7fr)_minmax(5rem,.6fr)_minmax(9rem,1.1fr)_minmax(8rem,1fr)_minmax(8rem,1fr)_minmax(7rem,.8fr)]';
+
 const starRocksSqlEditorTheme = EditorView.theme({
   '&': { fontSize: '14px', color: '#1e293b', backgroundColor: '#ffffff' },
   '.cm-scroller': {
@@ -294,8 +296,8 @@ export function StarRocksDeploymentJobsPanel({
         </div>
       </div>
       <div className="min-h-0 overflow-x-auto">
-        <div className="min-w-[1400px]">
-          <div className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_11rem_11rem_7.5rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
+        <div className="min-w-[1280px]">
+          <div className={`grid ${deploymentJobsGridColumns} items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500`}>
             <span>作业</span>
             <ColumnFilterHeader
               activeValue={groupFilter}
@@ -332,7 +334,7 @@ export function StarRocksDeploymentJobsPanel({
             return (
               <div
                 key={row.id ?? row.jobName}
-                className="grid cursor-pointer grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_11rem_11rem_7.5rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50"
+                className={`grid cursor-pointer ${deploymentJobsGridColumns} items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50`}
                 onClick={() => openEdit(row)}
               >
                 <div className="min-w-0">
