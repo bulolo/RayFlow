@@ -119,8 +119,11 @@ class JobAlertServiceTest {
         JobExecution execution = new JobExecution();
         execution.setId(31L);
         execution.setVersionId(null);
-        execution.setSubmitPayload("{\"versionName\":\"草稿\"}");
         when(jobExecutionService.getSummaryById(31L)).thenReturn(execution);
+        JobExecution runtimeReference = new JobExecution();
+        runtimeReference.setId(31L);
+        runtimeReference.setSubmitPayload("{\"versionName\":\"草稿\"}");
+        when(jobExecutionService.getRuntimeReferenceById(31L)).thenReturn(runtimeReference);
 
         service.notifyStatusChange(job, "RUNNING", "FAILED", "flink-debug");
 
@@ -171,6 +174,25 @@ class JobAlertServiceTest {
 
         verify(notificationChannelService, never()).sendAlert(
                 any(), contains("自动重启告警"), any(), any(), any(), any());
+    }
+
+    @Test
+    void skipsRestartAlertForDraftDebugExecution() {
+        Job job = job();
+        job.setAlertChannelId(12L);
+        job.setAlertRule("FAILED");
+        job.setCurrentExecutionId(31L);
+        JobExecution execution = new JobExecution();
+        execution.setId(31L);
+        when(jobExecutionService.getSummaryById(31L)).thenReturn(execution);
+        JobExecution runtimeReference = new JobExecution();
+        runtimeReference.setId(31L);
+        runtimeReference.setSubmitPayload("{\"versionName\":\"草稿\"}");
+        when(jobExecutionService.getRuntimeReferenceById(31L)).thenReturn(runtimeReference);
+
+        service.notifyRestart(job, null, "RUNNING", "flink-debug", "task failure");
+
+        verify(notificationChannelService, never()).sendAlert(any(), any(), any(), any(), any(), any());
     }
 
     @Test
