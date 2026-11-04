@@ -19,6 +19,7 @@ const Permissions = dynamic(() => import('./components/permissions').then((modul
 const OpenApiSettings = dynamic(() => import('./components/open-api').then((module) => module.OpenApiSettings), { loading: SettingsPanelLoading });
 const Users = dynamic(() => import('./components/users').then((module) => module.Users), { loading: SettingsPanelLoading });
 const BuiltinPlugins = dynamic(() => import('@/features/plugins').then((module) => module.BuiltinPlugins), { loading: SettingsPanelLoading });
+const AuditLogSettings = dynamic(() => import('./components/audit-log-settings').then((module) => module.AuditLogSettings), { loading: SettingsPanelLoading });
 
 const DEFAULT_TAB: SettingsTabKey = 'defaults';
 const TAB_PARAM = 'tab';
@@ -40,7 +41,7 @@ export function SettingsPage() {
     const key = ({
       alerts: 'alert:read', access: 'member:read', defaults: 'defaults:read',
       'image-registry': 'image-registry:read', 'model-providers': 'model-provider:read',
-      'open-api': 'open-api:read', plugins: 'plugin:read',
+      'open-api': 'open-api:read', plugins: 'plugin:read', 'audit-logs': 'audit-log:read',
     } as const)[tab.key];
     if (tab.key === 'access') return hasWorkspacePermission(workspacePermissions.data, 'member:read')
       || hasWorkspacePermission(workspacePermissions.data, 'permission:read');
@@ -78,7 +79,7 @@ export function SettingsPage() {
             <h1 className="text-2xl font-bold tracking-tight text-foreground">配置中心</h1>
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            统一维护系统级配置、基础资源、通知能力与工作空间内账号权限，页面结构对齐任务调度。
+            统一维护工作空间配置、通知能力、操作审计与账号权限。
           </p>
         </div>
       </div>
@@ -112,6 +113,7 @@ export function SettingsPage() {
           {resolvedTab === 'model-providers' && <ModelProviders />}
           {resolvedTab === 'open-api' && <OpenApiSettings />}
           {resolvedTab === 'plugins' && <BuiltinPlugins scope="workspace" />}
+          {resolvedTab === 'audit-logs' && <AuditLogSettings />}
         </SettingsShell>
       </div>
     </main>

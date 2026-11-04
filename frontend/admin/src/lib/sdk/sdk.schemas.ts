@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.5.2
+ * OpenAPI spec version: 1.5.4
  */
 export interface WorkspaceRoleRequest {
   /**
@@ -3106,6 +3106,43 @@ export interface DebeziumRemoteConnectorResponse {
   tasks?: Task[];
 }
 
+export interface AuditLogSettingsRequest {
+  enabled: boolean;
+  /**
+     * @minimum 30
+     * @maximum 3650
+     */
+  retentionDays: number;
+}
+
+export interface AuditLogSettingsResponse {
+  tenantId?: number;
+  workspaceName?: string;
+  workspaceSlug?: string;
+  enabled?: boolean;
+  retentionDays?: number;
+  recordCount?: number;
+}
+
+export interface AuditLogRecordResponse {
+  id?: number;
+  actorId?: number;
+  actorName?: string;
+  operation?: string;
+  httpMethod?: string;
+  requestPath?: string;
+  clientIp?: string;
+  userAgent?: string;
+  outcome?: string;
+  statusCode?: number;
+  createdAt?: string;
+}
+
+export interface PageResponseAuditLogRecordResponse {
+  list?: AuditLogRecordResponse[];
+  pagination?: Pagination;
+}
+
 export type GetWorkspaceRole400 = { [key: string]: unknown };
 
 export type GetWorkspaceRole404 = { [key: string]: unknown };
@@ -5911,3 +5948,28 @@ export type DeleteDebeziumRemoteConnector404 = { [key: string]: unknown };
 export type DeleteDebeziumRemoteConnector405 = { [key: string]: unknown };
 
 export type DeleteDebeziumRemoteConnector500 = { [key: string]: unknown };
+
+export type GetAuditLogSettings400 = { [key: string]: unknown };
+
+export type GetAuditLogSettings403 = { [key: string]: unknown };
+
+export type GetAuditLogSettings500 = { [key: string]: unknown };
+
+export type UpdateAuditLogSettings400 = { [key: string]: unknown };
+
+export type UpdateAuditLogSettings403 = { [key: string]: unknown };
+
+export type UpdateAuditLogSettings500 = { [key: string]: unknown };
+
+export type ListAuditLogsParams = {
+page?: number;
+size?: number;
+keyword?: string;
+outcome?: string;
+};
+
+export type ListAuditLogs400 = { [key: string]: unknown };
+
+export type ListAuditLogs403 = { [key: string]: unknown };
+
+export type ListAuditLogs500 = { [key: string]: unknown };

@@ -75,6 +75,8 @@ public final class WorkspacePermissionCatalog {
             module("image-registry", "镜像仓库", "配置中心", actions("read", "查看", "update", "修改", "test", "测试连接")),
             module("model-provider", "模型提供商", "配置中心", actions("read", "查看", "update", "修改", "test", "测试连接")),
             module("alert", "告警渠道", "配置中心", with(CRUD, "test", "测试通知")),
+            module("audit-log", "审计日志", "配置中心",
+                    actions("read", "查看审计记录与设置", "manage", "启停审计日志及配置保留期")),
             module("plugin", "插件", "配置中心",
                     actions("read", "查看", "manage", "添加、配置与移除", "migrate", "执行 StreamPark 迁移")),
             module("open-api", "开放 API", "配置中心", actions("read", "查看", "manage", "启停接口与管理密钥"))

@@ -1,0 +1,104 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { ClipboardList, RefreshCw } from 'lucide-react';
+import { Badge, Button, Tooltip } from '@/components/ui';
+import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
+import { getAuditLogSettings, listAuditLogs } from '@/shared/api';
+import { useTenantStore } from '@/stores/tenant-store';
+import { formatBackendUtcDateTime } from '@/lib/date';
+import { getErrorMessage } from '@/lib/error-message';
+
+export function AuditLogPage() {
+  const tenant = useTenantStore((state) => state.selectedTenantSlug);
+  const [keyword, setKeyword] = useState('');
+  const [outcome, setOutcome] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const settingsQuery = useQuery({ queryKey: ['audit-log-settings', tenant], queryFn: getAuditLogSettings, enabled: Boolean(tenant) });
+  const logsQuery = useQuery({
+    queryKey: ['audit-logs', tenant, page, pageSize, keyword, outcome],
+    queryFn: () => listAuditLogs({ page, size: pageSize, keyword, outcome: outcome || undefined }),
+    enabled: Boolean(settingsQuery.data?.enabled),
+    refetchOnWindowFocus: false,
+  });
+  const records = logsQuery.data?.list ?? [];
+  const total = logsQuery.data?.pagination?.total ?? records.length;
+  const pageCount = Math.max(1, logsQuery.data?.pagination?.pages ?? Math.ceil(total / pageSize));
+
+  return <main className="flex h-[calc(100vh-4rem)] min-h-0 flex-col gap-5 overflow-hidden px-6 py-6 lg:px-8 animate-in fade-in-50 duration-200">
+    <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border pb-4">
+      <div>
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-primary shadow-sm"><ClipboardList className="h-4 w-4" /></div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">审计日志</h1>
+          {settingsQuery.data ? <Badge tone={settingsQuery.data.enabled ? 'success' : 'neutral'}>{settingsQuery.data.enabled ? '已启用' : '未启用'}</Badge> : null}
+        </div>
+        <p className="mt-1.5 text-sm text-muted-foreground">查看当前工作空间的操作人、操作内容、请求结果和来源信息。</p>
+      </div>
+      {settingsQuery.data?.enabled ? <Button variant="secondary" disabled={logsQuery.isFetching} onClick={() => void logsQuery.refetch()}><RefreshCw className={`h-4 w-4 ${logsQuery.isFetching ? 'animate-spin' : ''}`} />刷新</Button> : null}
+    </div>
+
+    {settingsQuery.isLoading ? <div className="h-32 animate-pulse rounded-xl bg-slate-100" /> : settingsQuery.isError ? (
+      <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{getErrorMessage(settingsQuery.error, '读取审计日志状态失败')}</div>
+    ) : !settingsQuery.data?.enabled ? (
+      <section className="rounded-xl border border-border-subtle bg-white p-8 text-center shadow-sm">
+        <ClipboardList className="mx-auto h-8 w-8 text-slate-300" />
+        <h2 className="mt-3 text-base font-bold text-foreground">当前工作空间未启用审计日志</h2>
+        <p className="mt-1 text-sm text-muted-foreground">前往配置中心的「审计日志」设置启用后，系统会开始记录后续操作。</p>
+      </section>
+    ) : (
+      <section className="flex min-h-0 flex-1 flex-col gap-3">
+        <TableToolbar
+          searchValue={keyword}
+          onSearchChange={(value) => { setKeyword(value); setPage(1); }}
+          searchPlaceholder="搜索操作人、操作名称、路径或 IP"
+          action={<div className="flex items-center gap-1 rounded-lg border border-border bg-white p-1" aria-label="操作结果筛选">
+            {[['', '全部结果'], ['SUCCESS', '成功'], ['FAILED', '失败']].map(([value, label]) => <button key={value} type="button" aria-pressed={outcome === value} onClick={() => { setOutcome(value); setPage(1); }} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${outcome === value ? 'bg-primary/10 text-primary' : 'text-slate-500 hover:bg-slate-50'}`}>{label}</button>)}
+          </div>}
+        />
+        <TableShell className="min-h-0 flex-1">
+          <table className="w-full min-w-[980px] text-left text-sm">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-xs text-slate-500">
+              <tr>
+                <th className="px-4 py-3 font-semibold">时间</th>
+                <th className="px-4 py-3 font-semibold">操作人</th>
+                <th className="px-4 py-3 font-semibold">操作</th>
+                <th className="px-4 py-3 font-semibold">请求</th>
+                <th className="px-4 py-3 font-semibold">客户端</th>
+                <th className="px-4 py-3 font-semibold">来源 IP</th>
+                <th className="px-4 py-3 font-semibold">结果</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-subtle">
+              {logsQuery.isLoading ? <tr><td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-400">正在读取审计日志…</td></tr>
+                : logsQuery.isError ? <tr><td colSpan={7} className="px-4 py-10 text-center text-sm text-rose-600">{getErrorMessage(logsQuery.error, '读取审计日志失败')}</td></tr>
+                  : records.length ? records.map((record) => <tr key={record.id} className="hover:bg-slate-50/70">
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{formatBackendUtcDateTime(record.createdAt)}</td>
+                    <td className="max-w-40 truncate px-4 py-3 font-semibold text-slate-800"><Tooltip asChild content={record.actorName}><span className="block truncate">{record.actorName}</span></Tooltip></td>
+                    <td className="max-w-64 px-4 py-3 font-medium text-slate-800">{record.operation}</td>
+                    <td className="px-4 py-3"><div className="flex items-center gap-2"><Badge tone="neutral">{record.httpMethod}</Badge><Tooltip asChild content={record.requestPath}><code className="block max-w-[420px] truncate text-xs text-slate-600">{record.requestPath}</code></Tooltip></div></td>
+                    <td className="max-w-48 truncate px-4 py-3 text-xs text-slate-500"><Tooltip asChild content={record.userAgent || '-'}><span className="block truncate">{record.userAgent || '-'}</span></Tooltip></td>
+                    <td className="px-4 py-3 font-mono text-xs text-slate-600">{record.clientIp || '-'}</td>
+                    <td className="px-4 py-3"><Badge tone={record.outcome === 'SUCCESS' ? 'success' : 'danger'}>{record.outcome === 'SUCCESS' ? `成功 · ${record.statusCode}` : `失败 · ${record.statusCode}`}</Badge></td>
+                  </tr>)
+                  : <TableEmpty colSpan={7} message="没有匹配的审计记录" />}
+            </tbody>
+          </table>
+        </TableShell>
+        <TablePagination
+          disabled={logsQuery.isFetching}
+          page={page}
+          pageSize={pageSize}
+          pageCount={pageCount}
+          total={total}
+          start={total ? (page - 1) * pageSize + 1 : 0}
+          end={Math.min(page * pageSize, total)}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+        />
+      </section>
+    )}
+  </main>;
+}

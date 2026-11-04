@@ -32,6 +32,12 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class OpenApiService {
+    public record AuditActor(Long tenantId, Long userId, String actorName) {
+    }
+
+    private record AuthorizedApiKey(OpenApiKey key, Tenant tenant) {
+    }
+
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int MAX_KEYS_PER_WORKSPACE = 20;
     private final OpenApiConfigMapper configMapper;
@@ -150,18 +156,28 @@ public class OpenApiService {
         return schedulerWorkflowExecutionService.getExecutionStatusForTenant(executionId, tenant.getId());
     }
 
+    public AuditActor resolveAuditActor(String apiKey) {
+        AuthorizedApiKey authorized = findAuthorizedApiKey(apiKey);
+        if (authorized == null) return null;
+        return new AuditActor(authorized.tenant().getId(), authorized.key().getCreatedBy(),
+                "API 密钥：" + authorized.key().getKeyName());
+    }
+
     private Tenant requireAuthorizedWorkspace(String apiKey) {
-        if (apiKey == null || apiKey.isBlank()) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        AuthorizedApiKey authorized = findAuthorizedApiKey(apiKey);
+        if (authorized == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        return authorized.tenant();
+    }
+
+    private AuthorizedApiKey findAuthorizedApiKey(String apiKey) {
+        if (apiKey == null || apiKey.isBlank()) return null;
         OpenApiKey key = keyMapper.selectOne(new LambdaQueryWrapper<OpenApiKey>()
                 .eq(OpenApiKey::getKeyHash, sha256(apiKey)).last("LIMIT 1"));
-        if (key == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (key == null) return null;
         OpenApiConfig config = findByTenant(key.getTenantId());
-        if (config == null || !Boolean.TRUE.equals(config.getEnabled())) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED);
-        }
+        if (config == null || !Boolean.TRUE.equals(config.getEnabled())) return null;
         Tenant tenant = tenantMapper.selectById(key.getTenantId());
-        if (tenant == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
-        return tenant;
+        return tenant == null ? null : new AuthorizedApiKey(key, tenant);
     }
 
     private JobExportDocument.JobDefinition definition(Job job) {
