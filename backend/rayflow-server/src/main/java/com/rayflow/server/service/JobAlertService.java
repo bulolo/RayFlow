@@ -129,11 +129,17 @@ public class JobAlertService {
     }
 
     private boolean isDraftDebugExecution(JobExecution execution) {
-        if (execution == null || execution.getVersionId() != null || !StringUtils.hasText(execution.getSubmitPayload())) {
+        if (execution == null || execution.getVersionId() != null || execution.getId() == null) {
+            return false;
+        }
+        // Summary queries deliberately omit the potentially large submit payload.
+        // Load the narrow runtime reference before deciding whether this is a draft run.
+        JobExecution runtimeReference = jobExecutionService.getRuntimeReferenceById(execution.getId());
+        if (runtimeReference == null || !StringUtils.hasText(runtimeReference.getSubmitPayload())) {
             return false;
         }
         try {
-            JsonNode payload = objectMapper.readTree(execution.getSubmitPayload());
+            JsonNode payload = objectMapper.readTree(runtimeReference.getSubmitPayload());
             return "草稿".equals(payload.path("versionName").asText());
         } catch (Exception e) {
             return false;
@@ -152,6 +158,9 @@ public class JobAlertService {
         JobExecution execution = executionId == null
                 ? resolveCurrentExecution(job)
                 : jobExecutionService.getSummaryById(executionId);
+        if (isDraftDebugExecution(execution)) {
+            return;
+        }
         Job alertJob = resolveAlertJob(job, execution);
         if (alertJob.getAlertChannelId() == null || !rules(alertJob).contains(JobStatus.FAILED.value())) {
             return;
