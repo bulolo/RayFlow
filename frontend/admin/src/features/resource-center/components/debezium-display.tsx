@@ -367,19 +367,14 @@ export function DeploymentSummary({ deployments }: { deployments: DebeziumCdcJob
   const visibleDeployments = deployments.slice(0, 2);
   const extraCount = deployments.length - visibleDeployments.length;
   return (
-    <div className="grid gap-1">
+    <div className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap">
       {visibleDeployments.map((deployment) => (
-        <div key={deployment.id ?? `${deployment.connectorId}-${deployment.remoteName}`} className="min-w-0">
-          <DeploymentStatusBadge status={deployment.deploymentStatus} />
-          <Tooltip asChild content={deployment.connectUrl}>
-            <div className="mt-0.5 truncate text-[11px] font-semibold text-slate-400">
-              {deployment.connectorName ?? deployment.connectUrl ?? '未知服务'}
-            </div>
-          </Tooltip>
-        </div>
+        <Tooltip key={deployment.id ?? `${deployment.connectorId}-${deployment.remoteName}`} asChild content={`${deployment.connectorName ?? deployment.connectUrl ?? '未知服务'} · ${deploymentStatusLabel(deployment.deploymentStatus)}`}>
+          <span className="shrink-0"><DeploymentStatusBadge status={deployment.deploymentStatus} /></span>
+        </Tooltip>
       ))}
       {extraCount > 0 ? (
-        <div className="text-[11px] font-semibold text-slate-400">另有 {extraCount} 个部署</div>
+        <span className="text-[10px] font-semibold text-slate-400">+{extraCount}</span>
       ) : null}
     </div>
   );
