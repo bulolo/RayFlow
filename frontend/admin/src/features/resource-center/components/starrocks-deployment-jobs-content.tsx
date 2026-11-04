@@ -661,16 +661,20 @@ function StarRocksDeploymentSummary({ deployments }: { deployments: StarRocksDep
   if (!deployments.length) {
     return <span className="text-xs font-semibold text-slate-400">未部署</span>;
   }
-  const visibleDeployments = deployments.slice(0, 2);
-  const extraCount = deployments.length - visibleDeployments.length;
+  const statusGroups = new Map<string, { status?: string; count: number }>();
+  for (const deployment of deployments) {
+    const label = starRocksDeploymentStatusLabel(deployment.deploymentStatus);
+    const current = statusGroups.get(label);
+    statusGroups.set(label, { status: deployment.deploymentStatus, count: (current?.count ?? 0) + 1 });
+  }
+  const deploymentDetails = deployments.map((deployment) => `${deployment.connectionName ?? deployment.feAddress ?? '未知连接'}：${starRocksDeploymentStatusLabel(deployment.deploymentStatus)}`).join('\n');
   return (
     <div className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap">
-      {visibleDeployments.map((deployment) => (
-        <Tooltip key={deployment.id ?? `${deployment.connectionId}-${deployment.objectName}`} asChild content={`${deployment.connectionName ?? deployment.feAddress ?? '未知连接'} · ${starRocksDeploymentStatusLabel(deployment.deploymentStatus)}`}>
-          <span className="shrink-0"><StarRocksDeploymentStatusBadge status={deployment.deploymentStatus} /></span>
+      {[...statusGroups.entries()].map(([label, group]) => (
+        <Tooltip key={label} asChild content={deploymentDetails}>
+          <span className="inline-flex shrink-0 items-center gap-1"><StarRocksDeploymentStatusBadge status={group.status} />{group.count > 1 ? <span className="text-[10px] font-bold text-slate-500">×{group.count}</span> : null}</span>
         </Tooltip>
       ))}
-      {extraCount > 0 ? <span className="text-[10px] font-semibold text-slate-400">+{extraCount}</span> : null}
     </div>
   );
 }
