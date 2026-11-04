@@ -664,16 +664,13 @@ function StarRocksDeploymentSummary({ deployments }: { deployments: StarRocksDep
   const visibleDeployments = deployments.slice(0, 2);
   const extraCount = deployments.length - visibleDeployments.length;
   return (
-    <div className="grid gap-1">
+    <div className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap">
       {visibleDeployments.map((deployment) => (
-        <div key={deployment.id ?? `${deployment.connectionId}-${deployment.objectName}`} className="min-w-0">
-          <StarRocksDeploymentStatusBadge status={deployment.deploymentStatus} />
-          <Tooltip asChild content={deployment.feAddress}><div className="mt-0.5 truncate text-[11px] font-semibold text-slate-400">
-            {deployment.connectionName ?? deployment.feAddress ?? '未知连接'}
-          </div></Tooltip>
-        </div>
+        <Tooltip key={deployment.id ?? `${deployment.connectionId}-${deployment.objectName}`} asChild content={`${deployment.connectionName ?? deployment.feAddress ?? '未知连接'} · ${starRocksDeploymentStatusLabel(deployment.deploymentStatus)}`}>
+          <span className="shrink-0"><StarRocksDeploymentStatusBadge status={deployment.deploymentStatus} /></span>
+        </Tooltip>
       ))}
-      {extraCount > 0 ? <div className="text-[11px] font-semibold text-slate-400">另有 {extraCount} 个部署</div> : null}
+      {extraCount > 0 ? <span className="text-[10px] font-semibold text-slate-400">+{extraCount}</span> : null}
     </div>
   );
 }
