@@ -1,6 +1,8 @@
 package com.rayflow.server.security;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.server.service.AuditLogService;
+import com.rayflow.server.service.AuditLogRequestDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -19,10 +21,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.eq;
 
 class AuditLogInterceptorTest {
     private final AuditLogService auditLogService = mock(AuditLogService.class);
-    private final AuditLogInterceptor interceptor = new AuditLogInterceptor(auditLogService);
+    private final AuditLogRequestDetails requestDetails = new AuditLogRequestDetails(new ObjectMapper());
+    private final AuditLogInterceptor interceptor = new AuditLogInterceptor(auditLogService, requestDetails);
     private final HandlerMethod handler = handler();
 
     @ParameterizedTest
@@ -46,8 +50,8 @@ class AuditLogInterceptorTest {
         interceptor.preHandle(request, response, handler);
         interceptor.afterCompletion(request, response, handler, null);
 
-        verify(auditLogService).recordRequest(actor, "发布作业", method, "/api/jobs/15:publish",
-                "10.0.0.5", "Test Browser", 409);
+        verify(auditLogService).recordRequest(eq(actor), eq("发布作业"), eq(method), eq("/api/jobs/15:publish"),
+                eq("10.0.0.5"), eq("Test Browser"), eq(409), any(AuditLogRequestDetails.Summary.class), eq(null));
     }
 
     @Test

@@ -13,12 +13,17 @@ public class AuditLogRecordResponse {
     private Long actorId;
     private String actorName;
     private String operation;
+    private String resourceType;
+    private String resourceId;
+    private String resourceName;
+    private String parameters;
     private String httpMethod;
     private String requestPath;
     private String clientIp;
     private String userAgent;
     private String outcome;
     private Integer statusCode;
+    private String failureReason;
     private LocalDateTime createdAt;
 
     public static AuditLogRecordResponse from(AuditLogRecord record) {
@@ -27,12 +32,17 @@ public class AuditLogRecordResponse {
                 .actorId(record.getActorId())
                 .actorName(record.getActorName())
                 .operation(record.getOperation())
+                .resourceType(record.getResourceType())
+                .resourceId(record.getResourceId())
+                .resourceName(record.getResourceName())
+                .parameters(record.getParameters())
                 .httpMethod(record.getHttpMethod())
                 .requestPath(record.getRequestPath())
                 .clientIp(record.getClientIp())
                 .userAgent(record.getUserAgent())
                 .outcome(record.getOutcome())
                 .statusCode(record.getStatusCode())
+                .failureReason(record.getFailureReason())
                 .createdAt(record.getCreatedAt())
                 .build();
     }

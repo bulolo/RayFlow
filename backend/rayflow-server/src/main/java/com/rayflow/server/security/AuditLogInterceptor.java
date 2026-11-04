@@ -1,12 +1,13 @@
 package com.rayflow.server.security;
 
 import com.rayflow.server.service.AuditLogService;
+import com.rayflow.server.service.AuditLogRequestDetails;
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
-import io.swagger.v3.oas.annotations.Operation;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -17,10 +18,10 @@ import java.util.Set;
 @Component
 @RequiredArgsConstructor
 public class AuditLogInterceptor implements HandlerInterceptor {
-    private static final String CONTEXT_ATTRIBUTE = AuditLogInterceptor.class.getName() + ".context";
     private static final Set<String> MUTATING_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
 
     private final AuditLogService auditLogService;
+    private final AuditLogRequestDetails requestDetails;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
@@ -34,19 +35,24 @@ public class AuditLogInterceptor implements HandlerInterceptor {
         if (actor == null) return true;
         String operation = handler instanceof HandlerMethod handlerMethod
                 ? operationName(handlerMethod) : method + " " + request.getRequestURI();
-        request.setAttribute(CONTEXT_ATTRIBUTE, new PendingRecord(actor, operation, method, request.getRequestURI(),
-                request.getRemoteAddr(), request.getHeader("User-Agent")));
+        request.setAttribute(AuditLogRequestContext.RECORD_ATTRIBUTE,
+                new PendingRecord(actor, operation, method, request.getRequestURI(),
+                        request.getRemoteAddr(), request.getHeader("User-Agent")));
         return true;
     }
 
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response,
                                 Object handler, Exception exception) {
-        Object value = request.getAttribute(CONTEXT_ATTRIBUTE);
+        Object value = request.getAttribute(AuditLogRequestContext.RECORD_ATTRIBUTE);
         if (!(value instanceof PendingRecord pending)) return;
         try {
+            AuditLogRequestDetails.Summary details = requestDetails.summarize(request);
+            Object failure = request.getAttribute(AuditLogRequestContext.FAILURE_REASON_ATTRIBUTE);
+            String failureReason = failure instanceof String reason ? reason : null;
+            if (failureReason == null && exception != null) failureReason = exception.getMessage();
             auditLogService.recordRequest(pending.actor(), pending.operation(), pending.method(), pending.path(),
-                    pending.clientIp(), pending.userAgent(), response.getStatus());
+                    pending.clientIp(), pending.userAgent(), response.getStatus(), details, failureReason);
         } catch (RuntimeException e) {
             log.error("Failed to persist workspace audit log: tenantId={}, path={}, error={}",
                     pending.actor().tenantId(), pending.path(), e.getMessage());

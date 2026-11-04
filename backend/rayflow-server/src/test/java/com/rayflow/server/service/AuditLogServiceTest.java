@@ -61,7 +61,9 @@ class AuditLogServiceTest {
     void persistsRequestOutcomeWithoutRequestBody() {
         var actor = new AuditLogService.ActorContext(7L, 42L, "Admin");
 
-        service.recordRequest(actor, "发布作业", "POST", "/api/jobs/12:publish", "10.0.0.5", "Browser", 403);
+        service.recordRequest(actor, "发布作业", "POST", "/api/jobs/12:publish", "10.0.0.5", "Browser", 403,
+                new AuditLogRequestDetails.Summary("{\"body\":{\"jobName\":\"job-a\"}}", "Flink 作业", "12", "job-a"),
+                "没有权限 token=top-secret user=test@example.com");
 
         ArgumentCaptor<AuditLogRecord> captor = ArgumentCaptor.forClass(AuditLogRecord.class);
         verify(recordMapper).insert(captor.capture());
@@ -72,6 +74,10 @@ class AuditLogServiceTest {
         assertEquals("FAILED", record.getOutcome());
         assertEquals(403, record.getStatusCode());
         assertEquals("Browser", record.getUserAgent());
+        assertEquals("job-a", record.getResourceName());
+        assertEquals("Flink 作业", record.getResourceType());
+        assertEquals("{\"body\":{\"jobName\":\"job-a\"}}", record.getParameters());
+        assertEquals("没有权限 token=[已脱敏] user=[邮箱已脱敏]", record.getFailureReason());
     }
 
     @Test

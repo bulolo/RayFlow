@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.5.4
+ * OpenAPI spec version: 1.5.5
  */
 export interface WorkspaceRoleRequest {
   /**
@@ -1162,6 +1162,24 @@ export interface DebeziumConnectorRequest {
   /** @pattern ACTIVE|INACTIVE */
   status?: string;
   description?: string;
+}
+
+export interface AuditLogSettingsRequest {
+  enabled: boolean;
+  /**
+     * @minimum 30
+     * @maximum 3650
+     */
+  retentionDays: number;
+}
+
+export interface AuditLogSettingsResponse {
+  tenantId?: number;
+  workspaceName?: string;
+  workspaceSlug?: string;
+  enabled?: boolean;
+  retentionDays?: number;
+  recordCount?: number;
 }
 
 export interface UserCreateRequest {
@@ -3106,29 +3124,14 @@ export interface DebeziumRemoteConnectorResponse {
   tasks?: Task[];
 }
 
-export interface AuditLogSettingsRequest {
-  enabled: boolean;
-  /**
-     * @minimum 30
-     * @maximum 3650
-     */
-  retentionDays: number;
-}
-
-export interface AuditLogSettingsResponse {
-  tenantId?: number;
-  workspaceName?: string;
-  workspaceSlug?: string;
-  enabled?: boolean;
-  retentionDays?: number;
-  recordCount?: number;
-}
-
-export interface AuditLogRecordResponse {
+export interface AuditLogRecordSummaryResponse {
   id?: number;
   actorId?: number;
   actorName?: string;
   operation?: string;
+  resourceType?: string;
+  resourceId?: string;
+  resourceName?: string;
   httpMethod?: string;
   requestPath?: string;
   clientIp?: string;
@@ -3138,9 +3141,28 @@ export interface AuditLogRecordResponse {
   createdAt?: string;
 }
 
-export interface PageResponseAuditLogRecordResponse {
-  list?: AuditLogRecordResponse[];
+export interface PageResponseAuditLogRecordSummaryResponse {
+  list?: AuditLogRecordSummaryResponse[];
   pagination?: Pagination;
+}
+
+export interface AuditLogRecordResponse {
+  id?: number;
+  actorId?: number;
+  actorName?: string;
+  operation?: string;
+  resourceType?: string;
+  resourceId?: string;
+  resourceName?: string;
+  parameters?: string;
+  httpMethod?: string;
+  requestPath?: string;
+  clientIp?: string;
+  userAgent?: string;
+  outcome?: string;
+  statusCode?: number;
+  failureReason?: string;
+  createdAt?: string;
 }
 
 export type GetWorkspaceRole400 = { [key: string]: unknown };
@@ -3840,6 +3862,22 @@ export type DeleteDebeziumConnector404 = { [key: string]: unknown };
 export type DeleteDebeziumConnector405 = { [key: string]: unknown };
 
 export type DeleteDebeziumConnector500 = { [key: string]: unknown };
+
+export type GetAuditLogSettings400 = { [key: string]: unknown };
+
+export type GetAuditLogSettings404 = { [key: string]: unknown };
+
+export type GetAuditLogSettings405 = { [key: string]: unknown };
+
+export type GetAuditLogSettings500 = { [key: string]: unknown };
+
+export type UpdateAuditLogSettings400 = { [key: string]: unknown };
+
+export type UpdateAuditLogSettings404 = { [key: string]: unknown };
+
+export type UpdateAuditLogSettings405 = { [key: string]: unknown };
+
+export type UpdateAuditLogSettings500 = { [key: string]: unknown };
 
 export type ListWorkspaceRoles400 = { [key: string]: unknown };
 
@@ -5887,6 +5925,29 @@ export type GetCurrentUser405 = { [key: string]: unknown };
 
 export type GetCurrentUser500 = { [key: string]: unknown };
 
+export type ListAuditLogsParams = {
+page?: number;
+size?: number;
+keyword?: string;
+outcome?: string;
+};
+
+export type ListAuditLogs400 = { [key: string]: unknown };
+
+export type ListAuditLogs404 = { [key: string]: unknown };
+
+export type ListAuditLogs405 = { [key: string]: unknown };
+
+export type ListAuditLogs500 = { [key: string]: unknown };
+
+export type GetAuditLog400 = { [key: string]: unknown };
+
+export type GetAuditLog404 = { [key: string]: unknown };
+
+export type GetAuditLog405 = { [key: string]: unknown };
+
+export type GetAuditLog500 = { [key: string]: unknown };
+
 export type UninstallBuiltinPlugin200 = { [key: string]: unknown };
 
 export type UninstallBuiltinPlugin400 = { [key: string]: unknown };
@@ -5948,28 +6009,3 @@ export type DeleteDebeziumRemoteConnector404 = { [key: string]: unknown };
 export type DeleteDebeziumRemoteConnector405 = { [key: string]: unknown };
 
 export type DeleteDebeziumRemoteConnector500 = { [key: string]: unknown };
-
-export type GetAuditLogSettings400 = { [key: string]: unknown };
-
-export type GetAuditLogSettings403 = { [key: string]: unknown };
-
-export type GetAuditLogSettings500 = { [key: string]: unknown };
-
-export type UpdateAuditLogSettings400 = { [key: string]: unknown };
-
-export type UpdateAuditLogSettings403 = { [key: string]: unknown };
-
-export type UpdateAuditLogSettings500 = { [key: string]: unknown };
-
-export type ListAuditLogsParams = {
-page?: number;
-size?: number;
-keyword?: string;
-outcome?: string;
-};
-
-export type ListAuditLogs400 = { [key: string]: unknown };
-
-export type ListAuditLogs403 = { [key: string]: unknown };
-
-export type ListAuditLogs500 = { [key: string]: unknown };

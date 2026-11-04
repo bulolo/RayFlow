@@ -5,6 +5,7 @@ import com.rayflow.common.result.R;
 import com.rayflow.server.model.entity.AuditLogRecord;
 import com.rayflow.server.model.request.audit.AuditLogSettingsRequest;
 import com.rayflow.server.model.response.audit.AuditLogRecordResponse;
+import com.rayflow.server.model.response.audit.AuditLogRecordSummaryResponse;
 import com.rayflow.server.model.response.audit.AuditLogSettingsResponse;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
@@ -15,6 +16,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -44,13 +46,20 @@ public class AuditLogController {
     @GetMapping("/api/audit-logs")
     @RequireWorkspacePermission("audit-log:read")
     @Operation(summary = "查询当前工作空间审计日志", operationId = "listAuditLogs")
-    public R<PageResponse<AuditLogRecordResponse>> list(
+    public R<PageResponse<AuditLogRecordSummaryResponse>> list(
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String outcome) {
-        IPage<AuditLogRecordResponse> result = auditLogService.pageCurrentTenantRecords(
+        IPage<AuditLogRecordSummaryResponse> result = auditLogService.pageCurrentTenantRecords(
                 PageRequestParams.of(1, page, size).toPage(), keyword, outcome);
         return R.ok(PageResponse.fromPage(result));
+    }
+
+    @GetMapping("/api/audit-logs/{id}")
+    @RequireWorkspacePermission("audit-log:read")
+    @Operation(summary = "读取单条审计日志", operationId = "getAuditLog")
+    public R<AuditLogRecordResponse> get(@PathVariable Long id) {
+        return R.ok(auditLogService.getCurrentTenantRecord(id));
     }
 }

@@ -16,11 +16,16 @@ public class AuditLogRecord {
     private Long actorId;
     private String actorName;
     private String operation;
+    private String resourceType;
+    private String resourceId;
+    private String resourceName;
+    private String parameters;
     private String httpMethod;
     private String requestPath;
     private String clientIp;
     private String userAgent;
     private String outcome;
     private Integer statusCode;
+    private String failureReason;
     private LocalDateTime createdAt;
 }

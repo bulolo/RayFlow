@@ -3,6 +3,8 @@ package com.rayflow.server.exception;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.R;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.security.AuditLogRequestContext;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
@@ -24,48 +26,54 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<R<Void>> handleBusinessException(BusinessException e) {
+    public ResponseEntity<R<Void>> handleBusinessException(BusinessException e, HttpServletRequest request) {
         log.warn("Business exception: {}", e.getMessage());
         HttpStatus status = HttpStatus.valueOf(e.getHttpStatus());
+        setAuditFailure(request, e.getMessage());
         return ResponseEntity.status(status).body(R.fail(e.getCode(), e.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public R<Void> handleValidationException(MethodArgumentNotValidException e) {
+    public R<Void> handleValidationException(MethodArgumentNotValidException e, HttpServletRequest request) {
         String message = e.getBindingResult().getFieldErrors().stream()
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .reduce((a, b) -> a + "; " + b)
                 .orElse("参数校验失败");
+        setAuditFailure(request, message);
         return R.fail(ResultCode.BAD_REQUEST.getCode(), message);
     }
 
     @ExceptionHandler(BindException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public R<Void> handleBindException(BindException e) {
+    public R<Void> handleBindException(BindException e, HttpServletRequest request) {
         String message = e.getFieldErrors().stream()
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .reduce((a, b) -> a + "; " + b)
                 .orElse("参数绑定失败");
+        setAuditFailure(request, message);
         return R.fail(ResultCode.BAD_REQUEST.getCode(), message);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public R<Void> handleDataIntegrityViolation(DataIntegrityViolationException e) {
+    public R<Void> handleDataIntegrityViolation(DataIntegrityViolationException e, HttpServletRequest request) {
         log.warn("Data integrity violation: {}", e.getMostSpecificCause().getMessage());
+        setAuditFailure(request, "数据约束校验失败");
         return R.fail(ResultCode.BAD_REQUEST.getCode(), "数据约束校验失败");
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
-    public R<Void> handleNoResourceFound(NoResourceFoundException e) {
+    public R<Void> handleNoResourceFound(NoResourceFoundException e, HttpServletRequest request) {
+        setAuditFailure(request, "资源不存在");
         return R.fail(ResultCode.NOT_FOUND.getCode(), "资源不存在");
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     @ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
-    public R<Void> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
+    public R<Void> handleMethodNotSupported(HttpRequestMethodNotSupportedException e, HttpServletRequest request) {
+        setAuditFailure(request, "请求方法不支持：" + e.getMethod());
         return R.fail(ResultCode.BAD_REQUEST.getCode(), "请求方法不支持：" + e.getMethod());
     }
 
@@ -76,8 +84,13 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public R<Void> handleException(Exception e) {
+    public R<Void> handleException(Exception e, HttpServletRequest request) {
         log.error("Unexpected exception", e);
+        setAuditFailure(request, "服务器内部错误");
         return R.fail(ResultCode.INTERNAL_ERROR.getCode(), "服务器内部错误");
+    }
+
+    private static void setAuditFailure(HttpServletRequest request, String reason) {
+        request.setAttribute(AuditLogRequestContext.FAILURE_REASON_ATTRIBUTE, reason);
     }
 }
