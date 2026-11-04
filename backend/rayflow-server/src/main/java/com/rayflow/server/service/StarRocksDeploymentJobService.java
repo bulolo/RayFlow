@@ -271,8 +271,8 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
             Map<Long, String> userNames) {
         StarRocksDeploymentJobResponse response = StarRocksDeploymentJobResponse.from(job);
         response.setDeployments(deploymentsByJobId.getOrDefault(job.getId(), List.of()));
-        response.setCreatorName(userNames.get(job.getCreatedBy()));
-        response.setUpdaterName(userNames.get(job.getUpdatedBy()));
+        response.setCreatorName(job.getCreatedBy() == null ? null : userNames.get(job.getCreatedBy()));
+        response.setUpdaterName(job.getUpdatedBy() == null ? null : userNames.get(job.getUpdatedBy()));
         return response;
     }
 

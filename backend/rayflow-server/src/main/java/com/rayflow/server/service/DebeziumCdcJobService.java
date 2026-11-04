@@ -477,8 +477,8 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         DebeziumCdcJobResponse response = DebeziumCdcJobResponse.from(job);
         response.setCdcDetail(parseCdcDetail(job.getCdcDetail()));
         response.setDeployments(deploymentsByJobId.getOrDefault(job.getId(), List.of()));
-        response.setCreatorName(userNames.get(job.getCreatedBy()));
-        response.setUpdaterName(userNames.get(job.getUpdatedBy()));
+        response.setCreatorName(job.getCreatedBy() == null ? null : userNames.get(job.getCreatedBy()));
+        response.setUpdaterName(job.getUpdatedBy() == null ? null : userNames.get(job.getUpdatedBy()));
         return response;
     }
 
