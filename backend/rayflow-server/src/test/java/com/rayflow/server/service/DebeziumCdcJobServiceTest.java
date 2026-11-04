@@ -29,6 +29,7 @@ class DebeziumCdcJobServiceTest {
             mock(TenantAccessService.class),
             connectorService,
             deploymentMapper,
+            mock(UserService.class),
             new ObjectMapper(),
             mock(DebeziumCdcSourceTableCheckService.class));
 

@@ -15,7 +15,8 @@ class StarRocksDeploymentJobServiceTest {
     private final StarRocksDeploymentJobService service = new StarRocksDeploymentJobService(
             mock(TenantAccessService.class),
             mock(StarRocksConnectionService.class),
-            recordMapper);
+            recordMapper,
+            mock(UserService.class));
 
     @Test
     void deleteIsBlockedWhileDeploymentIsNotConfirmedUninstalled() {
