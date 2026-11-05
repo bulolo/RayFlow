@@ -109,16 +109,16 @@ spec:
             <Gauge className="h-4 w-4 text-primary" />
             <h3 className="text-sm font-bold text-slate-900">Grafana Dashboard 建议</h3>
           </div>
-          <p className="text-sm leading-6 text-slate-600">Apache Flink 官方提供指标定义与 reporter 配置，没有发布官方 Grafana Dashboard。可将社区模板作为导入起点，导入后核对 Prometheus 数据源、指标名、标签和作业变量是否匹配当前 Flink 版本。</p>
+          <p className="text-sm leading-6 text-slate-600">Apache Flink 官方提供指标定义与 reporter 配置，没有发布官方 Grafana Dashboard。可先下载平台适配版；社区模板仅供参考，导入后需要核对指标名、标签和作业变量。</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <a className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white transition hover:bg-primary/90" href="/downloads/flink-job-monitoring.json" download="flink-job-monitoring.json">
               下载平台适配版 Dashboard <ArrowDownToLine className="h-3.5 w-3.5" />
             </a>
-            <a className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-primary/30 hover:bg-primary/5 hover:text-primary" href="https://grafana.com/grafana/dashboards/13055-flink/" target="_blank" rel="noreferrer">
-              查看社区模板 <ArrowUpRight className="h-3.5 w-3.5" />
+            <a className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-primary/30 hover:bg-primary/5 hover:text-primary" href="https://grafana.com/grafana/dashboards/14911-flink/" target="_blank" rel="noreferrer">
+              Apache Flink (2021) · ID 14911 <ArrowUpRight className="h-3.5 w-3.5" />
             </a>
           </div>
-          <p className="mt-3 text-xs leading-5 text-slate-500">下载文件包含命名空间、Flink 部署、JobManager / TaskManager 及常用任务指标面板。导入时选择 Prometheus 数据源；旧社区模板仅供参考，未由 Apache Flink 官方维护。</p>
+          <p className="mt-3 text-xs leading-5 text-slate-500">下载文件包含命名空间、Flink 部署、JobManager / TaskManager 及常用任务指标面板。ID 14911 标注适配 Flink 1.12 / 1.13，未由 Apache Flink 官方维护；用于 Flink 2.2 时需检查并调整查询。</p>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
