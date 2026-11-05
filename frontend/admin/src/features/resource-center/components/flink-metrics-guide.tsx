@@ -53,13 +53,23 @@ export function FlinkMetricsGuide() {
           <p className="text-xs text-slate-500">Flink 2.2 reporter 默认端口为 9249；显式设置便于与 Pod 端口和 PodMonitor 对齐。</p>
         </Step>
 
-        <Step number="03" title="核对 Pod 模板中的发现端口" hint="本集群复用现有端口名发现 Pod，再将抓取地址改到 reporter 端口。">
-          <p>当前运行时模板已声明 JobManager 的 <code className={inlineCode}>rest</code> 端口和 TaskManager 的 <code className={inlineCode}>taskmanager-rpc</code> 端口。PodMonitor 用它们定位对应 Pod；Reporter 实际监听 <code className={inlineCode}>9249</code>，下一步会在抓取配置中改写目标地址。</p>
-          <div className="grid gap-3 md:grid-cols-2">
-            <InfoCard title="JobManager" text="发现端口名：rest；抓取目标：Pod IP 的 9249 端口。" />
-            <InfoCard title="TaskManager" text="发现端口名：taskmanager-rpc；抓取目标：Pod IP 的 9249 端口。" />
+        <Step number="03" title="配置 Kubernetes Pod Template" hint="在 Flink 运行时编辑器中声明可供 PodMonitor 使用的端口名。">
+          <p>打开 <span className="font-semibold">资源中心 → Flink 运行时 → 新建或编辑 Kubernetes 运行时 → Kubernetes 连接与 Pod 模板 → Pod Template</span>。模板为空时点击“生成模板”；已有模板不要重新生成，以免覆盖现有内容。在 <code className={inlineCode}>flink-main-container</code> 下合并以下端口配置，并保留模板已有的其它字段：</p>
+          <Code label="YAML · Pod Template">{`apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-template
+spec:
+  containers:
+    - name: flink-main-container
+      ports:
+        - name: prometheus
+          containerPort: 9249
+          protocol: TCP`}</Code>
+          <p>保存运行时后，Session 需要停止并重新启动；Application 作业需要重新部署。此写法要求 PodMonitor 使用 <code className={inlineCode}>port: prometheus</code>，且端口名与这里完全一致。</p>
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
+            当前测试集群采用另一种已部署方式：Flink 自动添加 <code className={inlineCode}>rest</code> 和 <code className={inlineCode}>taskmanager-rpc</code> 端口，PodMonitor 用这两个端口发现 JM/TM，再将抓取地址改写到 <code className={inlineCode}>9249</code>。使用下面的现有 PodMonitor 配置时，无需再添加 <code className={inlineCode}>prometheus</code> 端口；不要混用两种写法。
           </div>
-          <p>若其他运行时模板没有这些命名端口，应将实际存在的端口名合并到 <code className={inlineCode}>flink-main-container</code>，保留原有镜像、卷和环境变量；PodMonitor 的端口名必须与模板一致。</p>
         </Step>
 
         <Step number="04" title="创建 PodMonitor" hint="示例使用 monitoring 命名空间与 kube-prometheus-stack。">
@@ -168,9 +178,10 @@ spec:
           <BookOpen className="h-4 w-4 text-primary" />
           <h3 className="text-sm font-bold text-slate-900">Apache Flink 官方参考</h3>
         </div>
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           <ReferenceCard href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/deployment/metric_reporters/" title="Metric Reporters" description="Reporter 插件加载、Prometheus 配置与端口。" />
           <ReferenceCard href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/ops/metrics/" title="Metrics" description="Flink 系统指标、作用域与名称定义。" />
+          <ReferenceCard href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/deployment/resource-providers/native_kubernetes/" title="Kubernetes Pod Template" description="模板编辑入口、flink-main-container 与字段合并规则。" />
         </div>
       </section>
     </article>
