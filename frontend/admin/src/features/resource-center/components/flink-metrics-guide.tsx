@@ -53,24 +53,21 @@ export function FlinkMetricsGuide() {
           <p className="text-xs text-slate-500">Flink 2.2 reporter 默认端口为 9249；显式设置便于与 Pod 端口和 PodMonitor 对齐。</p>
         </Step>
 
-        <Step number="03" title="在 Pod Template 声明指标端口" hint="Prometheus Operator 通过端口名发现 Pod 指标端口。">
-          <p>把以下端口合并到现有的 <code className={inlineCode}>flink-main-container</code> 中，不要覆盖模板里的调度、卷、环境变量或镜像配置：</p>
-          <Code label="YAML · Pod Template">{`spec:
-  containers:
-    - name: flink-main-container
-      ports:
-        - name: prometheus
-          containerPort: 9249
-          protocol: TCP`}</Code>
-          <p>重新启动 Session 或重新部署 Application 后，确认 JM 和 TM Pod 都带有 <code className={inlineCode}>prometheus</code> 端口。</p>
+        <Step number="03" title="核对 Pod 模板中的发现端口" hint="本集群复用现有端口名发现 Pod，再将抓取地址改到 reporter 端口。">
+          <p>当前运行时模板已声明 JobManager 的 <code className={inlineCode}>rest</code> 端口和 TaskManager 的 <code className={inlineCode}>taskmanager-rpc</code> 端口。PodMonitor 用它们定位对应 Pod；Reporter 实际监听 <code className={inlineCode}>9249</code>，下一步会在抓取配置中改写目标地址。</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            <InfoCard title="JobManager" text="发现端口名：rest；抓取目标：Pod IP 的 9249 端口。" />
+            <InfoCard title="TaskManager" text="发现端口名：taskmanager-rpc；抓取目标：Pod IP 的 9249 端口。" />
+          </div>
+          <p>若其他运行时模板没有这些命名端口，应将实际存在的端口名合并到 <code className={inlineCode}>flink-main-container</code>，保留原有镜像、卷和环境变量；PodMonitor 的端口名必须与模板一致。</p>
         </Step>
 
         <Step number="04" title="创建 PodMonitor" hint="示例使用 monitoring 命名空间与 kube-prometheus-stack。">
-          <p>按环境修改 Flink 命名空间，并确保 <code className={inlineCode}>release</code> 标签与 Prometheus 的 PodMonitor selector 一致：</p>
+          <p>以下示例与本平台测试集群的 <code className={inlineCode}>flink-metrics</code> PodMonitor 一致。按需修改 Flink 命名空间；<code className={inlineCode}>release</code> 标签必须匹配 Prometheus 对象的 PodMonitor selector：</p>
           <Code label="YAML · flink-podmonitor.yaml">{`apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
-  name: flink-jobs
+  name: flink-metrics
   namespace: monitoring
   labels:
     release: prometheus-stack
@@ -82,22 +79,39 @@ spec:
   selector:
     matchLabels:
       type: flink-native-kubernetes
+  podTargetLabels:
+    - app
+    - component
+    - type
   podMetricsEndpoints:
-    - port: prometheus
+    - port: rest
       path: /metrics
-      interval: 30s`}</Code>
+      interval: 30s
+      scrapeTimeout: 10s
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_ip]
+          targetLabel: __address__
+          replacement: $1:9249
+    - port: taskmanager-rpc
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 25s
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_ip]
+          targetLabel: __address__
+          replacement: $1:9249`}</Code>
           <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
             <span className="text-slate-600">应用 PodMonitor 配置</span>
             <code className="font-mono font-semibold text-slate-800">kubectl apply -f flink-podmonitor.yaml</code>
           </div>
-          <p className="text-xs text-slate-500">若没有 Prometheus Operator CRD，需使用当前 Prometheus 支持的 Kubernetes Pod 服务发现配置。</p>
+          <p className="text-xs text-slate-500"><code className={inlineCode}>metadata.namespace</code> 是 PodMonitor 自身所在命名空间；<code className={inlineCode}>namespaceSelector</code> 才是被抓取的 Flink Pod 命名空间。Prometheus 还必须通过 <code className={inlineCode}>podMonitorNamespaceSelector</code> 和 <code className={inlineCode}>podMonitorSelector</code> 选中该资源。首个 endpoint 端口名应为 JobManager 模板中的 <code className={inlineCode}>rest</code>，第二个用于 TaskManager；端口名不同就按模板修改。<code className={inlineCode}>podTargetLabels</code> 会将作业筛选所需的 Pod 标签带入指标。若没有 Prometheus Operator CRD，需改用 Prometheus 原生 Kubernetes Pod 服务发现配置。</p>
         </Step>
 
         <Step number="05" title="验证抓取并检查指标" hint="按顺序确认端点、Prometheus Target 与指标序列。">
           <ol className="grid gap-3 md:grid-cols-2">
             <CheckItem>在 Flink JM/TM 容器中访问 <code className={inlineCode}>http://localhost:9249/metrics</code>，确认返回 Prometheus 指标文本。</CheckItem>
             <CheckItem>在 Prometheus 的 <span className="font-semibold">Status → Targets</span> 中确认 Flink Target 状态为 <code className={inlineCode}>UP</code>。</CheckItem>
-            <CheckItem>在 Grafana Explore 选择 Prometheus 数据源，先查 <code className={inlineCode}>up&#123;namespace=~"flink|flink-dev"&#125;</code>，再搜索 Flink 指标名。</CheckItem>
+            <CheckItem>在 Grafana Explore 选择 Prometheus 数据源，查 <code className={inlineCode}>up&#123;job="monitoring/flink-metrics",namespace=~"flink|flink-dev"&#125;</code>；确认结果包含 <code className={inlineCode}>component</code> 与 <code className={inlineCode}>app</code> 标签。</CheckItem>
             <CheckItem>在 Flink Web Dashboard 的作业 Metrics 页签中选中 Task，核对 Task/Operator 指标名称及是否有数据。</CheckItem>
           </ol>
         </Step>
@@ -140,10 +154,11 @@ spec:
           <AlertTriangle className="h-4 w-4 text-rose-700" />
           <h3 className="text-sm font-bold text-rose-950">常见问题</h3>
         </div>
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <Trouble title="端口无响应" text="检查 reporter 配置、镜像插件版本和 JM/TM 初始化日志。" />
-          <Trouble title="Prometheus 没有目标" text="核对 PodMonitor 标签、namespaceSelector、Pod 标签及端口名。" />
+          <Trouble title="Prometheus 没有目标" text="核对 Prometheus 的 PodMonitor 选择器、资源命名空间、namespaceSelector 和 Pod 标签。" />
           <Trouble title="Target 为 DOWN" text="查看 Target 错误详情，并检查 CNI、防火墙或网络策略是否放行 9249。" />
+          <Trouble title="Target 为 UP，但指标为空" text="确认 JM/TM 都启用了 reporter，并检查指标名与 app、component 标签筛选。" />
         </div>
         <p className="mt-3 text-xs leading-5 text-rose-900/75">本指南覆盖 Flink JM/TM 作业指标。Flink Kubernetes Operator 控制面指标需要单独配置。</p>
       </section>
