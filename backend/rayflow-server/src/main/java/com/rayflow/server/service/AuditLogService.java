@@ -116,9 +116,11 @@ public class AuditLogService {
             Page<AuditLogRecord> page, String keyword, String outcome, String actor,
             String resourceType, LocalDateTime fromUtc, LocalDateTime toUtcExclusive) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
+        String normalizedOutcome = StringUtils.hasText(outcome)
+                ? trim(outcome).toUpperCase(Locale.ROOT) : null;
         LambdaQueryWrapper<AuditLogRecord> query = new LambdaQueryWrapper<AuditLogRecord>()
                 .eq(AuditLogRecord::getTenantId, tenantId)
-                .eq(StringUtils.hasText(outcome), AuditLogRecord::getOutcome, trim(outcome).toUpperCase(Locale.ROOT))
+                .eq(StringUtils.hasText(outcome), AuditLogRecord::getOutcome, normalizedOutcome)
                 .like(StringUtils.hasText(actor), AuditLogRecord::getActorName, trim(actor))
                 .eq(StringUtils.hasText(resourceType), AuditLogRecord::getResourceType, trim(resourceType))
                 .ge(fromUtc != null, AuditLogRecord::getCreatedAt, fromUtc)
