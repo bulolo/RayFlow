@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ClipboardList, RefreshCw } from 'lucide-react';
 import { Badge, Button, Modal, Tooltip } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
@@ -10,17 +10,36 @@ import { useTenantStore } from '@/stores/tenant-store';
 import { formatBackendUtcDateTime } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error-message';
 
+const OUTCOME_FILTERS = [
+  { value: '', label: '全部结果' },
+  { value: 'SUCCESS', label: '成功' },
+  { value: 'FAILED', label: '失败' },
+] as const;
+
 export function AuditLogPage() {
   const tenant = useTenantStore((state) => state.selectedTenantSlug);
   const [keyword, setKeyword] = useState('');
-  const [outcome, setOutcome] = useState('');
+  const [outcome, setOutcome] = useState<typeof OUTCOME_FILTERS[number]['value']>('');
+  const [actor, setActor] = useState('');
+  const [resourceType, setResourceType] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [timeZone, setTimeZone] = useState('UTC');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [selectedRecordId, setSelectedRecordId] = useState<number | null>(null);
+  useEffect(() => {
+    setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+  }, []);
   const settingsQuery = useQuery({ queryKey: ['audit-log-settings', tenant], queryFn: getAuditLogSettings, enabled: Boolean(tenant) });
   const logsQuery = useQuery({
-    queryKey: ['audit-logs', tenant, page, pageSize, keyword, outcome],
-    queryFn: () => listAuditLogs({ page, size: pageSize, keyword, outcome: outcome || undefined }),
+    queryKey: ['audit-logs', tenant, page, pageSize, keyword, outcome, actor, resourceType, fromDate, toDate, timeZone],
+    queryFn: () => listAuditLogs({
+      page, size: pageSize, keyword: keyword || undefined, outcome: outcome || undefined,
+      actor: actor || undefined, resourceType: resourceType || undefined,
+      fromDate: fromDate || undefined, toDate: toDate || undefined,
+      timeZone,
+    }),
     enabled: Boolean(settingsQuery.data?.enabled),
     refetchOnWindowFocus: false,
   });
@@ -61,9 +80,16 @@ export function AuditLogPage() {
           onSearchChange={(value) => { setKeyword(value); setPage(1); }}
           searchPlaceholder="搜索操作人、操作对象、失败原因、路径或 IP"
           action={<div className="flex items-center gap-1 rounded-lg border border-border bg-white p-1" aria-label="操作结果筛选">
-            {[['', '全部结果'], ['SUCCESS', '成功'], ['FAILED', '失败']].map(([value, label]) => <button key={value} type="button" aria-pressed={outcome === value} onClick={() => { setOutcome(value); setPage(1); }} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${outcome === value ? 'bg-primary/10 text-primary' : 'text-slate-500 hover:bg-slate-50'}`}>{label}</button>)}
+            {OUTCOME_FILTERS.map(({ value, label }) => <button key={value} type="button" aria-pressed={outcome === value} onClick={() => { setOutcome(value); setPage(1); }} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${outcome === value ? 'bg-primary/10 text-primary' : 'text-slate-500 hover:bg-slate-50'}`}>{label}</button>)}
           </div>}
         />
+        <div className="grid gap-2 rounded-lg border border-border-subtle bg-white p-3 sm:grid-cols-2 xl:grid-cols-5">
+          <input aria-label="按操作人筛选" value={actor} onChange={(event) => { setActor(event.target.value); setPage(1); }} placeholder="操作人" className="h-9 rounded-md border border-border px-3 text-sm outline-none focus:border-primary" />
+          <input aria-label="按对象类型筛选" value={resourceType} onChange={(event) => { setResourceType(event.target.value); setPage(1); }} placeholder="对象类型，例如 Flink 作业" className="h-9 rounded-md border border-border px-3 text-sm outline-none focus:border-primary" />
+          <label className="flex items-center gap-2 text-xs text-slate-500"><span className="shrink-0">开始日期</span><input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => { setFromDate(event.target.value); setPage(1); }} className="h-9 min-w-0 flex-1 rounded-md border border-border px-2 text-sm text-slate-700 outline-none focus:border-primary" /></label>
+          <label className="flex items-center gap-2 text-xs text-slate-500"><span className="shrink-0">结束日期</span><input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => { setToDate(event.target.value); setPage(1); }} className="h-9 min-w-0 flex-1 rounded-md border border-border px-2 text-sm text-slate-700 outline-none focus:border-primary" /></label>
+          <button type="button" onClick={() => { setActor(''); setResourceType(''); setFromDate(''); setToDate(''); setPage(1); }} className="h-9 rounded-md border border-border px-3 text-sm font-medium text-slate-600 hover:bg-slate-50">清除筛选</button>
+        </div>
         <TableShell className="min-h-0 flex-1">
           <table className="w-full min-w-[1120px] text-left text-sm">
             <thead className="sticky top-0 z-10 bg-slate-50 text-xs text-slate-500">

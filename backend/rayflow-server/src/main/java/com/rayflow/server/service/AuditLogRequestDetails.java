@@ -32,9 +32,12 @@ public class AuditLogRequestDetails {
     private static final Set<String> CONTENT_KEYS = Set.of(
             "content", "sql", "sqltext", "sqlcontent", "query", "statement", "statementtext",
             "script", "scriptcontent", "source", "sourcecode", "privatekey", "certificate");
-    private static final Pattern SECRET_KEY = Pattern.compile(
-            "(?i)(password|passwd|pass|token|secret|credential|authorization|api.?key|^key$|access.?key|private.?key|cookie|value$|"
-                    + "connection.?string|jdbc.?url|url$|uri$|email|phone|mobile|telephone|address|id.?card)");
+    private static final Set<String> SECRET_TERMINAL_TOKENS = Set.of(
+            "password", "passwd", "pass", "token", "secret", "credential", "authorization",
+            "cookie", "value", "url", "uri", "email", "phone", "mobile", "telephone");
+    private static final Set<String> KEY_PREFIX_TOKENS = Set.of("api", "access", "private");
+    private static final Set<String> PERSONAL_ADDRESS_PREFIXES = Set.of(
+            "home", "shipping", "mailing", "billing", "contact");
     private static final Pattern ID_PATTERN = Pattern.compile("^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{27,})");
     private static final Map<String, String> RESOURCE_LABELS = Map.ofEntries(
             Map.entry("jobs", "Flink 作业"), Map.entry("starrocks", "StarRocks 资源"),
@@ -55,12 +58,22 @@ public class AuditLogRequestDetails {
 
     public Summary summarize(HttpServletRequest request) {
         Map<String, Object> details = new LinkedHashMap<>();
-        Map<String, String[]> parameters = request.getParameterMap();
-        if (parameters != null && !parameters.isEmpty()) {
+        Map<String, String[]> parameters;
+        try {
+            parameters = request.getParameterMap();
+            if (parameters == null) parameters = Map.of();
+        } catch (RuntimeException ignored) {
+            parameters = Map.of();
+            details.put("parameters", "[请求参数解析失败，未记录]");
+        }
+        if (!parameters.isEmpty()) {
             ObjectNode params = objectMapper.createObjectNode();
             int count = 0;
             for (Map.Entry<String, String[]> entry : parameters.entrySet()) {
-                if (count++ >= MAX_FIELDS) break;
+                if (count++ >= MAX_FIELDS) {
+                    params.put("_more", "[其余参数已省略]");
+                    break;
+                }
                 String key = entry.getKey();
                 ArrayNode values = objectMapper.createArrayNode();
                 String[] rawValues = entry.getValue();
@@ -77,8 +90,9 @@ public class AuditLogRequestDetails {
         JsonNode body = parseBody(request);
         if (body != null && !body.isNull()) {
             details.put("body", sanitize(body, null, 0));
-        } else if (request.getContentLengthLong() > 0 && parameters.isEmpty()) {
-            details.put("body", "[请求体非 JSON、无法解析或超过采集限制，未记录]");
+        } else if ((request.getContentLengthLong() > 0 || StringUtils.hasText(request.getContentType()))
+                && parameters.isEmpty()) {
+            details.put("body", bodyOmissionReason(request));
         }
         String parametersSummary = null;
         if (!details.isEmpty()) {
@@ -129,7 +143,7 @@ public class AuditLogRequestDetails {
     }
 
     private Object sanitize(JsonNode node, String key, int depth) {
-        if (key != null && SECRET_KEY.matcher(key).find()) return "[已脱敏]";
+        if (key != null && isSensitiveKey(key)) return "[已脱敏]";
         if (key != null && CONTENT_KEYS.contains(key.replaceAll("[^A-Za-z]", "").toLowerCase(Locale.ROOT))) {
             return "[内容未记录]";
         }
@@ -158,6 +172,27 @@ public class AuditLogRequestDetails {
         return null;
     }
 
+    private String bodyOmissionReason(HttpServletRequest request) {
+        String contentType = request.getContentType();
+        if (!StringUtils.hasText(contentType) || !contentType.toLowerCase(Locale.ROOT).contains("json")) {
+            return "[请求体不是 JSON，未记录；表单字段请查看 parameters]";
+        }
+        if (request.getContentLengthLong() >= AuditLogRequestFilter.MAX_CACHED_BODY_BYTES) {
+            return "[请求体超过 16 KiB 采集上限，未记录]";
+        }
+        Object cachedRequest = request.getAttribute(AuditLogRequestFilter.CACHED_REQUEST_ATTRIBUTE);
+        ContentCachingRequestWrapper wrapper = cachedRequest instanceof ContentCachingRequestWrapper cached
+                ? cached
+                : request instanceof ContentCachingRequestWrapper direct ? direct : null;
+        if (wrapper == null || wrapper.getContentAsByteArray().length == 0) {
+            return "[请求体未被应用读取或未缓存，无法记录]";
+        }
+        if (wrapper.getContentAsByteArray().length >= AuditLogRequestFilter.MAX_CACHED_BODY_BYTES) {
+            return "[请求体超过 16 KiB 采集上限，未记录]";
+        }
+        return "[JSON 请求体无法解析，未记录]";
+    }
+
     private String findResourceName(JsonNode node, int depth) {
         if (node == null || node.isNull() || node.isValueNode() || depth >= MAX_DEPTH) return null;
         if (node.isObject()) {
@@ -181,12 +216,34 @@ public class AuditLogRequestDetails {
     }
 
     private static String safeValue(String key, String value) {
-        if (key != null && SECRET_KEY.matcher(key).find()) return "[已脱敏]";
+        if (key != null && isSensitiveKey(key)) return "[已脱敏]";
         if (key != null && CONTENT_KEYS.contains(key.replaceAll("[^A-Za-z]", "").toLowerCase(Locale.ROOT))) {
             return "[内容未记录]";
         }
         if (value == null) return "";
         return limit(value, MAX_VALUE_LENGTH);
+    }
+
+    private static boolean isSensitiveKey(String key) {
+        String[] tokens = key.replaceAll("([a-z0-9])([A-Z])", "$1 $2")
+                .toLowerCase(Locale.ROOT).split("[^a-z0-9]+");
+        if (tokens.length == 0) return false;
+        String last = tokens[tokens.length - 1];
+        String normalized = String.join("", tokens);
+        if (SECRET_TERMINAL_TOKENS.contains(last)) {
+            return true;
+        }
+        if (last.equals("key")) {
+            return tokens.length == 1 || KEY_PREFIX_TOKENS.contains(tokens[tokens.length - 2]);
+        }
+        if (last.equals("string") && tokens.length > 1 && tokens[tokens.length - 2].equals("connection")) return true;
+        if (last.equals("url") && tokens.length > 1 && tokens[tokens.length - 2].equals("jdbc")) return true;
+        if (last.equals("card") && tokens.length > 1 && tokens[tokens.length - 2].equals("id")) return true;
+        if (last.equals("address")) {
+            return tokens.length == 1 || (tokens.length > 1
+                    && PERSONAL_ADDRESS_PREFIXES.contains(tokens[tokens.length - 2]));
+        }
+        return normalized.equals("idcard");
     }
 
     private static String limit(String value, int maxLength) {

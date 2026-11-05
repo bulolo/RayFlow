@@ -21533,34 +21533,93 @@
           {
             "name": "page",
             "in": "query",
+            "description": "页码，从 1 开始",
             "required": false,
             "schema": {
+              "minimum": 1,
               "type": "integer",
-              "format": "int32",
-              "default": 1
+              "format": "int32"
             }
           },
           {
             "name": "size",
             "in": "query",
+            "description": "每页条数，范围 1–500",
             "required": false,
             "schema": {
+              "maximum": 500,
+              "minimum": 1,
               "type": "integer",
-              "format": "int32",
-              "default": 20
+              "format": "int32"
             }
           },
           {
             "name": "keyword",
             "in": "query",
+            "description": "关键词，最多 128 个字符",
             "required": false,
             "schema": {
+              "maxLength": 128,
               "type": "string"
             }
           },
           {
             "name": "outcome",
             "in": "query",
+            "description": "结果筛选",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SUCCESS",
+                "FAILED"
+              ]
+            }
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "description": "操作人名称，支持包含匹配，最多 128 个字符",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceType",
+            "in": "query",
+            "description": "对象类型，精确匹配，最多 96 个字符",
+            "required": false,
+            "schema": {
+              "maxLength": 96,
+              "type": "string"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "description": "开始日期，包含当天，格式 YYYY-MM-DD",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "description": "结束日期，包含当天，格式 YYYY-MM-DD",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "description": "日期筛选使用的 IANA 时区，默认 UTC",
             "required": false,
             "schema": {
               "type": "string"

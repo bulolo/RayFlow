@@ -46,16 +46,23 @@ public class AuditLogInterceptor implements HandlerInterceptor {
                                 Object handler, Exception exception) {
         Object value = request.getAttribute(AuditLogRequestContext.RECORD_ATTRIBUTE);
         if (!(value instanceof PendingRecord pending)) return;
+        AuditLogRequestDetails.Summary details = null;
         try {
-            AuditLogRequestDetails.Summary details = requestDetails.summarize(request);
-            Object failure = request.getAttribute(AuditLogRequestContext.FAILURE_REASON_ATTRIBUTE);
-            String failureReason = failure instanceof String reason ? reason : null;
-            if (failureReason == null && exception != null) failureReason = exception.getMessage();
+            details = requestDetails.summarize(request);
+        } catch (RuntimeException e) {
+            log.error("AUDIT_LOG_DETAILS_CAPTURE_FAILED tenantId={} method={} path={} exceptionType={}",
+                    pending.actor().tenantId(), pending.method(), pending.path(), e.getClass().getSimpleName());
+        }
+        Object failure = request.getAttribute(AuditLogRequestContext.FAILURE_REASON_ATTRIBUTE);
+        String failureReason = failure instanceof String reason ? reason : null;
+        if (failureReason == null && exception != null) failureReason = exception.getMessage();
+        try {
             auditLogService.recordRequest(pending.actor(), pending.operation(), pending.method(), pending.path(),
                     pending.clientIp(), pending.userAgent(), response.getStatus(), details, failureReason);
         } catch (RuntimeException e) {
-            log.error("Failed to persist workspace audit log: tenantId={}, path={}, error={}",
-                    pending.actor().tenantId(), pending.path(), e.getMessage());
+            log.error("AUDIT_LOG_PERSIST_FAILED tenantId={} method={} path={} statusCode={} exceptionType={}",
+                    pending.actor().tenantId(), pending.method(), pending.path(), response.getStatus(),
+                    e.getClass().getSimpleName());
         }
     }
 

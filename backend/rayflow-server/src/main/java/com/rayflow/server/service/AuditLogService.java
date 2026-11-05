@@ -25,6 +25,7 @@ import org.springframework.util.StringUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 
 @Slf4j
 @Service
@@ -112,11 +113,16 @@ public class AuditLogService {
     }
 
     public IPage<AuditLogRecordSummaryResponse> pageCurrentTenantRecords(
-            Page<AuditLogRecord> page, String keyword, String outcome) {
+            Page<AuditLogRecord> page, String keyword, String outcome, String actor,
+            String resourceType, LocalDateTime fromUtc, LocalDateTime toUtcExclusive) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         LambdaQueryWrapper<AuditLogRecord> query = new LambdaQueryWrapper<AuditLogRecord>()
                 .eq(AuditLogRecord::getTenantId, tenantId)
-                .eq(StringUtils.hasText(outcome), AuditLogRecord::getOutcome, trim(outcome))
+                .eq(StringUtils.hasText(outcome), AuditLogRecord::getOutcome, trim(outcome).toUpperCase(Locale.ROOT))
+                .like(StringUtils.hasText(actor), AuditLogRecord::getActorName, trim(actor))
+                .eq(StringUtils.hasText(resourceType), AuditLogRecord::getResourceType, trim(resourceType))
+                .ge(fromUtc != null, AuditLogRecord::getCreatedAt, fromUtc)
+                .lt(toUtcExclusive != null, AuditLogRecord::getCreatedAt, toUtcExclusive)
                 .and(StringUtils.hasText(keyword), condition -> condition
                         .like(AuditLogRecord::getActorName, trim(keyword))
                         .or().like(AuditLogRecord::getOperation, trim(keyword))
@@ -146,7 +152,7 @@ public class AuditLogService {
             String clientIp, String userAgent, int statusCode, AuditLogRequestDetails.Summary details,
             String failureReason) {
         if (actor == null) return;
-        String outcome = statusCode < 400 ? "SUCCESS" : "FAILED";
+        String outcome = statusCode < 400 && !StringUtils.hasText(failureReason) ? "SUCCESS" : "FAILED";
         persist(actor.tenantId(), actor.actorId(), actor.actorName(), operation, method, path,
                 clientIp, userAgent, outcome, statusCode, details, failureReason);
     }

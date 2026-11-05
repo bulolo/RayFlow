@@ -5926,11 +5926,57 @@ export type GetCurrentUser405 = { [key: string]: unknown };
 export type GetCurrentUser500 = { [key: string]: unknown };
 
 export type ListAuditLogsParams = {
+/**
+ * 页码，从 1 开始
+ * @minimum 1
+ */
 page?: number;
+/**
+ * 每页条数，范围 1–500
+ * @minimum 1
+ * @maximum 500
+ */
 size?: number;
+/**
+ * 关键词，最多 128 个字符
+ * @maxLength 128
+ */
 keyword?: string;
-outcome?: string;
+/**
+ * 结果筛选
+ */
+outcome?: ListAuditLogsOutcome;
+/**
+ * 操作人名称，支持包含匹配，最多 128 个字符
+ * @maxLength 128
+ */
+actor?: string;
+/**
+ * 对象类型，精确匹配，最多 96 个字符
+ * @maxLength 96
+ */
+resourceType?: string;
+/**
+ * 开始日期，包含当天，格式 YYYY-MM-DD
+ */
+fromDate?: string;
+/**
+ * 结束日期，包含当天，格式 YYYY-MM-DD
+ */
+toDate?: string;
+/**
+ * 日期筛选使用的 IANA 时区，默认 UTC
+ */
+timeZone?: string;
 };
+
+export type ListAuditLogsOutcome = typeof ListAuditLogsOutcome[keyof typeof ListAuditLogsOutcome];
+
+
+export const ListAuditLogsOutcome = {
+  SUCCESS: 'SUCCESS',
+  FAILED: 'FAILED',
+} as const;
 
 export type ListAuditLogs400 = { [key: string]: unknown };
 

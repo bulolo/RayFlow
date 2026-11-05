@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.result.R;
 import com.rayflow.common.result.ResultCode;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -30,6 +31,7 @@ import java.util.Set;
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
+@Slf4j
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -60,6 +62,9 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(exception -> exception
                 .authenticationEntryPoint((request, response, authException) -> {
+                    log.warn("SECURITY_REQUEST_REJECTED event=AUTHENTICATION_REQUIRED method={} path={} remoteAddr={}",
+                            safeLogValue(request.getMethod()), safeLogValue(request.getRequestURI()),
+                            safeLogValue(request.getRemoteAddr()));
                     response.setStatus(HttpStatus.UNAUTHORIZED.value());
                     response.setContentType(APPLICATION_JSON_UTF8.toString());
                     objectMapper.writeValue(response.getWriter(), R.fail(
@@ -68,9 +73,13 @@ public class SecurityConfig {
                     ));
                 })
                 .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    boolean csrfFailure = accessDeniedException instanceof CsrfException;
+                    log.warn("SECURITY_REQUEST_REJECTED event={} method={} path={} remoteAddr={}",
+                            csrfFailure ? "CSRF_REJECTED" : "ACCESS_DENIED",
+                            safeLogValue(request.getMethod()), safeLogValue(request.getRequestURI()),
+                            safeLogValue(request.getRemoteAddr()));
                     response.setStatus(HttpStatus.FORBIDDEN.value());
                     response.setContentType(APPLICATION_JSON_UTF8.toString());
-                    boolean csrfFailure = accessDeniedException instanceof CsrfException;
                     if (csrfFailure) response.setHeader("X-RayFlow-Error", "CSRF_INVALID");
                     objectMapper.writeValue(response.getWriter(), R.fail(
                             ResultCode.FORBIDDEN.getCode(),
@@ -100,5 +109,11 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    private static String safeLogValue(String value) {
+        if (value == null) return "-";
+        String normalized = value.replaceAll("[\\r\\n\\t]", " ").trim();
+        return normalized.length() <= 512 ? normalized : normalized.substring(0, 512);
     }
 }
