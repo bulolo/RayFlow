@@ -17,6 +17,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -57,9 +59,12 @@ public class AuditLogController {
     @RequireWorkspacePermission("audit-log:read")
     @Operation(summary = "查询当前工作空间审计日志", operationId = "listAuditLogs")
     public R<PageResponse<AuditLogRecordSummaryResponse>> list(
-            @Parameter(description = "页码，从 1 开始", schema = @Schema(type = "integer", format = "int32", minimum = "1", defaultValue = "1"))
+            @Parameter(description = "页码，从 1 开始")
+            @Min(1)
             @RequestParam(name = "page", defaultValue = "1") int page,
-            @Parameter(description = "每页条数，范围 1–500", schema = @Schema(type = "integer", format = "int32", minimum = "1", maximum = "500", defaultValue = "20"))
+            @Parameter(description = "每页条数，范围 1–500")
+            @Min(1)
+            @Max(500)
             @RequestParam(name = "size", defaultValue = "20") int size,
             @Parameter(description = "关键词，最多 128 个字符", schema = @Schema(maxLength = 128))
             @RequestParam(required = false) String keyword,
