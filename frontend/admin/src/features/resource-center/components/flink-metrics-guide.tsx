@@ -53,23 +53,10 @@ export function FlinkMetricsGuide() {
           <p className="text-xs text-slate-500">Flink 2.2 reporter 默认端口为 9249；显式设置便于与 Pod 端口和 PodMonitor 对齐。</p>
         </Step>
 
-        <Step number="03" title="配置 Kubernetes Pod Template" hint="在 Flink 运行时编辑器中声明可供 PodMonitor 使用的端口名。">
-          <p>打开 <span className="font-semibold">资源中心 → Flink 运行时 → 新建或编辑 Kubernetes 运行时 → Kubernetes 连接与 Pod 模板 → Pod Template</span>。模板为空时点击“生成模板”；已有模板不要重新生成，以免覆盖现有内容。在 <code className={inlineCode}>flink-main-container</code> 下合并以下端口配置，并保留模板已有的其它字段：</p>
-          <Code label="YAML · Pod Template">{`apiVersion: v1
-kind: Pod
-metadata:
-  name: pod-template
-spec:
-  containers:
-    - name: flink-main-container
-      ports:
-        - name: prometheus
-          containerPort: 9249
-          protocol: TCP`}</Code>
-          <p>保存运行时后，Session 需要停止并重新启动；Application 作业需要重新部署。此写法要求 PodMonitor 使用 <code className={inlineCode}>port: prometheus</code>，且端口名与这里完全一致。</p>
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
-            下方 PodMonitor YAML 采用双 endpoint 写法：用 Flink 自动添加的 <code className={inlineCode}>rest</code> 和 <code className={inlineCode}>taskmanager-rpc</code> 端口发现 JM/TM，再将抓取地址改写到 <code className={inlineCode}>9249</code>，因此不需要在 Pod Template 添加 <code className={inlineCode}>prometheus</code> 端口。若采用上一步的直接端口写法，则将 PodMonitor endpoint 改为 <code className={inlineCode}>port: prometheus</code> 并移除 relabelings。两种方式选一种；此处只说明配置方案，不代表它已应用到当前集群。
-          </div>
+        <Step number="03" title="检查 Kubernetes Pod Template" hint="使用本指南的 PodMonitor 时，为指标采集无需改动模板端口。">
+          <p>模板入口：<span className="font-semibold">资源中心 → Flink 运行时 → 新建或编辑 Kubernetes 运行时 → Kubernetes 连接与 Pod 模板 → Pod Template</span>。</p>
+          <p>本指南的采集配置使用 Flink Native Kubernetes 自动添加的 <code className={inlineCode}>rest</code> 和 <code className={inlineCode}>taskmanager-rpc</code> 端口发现 JobManager / TaskManager，并在 PodMonitor 中将目标地址改写到 Reporter 的 <code className={inlineCode}>9249</code> 端口。因此，单为启用指标采集不需要生成或修改 Pod Template，也不要额外添加 <code className={inlineCode}>prometheus</code> 端口。</p>
+          <p>如果运行时已有 Pod Template（例如配置 S3 卷或环境变量），保留现有内容和 <code className={inlineCode}>flink-main-container</code> 名称；不要重新点击“生成模板”，以免覆盖配置。Reporter 本身在上一步的 Flink 高级配置中启用，实际抓取由下一步的 PodMonitor 完成。</p>
         </Step>
 
         <Step number="04" title="创建 PodMonitor" hint="示例使用 monitoring 命名空间与 kube-prometheus-stack。">
