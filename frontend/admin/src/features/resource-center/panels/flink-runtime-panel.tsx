@@ -49,6 +49,7 @@ import { FlinkRuntimeFormModal } from '../components/flink-runtime-form-modal';
 import { FlinkRuntimeLogsModal } from '../components/flink-runtime-logs-modal';
 import { RuntimeReferencesModal } from '../components/runtime-references-modal';
 import { useRuntimeSettings } from '../hooks/use-runtime-settings';
+import Link from 'next/link';
 
 function serviceExposureTypeLabel(value?: string) {
   const labels: Record<string, string> = {
@@ -494,6 +495,12 @@ function FlinkRuntimeContent({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/resource-center?tab=flink&view=flink-metrics-guide"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-primary"
+            >
+              <Activity className="h-3.5 w-3.5" />指标监控指南
+            </Link>
             <input
               ref={importFileRef}
               type="file"

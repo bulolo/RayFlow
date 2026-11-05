@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Button, Modal } from '@/components/ui';
 import type { ConnectionTab } from '@/features/resource-center/lib/resource-center-forms';
 import { ResourceConnectionTabs, resourceTabs } from '@/features/resource-center/components/resource-connection-tabs';
+import { FlinkMetricsGuide } from '@/features/resource-center/components/flink-metrics-guide';
 
 function ResourcePanelLoading() {
   return <div className="h-80 animate-pulse rounded-xl border border-border bg-white" aria-label="资源面板加载中" />;
@@ -68,11 +69,13 @@ export function ResourceCenterPage() {
   const searchParams = useSearchParams();
   const [versionSupportOpen, setVersionSupportOpen] = useState(() => searchParams.get(TAB_PARAM) === 'version-support');
   const fileViewActive = searchParams.get(TAB_PARAM) === FILES_TAB;
+  const metricsGuideActive = searchParams.get('view') === 'flink-metrics-guide';
   const activeConnectionTab = toConnectionTab(searchParams.get(TAB_PARAM));
 
   function setActiveConnectionTab(tab: ConnectionTab) {
     const nextParams = new URLSearchParams(searchParams.toString());
     nextParams.set(TAB_PARAM, tab);
+    nextParams.delete('view');
 
     const nextQuery = nextParams.toString();
     router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
@@ -88,6 +91,13 @@ export function ResourceCenterPage() {
   function openWorkspaceFiles() {
     const nextParams = new URLSearchParams(searchParams.toString());
     nextParams.set(TAB_PARAM, FILES_TAB);
+    router.replace(`${pathname}?${nextParams.toString()}`, { scroll: false });
+  }
+
+  function changeMetricsGuideOpen(open: boolean) {
+    if (open || !metricsGuideActive) return;
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.delete('view');
     router.replace(`${pathname}?${nextParams.toString()}`, { scroll: false });
   }
 
@@ -150,6 +160,17 @@ export function ResourceCenterPage() {
           ) : null}
         </ResourceConnectionTabs>
       )}
+      <Modal
+        open={metricsGuideActive}
+        onOpenChange={changeMetricsGuideOpen}
+        title="Flink 指标监控配置指南"
+        description="Prometheus 与 Grafana · Kubernetes Session 和 Application"
+        placement="right"
+        size="wide"
+        showFooter={false}
+      >
+        <FlinkMetricsGuide />
+      </Modal>
       <Modal
         open={versionSupportOpen}
         onOpenChange={changeVersionSupportOpen}
