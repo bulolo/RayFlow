@@ -13,6 +13,7 @@ import java.util.Locale;
 
 public class AuditLogRequestFilter extends OncePerRequestFilter {
     public static final int MAX_CACHED_BODY_BYTES = 16 * 1024;
+    public static final String CACHED_REQUEST_ATTRIBUTE = AuditLogRequestFilter.class.getName() + ".cachedRequest";
     private static final Set<String> MUTATING_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
 
     @Override
@@ -24,6 +25,8 @@ public class AuditLogRequestFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        filterChain.doFilter(new ContentCachingRequestWrapper(request, MAX_CACHED_BODY_BYTES), response);
+        ContentCachingRequestWrapper wrapped = new ContentCachingRequestWrapper(request, MAX_CACHED_BODY_BYTES);
+        wrapped.setAttribute(CACHED_REQUEST_ATTRIBUTE, wrapped);
+        filterChain.doFilter(wrapped, response);
     }
 }

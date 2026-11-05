@@ -110,7 +110,11 @@ public class AuditLogRequestDetails {
     }
 
     private JsonNode parseBody(HttpServletRequest request) {
-        if (!(request instanceof ContentCachingRequestWrapper wrapper)) return null;
+        Object cachedRequest = request.getAttribute(AuditLogRequestFilter.CACHED_REQUEST_ATTRIBUTE);
+        ContentCachingRequestWrapper wrapper = cachedRequest instanceof ContentCachingRequestWrapper cached
+                ? cached
+                : request instanceof ContentCachingRequestWrapper direct ? direct : null;
+        if (wrapper == null) return null;
         String contentType = request.getContentType();
         if (!StringUtils.hasText(contentType) || !contentType.toLowerCase(Locale.ROOT).contains("json")) return null;
         byte[] content = wrapper.getContentAsByteArray();

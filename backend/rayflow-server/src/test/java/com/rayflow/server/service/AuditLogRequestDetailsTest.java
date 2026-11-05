@@ -1,6 +1,8 @@
 package com.rayflow.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rayflow.server.security.AuditLogRequestFilter;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.util.ContentCachingRequestWrapper;
@@ -43,5 +45,23 @@ class AuditLogRequestDetailsTest {
         assertFalse(summary.parameters().contains("confidential data"));
         assertEquals("Flink 作业", summary.resourceType());
         assertEquals("daily-sales", summary.resourceName());
+    }
+
+    @Test
+    void readsCachedBodyWhenServletAddsAnOuterRequestWrapper() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRequestURI("/api/jobs");
+        request.setMethod("POST");
+        request.setContentType("application/json");
+        request.setContent("{\"jobName\":\"outer-wrapper-job\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        ContentCachingRequestWrapper cached = new ContentCachingRequestWrapper(request, 16 * 1024);
+        cached.setAttribute(AuditLogRequestFilter.CACHED_REQUEST_ATTRIBUTE, cached);
+        cached.getInputStream().readAllBytes();
+        HttpServletRequestWrapper outer = new HttpServletRequestWrapper(cached) { };
+
+        AuditLogRequestDetails.Summary summary = details.summarize(outer);
+
+        assertTrue(summary.parameters().contains("outer-wrapper-job"));
+        assertEquals("outer-wrapper-job", summary.resourceName());
     }
 }
