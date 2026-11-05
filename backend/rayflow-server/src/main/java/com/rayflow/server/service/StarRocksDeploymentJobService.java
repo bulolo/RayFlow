@@ -174,7 +174,11 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
 
     public StarRocksDeploymentJobResponse syncDeploymentStatus(Long id) {
         StarRocksDeploymentJob job = getRequired(id);
-        syncJobDeploymentRecords(job);
+        List<String> failures = syncJobDeploymentRecords(job);
+        if (!failures.isEmpty()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "StarRocks 部署状态同步失败：" + String.join("；", failures));
+        }
         return getResponse(id);
     }
 
@@ -193,8 +197,12 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
             }
             for (StarRocksDeploymentJob job : jobs) {
                 try {
-                    syncJobDeploymentRecords(job);
-                    result.recordSuccess();
+                    List<String> failures = syncJobDeploymentRecords(job);
+                    if (failures.isEmpty()) {
+                        result.recordSuccess();
+                    } else {
+                        result.recordFailure(job.getId(), job.getJobName(), String.join("；", failures));
+                    }
                 } catch (Exception e) {
                     log.warn("Failed to sync StarRocks deployment status in batch: jobId={}", job.getId(), e);
                     result.recordFailure(job.getId(), job.getJobName(), e.getMessage());
@@ -317,20 +325,25 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
         return count != null && count > 0;
     }
 
-    private void syncJobDeploymentRecords(StarRocksDeploymentJob job) {
+    private List<String> syncJobDeploymentRecords(StarRocksDeploymentJob job) {
+        List<String> failures = new ArrayList<>();
         List<StarRocksDeploymentRecord> records = recordMapper.selectList(new LambdaQueryWrapper<StarRocksDeploymentRecord>()
                 .eq(StarRocksDeploymentRecord::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .eq(StarRocksDeploymentRecord::getJobId, job.getId()));
         for (StarRocksDeploymentRecord record : records) {
             if (record.getConnectionId() == null) {
-                markDeploymentSyncFailed(record, "缺少 StarRocks 连接");
+                String message = "部署记录缺少 StarRocks 连接";
+                markDeploymentSyncFailed(record, message);
+                failures.add(message);
                 continue;
             }
             StarRocksConnection connection;
             try {
                 connection = connectionService.getRequired(record.getConnectionId());
             } catch (Exception e) {
-                markDeploymentSyncFailed(record, "StarRocks 连接不存在或无权限");
+                String message = "StarRocks 连接 " + record.getConnectionId() + " 不存在或无权限，无法核验部署状态";
+                markDeploymentSyncFailed(record, message);
+                failures.add(message);
                 continue;
             }
             try {
@@ -343,8 +356,11 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
             } catch (Exception e) {
                 log.warn("Failed to sync StarRocks deployment: jobName={}, connectionId={}", job.getJobName(), connection.getId(), e);
                 markDeploymentSyncFailed(record, e.getMessage());
+                failures.add("连接 " + connection.getConnectionName() + " 同步失败："
+                        + (StringUtils.hasText(e.getMessage()) ? e.getMessage() : "无法读取 StarRocks 对象"));
             }
         }
+        return failures;
     }
 
     private void markDeploymentSyncFailed(StarRocksDeploymentRecord record, String message) {
