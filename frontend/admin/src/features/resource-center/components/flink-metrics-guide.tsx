@@ -68,12 +68,12 @@ spec:
           protocol: TCP`}</Code>
           <p>保存运行时后，Session 需要停止并重新启动；Application 作业需要重新部署。此写法要求 PodMonitor 使用 <code className={inlineCode}>port: prometheus</code>，且端口名与这里完全一致。</p>
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
-            当前测试集群采用另一种已部署方式：Flink 自动添加 <code className={inlineCode}>rest</code> 和 <code className={inlineCode}>taskmanager-rpc</code> 端口，PodMonitor 用这两个端口发现 JM/TM，再将抓取地址改写到 <code className={inlineCode}>9249</code>。使用下面的现有 PodMonitor 配置时，无需再添加 <code className={inlineCode}>prometheus</code> 端口；不要混用两种写法。
+            下方 PodMonitor YAML 采用双 endpoint 写法：用 Flink 自动添加的 <code className={inlineCode}>rest</code> 和 <code className={inlineCode}>taskmanager-rpc</code> 端口发现 JM/TM，再将抓取地址改写到 <code className={inlineCode}>9249</code>，因此不需要在 Pod Template 添加 <code className={inlineCode}>prometheus</code> 端口。若采用上一步的直接端口写法，则将 PodMonitor endpoint 改为 <code className={inlineCode}>port: prometheus</code> 并移除 relabelings。两种方式选一种；此处只说明配置方案，不代表它已应用到当前集群。
           </div>
         </Step>
 
         <Step number="04" title="创建 PodMonitor" hint="示例使用 monitoring 命名空间与 kube-prometheus-stack。">
-          <p>以下示例与本平台测试集群的 <code className={inlineCode}>flink-metrics</code> PodMonitor 一致。按需修改 Flink 命名空间；<code className={inlineCode}>release</code> 标签必须匹配 Prometheus 对象的 PodMonitor selector：</p>
+          <p>下面是 <code className={inlineCode}>flink-metrics</code> PodMonitor 示例。按需修改 Flink 命名空间；<code className={inlineCode}>release</code> 标签必须匹配 Prometheus 对象的 PodMonitor selector：</p>
           <Code label="YAML · flink-podmonitor.yaml">{`apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
