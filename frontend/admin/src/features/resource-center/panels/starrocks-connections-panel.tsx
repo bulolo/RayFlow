@@ -340,6 +340,7 @@ export function StarRocksConnectionsPanel() {
         bodyClassName="flex min-h-0 flex-col p-0"
         cancelLabel="关闭"
         headerClassName="items-center px-4 py-2.5 sm:px-4"
+        overlayClassName="backdrop-blur-0"
         size="fullscreen"
         onOpenChange={(open) => {
           if (!open) {

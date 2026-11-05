@@ -73,6 +73,7 @@ export function StarRocksBrowserSection({
   const [treeKeyword, setTreeKeyword] = useState('');
   const [remoteSearchState, setRemoteSearchState] = useState<{ keyword: string; objects: Array<{ catalogName: string; databaseName: string; objectName: string; objectType?: string | null }>; searching: boolean } | null>(null);
   const [treeWidth, setTreeWidth] = useState(352);
+  const treePanelRef = useRef<HTMLDivElement>(null);
   const [activeDetail, setActiveDetail] = useState<StarRocksDetailTab>('definition');
   const [querySql, setQuerySql] = useState('');
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -160,7 +161,7 @@ export function StarRocksBrowserSection({
   }, [connectionId, objectRows, queryMvStatuses, resolvedDatabase]);
   const selectedObjectExists = objectRows.some((object) => object.objectName === selectedObject);
   const resolvedObject = selectedObjectExists ? selectedObject : '';
-  const selectedObjectInfo = objectRows.find((object) => object.objectName === resolvedObject);
+  const selectedObjectInfo = useMemo(() => objectRows.find((object) => object.objectName === resolvedObject), [objectRows, resolvedObject]);
   const isMaterializedView = selectedObjectInfo?.objectType === 'MATERIALIZED_VIEW';
   const activeCatalogInfo = catalogRows.find((catalog) => catalog.catalogName === resolvedCatalog);
   const activeCatalogMatchesKeyword = matchesStarRocksTreeKeyword(treeKeyword, activeCatalogInfo?.catalogName, activeCatalogInfo?.catalogType);
@@ -348,11 +349,13 @@ export function StarRocksBrowserSection({
     event.preventDefault();
     const startX = event.clientX;
     const startWidth = treeWidth;
+    let nextWidth = startWidth;
     const handleMouseMove = (moveEvent: MouseEvent) => {
-      const nextWidth = Math.min(560, Math.max(280, startWidth + moveEvent.clientX - startX));
-      setTreeWidth(nextWidth);
+      nextWidth = Math.min(560, Math.max(280, startWidth + moveEvent.clientX - startX));
+      treePanelRef.current?.style.setProperty('width', `min(100%, ${nextWidth}px)`);
     };
     const handleMouseUp = () => {
+      setTreeWidth(nextWidth);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
@@ -461,6 +464,7 @@ export function StarRocksBrowserSection({
   return (
     <div className="flex min-h-0 h-full w-full flex-1 flex-col gap-0 bg-slate-50/60 xl:flex-row">
         <div
+          ref={treePanelRef}
           className="relative grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] border-r border-border-subtle bg-white xl:shrink-0"
           style={{ width: `min(100%, ${treeWidth}px)` }}
         >
@@ -580,7 +584,7 @@ export function StarRocksBrowserSection({
                         {activeCatalog ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
                         <Layers3 className="h-3.5 w-3.5 shrink-0" />
                           <span className="min-w-0 flex-1">
-                            <Tooltip asChild content={catalogName}><span className="block truncate">{catalogName}</span></Tooltip>
+                            <span className="block truncate" title={catalogName}>{catalogName}</span>
                             <span className="mt-0.5 block truncate text-[11px] font-semibold text-slate-400">{catalog.catalogType || 'Catalog'}</span>
                           </span>
                         {activeCatalog ? <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-400">{databaseRows.length} DB</span> : null}
@@ -610,7 +614,7 @@ export function StarRocksBrowserSection({
                                     >
                                       {activeDatabase ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
                                       <Database className="h-3.5 w-3.5 shrink-0" />
-                                      <Tooltip asChild content={databaseName}><span className="min-w-0 flex-1 truncate">{databaseName}</span></Tooltip>
+                                      <span className="min-w-0 flex-1 truncate" title={databaseName}>{databaseName}</span>
                                       {activeDatabase ? <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectRows.length} 对象</span> : null}
                                     </button>
 
@@ -653,12 +657,13 @@ export function StarRocksBrowserSection({
                                                   className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-xs font-semibold"
                                                 >
                                                   <Table2 className="h-3.5 w-3.5 shrink-0" />
-                                                  <Tooltip asChild content={objectName}><span className="min-w-0 flex-1 truncate">{objectName}</span></Tooltip>
+                                                  <span className="min-w-0 flex-1 truncate" title={objectName}>{objectName}</span>
                                                   <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectTypeLabel(object.objectType)}</span>
-                                                  {object.objectType === 'MATERIALIZED_VIEW' ? <Tooltip asChild content={mvIsActive === true ? 'ACTIVE（启用）' : mvIsActive === false ? 'INACTIVE（停用）' : '状态未知'}><span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black ${mvIsActive === true ? 'bg-emerald-50 text-emerald-700' : mvIsActive === false ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}`}>{mvIsActive === true ? '启用' : mvIsActive === false ? '停用' : '未知'}</span></Tooltip> : null}
+                                                  {object.objectType === 'MATERIALIZED_VIEW' ? <span title={mvIsActive === true ? 'ACTIVE（启用）' : mvIsActive === false ? 'INACTIVE（停用）' : '状态未知'} className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black ${mvIsActive === true ? 'bg-emerald-50 text-emerald-700' : mvIsActive === false ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}`}>{mvIsActive === true ? '启用' : mvIsActive === false ? '停用' : '未知'}</span> : null}
                                                 </button>
                                                 <div className="relative shrink-0 pr-1" data-starrocks-object-menu>
-                                                  <Tooltip asChild content="更多操作"><button
+                                                  <button
+                                                    title="更多操作"
                                                     type="button"
                                                     aria-label={`打开 ${objectName} 操作菜单`}
                                                     onClick={(event) => {
@@ -668,7 +673,7 @@ export function StarRocksBrowserSection({
                                                     className={`flex h-6 w-6 items-center justify-center rounded-md ${openObjectMenu === objectName ? 'bg-white text-primary shadow-sm' : 'text-slate-400 hover:bg-white hover:text-slate-700'}`}
                                                   >
                                                     <MoreHorizontal className="h-3.5 w-3.5" />
-                                                  </button></Tooltip>
+                                                  </button>
                                                   {openObjectMenu === objectName ? (
                                                     <div className="absolute right-1 top-7 z-30 w-52 rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl">
                                                       {canRefreshPaimonMetadata ? (

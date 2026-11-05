@@ -45,6 +45,7 @@ export interface ModalProps {
   className?: string;
   headerClassName?: string;
   bodyClassName?: string;
+  overlayClassName?: string;
 }
 
 export function Modal({
@@ -69,6 +70,7 @@ export function Modal({
   className,
   headerClassName,
   bodyClassName,
+  overlayClassName,
 }: ModalProps) {
   const [dialogElement, setDialogElement] = useState<HTMLDivElement | null>(null);
   const titleId = useId();
@@ -96,6 +98,7 @@ export function Modal({
     <div
       className={cn(
         'fixed inset-0 z-[100] flex bg-slate-950/35 backdrop-blur-[4px]',
+        overlayClassName,
         placement === 'right' ? 'items-stretch justify-end' : 'items-center justify-center p-2 sm:p-4',
       )}
       onMouseDown={(event) => {

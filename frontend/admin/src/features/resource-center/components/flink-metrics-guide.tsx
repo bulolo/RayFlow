@@ -7,7 +7,7 @@ const inlineCode = 'rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5
 
 export function FlinkMetricsGuide() {
   return (
-    <article className="mx-auto w-full max-w-5xl space-y-6 p-1 md:p-2">
+    <article className="mx-auto w-full max-w-6xl space-y-5 p-1 md:p-2">
       <header className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 text-white shadow-sm">
         <div className="p-6 md:p-8">
           <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -21,10 +21,10 @@ export function FlinkMetricsGuide() {
           </p>
         </div>
         <div className="grid grid-cols-2 border-t border-white/10 bg-white/[0.04] md:grid-cols-4">
-          <FlowItem icon={<Server className="h-4 w-4" />} title="Flink Reporter" detail="暴露 /metrics" />
-          <FlowItem icon={<Network className="h-4 w-4" />} title="Pod 端口" detail="命名 prometheus" />
-          <FlowItem icon={<Layers3 className="h-4 w-4" />} title="PodMonitor" detail="发现 Flink Pods" />
-          <FlowItem icon={<Gauge className="h-4 w-4" />} title="Grafana" detail="查询与看板" />
+          <FlowItem href="#flink-guide-step-02" icon={<Server className="h-4 w-4" />} title="Flink Reporter" detail="暴露 /metrics" />
+          <FlowItem href="#flink-guide-step-03" icon={<Network className="h-4 w-4" />} title="Pod 端口" detail="命名 prometheus" />
+          <FlowItem href="#flink-guide-step-04" icon={<Layers3 className="h-4 w-4" />} title="PodMonitor" detail="发现 Flink Pods" />
+          <FlowItem href="#flink-guide-dashboard" icon={<Gauge className="h-4 w-4" />} title="Grafana" detail="查询与看板" />
         </div>
       </header>
 
@@ -34,13 +34,13 @@ export function FlinkMetricsGuide() {
       </div>
 
       <div className="space-y-4">
-        <Step number="01" title="确认镜像包含 Prometheus reporter" hint="JM 与 TM 使用的镜像都需要插件。">
+        <Step id="flink-guide-step-01" number="01" title="确认镜像包含 Prometheus reporter" hint="JM 与 TM 使用的镜像都需要插件。">
           <p>在镜像或运行容器中检查插件文件：</p>
           <Code label="Shell">{`find /opt/flink/plugins -type f -name 'flink-metrics-prometheus-*.jar'`}</Code>
           <p>Flink 2.2.1 镜像应包含类似 <code className={inlineCode}>/opt/flink/plugins/metrics-prometheus/flink-metrics-prometheus-2.2.1.jar</code> 的文件。自定义镜像缺少插件时，先安装与 Flink 版本匹配的 reporter，再发布镜像。</p>
         </Step>
 
-        <Step number="02" title="启用 Flink Prometheus reporter" hint="在 Flink 运行时的高级配置中设置。">
+        <Step id="flink-guide-step-02" number="02" title="启用 Flink Prometheus reporter" hint="在 Flink 运行时的高级配置中设置。">
           <p>编辑 Kubernetes Flink 运行时，在高级 Flink 配置的 JSON 模式中加入以下配置：</p>
           <Code label="JSON · flinkConfig">{`{
   "metrics.reporter.prom.factory.class": "org.apache.flink.metrics.prometheus.PrometheusReporterFactory",
@@ -53,7 +53,7 @@ export function FlinkMetricsGuide() {
           <p className="text-xs text-slate-500">Flink 2.2 reporter 默认端口为 9249；显式设置便于与 Pod 端口和 PodMonitor 对齐。</p>
         </Step>
 
-        <Step number="03" title="声明指标端口" hint="JobManager 和 TaskManager 的 Pod Template 都要包含 prometheus 端口。">
+        <Step id="flink-guide-step-03" number="03" title="声明指标端口" hint="JobManager 和 TaskManager 的 Pod Template 都要包含 prometheus 端口。">
           <p>模板入口：<span className="font-semibold">资源中心 → Flink 运行时 → 新建或编辑 Kubernetes 运行时 → Kubernetes 连接与 Pod 模板 → Pod Template</span>。</p>
           <p>在 JobManager 和 TaskManager 使用的 Pod Template 中，将端口添加到 <code className={inlineCode}>flink-main-container</code>。若共用一个默认模板，只需在该容器下添加一次。保留模板已有的 S3 环境变量、卷和挂载，不要用示例覆盖整份模板。</p>
           <Code label="Pod Template 片段">{`spec:
@@ -63,10 +63,10 @@ export function FlinkMetricsGuide() {
         - name: prometheus
           containerPort: 9249
           protocol: TCP`}</Code>
-          <p>这是端口声明，Flink Prometheus Reporter 仍须在上一步配置为监听 <code className={inlineCode}>9249</code>。如果 JobManager 与 TaskManager 使用不同模板，两边都要添加此端口。</p>
+          <p>端口声明不会启动 Reporter；Flink Prometheus Reporter 仍须在上一步配置为监听 <code className={inlineCode}>9249</code>。</p>
         </Step>
 
-        <Step number="04" title="创建 PodMonitor" hint="示例使用 monitoring 命名空间与 kube-prometheus-stack。">
+        <Step id="flink-guide-step-04" number="04" title="创建 PodMonitor" hint="示例使用 monitoring 命名空间与 kube-prometheus-stack。">
           <p>下面是 <code className={inlineCode}>flink-metrics</code> PodMonitor 示例。按需修改 Flink 命名空间；<code className={inlineCode}>release</code> 标签必须匹配 Prometheus 对象的 PodMonitor selector：</p>
           <Code label="YAML · flink-podmonitor.yaml">{`apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
@@ -97,20 +97,26 @@ spec:
             <span className="text-slate-600">应用 PodMonitor 配置</span>
             <code className="font-mono font-semibold text-slate-800">kubectl apply -f flink-podmonitor.yaml</code>
           </div>
-          <p className="text-xs text-slate-500"><code className={inlineCode}>metadata.namespace</code> 是 PodMonitor 自身所在命名空间；<code className={inlineCode}>namespaceSelector</code> 是被抓取的 Flink Pod 命名空间。Prometheus 还必须通过 <code className={inlineCode}>podMonitorNamespaceSelector</code> 和 <code className={inlineCode}>podMonitorSelector</code> 选中该资源。JM/TM Pod 都必须声明名为 <code className={inlineCode}>prometheus</code> 的容器端口。旧 Pod 没有该端口时不会生成对应抓取目标；应用模板后重启或重新部署作业。<code className={inlineCode}>podTargetLabels</code> 会将作业筛选所需的 Pod 标签带入指标。</p>
+          <div className="grid gap-2 md:grid-cols-2">
+            <InfoCard title="选择范围" text={<>namespaceSelector 选择 Flink Pod 所在命名空间；Prometheus 的 <code className={inlineCode}>podMonitorNamespaceSelector</code> 和 <code className={inlineCode}>podMonitorSelector</code> 也必须选中此 PodMonitor。</>} />
+            <InfoCard title="旧 Pod" text="没有声明 prometheus 端口的 Pod 不会成为抓取目标。更新 Pod Template 后，重启 Session 或重新部署 Application 作业。" />
+          </div>
+          <p className="text-xs text-slate-500"><code className={inlineCode}>podTargetLabels</code> 会将 <code className={inlineCode}>app</code>、<code className={inlineCode}>component</code> 等 Pod 标签带入指标，供 Grafana 按部署和 JM/TM 筛选。</p>
         </Step>
 
-        <Step number="05" title="验证抓取并检查指标" hint="按顺序确认端点、Prometheus Target 与指标序列。">
+        <Step id="flink-guide-step-05" number="05" title="验证抓取并检查指标" hint="按顺序确认端点、Prometheus Target 与指标序列。">
           <ol className="grid gap-3 md:grid-cols-2">
             <CheckItem>在 Flink JM/TM 容器中访问 <code className={inlineCode}>http://localhost:9249/metrics</code>，确认返回 Prometheus 指标文本。</CheckItem>
             <CheckItem>在 Prometheus 的 <span className="font-semibold">Status → Targets</span> 中确认 Flink Target 状态为 <code className={inlineCode}>UP</code>。</CheckItem>
-            <CheckItem>在 Grafana Explore 选择 Prometheus 数据源，查 <code className={inlineCode}>up&#123;job="monitoring/flink-metrics",namespace=~"flink|flink-dev"&#125;</code>；确认结果包含 <code className={inlineCode}>component</code> 与 <code className={inlineCode}>app</code> 标签。</CheckItem>
+            <CheckItem>在 Grafana Explore 选择 Prometheus 数据源，查 <code className={inlineCode}>up&#123;job=&quot;monitoring/flink-metrics&quot;,namespace=~&quot;flink|flink-dev&quot;&#125;</code>；确认结果包含 <code className={inlineCode}>component</code> 与 <code className={inlineCode}>app</code> 标签。</CheckItem>
+            <CheckItem>再查 <code className={inlineCode}>flink_taskmanager_job_task_operator_numRecordsOutPerSecond&#123;job=&quot;monitoring/flink-metrics&quot;,namespace=&quot;flink-dev&quot;,app=~&quot;作业名.*&quot;&#125;</code>，确认最近有样本。<code className={inlineCode}>up=1</code> 只说明抓取连通；速率为 0 也可能表示任务暂时空闲。</CheckItem>
             <CheckItem>在 Flink Web Dashboard 的作业 Metrics 页签中选中 Task，核对 Task/Operator 指标名称及是否有数据。</CheckItem>
           </ol>
+          <p className="text-xs text-slate-500">本示例抓取间隔为 30 秒；Grafana 曲线会按抓取间隔更新。检查短暂中断时，先确认时间范围覆盖最近样本，并检查命名空间与 Flink 部署筛选。</p>
         </Step>
       </div>
 
-      <section className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
+      <section id="flink-guide-dashboard" className="scroll-mt-4 grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-3 flex items-center gap-2">
             <Gauge className="h-4 w-4 text-primary" />
@@ -171,15 +177,15 @@ spec:
   );
 }
 
-function FlowItem({ icon, title, detail }: { icon: ReactNode; title: string; detail: string }) {
-  return <div className="flex items-center gap-2.5 border-r border-white/10 px-4 py-3 last:border-r-0 md:px-5">
+function FlowItem({ href, icon, title, detail }: { href: string; icon: ReactNode; title: string; detail: string }) {
+  return <a href={href} className="group flex items-center gap-2.5 border-r border-white/10 px-4 py-3 last:border-r-0 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-300 md:px-5">
     <span className="text-blue-200">{icon}</span>
-    <span className="min-w-0"><span className="block text-xs font-semibold text-white">{title}</span><span className="block text-[10px] text-slate-400">{detail}</span></span>
-  </div>;
+    <span className="min-w-0"><span className="block text-xs font-semibold text-white group-hover:text-blue-100">{title}</span><span className="block text-[10px] text-slate-400">{detail}</span></span>
+  </a>;
 }
 
-function Step({ number, title, hint, children }: { number: string; title: string; hint: string; children: ReactNode }) {
-  return <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
+function Step({ id, number, title, hint, children }: { id: string; number: string; title: string; hint: string; children: ReactNode }) {
+  return <section id={id} className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
     <div className="mb-4 flex items-start gap-3">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 font-mono text-xs font-bold text-blue-700 ring-1 ring-inset ring-blue-100">{number}</span>
       <div className="min-w-0 pt-0.5"><h3 className="text-sm font-bold text-slate-900 md:text-base">{title}</h3><p className="mt-0.5 text-xs leading-5 text-slate-500">{hint}</p></div>
@@ -195,7 +201,7 @@ function Code({ children, label }: { children: string; label: string }) {
   </div>;
 }
 
-function InfoCard({ title, text }: { title: string; text: string }) {
+function InfoCard({ title, text }: { title: string; text: ReactNode }) {
   return <div className="rounded-lg border border-slate-200 bg-slate-50 p-3"><h4 className="text-xs font-bold text-slate-800">{title}</h4><p className="mt-1 text-xs leading-5 text-slate-600">{text}</p></div>;
 }
 
