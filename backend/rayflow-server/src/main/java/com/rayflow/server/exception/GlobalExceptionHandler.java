@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
@@ -53,6 +54,14 @@ public class GlobalExceptionHandler {
                 .orElse("参数绑定失败");
         setAuditFailure(request, message);
         return R.fail(ResultCode.BAD_REQUEST.getCode(), message);
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public R<Void> handleHandlerMethodValidationException(HandlerMethodValidationException e,
+                                                           HttpServletRequest request) {
+        setAuditFailure(request, "请求参数校验失败");
+        return R.fail(ResultCode.BAD_REQUEST.getCode(), "请求参数校验失败");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
