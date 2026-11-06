@@ -41,14 +41,14 @@
       "version": ""
     }
   ],
-  "description": "基于 Grafana Labs RustFS Overview（25751）修改。顶部“采集源”按 Prometheus instance_name 过滤各 RustFS Collector 抓取目标。RustFS 实例若共用同一 Collector，请为每个源设置唯一的 instance_name 标签（或独立配置唯一 service_name 并调整筛选变量）。",
+  "description": "基于 Grafana Labs RustFS Overview（25751）修改。顶部按 Prometheus instance_name 选择采集源，并按 rustfs_instance 选择该采集源下的 RustFS 实例。",
   "id": null,
   "panels": [
     {
       "id": 1,
       "title": "① 指标链路（抓的是 collector，不是 RustFS）",
       "type": "stat",
-      "description": "⚠️ RustFS 没有 /metrics。Prometheus 抓的是 otel-collector:8889。\n这个绿了只代表 collector 活着，不代表 RustFS 活着。",
+      "description": "⚠️ RustFS 没有 /metrics。Prometheus 抓的是共享的 otel-collector:8889。此卡片表示采集端点可达；下方按 RustFS 采集源和实例查看指标。",
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -62,7 +62,7 @@
       "targets": [
         {
           "expr": "up{job=~\"rustfs.*\",instance_name=~\"$source\"}",
-          "legendFormat": "collector 可达",
+          "legendFormat": "共享 Collector 可达",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
@@ -117,7 +117,7 @@
       "id": 2,
       "title": "② RustFS 指标是否可见",
       "type": "stat",
-      "description": "按采集源检查 RustFS 进程 uptime 指标是否仍由 Collector 暴露。Collector 自身可达但 RustFS 停止推送时，指标会在 Collector 清理过期序列后转为 0；①用于区分 Collector 不可达。",
+      "description": "按采集源和实例检查 RustFS 进程 uptime 指标。Collector 可达但该实例指标消失时显示 0；①用于区分共享 Collector 不可达。",
       "gridPos": {
         "x": 6,
         "y": 0,
@@ -130,8 +130,8 @@
       },
       "targets": [
         {
-          "expr": "(count by (instance_name) (rustfs_process_uptime_seconds{instance_name=~\"$source\"}) > bool 0) or on (instance_name) (0 * max by (instance_name) (up{job=~\"rustfs.*\",instance_name=~\"$source\"}))",
-          "legendFormat": "{{instance_name}}",
+          "expr": "(count by (instance_name,rustfs_instance) (rustfs_process_uptime_seconds{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}) > bool 0) or on (instance_name,rustfs_instance) (0 * label_replace(max by (instance_name) (up{job=~\"rustfs.*\",instance_name=~\"$source\"}), \"rustfs_instance\", \"$rustfs_instance\", \"instance_name\", \".*\"))",
+          "legendFormat": "{{instance_name}} / {{rustfs_instance}}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
@@ -198,7 +198,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_cluster_health_drives_online_count{instance_name=~\"$source\"}",
+          "expr": "rustfs_cluster_health_drives_online_count{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "在线",
           "refId": "A",
           "datasource": {
@@ -207,7 +207,7 @@
           }
         },
         {
-          "expr": "rustfs_cluster_health_drives_count{instance_name=~\"$source\"}",
+          "expr": "rustfs_cluster_health_drives_count{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "总数",
           "refId": "B",
           "datasource": {
@@ -264,7 +264,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_cluster_health_drives_offline_count{instance_name=~\"$source\"}",
+          "expr": "rustfs_cluster_health_drives_offline_count{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "离线",
           "refId": "A",
           "datasource": {
@@ -321,7 +321,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_cluster_erasure_set_online_drives_count{instance_name=~\"$source\"} - (rustfs_cluster_erasure_set_size{instance_name=~\"$source\"} - rustfs_cluster_erasure_set_parity{instance_name=~\"$source\"})",
+          "expr": "rustfs_cluster_erasure_set_online_drives_count{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"} - (rustfs_cluster_erasure_set_size{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"} - rustfs_cluster_erasure_set_parity{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"})",
           "legendFormat": "读余量 pool{{pool_id}}/set{{set_id}}",
           "refId": "A",
           "datasource": {
@@ -330,7 +330,7 @@
           }
         },
         {
-          "expr": "rustfs_cluster_erasure_set_online_drives_count{instance_name=~\"$source\"} - (rustfs_cluster_erasure_set_size{instance_name=~\"$source\"} - rustfs_cluster_erasure_set_parity{instance_name=~\"$source\"} + 1)",
+          "expr": "rustfs_cluster_erasure_set_online_drives_count{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"} - (rustfs_cluster_erasure_set_size{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"} - rustfs_cluster_erasure_set_parity{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"} + 1)",
           "legendFormat": "写余量 pool{{pool_id}}/set{{set_id}}",
           "refId": "B",
           "datasource": {
@@ -381,7 +381,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_system_drive_health{instance_name=~\"$source\"}",
+          "expr": "rustfs_system_drive_health{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "{{server}}",
           "refId": "A",
           "datasource": {
@@ -444,7 +444,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_system_drive_used_bytes{instance_name=~\"$source\"} / rustfs_system_drive_total_bytes{instance_name=~\"$source\"}",
+          "expr": "rustfs_system_drive_used_bytes{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"} / rustfs_system_drive_total_bytes{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "{{server}}",
           "refId": "A",
           "datasource": {
@@ -497,7 +497,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_cluster_capacity_used_bytes{instance_name=~\"$source\"}",
+          "expr": "rustfs_cluster_capacity_used_bytes{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "已用",
           "refId": "A",
           "datasource": {
@@ -506,7 +506,7 @@
           }
         },
         {
-          "expr": "rustfs_cluster_capacity_usable_total_bytes{instance_name=~\"$source\"}",
+          "expr": "rustfs_cluster_capacity_usable_total_bytes{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "可用总量",
           "refId": "B",
           "datasource": {
@@ -549,7 +549,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_cluster_capacity_stale_drives{instance_name=~\"$source\"}",
+          "expr": "rustfs_cluster_capacity_stale_drives{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "陈旧快照的盘数",
           "refId": "A",
           "datasource": {
@@ -558,7 +558,7 @@
           }
         },
         {
-          "expr": "rustfs_cluster_capacity_missing_drives{instance_name=~\"$source\"}",
+          "expr": "rustfs_cluster_capacity_missing_drives{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "观测缺失的盘数",
           "refId": "B",
           "datasource": {
@@ -567,7 +567,7 @@
           }
         },
         {
-          "expr": "rustfs_system_drive_capacity_observation_age_seconds{instance_name=~\"$source\"}",
+          "expr": "rustfs_system_drive_capacity_observation_age_seconds{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "观测年龄(秒)",
           "refId": "C",
           "datasource": {
@@ -613,7 +613,7 @@
       },
       "targets": [
         {
-          "expr": "increase(rustfs_scanner_bucket_scans_failed_total{instance_name=~\"$source\"}[10m])",
+          "expr": "increase(rustfs_scanner_bucket_scans_failed_total{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}[10m])",
           "legendFormat": "近 10 分钟失败",
           "refId": "A",
           "datasource": {
@@ -672,7 +672,7 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(rustfs_http_server_requests_total{instance_name=~\"$source\"}[5m])) by (method)",
+          "expr": "sum(rate(rustfs_http_server_requests_total{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}[5m])) by (method)",
           "legendFormat": "{{method}}",
           "refId": "A",
           "datasource": {
@@ -715,7 +715,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (reason) (rate(rustfs_io_get_object_pipeline_failures_total{instance_name=~\"$source\"}[5m]))",
+          "expr": "sum by (reason) (rate(rustfs_io_get_object_pipeline_failures_total{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}[5m]))",
           "legendFormat": "{{reason}}",
           "refId": "A",
           "datasource": {
@@ -759,7 +759,7 @@
       },
       "targets": [
         {
-          "expr": "histogram_quantile(0.50, sum(rate(rustfs_http_server_request_duration_seconds_bucket{instance_name=~\"$source\"}[5m])) by (le))",
+          "expr": "histogram_quantile(0.50, sum(rate(rustfs_http_server_request_duration_seconds_bucket{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}[5m])) by (le))",
           "legendFormat": "p50",
           "refId": "A",
           "datasource": {
@@ -768,7 +768,7 @@
           }
         },
         {
-          "expr": "histogram_quantile(0.95, sum(rate(rustfs_http_server_request_duration_seconds_bucket{instance_name=~\"$source\"}[5m])) by (le))",
+          "expr": "histogram_quantile(0.95, sum(rate(rustfs_http_server_request_duration_seconds_bucket{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}[5m])) by (le))",
           "legendFormat": "p95",
           "refId": "B",
           "datasource": {
@@ -777,7 +777,7 @@
           }
         },
         {
-          "expr": "histogram_quantile(0.99, sum(rate(rustfs_http_server_request_duration_seconds_bucket{instance_name=~\"$source\"}[5m])) by (le))",
+          "expr": "histogram_quantile(0.99, sum(rate(rustfs_http_server_request_duration_seconds_bucket{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}[5m])) by (le))",
           "legendFormat": "p99",
           "refId": "C",
           "datasource": {
@@ -820,7 +820,7 @@
       },
       "targets": [
         {
-          "expr": "rate(rustfs_http_server_response_body_bytes_total{instance_name=~\"$source\"}[5m])",
+          "expr": "rate(rustfs_http_server_response_body_bytes_total{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}[5m])",
           "legendFormat": "响应体",
           "refId": "B",
           "datasource": {
@@ -863,7 +863,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_http_server_active_requests{instance_name=~\"$source\"}",
+          "expr": "rustfs_http_server_active_requests{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "进行中",
           "refId": "A",
           "datasource": {
@@ -903,7 +903,7 @@
       },
       "targets": [
         {
-          "expr": "increase(rustfs_scanner_cycles_total{instance_name=~\"$source\"}[1h])",
+          "expr": "increase(rustfs_scanner_cycles_total{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}[1h])",
           "legendFormat": "周期 {{result}}/小时",
           "refId": "A",
           "datasource": {
@@ -912,7 +912,7 @@
           }
         },
         {
-          "expr": "increase(rustfs_scanner_failed_cycles_total{instance_name=~\"$source\"}[1h])",
+          "expr": "increase(rustfs_scanner_failed_cycles_total{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}[1h])",
           "legendFormat": "失败周期/小时",
           "refId": "B",
           "datasource": {
@@ -958,7 +958,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_scanner_cycle_duration_seconds{instance_name=~\"$source\"}",
+          "expr": "rustfs_scanner_cycle_duration_seconds{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "周期耗时",
           "refId": "A",
           "datasource": {
@@ -1002,7 +1002,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_scanner_bitrot_cycle_enabled{instance_name=~\"$source\"}",
+          "expr": "rustfs_scanner_bitrot_cycle_enabled{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "深扫",
           "refId": "A",
           "datasource": {
@@ -1083,7 +1083,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_process_cpu_percent{instance_name=~\"$source\"}",
+          "expr": "rustfs_process_cpu_percent{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "进程 CPU",
           "refId": "A",
           "datasource": {
@@ -1127,7 +1127,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_process_memory_bytes{instance_name=~\"$source\"}",
+          "expr": "rustfs_process_memory_bytes{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "RSS",
           "refId": "A",
           "datasource": {
@@ -1170,7 +1170,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_process_uptime_seconds{instance_name=~\"$source\"}",
+          "expr": "rustfs_process_uptime_seconds{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "uptime",
           "refId": "A",
           "datasource": {
@@ -1224,7 +1224,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_system_cpu_load{instance_name=~\"$source\"}",
+          "expr": "rustfs_system_cpu_load{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "load 1min",
           "refId": "A",
           "datasource": {
@@ -1233,7 +1233,7 @@
           }
         },
         {
-          "expr": "rustfs_system_cpu_usage_perc{instance_name=~\"$source\"}",
+          "expr": "rustfs_system_cpu_usage_perc{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "CPU 使用率 %",
           "refId": "B",
           "datasource": {
@@ -1276,7 +1276,7 @@
       },
       "targets": [
         {
-          "expr": "rustfs_memory_used_bytes{instance_name=~\"$source\"}",
+          "expr": "rustfs_memory_used_bytes{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "已用",
           "refId": "A",
           "datasource": {
@@ -1285,7 +1285,7 @@
           }
         },
         {
-          "expr": "rustfs_memory_total_bytes{instance_name=~\"$source\"}",
+          "expr": "rustfs_memory_total_bytes{instance_name=~\"$source\",rustfs_instance=~\"$rustfs_instance\"}",
           "legendFormat": "总量",
           "refId": "B",
           "datasource": {
@@ -1347,7 +1347,29 @@
         "multi": false,
         "includeAll": false,
         "hide": 0,
-        "description": "从 RustFS Collector 的 Prometheus 抓取目标（up）枚举 instance_name。即使 RustFS 暂停推送但 Collector 仍可达，来源仍保留在筛选项中。每个 RustFS 抓取目标需配置唯一 instance_name。",
+        "description": "选择 Prometheus 抓取目标上的采集源标签 instance_name，例如 data-center-02-rustfs。",
+        "current": {},
+        "options": []
+      },
+      {
+        "name": "rustfs_instance",
+        "label": "RustFS 实例",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(rustfs_process_uptime_seconds{instance_name=~\"$source\"}, rustfs_instance)",
+        "query": {
+          "query": "label_values(rustfs_process_uptime_seconds{instance_name=~\"$source\"}, rustfs_instance)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "hide": 0,
+        "description": "选择采集源下的 RustFS 实例，例如 paimon 或 state。",
         "current": {},
         "options": []
       }
