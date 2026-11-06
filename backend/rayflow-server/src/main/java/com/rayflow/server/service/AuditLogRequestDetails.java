@@ -25,19 +25,10 @@ import java.util.regex.Pattern;
 @Component
 @RequiredArgsConstructor
 public class AuditLogRequestDetails {
-    private static final int MAX_SUMMARY_LENGTH = 4000;
-    private static final int MAX_VALUE_LENGTH = 240;
+    public static final int MAX_SERIALIZED_LENGTH = 20 * 1024;
+    private static final int MAX_VALUE_LENGTH = MAX_SERIALIZED_LENGTH;
     private static final int MAX_FIELDS = 30;
     private static final int MAX_DEPTH = 5;
-    private static final Set<String> CONTENT_KEYS = Set.of(
-            "content", "sql", "sqltext", "sqlcontent", "query", "statement", "statementtext",
-            "script", "scriptcontent", "source", "sourcecode", "privatekey", "certificate");
-    private static final Set<String> SECRET_TERMINAL_TOKENS = Set.of(
-            "password", "passwd", "pass", "token", "secret", "credential", "authorization",
-            "cookie", "value", "url", "uri", "email", "phone", "mobile", "telephone");
-    private static final Set<String> KEY_PREFIX_TOKENS = Set.of("api", "access", "private");
-    private static final Set<String> PERSONAL_ADDRESS_PREFIXES = Set.of(
-            "home", "shipping", "mailing", "billing", "contact");
     private static final Pattern ID_PATTERN = Pattern.compile("^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{27,})");
     private static final Map<String, String> RESOURCE_LABELS = Map.ofEntries(
             Map.entry("jobs", "Flink 作业"), Map.entry("starrocks", "StarRocks 资源"),
@@ -79,7 +70,7 @@ public class AuditLogRequestDetails {
                 String[] rawValues = entry.getValue();
                 if (rawValues != null) {
                     for (int i = 0; i < Math.min(rawValues.length, 10); i++) {
-                        values.add(safeValue(key, rawValues[i]));
+                        values.add(safeValue(rawValues[i]));
                     }
                 }
                 params.set(key, values.size() == 1 ? values.get(0) : values);
@@ -89,7 +80,7 @@ public class AuditLogRequestDetails {
 
         JsonNode body = parseBody(request);
         if (body != null && !body.isNull()) {
-            details.put("body", sanitize(body, null, 0));
+            details.put("body", sanitize(body, 0));
         } else if ((request.getContentLengthLong() > 0 || StringUtils.hasText(request.getContentType()))
                 && parameters.isEmpty()) {
             details.put("body", bodyOmissionReason(request));
@@ -98,7 +89,7 @@ public class AuditLogRequestDetails {
         if (!details.isEmpty()) {
             try {
                 parametersSummary = objectMapper.writeValueAsString(details);
-                if (parametersSummary.length() > MAX_SUMMARY_LENGTH) {
+                if (parametersSummary.length() > MAX_SERIALIZED_LENGTH) {
                     parametersSummary = "{\"note\":\"参数摘要过长，已省略\"}";
                 }
             } catch (JsonProcessingException ignored) {
@@ -142,11 +133,7 @@ public class AuditLogRequestDetails {
         }
     }
 
-    private Object sanitize(JsonNode node, String key, int depth) {
-        if (key != null && isSensitiveKey(key)) return "[已脱敏]";
-        if (key != null && CONTENT_KEYS.contains(key.replaceAll("[^A-Za-z]", "").toLowerCase(Locale.ROOT))) {
-            return "[内容未记录]";
-        }
+    private Object sanitize(JsonNode node, int depth) {
         if (depth >= MAX_DEPTH) return "[层级过深，已省略]";
         if (node.isObject()) {
             Map<String, Object> object = new LinkedHashMap<>();
@@ -154,7 +141,7 @@ public class AuditLogRequestDetails {
             int count = 0;
             while (fields.hasNext() && count++ < MAX_FIELDS) {
                 Map.Entry<String, JsonNode> field = fields.next();
-                object.put(field.getKey(), sanitize(field.getValue(), field.getKey(), depth + 1));
+                object.put(field.getKey(), sanitize(field.getValue(), depth + 1));
             }
             if (fields.hasNext()) object.put("_more", "[其余字段已省略]");
             return object;
@@ -162,11 +149,11 @@ public class AuditLogRequestDetails {
         if (node.isArray()) {
             int size = Math.min(node.size(), 20);
             var values = new java.util.ArrayList<>(size + 1);
-            for (int i = 0; i < size; i++) values.add(sanitize(node.get(i), key, depth + 1));
+            for (int i = 0; i < size; i++) values.add(sanitize(node.get(i), depth + 1));
             if (node.size() > size) values.add("[其余项目已省略]");
             return values;
         }
-        if (node.isTextual()) return safeValue(key, node.asText());
+        if (node.isTextual()) return safeValue(node.asText());
         if (node.isNumber()) return node.numberValue();
         if (node.isBoolean()) return node.asBoolean();
         return null;
@@ -215,35 +202,9 @@ public class AuditLogRequestDetails {
         return null;
     }
 
-    private static String safeValue(String key, String value) {
-        if (key != null && isSensitiveKey(key)) return "[已脱敏]";
-        if (key != null && CONTENT_KEYS.contains(key.replaceAll("[^A-Za-z]", "").toLowerCase(Locale.ROOT))) {
-            return "[内容未记录]";
-        }
+    private static String safeValue(String value) {
         if (value == null) return "";
         return limit(value, MAX_VALUE_LENGTH);
-    }
-
-    private static boolean isSensitiveKey(String key) {
-        String[] tokens = key.replaceAll("([a-z0-9])([A-Z])", "$1 $2")
-                .toLowerCase(Locale.ROOT).split("[^a-z0-9]+");
-        if (tokens.length == 0) return false;
-        String last = tokens[tokens.length - 1];
-        String normalized = String.join("", tokens);
-        if (SECRET_TERMINAL_TOKENS.contains(last)) {
-            return true;
-        }
-        if (last.equals("key")) {
-            return tokens.length == 1 || KEY_PREFIX_TOKENS.contains(tokens[tokens.length - 2]);
-        }
-        if (last.equals("string") && tokens.length > 1 && tokens[tokens.length - 2].equals("connection")) return true;
-        if (last.equals("url") && tokens.length > 1 && tokens[tokens.length - 2].equals("jdbc")) return true;
-        if (last.equals("card") && tokens.length > 1 && tokens[tokens.length - 2].equals("id")) return true;
-        if (last.equals("address")) {
-            return tokens.length == 1 || (tokens.length > 1
-                    && PERSONAL_ADDRESS_PREFIXES.contains(tokens[tokens.length - 2]));
-        }
-        return normalized.equals("idcard");
     }
 
     private static String limit(String value, int maxLength) {

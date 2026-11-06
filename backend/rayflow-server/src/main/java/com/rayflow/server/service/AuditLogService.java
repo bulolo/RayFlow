@@ -185,7 +185,7 @@ public class AuditLogService {
             record.setResourceType(optionalLimit(details.resourceType(), 96));
             record.setResourceId(optionalLimit(details.resourceId(), 128));
             record.setResourceName(optionalLimit(details.resourceName(), 256));
-            record.setParameters(optionalLimit(details.parameters(), 4000));
+            record.setParameters(optionalLimit(details.parameters(), AuditLogRequestDetails.MAX_SERIALIZED_LENGTH));
         }
         record.setHttpMethod(limit(method, 12));
         record.setRequestPath(limit(path, 512));

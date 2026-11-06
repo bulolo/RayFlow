@@ -60,7 +60,7 @@ export function AuditLogPage() {
           <h1 className="text-2xl font-bold tracking-tight text-foreground">审计日志</h1>
           {settingsQuery.data ? <Badge tone={settingsQuery.data.enabled ? 'success' : 'neutral'}>{settingsQuery.data.enabled ? '已启用' : '未启用'}</Badge> : null}
         </div>
-        <p className="mt-1.5 text-sm text-muted-foreground">查看操作对象、脱敏参数、请求结果和来源信息。</p>
+        <p className="mt-1.5 text-sm text-muted-foreground">查看操作对象、请求参数、请求结果和来源信息。</p>
       </div>
       {settingsQuery.data?.enabled ? <Button variant="secondary" disabled={logsQuery.isFetching} onClick={() => void logsQuery.refetch()}><RefreshCw className={`h-4 w-4 ${logsQuery.isFetching ? 'animate-spin' : ''}`} />刷新</Button> : null}
     </div>
@@ -138,7 +138,7 @@ export function AuditLogPage() {
       open={selectedRecordId !== null}
       onOpenChange={(open) => { if (!open) setSelectedRecordId(null); }}
       title="审计记录详情"
-      description="请求参数会自动脱敏；SQL、脚本和源码字段会从参数摘要中省略。"
+      description="采集范围内的请求参数按原值记录；超出采集上限的内容会省略。"
       size="lg"
       showFooter={false}
     >
@@ -160,7 +160,7 @@ export function AuditLogPage() {
               <p className="mt-1 whitespace-pre-wrap break-words text-sm text-rose-800">{detailQuery.data.failureReason}</p>
             </section> : null}
             <section>
-              <h3 className="mb-2 text-xs font-semibold text-slate-600">请求参数（已脱敏）</h3>
+              <h3 className="mb-2 text-xs font-semibold text-slate-600">请求参数</h3>
               {detailQuery.data.parameters ? <pre className="max-h-72 overflow-auto rounded-lg border border-border bg-slate-50 p-3 text-xs leading-5 text-slate-700">{formatParameters(detailQuery.data.parameters)}</pre>
                 : <p className="rounded-lg border border-border bg-slate-50 p-3 text-sm text-slate-500">无请求参数</p>}
             </section>
