@@ -8,7 +8,6 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.StarRocksConnectionMapper;
 import com.rayflow.server.mapper.JobMapper;
-import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.mapper.StarRocksDeploymentRecordMapper;
 import com.rayflow.server.model.entity.StarRocksConnection;
 import com.rayflow.server.model.entity.StarRocksDeploymentRecord;
@@ -36,7 +35,6 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
     private final TenantAccessService tenantAccessService;
     private final SecretCipher secretCipher;
     private final JobMapper jobMapper;
-    private final JobVersionMapper jobVersionMapper;
     private final StarRocksDeploymentRecordMapper deploymentRecordMapper;
 
     public List<StarRocksConnection> listCurrentTenantConnections() {
@@ -104,18 +102,12 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
     @Transactional
     public void deleteConnection(Long id) {
         StarRocksConnection connection = getRequired(id);
-        long publishedVersionReferences = jobVersionMapper.countActiveStarRocksConnectionReferences(connection.getTenantId(), id);
         Long managedDeploymentCount = deploymentRecordMapper.selectCount(new LambdaQueryWrapper<StarRocksDeploymentRecord>()
                 .eq(StarRocksDeploymentRecord::getTenantId, connection.getTenantId())
                 .eq(StarRocksDeploymentRecord::getConnectionId, id)
                 .and(query -> query.isNull(StarRocksDeploymentRecord::getDeploymentStatus)
                         .or()
                         .ne(StarRocksDeploymentRecord::getDeploymentStatus, "UNINSTALLED")));
-        if (publishedVersionReferences > 0) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
-                    "StarRocks 连接仍被 " + publishedVersionReferences
-                            + " 个已保留版本引用，清理对应版本后才能删除");
-        }
         if (managedDeploymentCount != null && managedDeploymentCount > 0) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                     "StarRocks 连接仍有未确认卸载的部署作业，请先卸载或同步确认对象已不存在后再删除");
