@@ -340,10 +340,13 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
             StarRocksConnection connection;
             try {
                 connection = connectionService.getRequired(record.getConnectionId());
-            } catch (Exception e) {
-                String message = "StarRocks 连接 " + record.getConnectionId() + " 不存在或无权限，无法核验部署状态";
-                markDeploymentSyncFailed(record, message);
-                failures.add(message);
+            } catch (BusinessException e) {
+                // Deployment records outlive their connection rows. Once a connection is
+                // deleted there is no way to query its remote state, so discard the stale
+                // local record instead of turning every later sync into a permanent failure.
+                log.info("Removing orphaned StarRocks deployment record: jobId={}, recordId={}, connectionId={}",
+                        job.getId(), record.getId(), record.getConnectionId());
+                recordMapper.deleteById(record.getId());
                 continue;
             }
             try {

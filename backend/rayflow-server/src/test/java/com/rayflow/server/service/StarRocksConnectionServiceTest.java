@@ -5,6 +5,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.mapper.StarRocksConnectionMapper;
+import com.rayflow.server.mapper.StarRocksDeploymentRecordMapper;
 import com.rayflow.server.model.entity.StarRocksConnection;
 import com.rayflow.server.security.SecretCipher;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,8 @@ class StarRocksConnectionServiceTest {
                 mock(TenantAccessService.class),
                 mock(SecretCipher.class),
                 jobMapper,
-                jobVersionMapper));
+                jobVersionMapper,
+                mock(StarRocksDeploymentRecordMapper.class)));
         StarRocksConnection connection = new StarRocksConnection();
         connection.setId(42L);
         connection.setTenantId(7L);

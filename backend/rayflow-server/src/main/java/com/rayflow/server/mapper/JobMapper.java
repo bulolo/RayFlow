@@ -15,6 +15,16 @@ public interface JobMapper extends BaseMapper<Job> {
 
     @Update("""
             UPDATE rf_job
+               SET starrocks_connection_id = NULL,
+                   updated_at = CURRENT_TIMESTAMP
+             WHERE tenant_id = #{tenantId}
+               AND starrocks_connection_id = #{connectionId}
+            """)
+    int clearStarRocksConnectionReferences(@Param("tenantId") Long tenantId,
+                                          @Param("connectionId") Long connectionId);
+
+    @Update("""
+            UPDATE rf_job
             SET job_group = CASE
                     WHEN job_group = #{source} THEN #{target}
                     WHEN #{target} = '' THEN substring(job_group FROM char_length(#{source}) + 2)
