@@ -33,6 +33,6 @@ class StarRocksConnectionServiceTest {
 
         assertThatThrownBy(() -> service.deleteConnection(42L))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("未确认卸载的部署作业");
+                .hasMessageContaining("已部署或状态未知");
     }
 }

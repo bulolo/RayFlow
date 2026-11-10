@@ -107,10 +107,10 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
                 .eq(StarRocksDeploymentRecord::getConnectionId, id)
                 .and(query -> query.isNull(StarRocksDeploymentRecord::getDeploymentStatus)
                         .or()
-                        .ne(StarRocksDeploymentRecord::getDeploymentStatus, "UNINSTALLED")));
+                        .eq(StarRocksDeploymentRecord::getDeploymentStatus, "DEPLOYED")));
         if (managedDeploymentCount != null && managedDeploymentCount > 0) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
-                    "StarRocks 连接仍有未确认卸载的部署作业，请先卸载或同步确认对象已不存在后再删除");
+                    "StarRocks 连接仍有已部署或状态未知的作业，请先卸载或同步确认对象已不存在后再删除");
         }
         jobMapper.clearStarRocksConnectionReferences(connection.getTenantId(), id);
         if (!removeById(id)) {
