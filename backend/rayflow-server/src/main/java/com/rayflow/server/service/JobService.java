@@ -841,7 +841,20 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                     }
                 });
         for (Long clusterId : clusterIds) {
-            FlinkCluster cluster = flinkClusterService.getRequiredForTenant(clusterId, job.getTenantId());
+            FlinkCluster cluster;
+            try {
+                cluster = flinkClusterService.getRequiredForTenant(clusterId, job.getTenantId());
+            } catch (BusinessException e) {
+                if (e.getHttpStatus() != 404) {
+                    throw e;
+                }
+                // Historical executions can reference a cluster that was soft-deleted.
+                // In that case there is no cluster configuration left to contact; the
+                // job is already terminal (checked by deleteJob), so skip its runtime cleanup.
+                log.warn("Skipping K8s cleanup for jobId={} because Flink clusterId={} no longer exists",
+                        job.getId(), clusterId);
+                continue;
+            }
             if (FlinkK8sMode.isApplication(cluster)) {
                 k8sOperatorApplicationSubmitter.deleteAllForJob(cluster, job.getId());
             }
