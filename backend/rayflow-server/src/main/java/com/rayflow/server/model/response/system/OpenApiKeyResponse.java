@@ -12,6 +12,8 @@ public class OpenApiKeyResponse {
     private Long id;
     private String keyName;
     private String keyPrefix;
+    @io.swagger.v3.oas.annotations.media.Schema(description = "完整密钥，仅有管理权限且已加密保存的密钥返回")
+    private String apiKey;
     private LocalDateTime createdAt;
 
     public static OpenApiKeyResponse from(OpenApiKey key) {

@@ -574,6 +574,8 @@ export interface OpenApiKeyResponse {
   id?: number;
   keyName?: string;
   keyPrefix?: string;
+  /** 完整密钥，仅有管理权限且已加密保存的密钥返回 */
+  apiKey?: string;
   createdAt?: string;
 }
 
@@ -781,6 +783,11 @@ export interface JobRequest {
   dependencyRefs?: string;
   alertChannelId?: number;
   alertRule?: string;
+  /**
+     * 作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号
+     * @maxLength 2048
+     */
+  alertRecipients?: string;
 }
 
 export interface JobNameRequest {
@@ -1564,6 +1571,11 @@ export interface JobResponse {
   schedulerWorkflowNames?: string[];
   lineageSources?: string[];
   lineageTargets?: string[];
+  /**
+     * 作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号
+     * @maxLength 2048
+     */
+  alertRecipients?: string;
 }
 
 export interface OpenApiKeyRequest {
@@ -1735,6 +1747,11 @@ export interface JobDefinition {
   starRocks?: StarRocksReference;
   dependencies?: ResourceReference[];
   alertChannel?: AlertReference;
+  /**
+     * 作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号
+     * @maxLength 2048
+     */
+  alertRecipients?: string;
 }
 
 export interface JobExportDocument {
@@ -3081,6 +3098,8 @@ export interface ComparisonItem {
   productionRuntimeMode?: string;
   localExecutionMode?: string;
   productionExecutionMode?: string;
+  localJobConfig?: string;
+  productionJobConfig?: string;
 }
 
 export type FlinkJobComparisonResponseCounts = {[key: string]: number};

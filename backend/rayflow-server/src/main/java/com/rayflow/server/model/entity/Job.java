@@ -59,6 +59,8 @@ public class Job {
     /** 告警触发策略（以逗号分隔，如 FAILED,CANCELED,FINISHED） */
     private String alertRule = "FAILED";
 
+    private String alertRecipients = "";
+
     /** 作业标签（以逗号分隔） */
     private String jobTags;
 

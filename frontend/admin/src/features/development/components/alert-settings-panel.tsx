@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import type { JobRequest } from '@/shared/api';
 import { useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
 import { SelectField } from '@/components/ui';
+import { JobAlertRecipientsField } from './job-alert-recipients-field';
 import { InfoRow } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';
 import {
@@ -68,6 +69,7 @@ export function AlertSettingsPanel({
             onChange({
               ...draft,
               alertChannelId: channelId,
+              alertRecipients: '',
               alertRule: channelId ? (draft.alertRule || 'FAILED') : '',
             });
           }}
@@ -75,6 +77,11 @@ export function AlertSettingsPanel({
         />
         {draft.alertChannelId ? (
           <>
+            <JobAlertRecipientsField
+              channelType={selectedChannel?.type}
+              value={draft.alertRecipients}
+              onChange={(value) => onChange({ ...draft, alertRecipients: value })}
+            />
             <div>
               <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">触发策略</div>
               <div className="grid gap-2 rounded-lg border border-border bg-slate-50/50 p-2.5">

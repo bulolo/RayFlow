@@ -15,6 +15,7 @@ vi.mock('@/shared/api', () => ({
   useListFlinkRuntimes: () => ({ data: { list: [{ id: 17, clusterName: 'prod', clusterType: 'standalone' }] } }),
 }));
 vi.mock('@/components/ui', () => ({
+  Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
   Modal: ({ children, title }: { children: ReactNode; title: string }) => <section aria-label={title}>{children}</section>,
   Button: (props: ComponentProps<'button'>) => <button {...props} />,
   Select: ({ value, options, onValueChange, disabled, 'aria-label': label }: {

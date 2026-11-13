@@ -43,7 +43,7 @@ class JobComparisonServiceTest {
         TenantAccessService tenantAccessService = mock(TenantAccessService.class);
         ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
         JobComparisonService service = new JobComparisonService(
-                jobMapper, tenantAccessService, objectMapper);
+                jobMapper, tenantAccessService, objectMapper, comparisonPermissions());
 
         JobExportDocument.JobDefinition same = definition("same", "ods", "SELECT 1;\r\n");
         same.setExecutionMode("k8s-application");
@@ -127,7 +127,7 @@ class JobComparisonServiceTest {
         TenantAccessService tenantAccessService = mock(TenantAccessService.class);
         ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
         JobComparisonService service = new JobComparisonService(
-                jobMapper, tenantAccessService, objectMapper);
+                jobMapper, tenantAccessService, objectMapper, comparisonPermissions());
 
         Tenant localWorkspace = new Tenant();
         localWorkspace.setId(1L);
@@ -173,6 +173,61 @@ class JobComparisonServiceTest {
             assertThat(item.getLocalJarConfig()).contains("com.example.CurrentJob");
             assertThat(item.getProductionJarConfig()).contains("com.example.ProductionJob");
         });
+    }
+
+    @Test
+    void comparesShellAndStarRocksContentAndTypeSpecificSettings() {
+        JobMapper mapper = mock(JobMapper.class);
+        TenantAccessService access = mock(TenantAccessService.class);
+        Tenant tenant = new Tenant(); tenant.setId(1L); tenant.setTenantName("local");
+        when(access.requireCurrentTenant()).thenReturn(tenant);
+        Job shell = job(1L, "script", "ops", "echo old", 99, "{}");
+        shell.setJobType("SHELL"); shell.setShellWorkingDirectory("/old");
+        Job star = job(2L, "query", "ops", "SELECT 1", 99, "{}");
+        star.setJobType("STARROCKS_SQL"); star.setStarrocksStatementType("QUERY");
+        when(mapper.selectList(any())).thenReturn(List.of(shell, star));
+        var sourceShell = definition("script", "ops", "echo new");
+        sourceShell.setJobType("SHELL"); sourceShell.setShellWorkingDirectory("/new");
+        var sourceStar = definition("query", "ops", "SELECT 2");
+        sourceStar.setJobType("STARROCKS_SQL"); sourceStar.setStarrocksStatementType("QUERY");
+        sourceStar.setStarrocksResultAssertions("[{\"column\":\"count\",\"operator\":\">\",\"value\":0}]");
+        var onlySource = definition("new-shell", "ops", "echo new"); onlySource.setJobType("SHELL");
+        var document = JobExportDocument.builder().kind(JobTransferService.DOCUMENT_KIND)
+                .schemaVersion(JobTransferService.SCHEMA_VERSION).jobs(List.of(sourceShell, sourceStar, onlySource)).build();
+        var result = new JobComparisonService(mapper, access, new ObjectMapper(), comparisonPermissions()).compareDocument(document);
+        assertThat(result.getItems().get(0).getDifferences()).containsExactly("SHELL", "JOB_CONFIG");
+        assertThat(result.getItems().get(0).getProductionJobConfig()).contains("/new");
+        assertThat(result.getItems().get(1).getDifferences()).containsExactly("SQL", "JOB_CONFIG");
+        assertThat(result.getItems().get(1).getProductionJobConfig()).contains("resultAssertions");
+        assertThat(result.getItems().get(2).getStatus()).isEqualTo("PROD_ONLY");
+        shell.setContent("echo new"); shell.setShellWorkingDirectory("/new");
+        star.setContent("SELECT 2"); star.setStarrocksResultAssertions(sourceStar.getStarrocksResultAssertions());
+        var same = new JobComparisonService(mapper, access, new ObjectMapper(), comparisonPermissions()).compareDocument(document);
+        assertThat(same.getCounts()).containsEntry("IDENTICAL", 2L);
+    }
+
+    @Test
+    void comparisonDoesNotExposeTypesWithoutReadAndTransferPermission() {
+        JobMapper mapper = mock(JobMapper.class);
+        TenantAccessService access = mock(TenantAccessService.class);
+        Tenant tenant = new Tenant(); tenant.setId(1L);
+        when(access.requireCurrentTenant()).thenReturn(tenant);
+        WorkspacePermissionService permissions = mock(WorkspacePermissionService.class);
+        when(permissions.jobTypesWithPermission("read")).thenReturn(List.of("SQL", "JAR"));
+        when(permissions.jobTypesWithPermission("transfer")).thenReturn(List.of("SHELL", "STARROCKS_SQL"));
+        var secret = definition("restricted-shell", "ops", "secret script"); secret.setJobType("SHELL");
+        var document = JobExportDocument.builder().kind(JobTransferService.DOCUMENT_KIND)
+                .schemaVersion(JobTransferService.SCHEMA_VERSION).jobs(List.of(secret)).build();
+        var result = new JobComparisonService(mapper, access, new ObjectMapper(), permissions).compareDocument(document);
+        assertThat(result.getItems()).isEmpty();
+        org.mockito.Mockito.verify(mapper, org.mockito.Mockito.never()).selectList(any());
+    }
+
+    private static WorkspacePermissionService comparisonPermissions() {
+        WorkspacePermissionService permissions = mock(WorkspacePermissionService.class);
+        when(permissions.jobTypesWithPermission("read")).thenReturn(List.of("SQL", "JAR", "SHELL", "STARROCKS_SQL"));
+        when(permissions.jobTypesWithPermission("transfer")).thenReturn(List.of("SQL", "JAR", "SHELL", "STARROCKS_SQL"));
+        return permissions;
     }
 
     private static JobExportDocument.JobDefinition definition(String name, String group, String sql) {

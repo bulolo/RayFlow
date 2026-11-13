@@ -623,7 +623,7 @@ public class SchedulerWorkflowRunner {
                     nodeExecutionMapper.updateById(nodeExecution);
                     executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_SUCCESS", nodeExecution.getMessage());
                     notifyShellJobAlert(node, execution, JobStatus.FINISHED.value(), alertOutput,
-                            alertStartedAt, nodeExecution.getFinishedAt());
+                            alertStartedAt, nodeExecution.getFinishedAt(), shellSnapshot);
                     return;
                 }
                 lastError = new BusinessException(ResultCode.BAD_REQUEST.getCode(),
@@ -637,7 +637,7 @@ public class SchedulerWorkflowRunner {
             if (!EXECUTION_STATUS_RUNNING.equals(currentStatus)) {
                 if (EXECUTION_STATUS_CANCELED.equals(currentStatus)) {
                     notifyShellJobAlert(node, execution, JobStatus.CANCELED.value(), alertOutput,
-                            alertStartedAt, LocalDateTime.now());
+                            alertStartedAt, LocalDateTime.now(), shellSnapshot);
                 }
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                         EXECUTION_STATUS_CANCELED.equals(currentStatus) ? "工作流运行已取消" : "工作流运行状态已结束");
@@ -656,7 +656,7 @@ public class SchedulerWorkflowRunner {
         }
         notifyShellJobAlert(node, execution, JobStatus.FAILED.value(),
                 StringUtils.hasText(alertOutput) ? alertOutput : (lastError == null ? null : lastError.getMessage()),
-                alertStartedAt, LocalDateTime.now());
+                alertStartedAt, LocalDateTime.now(), shellSnapshot);
         throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                 lastError == null ? "节点 " + node.getJobName() + " 运行失败" : lastError.getMessage());
     }
@@ -667,11 +667,12 @@ public class SchedulerWorkflowRunner {
             String status,
             String output,
             LocalDateTime startTime,
-            LocalDateTime endTime) {
+            LocalDateTime endTime,
+            Job shellSnapshot) {
         try {
             Job job = jobService.getRequiredForTenant(node.getJobId(), execution.getTenantId());
             jobAlertService.notifySchedulerShellStatusChange(
-                    job, status, output, startTime, endTime, execution.getCreatedBy());
+                    job, status, output, startTime, endTime, execution.getCreatedBy(), shellSnapshot);
         } catch (Exception e) {
             log.warn("Failed to send scheduler Shell job alert: workflowId={}, jobId={}, status={}, error={}",
                     execution.getWorkflowId(), node.getJobId(), status, e.getMessage());

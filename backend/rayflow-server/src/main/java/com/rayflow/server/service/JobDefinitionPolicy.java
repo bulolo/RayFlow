@@ -63,6 +63,7 @@ final class JobDefinitionPolicy {
     }
 
     static void normalize(Job job) {
+        job.setAlertRecipients(JobAlertRecipients.normalize(job.getAlertRecipients()));
         String jobType = StringUtils.hasText(job.getJobType()) ? job.getJobType().trim().toUpperCase() : "SQL";
         if (!"FLINK_UDF".equals(jobType)) {
             job.setUdfFunctionName(null);
@@ -117,6 +118,7 @@ final class JobDefinitionPolicy {
             job.setApplicationImage(null);
             job.setJarUri(null);
             job.setAlertChannelId(null);
+            job.setAlertRecipients("");
             job.setAlertRule("FAILED");
             return;
         }

@@ -48,6 +48,7 @@ public class JobRuntimeSnapshotBuilder {
         payload.put("executionMode", job.getExecutionMode());
         payload.put("alertChannelId", job.getAlertChannelId());
         payload.put("alertRule", job.getAlertRule());
+        payload.put("alertRecipients", job.getAlertRecipients());
         payload.put("clusterId", job.getClusterId());
         payload.put("clusterName", cluster.getClusterName());
         payload.put("clusterAddress", cluster.getAddress());
@@ -111,6 +112,7 @@ public class JobRuntimeSnapshotBuilder {
         runtime.setStarrocksAssertionLogic(source.getStarrocksAssertionLogic());
         runtime.setAlertChannelId(source.getAlertChannelId());
         runtime.setAlertRule(source.getAlertRule());
+        runtime.setAlertRecipients(source.getAlertRecipients());
         runtime.setFlinkJobId(source.getFlinkJobId());
         runtime.setK8sDeploymentName(source.getK8sDeploymentName());
         runtime.setCurrentExecutionId(source.getCurrentExecutionId());

@@ -211,6 +211,7 @@ export function AlertCell({ channelName, job }: { channelName?: string; job: Job
         <div className="space-y-1">
           <div>通知渠道：{displayName}</div>
           <div>触发策略：{formatFlinkJobAlertRules(rules)}</div>
+          {job.alertRecipients ? <div>@ 谁：{job.alertRecipients}</div> : null}
         </div>
       )}
     >

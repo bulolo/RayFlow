@@ -109,6 +109,7 @@ function formatComparable(draft: JobRequest, tab: CompareTab) {
       'docUrl',
       'alertChannelId',
       'alertRule',
+      'alertRecipients',
     ]));
   }
   return stableStringify(draft);

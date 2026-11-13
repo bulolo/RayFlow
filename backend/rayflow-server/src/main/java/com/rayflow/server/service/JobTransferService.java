@@ -332,7 +332,7 @@ public class JobTransferService {
                 .description(job.getDescription())
                 .jobTags(job.getJobTags())
                 .docUrl(job.getDocUrl())
-                .alertRule(job.getAlertRule())
+                .alertRule(job.getAlertRule()).alertRecipients(job.getAlertRecipients())
                 .runtime(shellJob || starRocksSqlJob ? null : JobExportDocument.RuntimeReference.builder()
                         .name(cluster.getClusterName())
                         .clusterType(cluster.getClusterType())
@@ -389,6 +389,7 @@ public class JobTransferService {
         job.setJobTags(definition.getJobTags());
         job.setDocUrl(definition.getDocUrl());
         job.setAlertRule(definition.getAlertRule());
+        job.setAlertRecipients(definition.getAlertRecipients());
         job.setDependencyRefs(safeList(definition.getDependencies()).stream()
                 .map(reference -> resolveResource(reference, resources))
                 .filter(Objects::nonNull)
@@ -417,6 +418,7 @@ public class JobTransferService {
         copy.setStarrocksAssertionLogic(source.getStarrocksAssertionLogic());
         copy.setAlertChannelId(source.getAlertChannelId());
         copy.setAlertRule(source.getAlertRule());
+        copy.setAlertRecipients(source.getAlertRecipients());
         copy.setJobTags(source.getJobTags());
         copy.setContent(source.getContent());
         copy.setGenerateLineage(source.getGenerateLineage());

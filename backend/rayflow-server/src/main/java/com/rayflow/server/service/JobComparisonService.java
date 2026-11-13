@@ -31,28 +31,35 @@ import java.util.TreeMap;
 @RequiredArgsConstructor
 public class JobComparisonService {
     private static final int MAX_SOURCE_JOBS = 1000;
+    private static final Set<String> COMPARABLE_JOB_TYPES = Set.of("SQL", "JAR", "SHELL", "STARROCKS_SQL");
     private static final String K8S_APPLICATION = "k8s-application";
 
     private final JobMapper jobMapper;
     private final TenantAccessService tenantAccessService;
     private final ObjectMapper objectMapper;
+    private final WorkspacePermissionService workspacePermissionService;
 
     public JobComparisonResponse compareDocument(JobExportDocument document) {
-        return compareDocument(tenantAccessService.requireCurrentTenant(), comparisonSnapshot(document));
+        Set<String> readableTypes = Set.copyOf(workspacePermissionService.jobTypesWithPermission("read"));
+        List<String> permittedTypes = workspacePermissionService.jobTypesWithPermission("transfer").stream()
+                .filter(readableTypes::contains).filter(COMPARABLE_JOB_TYPES::contains).toList();
+        return compareDocument(tenantAccessService.requireCurrentTenant(), comparisonSnapshot(document, permittedTypes), permittedTypes);
     }
 
-    private JobComparisonResponse compareDocument(Tenant localWorkspace, JobExportDocument document) {
+    private JobComparisonResponse compareDocument(Tenant localWorkspace, JobExportDocument document, List<String> permittedTypes) {
         Long tenantId = localWorkspace.getId();
         boolean includesSettings = JobTransferService.DOCUMENT_KIND.equals(document.getKind())
                 && Objects.equals(JobTransferService.SCHEMA_VERSION, document.getSchemaVersion());
-        List<Job> localJobs = jobMapper.selectList(new LambdaQueryWrapper<Job>()
+        List<Job> localJobs = permittedTypes.isEmpty() ? List.of() : jobMapper.selectList(new LambdaQueryWrapper<Job>()
                 .select(Job::getId, Job::getJobName, Job::getJobGroup, Job::getContent,
                         Job::getJobType, Job::getMainClass, Job::getArgs, Job::getJarUri,
                         Job::getParallelism, Job::getFlinkConfig, Job::getJobManagerMemory,
                         Job::getJobManagerCpu, Job::getTaskManagerMemory, Job::getTaskManagerCpu,
-                        Job::getTaskSlots, Job::getRuntimeMode, Job::getExecutionMode)
+                        Job::getTaskSlots, Job::getRuntimeMode, Job::getExecutionMode,
+                        Job::getShellWorkingDirectory, Job::getStarrocksStatementType,
+                        Job::getStarrocksResultAssertions, Job::getStarrocksAssertionLogic)
                 .eq(Job::getTenantId, tenantId)
-                .in(Job::getJobType, "SQL", "JAR")
+                .in(Job::getJobType, permittedTypes)
                 .orderByAsc(Job::getJobGroup, Job::getJobName));
 
         Map<String, JobExportDocument.JobDefinition> productionByKey = new LinkedHashMap<>();
@@ -80,7 +87,8 @@ public class JobComparisonService {
                     local.getRuntimeMode(), production == null ? null : production.getRuntimeMode(),
                     local.getExecutionMode(), production == null ? null : production.getExecutionMode(),
                     local.getJobType(), production == null ? null : production.getJobType(),
-                    jarConfig(local), production == null ? null : jarConfig(production)));
+                    jarConfig(local), production == null ? null : jarConfig(production),
+                    jobConfig(local), production == null ? null : jobConfig(production)));
         }
         for (Map.Entry<String, JobExportDocument.JobDefinition> entry : productionByKey.entrySet()) {
             JobExportDocument.JobDefinition production = entry.getValue();
@@ -88,7 +96,7 @@ public class JobComparisonService {
                     List.of(), null, value(production.getContent()), null, production.getParallelism(), null,
                     comparableFlinkConfig(production.getFlinkConfig(), production.getExecutionMode()), null,
                     flinkResources(production), null, production.getRuntimeMode(), null, production.getExecutionMode(), null,
-                    production.getJobType(), null, jarConfig(production)));
+                    production.getJobType(), null, jarConfig(production), null, jobConfig(production)));
         }
 
         Map<String, Long> counts = new LinkedHashMap<>();
@@ -113,12 +121,14 @@ public class JobComparisonService {
                                                                    String localRuntimeMode, String productionRuntimeMode,
                                                                    String localExecutionMode, String productionExecutionMode,
                                                                    String localJobType, String productionJobType,
-                                                                   String localJarConfig, String productionJarConfig) {
+                                                                   String localJarConfig, String productionJarConfig,
+                                                                   String localJobConfig, String productionJobConfig) {
         return JobComparisonResponse.ComparisonItem.builder()
                 .key(key).status(status).localJobId(localJobId).jobName(jobName).jobGroup(jobGroup)
                 .localJobType(localJobType).productionJobType(productionJobType)
                 .differences(differences).localSql(localSql).productionSql(productionSql)
                 .localJarConfig(localJarConfig).productionJarConfig(productionJarConfig)
+                .localJobConfig(localJobConfig).productionJobConfig(productionJobConfig)
                 .localParallelism(localParallelism).productionParallelism(productionParallelism)
                 .localFlinkConfig(localFlinkConfig).productionFlinkConfig(productionFlinkConfig)
                 .localFlinkResources(localFlinkResources).productionFlinkResources(productionFlinkResources)
@@ -132,12 +142,22 @@ public class JobComparisonService {
         boolean sameJobType = Objects.equals(normalizeJobType(local.getJobType()), normalizeJobType(production.getJobType()));
         if (!sameJobType) {
             differences.add("JOB_TYPE");
-        } else if ("SQL".equals(normalizeJobType(local.getJobType()))
+        } else if (Set.of("SQL", "STARROCKS_SQL").contains(normalizeJobType(local.getJobType()))
                 && !Objects.equals(normalizeSql(local.getContent()), normalizeSql(production.getContent()))) {
             differences.add("SQL");
         } else if ("JAR".equals(normalizeJobType(local.getJobType())) && !sameJarConfig(local, production)) {
             differences.add("JAR");
         }
+        if (sameJobType && "SHELL".equalsIgnoreCase(local.getJobType())
+                && !value(local.getContent()).replace("\r\n", "\n").equals(value(production.getContent()).replace("\r\n", "\n"))) {
+            differences.add("SHELL");
+        }
+        if (sameJobType && Set.of("SHELL", "STARROCKS_SQL").contains(normalizeJobType(local.getJobType()))
+                && !jobConfig(local).equals(jobConfig(production))) {
+            differences.add("JOB_CONFIG");
+        }
+        if (!Set.of("SQL", "JAR").contains(normalizeJobType(local.getJobType()))
+                || !Set.of("SQL", "JAR").contains(normalizeJobType(production.getJobType()))) return differences;
         if (includesSettings && !Objects.equals(local.getParallelism(), production.getParallelism())) {
             differences.add("PARALLELISM");
         }
@@ -161,6 +181,27 @@ public class JobComparisonService {
             differences.add("FLINK_RESOURCES");
         }
         return differences;
+    }
+
+    private String jobConfig(Job job) {
+        return jobConfig(job.getJobType(), job.getShellWorkingDirectory(), job.getStarrocksStatementType(),
+                job.getStarrocksResultAssertions(), job.getStarrocksAssertionLogic());
+    }
+
+    private String jobConfig(JobExportDocument.JobDefinition job) {
+        return jobConfig(job.getJobType(), job.getShellWorkingDirectory(), job.getStarrocksStatementType(),
+                job.getStarrocksResultAssertions(), job.getStarrocksAssertionLogic());
+    }
+
+    private String jobConfig(String type, String directory, String statementType, String assertions, String logic) {
+        Map<String, Object> config = new LinkedHashMap<>();
+        if ("SHELL".equalsIgnoreCase(type)) config.put("workingDirectory", trimToNull(directory));
+        if ("STARROCKS_SQL".equalsIgnoreCase(type)) {
+            config.put("statementType", StringUtils.hasText(statementType) ? statementType.toUpperCase(Locale.ROOT) : "QUERY");
+            config.put("resultAssertions", StringUtils.hasText(assertions) ? parseJsonOrText(assertions) : List.of());
+            config.put("assertionLogic", StringUtils.hasText(logic) ? logic.toUpperCase(Locale.ROOT) : "AND");
+        }
+        return writeComparableJson(config);
     }
 
     private String flinkResources(Job job) {
@@ -295,7 +336,7 @@ public class JobComparisonService {
         return result.toString();
     }
 
-    private JobExportDocument comparisonSnapshot(JobExportDocument document) {
+    private JobExportDocument comparisonSnapshot(JobExportDocument document, List<String> permittedTypes) {
         if (document == null || !JobTransferService.DOCUMENT_KIND.equals(document.getKind())
                 || !Objects.equals(JobTransferService.SCHEMA_VERSION, document.getSchemaVersion())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请选择现有“导出作业”功能生成的文件");
@@ -308,7 +349,7 @@ public class JobComparisonService {
         }
         List<JobExportDocument.JobDefinition> comparableJobs = document.getJobs().stream()
                 .filter(Objects::nonNull)
-                .filter(job -> "SQL".equalsIgnoreCase(job.getJobType()) || "JAR".equalsIgnoreCase(job.getJobType()))
+                .filter(job -> permittedTypes.contains(normalizeJobType(job.getJobType())))
                 .sorted(Comparator
                         .comparing((JobExportDocument.JobDefinition job) -> trimToEmpty(job.getJobGroup()))
                         .thenComparing(job -> trimToEmpty(job.getJobName())))
@@ -332,6 +373,10 @@ public class JobComparisonService {
                         .runtimeMode(job.getRuntimeMode())
                         .executionMode(job.getExecutionMode())
                         .content(job.getContent())
+                        .shellWorkingDirectory(job.getShellWorkingDirectory())
+                        .starrocksStatementType(job.getStarrocksStatementType())
+                        .starrocksResultAssertions(job.getStarrocksResultAssertions())
+                        .starrocksAssertionLogic(job.getStarrocksAssertionLogic())
                         .generateLineage(job.getGenerateLineage())
                         .mainClass(job.getMainClass())
                         .args(job.getArgs())

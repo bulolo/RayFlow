@@ -30,6 +30,7 @@ import java.util.HexFormat;
 import java.util.List;
 
 @Service
+@lombok.extern.slf4j.Slf4j
 @RequiredArgsConstructor
 public class OpenApiService {
     public record AuditActor(Long tenantId, Long userId, String actorName) {
@@ -47,6 +48,8 @@ public class OpenApiService {
     private final TenantAccessService tenantAccessService;
     private final JobRuntimeService jobRuntimeService;
     private final SchedulerWorkflowExecutionService schedulerWorkflowExecutionService;
+    private final com.rayflow.server.security.SecretCipher secretCipher;
+    private final WorkspacePermissionService workspacePermissionService;
 
     public OpenApiConfigResponse current() {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
@@ -90,6 +93,7 @@ public class OpenApiService {
         key.setKeyName(keyName);
         key.setKeyPrefix(apiKey.substring(0, Math.min(12, apiKey.length())));
         key.setKeyHash(sha256(apiKey));
+        key.setEncryptedApiKey(secretCipher.encrypt(apiKey));
         key.setTenantId(tenantId);
         key.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         keyMapper.insert(key);
@@ -184,9 +188,13 @@ public class OpenApiService {
         return JobExportDocument.JobDefinition.builder()
                 .jobName(job.getJobName()).jobGroup(job.getJobGroup())
                 .jobType(job.getJobType()).content(job.getContent()).generateLineage(job.getGenerateLineage())
+                .shellWorkingDirectory(job.getShellWorkingDirectory())
+                .starrocksStatementType(job.getStarrocksStatementType())
+                .starrocksResultAssertions(job.getStarrocksResultAssertions())
+                .starrocksAssertionLogic(job.getStarrocksAssertionLogic())
                 .runtimeMode(job.getRuntimeMode())
                 .description(job.getDescription()).jobTags(job.getJobTags()).docUrl(job.getDocUrl())
-                .alertRule(job.getAlertRule())
+                .alertRule(job.getAlertRule()).alertRecipients(job.getAlertRecipients())
                 .parallelism(job.getParallelism())
                 .mainClass(job.getMainClass()).args(job.getArgs()).jarUri(job.getJarUri())
                 .executionMode(job.getExecutionMode()).flinkConfig(job.getFlinkConfig())
@@ -206,7 +214,18 @@ public class OpenApiService {
     }
 
     private List<OpenApiKeyResponse> listKeys(Long tenantId) {
-        return listKeyEntities(tenantId).stream().map(OpenApiKeyResponse::from).toList();
+        boolean includeSecret = workspacePermissionService.hasPermission("open-api:manage");
+        return listKeyEntities(tenantId).stream().map(key -> {
+            OpenApiKeyResponse response = OpenApiKeyResponse.from(key);
+            if (includeSecret && key.getEncryptedApiKey() != null) {
+                try {
+                    response.setApiKey(secretCipher.decrypt(key.getEncryptedApiKey()));
+                } catch (BusinessException exception) {
+                    log.warn("Unable to decrypt open API key: id={}, tenantId={}", key.getId(), tenantId);
+                }
+            }
+            return response;
+        }).toList();
     }
 
     private static OpenApiConfigResponse response(OpenApiConfig config, Tenant tenant, List<OpenApiKeyResponse> keys) {

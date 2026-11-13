@@ -63,6 +63,7 @@ class JobRuntimeSnapshotBuilderTest {
         shellJob.setServerConnectionId(9L);
         shellJob.setShellWorkingDirectory("/opt/rayflow");
         shellJob.setContent("hostname");
+        shellJob.setAlertRecipients("owner-a,owner-b");
         shellJob.setArgs("--flag");
         shellJob.setTenantId(1L);
         when(variableService.renderText(anyString(), any(), anyMap(), anyBoolean()))
@@ -73,5 +74,6 @@ class JobRuntimeSnapshotBuilderTest {
         assertEquals(9L, runtimeJob.getServerConnectionId());
         assertEquals("/opt/rayflow", runtimeJob.getShellWorkingDirectory());
         assertEquals("hostname", runtimeJob.getContent());
+        assertEquals("owner-a,owner-b", runtimeJob.getAlertRecipients());
     }
 }

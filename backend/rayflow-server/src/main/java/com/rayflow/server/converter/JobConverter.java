@@ -44,6 +44,7 @@ public final class JobConverter {
         job.setDependencyRefs(request.getDependencyRefs());
         job.setAlertChannelId(request.getAlertChannelId());
         job.setAlertRule(request.getAlertRule() != null ? request.getAlertRule() : JobStatus.FAILED.value());
+        job.setAlertRecipients(request.getAlertRecipients());
         return job;
     }
 }

@@ -17,6 +17,8 @@ public class OpenApiKey {
     private String keyName;
     private String keyPrefix;
     private String keyHash;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String encryptedApiKey;
     private Long tenantId;
     private Long createdBy;
     @TableField(fill = FieldFill.INSERT) private LocalDateTime createdAt;

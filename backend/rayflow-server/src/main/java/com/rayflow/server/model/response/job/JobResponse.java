@@ -62,6 +62,9 @@ public class JobResponse {
     private String docUrl;
     private Long alertChannelId;
     private String alertRule;
+
+    @io.swagger.v3.oas.annotations.media.Schema(description = "作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号")
+    private String alertRecipients;
     private Long createdBy;
     private String creatorName;
     private Long updatedBy;
@@ -122,6 +125,7 @@ public class JobResponse {
                 .docUrl(job.getDocUrl())
                 .alertChannelId(job.getAlertChannelId())
                 .alertRule(job.getAlertRule())
+                .alertRecipients(job.getAlertRecipients())
                 .createdBy(job.getCreatedBy())
                 .creatorName(job.getCreatorName())
                 .updatedBy(job.getUpdatedBy())

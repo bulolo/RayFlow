@@ -112,4 +112,8 @@ public class JobRequest {
     private Long alertChannelId;
 
     private String alertRule = "FAILED";
+
+    @Size(max = 2048, message = "@ 谁不能超过 2048 字符")
+    @io.swagger.v3.oas.annotations.media.Schema(description = "作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号")
+    private String alertRecipients;
 }

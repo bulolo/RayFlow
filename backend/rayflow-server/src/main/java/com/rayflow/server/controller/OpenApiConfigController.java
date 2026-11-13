@@ -33,7 +33,8 @@ public class OpenApiConfigController {
     @Operation(summary = "获取当前工作空间开放 API 配置", operationId = "getOpenApiConfig")
     @GetMapping
     @RequireWorkspacePermission("open-api:read")
-    public R<OpenApiConfigResponse> get() {
+    public R<OpenApiConfigResponse> get(jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
         return R.ok(service.current());
     }
 

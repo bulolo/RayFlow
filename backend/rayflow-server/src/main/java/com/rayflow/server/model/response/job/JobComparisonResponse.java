@@ -31,6 +31,8 @@ public class JobComparisonResponse {
         private String productionSql;
         private String localJarConfig;
         private String productionJarConfig;
+        private String localJobConfig;
+        private String productionJobConfig;
         private Integer localParallelism;
         private Integer productionParallelism;
         private String localFlinkConfig;

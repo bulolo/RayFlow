@@ -48,6 +48,7 @@ export const emptyJobForm = (firstClusterId?: number): JobRequest => ({
   dependencyRefs: '',
   alertChannelId: undefined,
   alertRule: 'FAILED',
+  alertRecipients: '',
 });
 
 export async function formatSql(sql: string): Promise<string> {
@@ -129,5 +130,6 @@ export function formFromJob(job: JobResponse | null, firstClusterId?: number): J
     dependencyRefs: job.dependencyRefs ?? '',
     alertChannelId: job.alertChannelId,
     alertRule: job.alertRule ?? 'FAILED',
+    alertRecipients: job.alertRecipients ?? '',
   };
 }

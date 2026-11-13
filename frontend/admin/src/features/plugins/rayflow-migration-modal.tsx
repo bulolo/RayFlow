@@ -11,7 +11,7 @@ import {
   useListFlinkRuntimes,
   type JobSourceNamesRequest,
 } from '@/shared/api';
-import { Button, Modal, Select } from '@/components/ui';
+import { Button, Modal, Select, Tooltip } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
 import { useTenantStore } from '@/stores/tenant-store';
 const IMPORT_BATCH_SIZE = 100;
@@ -66,7 +66,7 @@ export function RayFlowMigrationModal({
     () =>
       (data?.items ?? []).filter(
         (item) =>
-          item.productionJobType &&
+          item.productionJobType && ['SQL', 'JAR'].includes(item.productionJobType) &&
           `${item.jobName ?? ''} ${item.jobGroup ?? ''}`.toLowerCase().includes(keyword.trim().toLowerCase()),
       ),
     [data?.items, keyword],
@@ -256,9 +256,9 @@ export function RayFlowMigrationModal({
                           onChange={() => toggle(item.jobName)}
                         />
                       </td>
-                      <td className="px-4 py-3 font-semibold"><div className="truncate" title={item.jobName}>{item.jobName}</div></td>
+                      <td className="px-4 py-3 font-semibold"><Tooltip asChild content={item.jobName}><div className="truncate">{item.jobName}</div></Tooltip></td>
                       <td className="px-4 py-3 text-muted-foreground">{item.productionJobType}</td>
-                      <td className="px-4 py-3 text-muted-foreground"><div className="truncate" title={item.jobGroup || '根目录'}>{item.jobGroup || '根目录'}</div></td>
+                      <td className="px-4 py-3 text-muted-foreground"><Tooltip asChild content={item.jobGroup || '根目录'}><div className="truncate">{item.jobGroup || '根目录'}</div></Tooltip></td>
                       <td className="px-4 py-3 text-xs">
                         <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-1 font-medium ${!item.localJobType ? 'bg-emerald-50 text-emerald-700' : existingJobStrategy === 'OVERWRITE' ? 'bg-amber-50 text-amber-700' : item.localJobType === 'SQL' && item.productionJobType === 'SQL' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
                         {!item.localJobType ? '新建作业' : existingJobStrategy === 'OVERWRITE'

@@ -237,6 +237,10 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
     }
 
     public void sendAlert(Long channelId, String title, String content, String sourceType, Long sourceId, String sourceName) {
+        sendAlert(channelId, title, content, sourceType, sourceId, sourceName, null);
+    }
+
+    public void sendAlert(Long channelId, String title, String content, String sourceType, Long sourceId, String sourceName, String recipients) {
         if (channelId == null) {
             return;
         }
@@ -250,19 +254,11 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
             return;
         }
         try {
-            sendNotification(channel, title, content, sourceType, sourceId, sourceName);
+            notificationDeliveryService.sendNotification(channel, readConfig(channel.getConfigJson()),
+                    title, content, sourceType, sourceId, sourceName, recipients);
         } catch (Exception e) {
             log.error("Failed to send alert to channel id={}, name={}: {}", channel.getId(), channel.getName(), e.getMessage());
         }
-    }
-
-    private void sendNotification(NotificationChannel channel, String title, String content) throws Exception {
-        sendNotification(channel, title, content, null, null, null);
-    }
-
-    private void sendNotification(NotificationChannel channel, String title, String content, String sourceType, Long sourceId, String sourceName) throws Exception {
-        Map<String, String> config = readConfig(channel.getConfigJson());
-        notificationDeliveryService.sendNotification(channel, config, title, content, sourceType, sourceId, sourceName);
     }
 
     private static String normalizeKeyword(String keyword) {

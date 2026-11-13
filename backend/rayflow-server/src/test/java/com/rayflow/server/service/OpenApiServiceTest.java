@@ -47,6 +47,8 @@ class OpenApiServiceTest {
         verify(keyMapper).insert(captor.capture());
         assertThat(response.getApiKey()).startsWith("rfk_");
         assertThat(captor.getValue().getKeyHash()).hasSize(64).doesNotContain(response.getApiKey());
+        assertThat(captor.getValue().getEncryptedApiKey()).startsWith("enc:v1:").doesNotContain(response.getApiKey());
+        assertThat(testCipher().decrypt(captor.getValue().getEncryptedApiKey())).isEqualTo(response.getApiKey());
         assertThat(captor.getValue().getKeyPrefix()).isEqualTo(response.getApiKey().substring(0, 12));
         assertThat(captor.getValue().getKeyName()).isEqualTo("生产对比");
     }
@@ -120,6 +122,35 @@ class OpenApiServiceTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"SHELL", "STARROCKS_SQL"})
+    void exportsTypeSpecificComparisonSettings(String type) {
+        var configs = mock(OpenApiConfigMapper.class);
+        var keys = mock(OpenApiKeyMapper.class);
+        var tenants = mock(TenantMapper.class);
+        var jobs = mock(JobMapper.class);
+        OpenApiConfig config = new OpenApiConfig(); config.setTenantId(2L); config.setEnabled(true);
+        OpenApiKey key = new OpenApiKey(); key.setTenantId(2L);
+        Tenant tenant = new Tenant(); tenant.setId(2L); tenant.setTenantSlug("prod"); tenant.setTenantName("生产");
+        Job job = new Job(); job.setJobName("job"); job.setJobType(type); job.setContent("content");
+        job.setShellWorkingDirectory("/opt/jobs"); job.setStarrocksStatementType("QUERY");
+        job.setStarrocksResultAssertions("[]"); job.setStarrocksAssertionLogic("AND");
+        job.setAlertRecipients("owner");
+        when(configs.selectOne(any())).thenReturn(config);
+        when(keys.selectOne(any())).thenReturn(key);
+        when(tenants.selectById(2L)).thenReturn(tenant);
+        when(jobs.selectList(any())).thenReturn(List.of(job));
+        var result = service(configs, keys, tenants, jobs, mock(TenantAccessService.class)).exportJobs("rfk_example", type);
+        var definition = result.getJobs().get(0);
+        assertThat(definition.getJobType()).isEqualTo(type);
+        assertThat(definition.getContent()).isEqualTo("content");
+        assertThat(definition.getShellWorkingDirectory()).isEqualTo("/opt/jobs");
+        assertThat(definition.getStarrocksStatementType()).isEqualTo("QUERY");
+        assertThat(definition.getStarrocksResultAssertions()).isEqualTo("[]");
+        assertThat(definition.getStarrocksAssertionLogic()).isEqualTo("AND");
+        assertThat(definition.getAlertRecipients()).isEqualTo("owner");
+    }
+
+    @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void startsJobWithAnyValidWorkspaceKeyRegardlessOfConsoleLock(boolean locked) {
         OpenApiConfigMapper configMapper = mock(OpenApiConfigMapper.class);
@@ -137,7 +168,7 @@ class OpenApiServiceTest {
         when(runtimeService.startJobForTenant(21L, 2L)).thenReturn(job);
         OpenApiService service = new OpenApiService(configMapper, keyMapper, tenantMapper,
                 mock(JobMapper.class), mock(TenantAccessService.class), runtimeService,
-                mock(SchedulerWorkflowExecutionService.class));
+                mock(SchedulerWorkflowExecutionService.class), testCipher(), keyPermissions());
 
         var response = service.startJob("rfk_example", 21L);
 
@@ -161,7 +192,7 @@ class OpenApiServiceTest {
         when(tenantMapper.selectById(2L)).thenReturn(tenant);
         OpenApiService service = new OpenApiService(configMapper, keyMapper, tenantMapper,
                 mock(JobMapper.class), mock(TenantAccessService.class), runtimeService,
-                mock(SchedulerWorkflowExecutionService.class));
+                mock(SchedulerWorkflowExecutionService.class), testCipher(), keyPermissions());
 
         service.cancelJob("rfk_example", 21L);
 
@@ -185,7 +216,7 @@ class OpenApiServiceTest {
 
         OpenApiService service = new OpenApiService(configMapper, keyMapper, tenantMapper,
                 mock(JobMapper.class), mock(TenantAccessService.class), runtimeService,
-                mock(SchedulerWorkflowExecutionService.class));
+                mock(SchedulerWorkflowExecutionService.class), testCipher(), keyPermissions());
 
         var response = service.getJobStatus("rfk_example", 21L);
 
@@ -208,7 +239,7 @@ class OpenApiServiceTest {
         when(tenantMapper.selectById(2L)).thenReturn(tenant);
 
         OpenApiService service = new OpenApiService(configMapper, keyMapper, tenantMapper,
-                mock(JobMapper.class), mock(TenantAccessService.class), mock(JobRuntimeService.class), schedulerService);
+                mock(JobMapper.class), mock(TenantAccessService.class), mock(JobRuntimeService.class), schedulerService, testCipher(), keyPermissions());
 
         service.startSchedulerWorkflow("rfk_example", 10L);
         service.cancelSchedulerExecution("rfk_example", 100L);
@@ -225,7 +256,7 @@ class OpenApiServiceTest {
         OpenApiService service = new OpenApiService(mock(OpenApiConfigMapper.class),
                 mock(OpenApiKeyMapper.class), mock(TenantMapper.class),
                 mock(JobMapper.class), mock(TenantAccessService.class), runtimeService,
-                mock(SchedulerWorkflowExecutionService.class));
+                mock(SchedulerWorkflowExecutionService.class), testCipher(), keyPermissions());
 
         assertThatThrownBy(() -> service.startJob("invalid", 21L)).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> service.cancelJob("invalid", 21L)).isInstanceOf(BusinessException.class);
@@ -245,7 +276,7 @@ class OpenApiServiceTest {
         when(configMapper.selectOne(any())).thenReturn(config);
         OpenApiService service = new OpenApiService(configMapper, keyMapper, mock(TenantMapper.class),
                 mock(JobMapper.class), mock(TenantAccessService.class), runtimeService,
-                mock(SchedulerWorkflowExecutionService.class));
+                mock(SchedulerWorkflowExecutionService.class), testCipher(), keyPermissions());
 
         assertThatThrownBy(() -> service.startJob("test-key", 21L)).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> service.cancelJob("test-key", 21L)).isInstanceOf(BusinessException.class);
@@ -285,10 +316,52 @@ class OpenApiServiceTest {
                 .hasMessageContaining("密钥名称已存在");
     }
 
+    @Test
+    void savedKeysRemainReadableToManagersButNotReadOnlyUsers() {
+        var configs = mock(OpenApiConfigMapper.class);
+        var keys = mock(OpenApiKeyMapper.class);
+        var tenants = mock(TenantMapper.class);
+        var access = mock(TenantAccessService.class);
+        var config = new OpenApiConfig(); config.setEnabled(true); config.setTenantId(1L);
+        var tenant = new Tenant(); tenant.setId(1L); tenant.setTenantSlug("dev");
+        var user = new User(); user.setId(9L);
+        when(access.requireCurrentTenantId()).thenReturn(1L);
+        when(access.requireCurrentUser()).thenReturn(user);
+        when(configs.selectOne(any())).thenReturn(config);
+        when(tenants.selectById(1L)).thenReturn(tenant);
+        java.util.List<OpenApiKey> stored = new java.util.ArrayList<>();
+        when(keys.selectList(any())).thenAnswer(invocation -> stored);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            OpenApiKey key = invocation.getArgument(0); key.setId(20L); stored.add(key); return 1;
+        }).when(keys).insert(any(OpenApiKey.class));
+        var request = new OpenApiKeyRequest(); request.setKeyName("migration");
+        var manager = service(configs, keys, tenants, mock(JobMapper.class), access);
+        var created = manager.createKey(request);
+        assertThat(manager.current().getKeys().get(0).getApiKey()).isEqualTo(created.getApiKey());
+        var permissions = mock(WorkspacePermissionService.class);
+        var readOnly = new OpenApiService(configs, keys, tenants, mock(JobMapper.class), access,
+                mock(JobRuntimeService.class), mock(SchedulerWorkflowExecutionService.class), testCipher(), permissions);
+        assertThat(readOnly.current().getKeys().get(0).getApiKey()).isNull();
+        OpenApiKey legacy = new OpenApiKey(); legacy.setKeyName("legacy"); legacy.setKeyPrefix("rfk_old"); stored.add(legacy);
+        assertThat(manager.current().getKeys().get(1).getApiKey()).isNull();
+    }
+
+    private static com.rayflow.server.security.SecretCipher testCipher() {
+        return new com.rayflow.server.security.SecretCipher(
+                new com.rayflow.server.config.properties.RayflowSecurityProperties("test-encryption-key"),
+                new com.rayflow.server.config.properties.RayflowJwtProperties("test-jwt-key", 1000));
+    }
+
+    private static WorkspacePermissionService keyPermissions() {
+        WorkspacePermissionService permissions = mock(WorkspacePermissionService.class);
+        when(permissions.hasPermission("open-api:manage")).thenReturn(true);
+        return permissions;
+    }
+
     private static OpenApiService service(OpenApiConfigMapper configMapper, OpenApiKeyMapper keyMapper,
                                           TenantMapper tenantMapper,
                                           JobMapper jobMapper, TenantAccessService access) {
         return new OpenApiService(configMapper, keyMapper, tenantMapper, jobMapper, access,
-                mock(JobRuntimeService.class), mock(SchedulerWorkflowExecutionService.class));
+                mock(JobRuntimeService.class), mock(SchedulerWorkflowExecutionService.class), testCipher(), keyPermissions());
     }
 }

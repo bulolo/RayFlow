@@ -20,7 +20,7 @@ import { getErrorMessage } from '@/lib/error-message';
 import { useWorkspacePermissions, hasWorkspacePermission } from '@/shared/auth/workspace-permissions';
 
 type ComparisonStatus = 'CHANGED' | 'TEST_ONLY' | 'PROD_ONLY' | 'IDENTICAL';
-type DifferenceKind = 'JOB_TYPE' | 'SQL' | 'JAR' | 'PARALLELISM' | 'RUNTIME_MODE' | 'EXECUTION_MODE' | 'FLINK_RESOURCES' | 'FLINK_CONFIG';
+type DifferenceKind = 'SHELL' | 'JOB_CONFIG' | 'JOB_TYPE' | 'SQL' | 'JAR' | 'PARALLELISM' | 'RUNTIME_MODE' | 'EXECUTION_MODE' | 'FLINK_RESOURCES' | 'FLINK_CONFIG';
 type ComparisonItem = Omit<GeneratedComparisonItem, 'key' | 'status' | 'differences'> & {
   key: string;
   status: ComparisonStatus;
@@ -41,6 +41,8 @@ const STATUS_META: Record<ComparisonStatus, { className: string }> = {
 
 const DIFFERENCE_LABEL: Record<DifferenceKind, string> = {
   JOB_TYPE: '作业类型',
+  SHELL: 'Shell 脚本',
+  JOB_CONFIG: '作业配置',
   SQL: 'SQL',
   JAR: 'JAR 配置',
   PARALLELISM: '并行度',
@@ -50,6 +52,14 @@ const DIFFERENCE_LABEL: Record<DifferenceKind, string> = {
   FLINK_CONFIG: '高级 Flink 配置',
 };
 const DIFFERENCE_KINDS = Object.keys(DIFFERENCE_LABEL) as DifferenceKind[];
+type JobTypeFilter = 'all' | 'SQL' | 'JAR' | 'SHELL' | 'STARROCKS_SQL';
+const JOB_TYPE_FILTER_OPTIONS: Array<ColumnFilterOption<JobTypeFilter>> = [
+  { key: 'all', label: '全部类型' },
+  { key: 'SQL', label: 'Flink SQL' },
+  { key: 'JAR', label: 'Flink JAR' },
+  { key: 'SHELL', label: 'Shell' },
+  { key: 'STARROCKS_SQL', label: 'StarRocks SQL' },
+];
 type DifferenceFilter = DifferenceKind | 'all';
 const DIFFERENCE_FILTER_OPTIONS: Array<ColumnFilterOption<DifferenceFilter>> = [
   { key: 'all', label: '全部' },
@@ -95,7 +105,8 @@ function statusLabel(status: ComparisonStatus, localWorkspaceName: string, produ
 
 function initialDetailTab(item: ComparisonItem): DifferenceKind {
   if (item.differences.length) return item.differences[0];
-  return item.localJobType === 'JAR' || item.productionJobType === 'JAR' ? 'JAR' : 'SQL';
+  const type = item.localJobType || item.productionJobType;
+  return type === 'SHELL' ? 'SHELL' : type === 'JAR' ? 'JAR' : 'SQL';
 }
 
 function normalizeComparison(data: FlinkJobComparisonResponse): Comparison {
@@ -133,6 +144,7 @@ export function ProductionComparisonModal({ open, onOpenChange, syncMode = false
   const [source, setSource] = useState<FlinkJobComparisonSourceResponse | null>(null);
   const [selected, setSelected] = useState<ComparisonItem | null>(null);
   const [filter, setFilter] = useState<ComparisonStatus | 'ALL'>('ALL');
+  const [typeFilter, setTypeFilter] = useState<JobTypeFilter>('all');
   const [differenceFilter, setDifferenceFilter] = useState<DifferenceFilter>('all');
   const [keyword, setKeyword] = useState('');
   const [changesOnly, setChangesOnly] = useState(false);
@@ -207,10 +219,11 @@ export function ProductionComparisonModal({ open, onOpenChange, syncMode = false
     const normalizedKeyword = keyword.trim().toLowerCase();
     return displayedItems.filter((item) => (
       (filter === 'ALL' || item.status === filter)
+      && (typeFilter === 'all' || item.localJobType === typeFilter || item.productionJobType === typeFilter)
       && (differenceFilter === 'all' || item.differences.includes(differenceFilter))
       && (!normalizedKeyword || `${item.jobGroup ?? ''}/${item.jobName ?? ''}`.toLowerCase().includes(normalizedKeyword))
     ));
-  }, [differenceFilter, displayedItems, filter, keyword]);
+  }, [differenceFilter, displayedItems, filter, keyword, typeFilter]);
   const productionResources = parseResources(selected?.productionFlinkResources);
   const localResources = parseResources(selected?.localFlinkResources);
   const resourcesComparable = selected?.productionExecutionMode === 'k8s-application'
@@ -220,15 +233,15 @@ export function ProductionComparisonModal({ open, onOpenChange, syncMode = false
   const selectedJobTypes = new Set([selected?.localJobType, selected?.productionJobType].filter(Boolean));
   const detailTabs: DifferenceKind[] = [
     ...(selectedJobTypes.size > 1 ? ['JOB_TYPE' as const] : []),
-    ...(selectedJobTypes.has('SQL') ? ['SQL' as const] : []),
+    ...(selectedJobTypes.has('SQL') || selectedJobTypes.has('STARROCKS_SQL') ? ['SQL' as const] : []),
+    ...(selectedJobTypes.has('SHELL') ? ['SHELL' as const] : []),
+    ...(selectedJobTypes.has('SHELL') || selectedJobTypes.has('STARROCKS_SQL') ? ['JOB_CONFIG' as const] : []),
     ...(selectedJobTypes.has('JAR') ? ['JAR' as const] : []),
-    'PARALLELISM',
-    'RUNTIME_MODE',
-    'EXECUTION_MODE',
-    'FLINK_RESOURCES',
-    'FLINK_CONFIG',
+    ...(selectedJobTypes.has('SQL') || selectedJobTypes.has('JAR') ? [
+      'PARALLELISM', 'RUNTIME_MODE', 'EXECUTION_MODE', 'FLINK_RESOURCES', 'FLINK_CONFIG',
+    ] as DifferenceKind[] : []),
   ];
-  const codeDetail = detailTab === 'SQL' || detailTab === 'JAR' || detailTab === 'FLINK_CONFIG';
+  const codeDetail = ['SQL', 'SHELL', 'JAR', 'JOB_CONFIG', 'FLINK_CONFIG'].includes(detailTab);
 
   return <Modal
       open={open}
@@ -329,9 +342,9 @@ export function ProductionComparisonModal({ open, onOpenChange, syncMode = false
             ) : (
               <CodeMergeDiffView
                 changesOnly={changesOnly}
-                languageKind={detailTab === 'SQL' ? 'sql' : 'json'}
-                left={detailTab === 'SQL' ? selected.productionSql ?? '' : detailTab === 'JAR' ? selected.productionJarConfig ?? '{}' : selected.productionFlinkConfig ?? '{}'}
-                right={detailTab === 'SQL' ? selected.localSql ?? '' : detailTab === 'JAR' ? selected.localJarConfig ?? '{}' : selected.localFlinkConfig ?? '{}'}
+                languageKind={detailTab === 'SQL' ? 'sql' : detailTab === 'SHELL' ? 'shell' : 'json'}
+                left={detailTab === 'JOB_CONFIG' ? selected.productionJobConfig ?? '{}' : detailTab === 'SQL' || detailTab === 'SHELL' ? selected.productionSql ?? '' : detailTab === 'JAR' ? selected.productionJarConfig ?? '{}' : selected.productionFlinkConfig ?? '{}'}
+                right={detailTab === 'JOB_CONFIG' ? selected.localJobConfig ?? '{}' : detailTab === 'SQL' || detailTab === 'SHELL' ? selected.localSql ?? '' : detailTab === 'JAR' ? selected.localJarConfig ?? '{}' : selected.localFlinkConfig ?? '{}'}
               />
             )}
           </div>
@@ -401,16 +414,26 @@ export function ProductionComparisonModal({ open, onOpenChange, syncMode = false
                   <div className="text-sm font-bold text-slate-800">全部对比作业</div>
                   <div className="text-xs text-slate-500">当前与来源作业的合并列表；同目录、同名称的作业合并为一行 · 显示 {visibleItems.length}/{displayedItems.length}</div>
                 </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-slate-600">作业类型</span>
+                  <Select
+                    aria-label="作业类型"
+                    className="w-44"
+                    value={typeFilter}
+                    onValueChange={(value) => setTypeFilter(value as JobTypeFilter)}
+                    options={JOB_TYPE_FILTER_OPTIONS.map((option) => ({ value: option.key, label: option.label }))}
+                  />
+                </div>
                 <input className="h-9 w-full max-w-sm rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-primary" placeholder="搜索作业名称或目录" value={keyword} onChange={(event) => setKeyword(event.target.value)} />
-                {filter !== 'ALL' || differenceFilter !== 'all' ? (
-                  <Button size="sm" variant="ghost" onClick={() => { setFilter('ALL'); setDifferenceFilter('all'); }}>清除筛选</Button>
+                {filter !== 'ALL' || differenceFilter !== 'all' || typeFilter !== 'all' ? (
+                  <Button size="sm" variant="ghost" onClick={() => { setFilter('ALL'); setDifferenceFilter('all'); setTypeFilter('all'); }}>清除筛选</Button>
                 ) : null}
               </div>
               <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-white">
                 <table className="w-full border-collapse text-left text-sm">
                   <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500"><tr><th className="px-4 py-3">作业</th><th className="px-4 py-3">类型</th><th className="px-4 py-3">目录</th><th className="px-4 py-3">结论</th><th className="px-3 py-2"><ColumnFilterHeader label="差异内容" activeValue={differenceFilter} options={DIFFERENCE_FILTER_OPTIONS} onChange={setDifferenceFilter} /></th><th className="px-4 py-3 text-right">操作</th></tr></thead>
                   <tbody>
-                    {visibleItems.map((item) => <tr key={`${item.status}:${item.key}`} className="border-t border-border-subtle"><td className="px-4 py-2.5 font-semibold text-slate-800">{item.jobName || '-'}</td><td className="px-4 py-2.5 text-slate-500">{item.localJobType ?? item.productionJobType ?? '-'}</td><td className="px-4 py-2.5 text-slate-500">{item.jobGroup || '根目录'}</td><td className="px-4 py-2.5"><span className={`inline-flex rounded-md border px-2 py-1 text-xs font-semibold ${STATUS_META[item.status].className}`}>{statusLabel(item.status, localWorkspaceName, productionWorkspaceName)}</span></td><td className="px-4 py-2.5"><div className="flex flex-wrap gap-1">{item.differences.length ? item.differences.map((difference) => <span key={difference} className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{DIFFERENCE_LABEL[difference]}</span>) : <span className="text-xs text-slate-400">—</span>}</div></td><td className="px-4 py-2.5 text-right"><Button size="sm" variant="ghost" onClick={() => { setDetailTab(initialDetailTab(item)); setSelected(item); }}><GitCompare className="h-4 w-4" />{item.status === 'IDENTICAL' ? '查看内容' : '查看差异'}</Button>{syncMode && item.productionJobType && item.status !== 'IDENTICAL' ? <Button size="sm" variant="ghost" disabled={importingJob === item.jobName} onClick={() => void importSourceJob(item)}>{importingJob === item.jobName ? <Loader2 className="h-4 w-4 animate-spin" /> : null}同步</Button> : null}</td></tr>)}
+                    {visibleItems.map((item) => <tr key={`${item.status}:${item.key}`} className="border-t border-border-subtle"><td className="px-4 py-2.5 font-semibold text-slate-800">{item.jobName || '-'}</td><td className="px-4 py-2.5 text-slate-500">{item.localJobType ?? item.productionJobType ?? '-'}</td><td className="px-4 py-2.5 text-slate-500">{item.jobGroup || '根目录'}</td><td className="px-4 py-2.5"><span className={`inline-flex rounded-md border px-2 py-1 text-xs font-semibold ${STATUS_META[item.status].className}`}>{statusLabel(item.status, localWorkspaceName, productionWorkspaceName)}</span></td><td className="px-4 py-2.5"><div className="flex flex-wrap gap-1">{item.differences.length ? item.differences.map((difference) => <span key={difference} className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{DIFFERENCE_LABEL[difference]}</span>) : <span className="text-xs text-slate-400">—</span>}</div></td><td className="px-4 py-2.5 text-right"><Button size="sm" variant="ghost" onClick={() => { setDetailTab(initialDetailTab(item)); setSelected(item); }}><GitCompare className="h-4 w-4" />{item.status === 'IDENTICAL' ? '查看内容' : '查看差异'}</Button>{syncMode && item.productionJobType && ['SQL', 'JAR'].includes(item.productionJobType) && item.status !== 'IDENTICAL' ? <Button size="sm" variant="ghost" disabled={importingJob === item.jobName} onClick={() => void importSourceJob(item)}>{importingJob === item.jobName ? <Loader2 className="h-4 w-4 animate-spin" /> : null}同步</Button> : null}</td></tr>)}
                     {!visibleItems.length ? <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-400">当前筛选没有作业</td></tr> : null}
                   </tbody>
                 </table>

@@ -1,5 +1,7 @@
 'use client';
 
+import { StreamLanguage } from '@codemirror/language';
+import { shell } from '@codemirror/legacy-modes/mode/shell';
 import { json } from '@codemirror/lang-json';
 import { sql } from '@codemirror/lang-sql';
 import { MergeView } from '@codemirror/merge';
@@ -41,13 +43,13 @@ export function CodeMergeDiffView({
   right,
 }: {
   changesOnly: boolean;
-  languageKind: 'json' | 'sql';
+  languageKind: 'json' | 'sql' | 'shell';
   left: string;
   right: string;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const languageExtension = useMemo(
-    () => (languageKind === 'sql' ? sql({ upperCaseKeywords: true }) : json()),
+    () => (languageKind === 'sql' ? sql({ upperCaseKeywords: true }) : languageKind === 'json' ? json() : StreamLanguage.define(shell)),
     [languageKind],
   );
 

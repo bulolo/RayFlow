@@ -23354,6 +23354,10 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "完整密钥，仅有管理权限且已加密保存的密钥返回"
           }
         }
       },
@@ -23703,6 +23707,11 @@
           },
           "alertRule": {
             "type": "string"
+          },
+          "alertRecipients": {
+            "type": "string",
+            "description": "作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号",
+            "maxLength": 2048
           }
         }
       },
@@ -25324,6 +25333,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "alertRecipients": {
+            "type": "string",
+            "description": "作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号"
           }
         }
       },
@@ -25609,6 +25622,10 @@
           },
           "alertChannel": {
             "$ref": "#/components/schemas/AlertReference"
+          },
+          "alertRecipients": {
+            "type": "string",
+            "description": "作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号"
           }
         }
       },
@@ -29474,6 +29491,12 @@
             "type": "string"
           },
           "productionExecutionMode": {
+            "type": "string"
+          },
+          "localJobConfig": {
+            "type": "string"
+          },
+          "productionJobConfig": {
             "type": "string"
           }
         }

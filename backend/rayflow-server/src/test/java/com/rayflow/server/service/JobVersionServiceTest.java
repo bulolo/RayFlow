@@ -72,6 +72,18 @@ class JobVersionServiceTest {
     }
 
     @Test
+    void recipientChangesRequirePublishingWhileLegacyEmptyRecipientsRemainEqual() {
+        Job current = new Job();
+        Job snapshot = new Job();
+        snapshot.setAlertRecipients(null);
+        assertTrue(JobVersionService.samePublishDefinition(current, snapshot));
+        current.setAlertRecipients("owner-a,owner-b");
+        assertFalse(JobVersionService.samePublishDefinition(current, snapshot));
+        snapshot.setAlertRecipients("owner-b，owner-a");
+        assertTrue(JobVersionService.samePublishDefinition(current, snapshot));
+    }
+
+    @Test
     void treatsSavepointPathAsRuntimeChoiceInsteadOfPublishedDefinition() {
         Job current = new Job();
         current.setSavepointPath("s3://bucket/savepoints/savepoint-new");

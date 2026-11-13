@@ -66,13 +66,9 @@ public class JobAlertService {
     }
 
     /** Sends the job's configured alert for a Shell job executed as a scheduler node. */
-    public void notifySchedulerShellStatusChange(
-            Job job,
-            String currentStatus,
-            String output,
-            LocalDateTime startTime,
-            LocalDateTime endTime,
-            Long operatorUserId) {
+    public void notifySchedulerShellStatusChange(Job job, String currentStatus, String output,
+                                               LocalDateTime startTime, LocalDateTime endTime,
+                                               Long operatorUserId, Job versionSnapshot) {
         if (job == null || !"SHELL".equalsIgnoreCase(job.getJobType()) || !isAlertStatus(currentStatus)) {
             return;
         }
@@ -82,15 +78,17 @@ public class JobAlertService {
         execution.setEndTime(endTime);
         execution.setCreatedBy(operatorUserId);
 
-        Job alertJob = job;
-        JobVersion version = jobVersionMapper.selectOne(new LambdaQueryWrapper<JobVersion>()
-                .eq(JobVersion::getJobId, job.getId())
-                .eq(JobVersion::getTenantId, job.getTenantId())
-                .orderByDesc(JobVersion::getVersionNo)
-                .last("LIMIT 1"));
-        if (version != null) {
-            execution.setVersionId(version.getId());
-            alertJob = resolveAlertJob(job, execution);
+        Job alertJob = versionSnapshot == null ? job : versionSnapshot;
+        if (versionSnapshot == null) {
+            JobVersion version = jobVersionMapper.selectOne(new LambdaQueryWrapper<JobVersion>()
+                    .eq(JobVersion::getJobId, job.getId())
+                    .eq(JobVersion::getTenantId, job.getTenantId())
+                    .orderByDesc(JobVersion::getVersionNo)
+                    .last("LIMIT 1"));
+            if (version != null) {
+                execution.setVersionId(version.getId());
+                alertJob = resolveAlertJob(job, execution);
+            }
         }
 
         sendStatusAlert(job, alertJob, execution, JobStatus.RUNNING.value(), currentStatus, null, output,
@@ -116,10 +114,9 @@ public class JobAlertService {
                 eventName(currentStatus));
         String content = buildContent(alertJob, execution, previousStatus, currentStatus, flinkJobId, errorLog, actorName);
         try {
-            notificationChannelService.sendAlert(
-                    alertJob.getAlertChannelId(), title, content,
+            notificationChannelService.sendAlert(alertJob.getAlertChannelId(), title, content,
                     starRocksSql ? "STARROCKS_SQL_JOB" : shell ? "SHELL_JOB" : "FLINK_JOB",
-                    job.getId(), alertJob.getJobName());
+                    job.getId(), alertJob.getJobName(), alertJob.getAlertRecipients());
         } catch (Exception e) {
             log.error("[JobAlertService] failed to send job alert: jobId={}, channelId={}, status={}, error={}",
                     job.getId(), alertJob.getAlertChannelId(), currentStatus, e.getMessage());
@@ -174,13 +171,12 @@ public class JobAlertService {
                 errorLog,
                 "Flink 自动恢复");
         try {
-            notificationChannelService.sendAlert(
-                    alertJob.getAlertChannelId(),
+            notificationChannelService.sendAlert(alertJob.getAlertChannelId(),
                     title,
                     content,
                     shell ? "SHELL_JOB" : "FLINK_JOB",
                     job.getId(),
-                    alertJob.getJobName());
+                    alertJob.getJobName(), alertJob.getAlertRecipients());
         } catch (Exception e) {
             log.error("[JobAlertService] failed to send job restart alert: jobId={}, channelId={}, error={}",
                     job.getId(), alertJob.getAlertChannelId(), e.getMessage());
@@ -207,7 +203,7 @@ public class JobAlertService {
                 .eq(JobVersion::getTenantId, currentJob.getTenantId())
                 .last("LIMIT 1"));
         if (version == null || !StringUtils.hasText(version.getSnapshotJson())) {
-            return currentJob;
+            return withoutDraftRecipients(currentJob);
         }
         try {
             JsonNode snapshotNode = objectMapper.readTree(version.getSnapshotJson());
@@ -224,11 +220,12 @@ public class JobAlertService {
             alertJob.setExecutionMode(snapshotNode.has("executionMode") ? snapshot.getExecutionMode() : currentJob.getExecutionMode());
             alertJob.setAlertChannelId(snapshotNode.has("alertChannelId") ? snapshot.getAlertChannelId() : currentJob.getAlertChannelId());
             alertJob.setAlertRule(snapshotNode.has("alertRule") ? snapshot.getAlertRule() : currentJob.getAlertRule());
+            alertJob.setAlertRecipients(snapshot.getAlertRecipients());
             return alertJob;
         } catch (Exception e) {
             log.warn("[JobAlertService] failed to read version alert snapshot: jobId={}, versionId={}, error={}",
                     currentJob.getId(), execution.getVersionId(), e.getMessage());
-            return currentJob;
+            return withoutDraftRecipients(currentJob);
         }
     }
 
@@ -249,12 +246,20 @@ public class JobAlertService {
                         ? null : payload.path("alertChannelId").asLong());
             }
             if (payload.hasNonNull("alertRule")) alertJob.setAlertRule(payload.path("alertRule").asText());
+            alertJob.setAlertRecipients(payload.path("alertRecipients").asText(""));
             return alertJob;
         } catch (Exception e) {
             log.warn("[JobAlertService] failed to read draft execution alert snapshot: executionId={}, error={}",
                     execution.getId(), e.getMessage());
             return currentJob;
         }
+    }
+
+    private static Job withoutDraftRecipients(Job currentJob) {
+        Job fallback = new Job();
+        org.springframework.beans.BeanUtils.copyProperties(currentJob, fallback);
+        fallback.setAlertRecipients("");
+        return fallback;
     }
 
     private static Job copyCurrentIdentity(Job currentJob) {
@@ -270,6 +275,7 @@ public class JobAlertService {
         copy.setCreatedBy(currentJob.getCreatedBy());
         copy.setAlertChannelId(currentJob.getAlertChannelId());
         copy.setAlertRule(currentJob.getAlertRule());
+        copy.setAlertRecipients(currentJob.getAlertRecipients());
         copy.setStarrocksConnectionId(currentJob.getStarrocksConnectionId());
         copy.setStarrocksStatementType(currentJob.getStarrocksStatementType());
         copy.setServerConnectionId(currentJob.getServerConnectionId());

@@ -52,7 +52,7 @@ class JobAlertServiceTest {
         service.notifyStatusChange(job, "RUNNING", status, "session-flink-job");
 
         verify(notificationChannelService, "CANCELED".equals(status) ? never() : org.mockito.Mockito.times(1))
-                .sendAlert(eq(12L), any(), contains("部署模式: Kubernetes Session"), eq("FLINK_JOB"), eq(99L), eq("session-job"));
+                .sendAlert(eq(12L), any(), contains("部署模式: Kubernetes Session"), eq("FLINK_JOB"), eq(99L), eq("session-job"), any());
     }
 
     private final NotificationChannelService notificationChannelService = mock(NotificationChannelService.class);
@@ -101,7 +101,7 @@ class JobAlertServiceTest {
                 contentCaptor.capture(),
                 eq("FLINK_JOB"),
                 eq(99L),
-                eq("orders"));
+                eq("orders"), any());
         String content = contentCaptor.getValue();
         assertTrue(content.contains("Flink 运行时: Standalone Prod (2.1.0)"));
         assertTrue(content.contains("部署模式: Standalone Session"));
@@ -129,7 +129,7 @@ class JobAlertServiceTest {
 
         service.notifyStatusChange(job, "RUNNING", "FAILED", "flink-debug");
 
-        verify(notificationChannelService, never()).sendAlert(any(), any(), any(), any(), any(), any());
+        verify(notificationChannelService, never()).sendAlert(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -146,7 +146,7 @@ class JobAlertServiceTest {
                 contains("作业 ID"),
                 eq("FLINK_JOB"),
                 eq(99L),
-                eq("orders"));
+                eq("orders"), any());
     }
 
     @Test
@@ -163,7 +163,7 @@ class JobAlertServiceTest {
                 contains("错误信息: task failure"),
                 eq("FLINK_JOB"),
                 eq(99L),
-                eq("orders"));
+                eq("orders"), any());
     }
 
     @Test
@@ -175,7 +175,7 @@ class JobAlertServiceTest {
         service.notifyRestart(job, null, "RUNNING", "flink-1", "task failure");
 
         verify(notificationChannelService, never()).sendAlert(
-                any(), contains("自动重启告警"), any(), any(), any(), any());
+                any(), contains("自动重启告警"), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -194,7 +194,7 @@ class JobAlertServiceTest {
 
         service.notifyRestart(job, null, "RUNNING", "flink-debug", "task failure");
 
-        verify(notificationChannelService, never()).sendAlert(any(), any(), any(), any(), any(), any());
+        verify(notificationChannelService, never()).sendAlert(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -207,7 +207,7 @@ class JobAlertServiceTest {
                 contains("作业 ID"),
                 eq("FLINK_JOB"),
                 eq(99L),
-                eq("orders"));
+                eq("orders"), any());
     }
 
     @Test
@@ -240,7 +240,7 @@ class JobAlertServiceTest {
                 contains("作业名称: orders-v1"),
                 eq("FLINK_JOB"),
                 eq(99L),
-                eq("orders-v1"));
+                eq("orders-v1"), any());
     }
 
     @Test
@@ -265,7 +265,7 @@ class JobAlertServiceTest {
                 contains("作业名称: orders-debug"),
                 eq("FLINK_JOB"),
                 eq(99L),
-                eq("orders-debug"));
+                eq("orders-debug"), any());
     }
 
     @Test
@@ -293,7 +293,57 @@ class JobAlertServiceTest {
                 contains("作业名称: orders-v1"),
                 eq("FLINK_JOB"),
                 eq(99L),
-                eq("orders-v1"));
+                eq("orders-v1"), any());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.NullSource
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"old-owner"})
+    void mentionsOnlyRecipientsFromRunningVersion(String versionRecipients) throws Exception {
+        Job job = job();
+        job.setCurrentExecutionId(31L);
+        job.setAlertChannelId(12L);
+        job.setAlertRule("FAILED");
+        job.setAlertRecipients("new-draft-owner");
+        JobExecution execution = new JobExecution();
+        execution.setId(31L); execution.setVersionId(101L);
+        when(jobExecutionService.getSummaryById(31L)).thenReturn(execution);
+        JobVersion version = new JobVersion();
+        version.setSnapshotJson(new ObjectMapper().writeValueAsString(JobResponse.builder()
+                .jobName("orders").jobType("SQL").alertChannelId(12L).alertRule("FAILED")
+                .alertRecipients(versionRecipients).build()));
+        when(jobVersionMapper.selectOne(any())).thenReturn(version);
+        service.notifyStatusChange(job, "RUNNING", "FAILED", "flink-1");
+        if (versionRecipients == null) {
+            verify(notificationChannelService).sendAlert(eq(12L), any(), any(), eq("FLINK_JOB"), eq(99L), eq("orders"), org.mockito.ArgumentMatchers.isNull());
+        } else {
+            verify(notificationChannelService).sendAlert(eq(12L), any(), any(), eq("FLINK_JOB"), eq(99L), eq("orders"), eq("old-owner"));
+        }
+    }
+
+    @Test
+    void schedulerShellUsesExecutedSnapshotWhenAnotherVersionWasPublishedDuringTheRun() {
+        Job current = job(); current.setJobType("SHELL"); current.setAlertRecipients("new-owner");
+        Job snapshot = job(); snapshot.setJobType("SHELL"); snapshot.setAlertChannelId(12L);
+        snapshot.setAlertRule("FAILED"); snapshot.setAlertRecipients("executed-version-owner");
+        service.notifySchedulerShellStatusChange(current, "FAILED", "error", null, null, null, snapshot);
+        verify(notificationChannelService).sendAlert(eq(12L), any(), any(), eq("SHELL_JOB"), eq(99L), any(), eq("executed-version-owner"));
+        verify(jobVersionMapper, never()).selectOne(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    void missingOrUnreadableVersionNeverMentionsNewDraftRecipients(boolean invalidJson) {
+        Job job = job(); job.setCurrentExecutionId(31L); job.setAlertChannelId(12L);
+        job.setAlertRule("FAILED"); job.setAlertRecipients("new-draft-owner");
+        JobExecution execution = new JobExecution(); execution.setId(31L); execution.setVersionId(101L);
+        when(jobExecutionService.getSummaryById(31L)).thenReturn(execution);
+        if (invalidJson) {
+            JobVersion version = new JobVersion(); version.setSnapshotJson("invalid-json");
+            when(jobVersionMapper.selectOne(any())).thenReturn(version);
+        }
+        service.notifyStatusChange(job, "RUNNING", "FAILED", "flink-1");
+        verify(notificationChannelService).sendAlert(eq(12L), any(), any(), eq("FLINK_JOB"), eq(99L), any(), eq(""));
     }
 
     private static Job job() {

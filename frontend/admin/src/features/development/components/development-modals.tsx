@@ -1,5 +1,6 @@
 'use client';
 
+import { JobAlertRecipientsField } from './job-alert-recipients-field';
 import { Copy } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -429,6 +430,7 @@ export function DevelopmentModals({
               onNewJobChange({
                 ...newJob,
                 alertChannelId: channelId,
+                alertRecipients: '',
                 alertRule: channelId ? (newJob.alertRule || 'FAILED') : '',
               });
             }}
@@ -448,6 +450,11 @@ export function DevelopmentModals({
           ) : null}
           {newJob.jobType !== 'FLINK_UDF' && newJob.alertChannelId ? (
             <div>
+              <div className="mb-4"><JobAlertRecipientsField
+                channelType={(channels.data ?? []).find((channel) => channel.id === newJob.alertChannelId)?.type}
+                value={newJob.alertRecipients}
+                onChange={(value) => onNewJobChange({ ...newJob, alertRecipients: value })}
+              /></div>
               <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">告警策略</div>
               <div className="flex flex-wrap gap-4 rounded-lg border border-border bg-slate-50/50 p-2.5">
                 {FLINK_JOB_ALERT_RULE_OPTIONS.map((item) => (

@@ -360,6 +360,7 @@ public class JobVersionService {
             job.setStarrocksAssertionLogic(snapshot.getStarrocksAssertionLogic());
             job.setAlertChannelId(snapshot.getAlertChannelId());
             job.setAlertRule(snapshot.getAlertRule());
+            job.setAlertRecipients(snapshot.getAlertRecipients());
             job.setFlinkJobId(currentJob.getFlinkJobId());
             job.setK8sDeploymentName(currentJob.getK8sDeploymentName());
             job.setCurrentExecutionId(currentJob.getCurrentExecutionId());
@@ -595,6 +596,7 @@ public class JobVersionService {
                 && Objects.equals(current.getStarrocksAssertionLogic(), snapshot.getStarrocksAssertionLogic())
                 && Objects.equals(current.getAlertChannelId(), snapshot.getAlertChannelId())
                 && Objects.equals(current.getAlertRule(), snapshot.getAlertRule())
+                && Set.copyOf(JobAlertRecipients.parse(current.getAlertRecipients())).equals(Set.copyOf(JobAlertRecipients.parse(snapshot.getAlertRecipients())))
                 && Objects.equals(current.getContent(), snapshot.getContent())
                 && Objects.equals(current.getUdfFunctionName(), snapshot.getUdfFunctionName())
                 && Objects.equals(current.getShellWorkingDirectory(), snapshot.getShellWorkingDirectory())

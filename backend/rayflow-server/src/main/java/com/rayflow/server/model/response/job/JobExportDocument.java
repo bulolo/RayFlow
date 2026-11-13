@@ -127,6 +127,9 @@ public class JobExportDocument extends StrictImportNode {
         @Size(max = 1024, message = "文档链接不能超过 1024 字符")
         private String docUrl;
         private String alertRule;
+
+        @io.swagger.v3.oas.annotations.media.Schema(description = "作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号")
+        private String alertRecipients;
         @Valid
         private RuntimeReference runtime;
         @Valid

@@ -63,6 +63,40 @@ class NotificationDeliveryServiceTest {
         assertWecomStyle("[Flink作业] 自动重启告警", "新状态: RESTARTING", "warning", "⚠️", "自动重启");
     }
 
+    @Test
+    void mentionsRecipientsUsingEachProvidersPayload() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        var feishu = mapper.readTree(service.buildPayload("feishu", "失败", "内容", "ou_one,ou_two"));
+        assertTrue(feishu.path("content").path("text").asText().contains("<at user_id=\"ou_one\">"));
+        assertTrue(feishu.path("content").path("text").asText().contains("<at user_id=\"ou_two\">"));
+        var wecom = mapper.readTree(service.buildPayload("wecom", "失败", "内容", "zhangsan,lisi"));
+        assertEquals("markdown", wecom.path("msgtype").asText());
+        assertTrue(wecom.path("markdown").path("content").asText().contains("<@zhangsan> <@lisi>"));
+        var dingtalk = mapper.readTree(service.buildPayload("dingtalk", "失败", "内容", "13800000000,staff-id"));
+        assertEquals("13800000000", dingtalk.path("at").path("atMobiles").get(0).asText());
+        assertEquals("staff-id", dingtalk.path("at").path("atUserIds").get(0).asText());
+        assertTrue(dingtalk.path("text").path("content").asText().contains("@13800000000 @staff-id"));
+        assertTrue(!dingtalk.path("at").path("isAtAll").asBoolean());
+        var webhook = mapper.readTree(service.buildPayload("webhook", "失败", "内容", "owner"));
+        assertEquals("owner", webhook.path("mentions").get(0).asText());
+        assertTrue(!mapper.readTree(service.buildPayload("dingtalk", "失败", "内容")).has("at"));
+    }
+
+    @Test
+    void checksProviderResultCodesEvenWhenHttpStatusIsSuccessful() throws Exception {
+        service.validateDeliveryResponse("wecom", 200, "{\"errcode\":0}");
+        service.validateDeliveryResponse("feishu", 200, "{\"code\":0}");
+        service.validateDeliveryResponse("feishu", 200, "{\"StatusCode\":0}");
+        service.validateDeliveryResponse("webhook", 204, "");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.validateDeliveryResponse(
+                "dingtalk", 200, "{\"errcode\":40035,\"errmsg\":\"invalid user\"}"))
+                .hasMessageContaining("invalid user");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.validateDeliveryResponse("wecom", 200, "{}"))
+                .hasMessageContaining("结果码");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.validateDeliveryResponse("webhook", 500, ""))
+                .hasMessageContaining("HTTP 500");
+    }
+
     private void assertWecomStyle(String title, String content, String color, String icon, String label) throws Exception {
         String payload = service.buildPayload("wecom", title, content);
         Map<?, ?> json = new ObjectMapper().readValue(payload, Map.class);

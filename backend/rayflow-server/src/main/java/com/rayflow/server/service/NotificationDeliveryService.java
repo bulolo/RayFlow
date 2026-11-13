@@ -49,14 +49,9 @@ public class NotificationDeliveryService {
             String requestUrl = buildDingtalkUrl(channel.getType(), webhookUrl, config.get("secret"));
             String body = buildTestPayload(channel.getType());
             HttpResponse<String> response = postJson(requestUrl, body);
-            if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                notificationRecordService.markDeliverySucceeded(record);
-                return true;
-            }
-            notificationRecordService.markDeliveryFailed(record, "HTTP Status Code: " + response.statusCode() + ", response: " + response.body());
-            log.warn("Notification channel test failed: type={}, status={}, body={}",
-                    channel.getType(), response.statusCode(), response.body());
-            return false;
+            validateDeliveryResponse(channel.getType(), response.statusCode(), response.body());
+            notificationRecordService.markDeliverySucceeded(record);
+            return true;
         } catch (Exception e) {
             notificationRecordService.markDeliveryFailed(record, e.getMessage());
             log.warn("Notification channel test failed: id={}, type={}", channel.getId(), channel.getType(), e);
@@ -64,22 +59,8 @@ public class NotificationDeliveryService {
         }
     }
 
-    public void sendNotification(
-            NotificationChannel channel,
-            Map<String, String> config,
-            String title,
-            String content) throws Exception {
-        sendNotification(channel, config, title, content, null, null, null);
-    }
-
-    public void sendNotification(
-            NotificationChannel channel,
-            Map<String, String> config,
-            String title,
-            String content,
-            String sourceType,
-            Long sourceId,
-            String sourceName) throws Exception {
+    public void sendNotification(NotificationChannel channel, Map<String, String> config, String title, String content,
+                                 String sourceType, Long sourceId, String sourceName, String recipients) throws Exception {
         if ("inapp".equals(channel.getType())) {
             notificationRecordService.recordInApp(channel, title, content, sourceType, sourceId, sourceName);
             log.info("[InApp Notification] {}: {}", title, content);
@@ -95,16 +76,32 @@ public class NotificationDeliveryService {
         }
         try {
             String requestUrl = buildDingtalkUrl(channel.getType(), webhookUrl, config.get("secret"));
-            String body = buildPayload(channel.getType(), title, content);
+            String body = buildPayload(channel.getType(), title, content, recipients);
             HttpResponse<String> response = postJson(requestUrl, body);
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new NotificationDeliveryException("HTTP Status Code: " + response.statusCode() + ", response: " + response.body());
-            }
+            validateDeliveryResponse(channel.getType(), response.statusCode(), response.body());
             notificationRecordService.markDeliverySucceeded(record);
         } catch (Exception e) {
             notificationRecordService.markDeliveryFailed(record, e.getMessage());
             throw e;
         }
+    }
+
+    void validateDeliveryResponse(String type, int statusCode, String body) throws Exception {
+        if (statusCode < 200 || statusCode >= 300) {
+            throw new NotificationDeliveryException("渠道返回 HTTP " + statusCode);
+        }
+        if ("webhook".equals(type)) return;
+        var response = objectMapper.readTree(body);
+        if (response != null) {
+            for (String field : java.util.List.of("code", "errcode", "StatusCode")) {
+                if (!response.has(field)) continue;
+                if (response.path(field).asInt(-1) == 0) return;
+                String message = response.path("errmsg").asText(response.path("msg")
+                        .asText(response.path("StatusMessage").asText("未知错误")));
+                throw new NotificationDeliveryException("渠道拒绝消息（" + response.path(field).asText() + "）：" + message);
+            }
+        }
+        throw new NotificationDeliveryException("渠道响应缺少消息投递结果码");
     }
 
     private HttpResponse<String> postJson(String requestUrl, String body) throws Exception {
@@ -123,7 +120,18 @@ public class NotificationDeliveryService {
     }
 
     String buildPayload(String type, String title, String content) throws JsonProcessingException {
+        return buildPayload(type, title, content, null);
+    }
+
+    String buildPayload(String type, String title, String content, String recipients) throws JsonProcessingException {
+        var ids = JobAlertRecipients.parse(recipients);
         String formattedContent = title + "\n" + content;
+        String mentions = ids.stream().map(id -> switch (type) {
+            case "feishu" -> "<at user_id=\"" + id + "\">" + id + "</at>";
+            case "wecom" -> "<@" + id + ">";
+            default -> "@" + id;
+        }).collect(java.util.stream.Collectors.joining(" "));
+        if (!mentions.isEmpty()) formattedContent += "\n" + mentions;
         Map<String, Object> payload;
         switch (type) {
             case "feishu" -> payload = Map.of(
@@ -132,7 +140,7 @@ public class NotificationDeliveryService {
             );
             case "wecom" -> payload = Map.of(
                     "msgtype", "markdown",
-                    "markdown", Map.of("content", buildWecomMarkdown(title, content))
+                    "markdown", Map.of("content", buildWecomMarkdown(title, content) + (mentions.isEmpty() ? "" : "\n" + mentions))
             );
             case "dingtalk" -> payload = Map.of(
                     "msgtype", "text",
@@ -143,6 +151,17 @@ public class NotificationDeliveryService {
                     "message", content
             );
             default -> throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "暂不支持当前渠道类型: " + type);
+        }
+        if (!ids.isEmpty()) {
+            payload = new java.util.LinkedHashMap<>(payload);
+            if ("dingtalk".equals(type)) {
+                payload.put("at", Map.of(
+                        "atMobiles", ids.stream().filter(id -> id.matches("1[0-9]{10}")).toList(),
+                        "atUserIds", ids.stream().filter(id -> !id.matches("1[0-9]{10}")).toList(),
+                        "isAtAll", false));
+            } else if ("webhook".equals(type)) {
+                payload.put("mentions", ids);
+            }
         }
         return objectMapper.writeValueAsString(payload);
     }
