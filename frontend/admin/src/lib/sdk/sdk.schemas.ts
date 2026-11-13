@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.5.5
+ * OpenAPI spec version: 1.5.6
  */
 export interface WorkspaceRoleRequest {
   /**
@@ -785,6 +785,7 @@ export interface JobRequest {
   alertRule?: string;
   /**
      * 作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号
+     * @minLength 0
      * @maxLength 2048
      */
   alertRecipients?: string;
@@ -1560,6 +1561,8 @@ export interface JobResponse {
   docUrl?: string;
   alertChannelId?: number;
   alertRule?: string;
+  /** 作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号 */
+  alertRecipients?: string;
   createdBy?: number;
   creatorName?: string;
   updatedBy?: number;
@@ -1571,11 +1574,6 @@ export interface JobResponse {
   schedulerWorkflowNames?: string[];
   lineageSources?: string[];
   lineageTargets?: string[];
-  /**
-     * 作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号
-     * @maxLength 2048
-     */
-  alertRecipients?: string;
 }
 
 export interface OpenApiKeyRequest {
@@ -1742,16 +1740,13 @@ export interface JobDefinition {
      */
   docUrl?: string;
   alertRule?: string;
+  /** 作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号 */
+  alertRecipients?: string;
   runtime?: RuntimeReference;
   server?: ServerReference;
   starRocks?: StarRocksReference;
   dependencies?: ResourceReference[];
   alertChannel?: AlertReference;
-  /**
-     * 作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号
-     * @maxLength 2048
-     */
-  alertRecipients?: string;
 }
 
 export interface JobExportDocument {
@@ -3088,6 +3083,8 @@ export interface ComparisonItem {
   productionSql?: string;
   localJarConfig?: string;
   productionJarConfig?: string;
+  localJobConfig?: string;
+  productionJobConfig?: string;
   localParallelism?: number;
   productionParallelism?: number;
   localFlinkConfig?: string;
@@ -3098,8 +3095,6 @@ export interface ComparisonItem {
   productionRuntimeMode?: string;
   localExecutionMode?: string;
   productionExecutionMode?: string;
-  localJobConfig?: string;
-  productionJobConfig?: string;
 }
 
 export type FlinkJobComparisonResponseCounts = {[key: string]: number};

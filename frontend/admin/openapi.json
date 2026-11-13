@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.5.5"
+    "version": "1.5.6"
   },
   "servers": [
     {
@@ -23351,13 +23351,13 @@
           "keyPrefix": {
             "type": "string"
           },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
           "apiKey": {
             "type": "string",
             "description": "完整密钥，仅有管理权限且已加密保存的密钥返回"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -23709,9 +23709,10 @@
             "type": "string"
           },
           "alertRecipients": {
+            "maxLength": 2048,
+            "minLength": 0,
             "type": "string",
-            "description": "作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号",
-            "maxLength": 2048
+            "description": "作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号"
           }
         }
       },
@@ -25287,6 +25288,10 @@
           "alertRule": {
             "type": "string"
           },
+          "alertRecipients": {
+            "type": "string",
+            "description": "作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号"
+          },
           "createdBy": {
             "type": "integer",
             "format": "int64"
@@ -25333,10 +25338,6 @@
             "items": {
               "type": "string"
             }
-          },
-          "alertRecipients": {
-            "type": "string",
-            "description": "作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号"
           }
         }
       },
@@ -25605,6 +25606,10 @@
           "alertRule": {
             "type": "string"
           },
+          "alertRecipients": {
+            "type": "string",
+            "description": "作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号"
+          },
           "runtime": {
             "$ref": "#/components/schemas/RuntimeReference"
           },
@@ -25622,10 +25627,6 @@
           },
           "alertChannel": {
             "$ref": "#/components/schemas/AlertReference"
-          },
-          "alertRecipients": {
-            "type": "string",
-            "description": "作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号"
           }
         }
       },
@@ -29461,6 +29462,12 @@
           "productionJarConfig": {
             "type": "string"
           },
+          "localJobConfig": {
+            "type": "string"
+          },
+          "productionJobConfig": {
+            "type": "string"
+          },
           "localParallelism": {
             "type": "integer",
             "format": "int32"
@@ -29491,12 +29498,6 @@
             "type": "string"
           },
           "productionExecutionMode": {
-            "type": "string"
-          },
-          "localJobConfig": {
-            "type": "string"
-          },
-          "productionJobConfig": {
             "type": "string"
           }
         }
