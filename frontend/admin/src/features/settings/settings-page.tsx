@@ -21,7 +21,7 @@ const Users = dynamic(() => import('./components/users').then((module) => module
 const BuiltinPlugins = dynamic(() => import('@/features/plugins').then((module) => module.BuiltinPlugins), { loading: SettingsPanelLoading });
 const AuditLogSettings = dynamic(() => import('./components/audit-log-settings').then((module) => module.AuditLogSettings), { loading: SettingsPanelLoading });
 
-const DEFAULT_TAB: SettingsTabKey = 'defaults';
+const DEFAULT_TAB: SettingsTabKey = 'plugins';
 const TAB_PARAM = 'tab';
 const settingsTabKeys = new Set<SettingsTabKey>(settingsTabs.map((tab) => tab.key));
 type AccessTab = 'members' | 'roles';
