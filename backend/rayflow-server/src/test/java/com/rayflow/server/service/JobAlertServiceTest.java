@@ -1,5 +1,6 @@
 package com.rayflow.server.service;
 
+import com.rayflow.server.config.properties.RayflowCoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
@@ -65,7 +66,8 @@ class JobAlertServiceTest {
             jobVersionMapper,
             new ObjectMapper(),
             userService,
-            flinkClusterService);
+            flinkClusterService,
+            new AlertTimeFormatter(new RayflowCoreProperties("Asia/Shanghai", null, null, null, null)));
 
     @Test
     void sendsToConfiguredChannelWhenRuleMatches() {
@@ -104,8 +106,8 @@ class JobAlertServiceTest {
         assertTrue(content.contains("Flink 运行时: Standalone Prod (2.1.0)"));
         assertTrue(content.contains("部署模式: Standalone Session"));
         assertTrue(content.contains("提交方式: SQL Gateway"));
-        assertTrue(content.contains("开始时间: 2026-08-10 00:50:01"));
-        assertTrue(content.contains("结束时间: 2026-08-10 01:07:28"));
+        assertTrue(content.contains("开始时间: 2026-08-10 08:50:01 +08:00 [Asia/Shanghai]"));
+        assertTrue(content.contains("结束时间: 2026-08-10 09:07:28 +08:00 [Asia/Shanghai]"));
         assertTrue(content.contains("运行耗时: 17 分 27 秒"));
         assertTrue(content.contains("错误信息: boom"));
     }

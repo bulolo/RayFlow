@@ -451,6 +451,31 @@ class JobTransferServiceTest {
         assertThrows(BusinessException.class, () -> service.validateImport(document));
     }
 
+    @Test
+    void overwriteUpdatesExistingIdAndCreatesOnlyMissingJobs() {
+        var document = JobExportDocument.builder().schemaVersion(JobTransferService.SCHEMA_VERSION)
+                .kind(JobTransferService.DOCUMENT_KIND)
+                .jobs(List.of(sqlDefinition("orders", "prod"), sqlDefinition("new-job", "prod"))).build();
+        when(flinkClusterService.listCurrentTenantClusters()).thenReturn(List.of(cluster(17L, "prod")));
+        when(jobService.listCurrentTenantJobNames()).thenReturn(Set.of("orders"));
+        when(jobService.createJob(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        org.mockito.Mockito.doAnswer(invocation -> {
+            Job job = invocation.getArgument(1);
+            job.setId(invocation.getArgument(0));
+            return null;
+        }).when(jobService).overwriteJobDefinition(org.mockito.ArgumentMatchers.eq(19L), any(Job.class));
+        var result = service.importJobs(document, java.util.Map.of("orders", 19L));
+        assertThat(result.getImportedCount()).isEqualTo(2);
+        assertThat(result.getJobs()).extracting("jobName").containsExactly("orders", "new-job");
+        var overwritten = org.mockito.ArgumentCaptor.forClass(Job.class);
+        verify(jobService).overwriteJobDefinition(org.mockito.ArgumentMatchers.eq(19L), overwritten.capture());
+        assertThat(overwritten.getValue().getClusterId()).isEqualTo(17L);
+        assertThat(overwritten.getValue().getContent()).isEqualTo("SELECT 1");
+        var created = org.mockito.ArgumentCaptor.forClass(Job.class);
+        verify(jobService).createJob(created.capture());
+        assertThat(created.getValue().getJobName()).isEqualTo("new-job");
+    }
+
     private static FlinkCluster cluster(Long id, String name) {
         FlinkCluster cluster = new FlinkCluster();
         cluster.setId(id);

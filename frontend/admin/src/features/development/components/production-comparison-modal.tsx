@@ -8,12 +8,13 @@ import {
   compareConfiguredFlinkJobSource,
   importFlinkJobSource,
   getFlinkJobComparisonSource,
+  type JobSourceNamesRequest,
   type ComparisonItem as GeneratedComparisonItem,
   type FlinkJobComparisonResponse,
   type FlinkJobComparisonSourceResponse,
 } from '@/shared/api';
 import { ColumnFilterHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
-import { Button, Modal, Tooltip } from '@/components/ui';
+import { Button, Modal, Select, Tooltip } from '@/components/ui';
 import { CodeMergeDiffView } from '@/features/development/components/code-merge-diff-view';
 import { getErrorMessage } from '@/lib/error-message';
 import { useWorkspacePermissions, hasWorkspacePermission } from '@/shared/auth/workspace-permissions';
@@ -123,10 +124,11 @@ export function ProductionComparisonModal({ open, onOpenChange, syncMode = false
   const workspacePermissions = useWorkspacePermissions();
   const canManagePlugin = hasWorkspacePermission(workspacePermissions.data, 'plugin:manage');
   const pluginConfigHref = canManagePlugin
-    ? '/config-center?tab=plugins&configure=job-difference-comparison#job-difference-comparison'
+    ? `/config-center?tab=plugins&configure=${syncMode ? 'rayflow-migration' : 'job-difference-comparison'}#${syncMode ? 'rayflow-migration' : 'job-difference-comparison'}`
     : '/config-center?tab=plugins#job-difference-comparison';
   const [loading, setLoading] = useState(false);
   const [comparison, setComparison] = useState<Comparison | null>(null);
+  const [existingJobStrategy, setExistingJobStrategy] = useState<NonNullable<JobSourceNamesRequest['existingJobStrategy']>>('SQL_ONLY');
   const [importingJob, setImportingJob] = useState<string | null>(null);
   const [source, setSource] = useState<FlinkJobComparisonSourceResponse | null>(null);
   const [selected, setSelected] = useState<ComparisonItem | null>(null);
@@ -157,7 +159,7 @@ export function ProductionComparisonModal({ open, onOpenChange, syncMode = false
     if (!item.jobName) return;
     setImportingJob(item.jobName);
     try {
-      const result = await importFlinkJobSource({ jobNames: [item.jobName] });
+      const result = await importFlinkJobSource({ jobNames: [item.jobName], existingJobStrategy });
       const warning = result.warnings?.length ? `；${result.warnings.join('；')}` : '';
       toast.success(`已同步作业「${item.jobName}」`, { description: `处理 ${result.importedCount ?? 1} 个作业${warning}` });
       await loadActive();
@@ -236,8 +238,8 @@ export function ProductionComparisonModal({ open, onOpenChange, syncMode = false
         }
         onOpenChange(nextOpen);
       }}
-      title={syncMode ? '同步 RayFlow 作业' : '作业差异对比'}
-      description={syncMode ? '读取来源 RayFlow 作业；在列表中选择“同步”即可导入当前工作空间。' : '读取插件中已配置的来源开放 API，实时对比当前工作空间与来源的最新作业配置。'}
+      title={syncMode ? 'RayFlow 作业迁移' : '作业差异对比'}
+      description={syncMode ? '来源作业不存在时新建；已存在时按所选方式更新草稿，发布版本后上线。' : '读取插件中已配置的来源开放 API，实时对比当前工作空间与来源的最新作业配置。'}
       size="fullscreen"
       className="h-[94vh]"
       showFooter={false}
@@ -358,6 +360,16 @@ export function ProductionComparisonModal({ open, onOpenChange, syncMode = false
                     </label>
                   ))}
                 </div>
+                {syncMode ? <Select
+                  className="w-64"
+                  value={existingJobStrategy}
+                  disabled={Boolean(importingJob)}
+                  onValueChange={(value) => setExistingJobStrategy(value as NonNullable<JobSourceNamesRequest['existingJobStrategy']>)}
+                  options={[
+                    { value: 'SQL_ONLY', label: '已有作业：仅更新 SQL' },
+                    { value: 'OVERWRITE', label: '已有作业：覆盖 SQL 与配置' },
+                  ]}
+                /> : null}
                 <Button size="sm" variant="ghost" disabled={loading || !source} onClick={() => void loadActive()}>
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}刷新对比
                 </Button>
@@ -398,7 +410,7 @@ export function ProductionComparisonModal({ open, onOpenChange, syncMode = false
                 <table className="w-full border-collapse text-left text-sm">
                   <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500"><tr><th className="px-4 py-3">作业</th><th className="px-4 py-3">类型</th><th className="px-4 py-3">目录</th><th className="px-4 py-3">结论</th><th className="px-3 py-2"><ColumnFilterHeader label="差异内容" activeValue={differenceFilter} options={DIFFERENCE_FILTER_OPTIONS} onChange={setDifferenceFilter} /></th><th className="px-4 py-3 text-right">操作</th></tr></thead>
                   <tbody>
-                    {visibleItems.map((item) => <tr key={`${item.status}:${item.key}`} className="border-t border-border-subtle"><td className="px-4 py-2.5 font-semibold text-slate-800">{item.jobName || '-'}</td><td className="px-4 py-2.5 text-slate-500">{item.localJobType ?? item.productionJobType ?? '-'}</td><td className="px-4 py-2.5 text-slate-500">{item.jobGroup || '根目录'}</td><td className="px-4 py-2.5"><span className={`inline-flex rounded-md border px-2 py-1 text-xs font-semibold ${STATUS_META[item.status].className}`}>{statusLabel(item.status, localWorkspaceName, productionWorkspaceName)}</span></td><td className="px-4 py-2.5"><div className="flex flex-wrap gap-1">{item.differences.length ? item.differences.map((difference) => <span key={difference} className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{DIFFERENCE_LABEL[difference]}</span>) : <span className="text-xs text-slate-400">—</span>}</div></td><td className="px-4 py-2.5 text-right"><Button size="sm" variant="ghost" onClick={() => { setDetailTab(initialDetailTab(item)); setSelected(item); }}><GitCompare className="h-4 w-4" />{item.status === 'IDENTICAL' ? '查看内容' : '查看差异'}</Button>{item.productionJobType && item.status !== 'IDENTICAL' ? <Button size="sm" variant="ghost" disabled={importingJob === item.jobName} onClick={() => void importSourceJob(item)}>{importingJob === item.jobName ? <Loader2 className="h-4 w-4 animate-spin" /> : null}同步</Button> : null}</td></tr>)}
+                    {visibleItems.map((item) => <tr key={`${item.status}:${item.key}`} className="border-t border-border-subtle"><td className="px-4 py-2.5 font-semibold text-slate-800">{item.jobName || '-'}</td><td className="px-4 py-2.5 text-slate-500">{item.localJobType ?? item.productionJobType ?? '-'}</td><td className="px-4 py-2.5 text-slate-500">{item.jobGroup || '根目录'}</td><td className="px-4 py-2.5"><span className={`inline-flex rounded-md border px-2 py-1 text-xs font-semibold ${STATUS_META[item.status].className}`}>{statusLabel(item.status, localWorkspaceName, productionWorkspaceName)}</span></td><td className="px-4 py-2.5"><div className="flex flex-wrap gap-1">{item.differences.length ? item.differences.map((difference) => <span key={difference} className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{DIFFERENCE_LABEL[difference]}</span>) : <span className="text-xs text-slate-400">—</span>}</div></td><td className="px-4 py-2.5 text-right"><Button size="sm" variant="ghost" onClick={() => { setDetailTab(initialDetailTab(item)); setSelected(item); }}><GitCompare className="h-4 w-4" />{item.status === 'IDENTICAL' ? '查看内容' : '查看差异'}</Button>{syncMode && item.productionJobType && item.status !== 'IDENTICAL' ? <Button size="sm" variant="ghost" disabled={importingJob === item.jobName} onClick={() => void importSourceJob(item)}>{importingJob === item.jobName ? <Loader2 className="h-4 w-4 animate-spin" /> : null}同步</Button> : null}</td></tr>)}
                     {!visibleItems.length ? <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-400">当前筛选没有作业</td></tr> : null}
                   </tbody>
                 </table>

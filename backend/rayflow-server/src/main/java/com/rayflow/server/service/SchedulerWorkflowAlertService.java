@@ -10,7 +10,6 @@ import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -30,10 +29,10 @@ import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS
 public class SchedulerWorkflowAlertService {
 
     private static final String SOURCE_TYPE = "SCHEDULER_WORKFLOW";
-    private static final DateTimeFormatter ALERT_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final NotificationChannelService notificationChannelService;
     private final UserService userService;
+    private final AlertTimeFormatter alertTimeFormatter;
 
     public void notifyTerminalStatus(SchedulerWorkflow workflow, SchedulerExecution execution) {
         if (workflow == null || execution == null || workflow.getAlertChannelId() == null) {
@@ -179,8 +178,8 @@ public class SchedulerWorkflowAlertService {
         return StringUtils.hasText(triggerType) ? triggerType : "未知";
     }
 
-    private static String formatTime(LocalDateTime time) {
-        return time == null ? "-" : time.format(ALERT_TIME_FORMATTER);
+    private String formatTime(LocalDateTime time) {
+        return alertTimeFormatter.format(time);
     }
 
     private static String formatDuration(LocalDateTime startedAt, LocalDateTime finishedAt) {

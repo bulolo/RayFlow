@@ -216,6 +216,11 @@ public class JobTransferService {
 
     @Transactional
     public JobImportResponse importJobs(JobExportDocument document) {
+        return importJobs(document, java.util.Map.of());
+    }
+
+    @Transactional
+    public JobImportResponse importJobs(JobExportDocument document, java.util.Map<String, Long> targetIds) {
         validateDocumentHeader(document);
         List<FlinkCluster> clusters = flinkClusterService.listCurrentTenantClusters();
         List<FlinkJarResource> resources = flinkJarResourceService.listCurrentTenantResources();
@@ -237,8 +242,15 @@ public class JobTransferService {
             ServerConnection server = resolveServer(definition.getServer(), servers);
             StarRocksConnection starRocks = resolveStarRocks(definition.getStarRocks(), starRocksConnections);
             Job job = fromImportDefinition(definition, cluster, server, starRocks, resources, channels);
-            job.setJobName(item.getResolvedJobName());
-            imported.add(JobResponse.from(jobService.createJob(job)));
+            Long targetId = targetIds.get(definition.getJobName());
+            if (targetId == null) {
+                job.setJobName(item.getResolvedJobName());
+                imported.add(JobResponse.from(jobService.createJob(job)));
+            } else {
+                job.setJobName(definition.getJobName());
+                jobService.overwriteJobDefinition(targetId, job);
+                imported.add(JobResponse.from(job));
+            }
         }
         return JobImportResponse.builder()
                 .importedCount(imported.size())
@@ -533,7 +545,7 @@ public class JobTransferService {
         return name.length() <= maxLength ? name : name.substring(0, maxLength);
     }
 
-    private static void validateDocumentHeader(JobExportDocument document) {
+    static void validateDocumentHeader(JobExportDocument document) {
         if (document == null) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "导入文档不能为空");
         }

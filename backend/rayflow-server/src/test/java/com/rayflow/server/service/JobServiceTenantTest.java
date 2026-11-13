@@ -34,8 +34,11 @@ import static org.mockito.Mockito.when;
 
 class JobServiceTenantTest {
 
-    @Test
-    void updatesDraftDefinitionWhileJobIsRunning() {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void updatesDraftDefinitionWhileJobIsRunning(boolean overwrite) {
+        com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(
+                new org.apache.ibatis.builder.MapperBuilderAssistant(new com.baomidou.mybatisplus.core.MybatisConfiguration(), "test"), Job.class);
         JobMapper jobMapper = mock(JobMapper.class);
         PaimonCatalogMapper catalogMapper = mock(PaimonCatalogMapper.class);
         DebeziumCdcJobMapper debeziumMapper = mock(DebeziumCdcJobMapper.class);
@@ -94,10 +97,18 @@ class JobServiceTenantTest {
         when(clusterService.getRequiredForTenant(5L, 3L)).thenReturn(cluster);
         when(versionService.resolvePublishStatusAfterUpdate(existing, next)).thenReturn(PublishStatus.OUTDATED.value());
 
-        service.updateJob(7L, next);
+        if (overwrite) service.overwriteJobDefinition(7L, next);
+        else service.updateJob(7L, next);
 
         ArgumentCaptor<Job> captor = ArgumentCaptor.forClass(Job.class);
-        verify(jobMapper).updateById(captor.capture());
+        if (overwrite) {
+            var replacement = ArgumentCaptor.forClass(com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper.class);
+            verify(jobMapper).update(captor.capture(), replacement.capture());
+            org.assertj.core.api.Assertions.assertThat(replacement.getValue().getSqlSet())
+                    .contains("alert_channel_id=", "dependency_refs=");
+            org.assertj.core.api.Assertions.assertThat(replacement.getValue().getParamNameValuePairs().values())
+                    .containsNull();
+        } else verify(jobMapper).updateById(captor.capture());
         assertEquals("SELECT 2", captor.getValue().getContent());
         assertEquals("RUNNING", captor.getValue().getStatus());
         assertEquals("runtime-job-id", captor.getValue().getFlinkJobId());

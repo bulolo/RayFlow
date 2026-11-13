@@ -18,7 +18,6 @@ import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
@@ -29,14 +28,13 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class JobAlertService {
 
-    private static final DateTimeFormatter ALERT_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-
     private final NotificationChannelService notificationChannelService;
     private final JobExecutionService jobExecutionService;
     private final JobVersionMapper jobVersionMapper;
     private final ObjectMapper objectMapper;
     private final UserService userService;
     private final FlinkClusterService flinkClusterService;
+    private final AlertTimeFormatter alertTimeFormatter;
 
     public void notifyStatusChange(Job job, String previousStatus, String currentStatus, String flinkJobId) {
         notifyStatusChange(job, previousStatus, currentStatus, flinkJobId, null, null);
@@ -488,8 +486,8 @@ public class JobAlertService {
         return job == null ? null : job.getCreatedBy();
     }
 
-    private static String formatTime(LocalDateTime time) {
-        return time == null ? "-" : time.format(ALERT_TIME_FORMATTER);
+    private String formatTime(LocalDateTime time) {
+        return alertTimeFormatter.format(time);
     }
 
     private static String formatDuration(JobExecution execution) {

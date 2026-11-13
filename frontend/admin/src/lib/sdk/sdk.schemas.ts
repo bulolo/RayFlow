@@ -1968,6 +1968,17 @@ export interface FlinkRuntimeCheckResponse {
   failureReason?: string;
 }
 
+/**
+ * 已存在作业的处理方式：SQL_ONLY 仅更新 SQL；OVERWRITE 覆盖作业定义；不传则新建副本
+ */
+export type JobSourceNamesRequestExistingJobStrategy = typeof JobSourceNamesRequestExistingJobStrategy[keyof typeof JobSourceNamesRequestExistingJobStrategy];
+
+
+export const JobSourceNamesRequestExistingJobStrategy = {
+  SQL_ONLY: 'SQL_ONLY',
+  OVERWRITE: 'OVERWRITE',
+} as const;
+
 export interface JobSourceNamesRequest {
   /**
      * @minItems 0
@@ -1977,6 +1988,8 @@ export interface JobSourceNamesRequest {
      */
   jobNames: string[];
   clusterId?: number;
+  /** 已存在作业的处理方式：SQL_ONLY 仅更新 SQL；OVERWRITE 覆盖作业定义；不传则新建副本 */
+  existingJobStrategy?: JobSourceNamesRequestExistingJobStrategy;
 }
 
 export interface FlinkJarResourceResponse {

@@ -24,10 +24,12 @@ export function JobDifferenceComparisonConfigModal({
   open,
   onOpenChange,
   workspaceKey,
+  migration = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   workspaceKey?: string | null;
+  migration?: boolean;
 }) {
   const [source, setSource] = useState<FlinkJobComparisonSourceRequest>(EMPTY_SOURCE);
   const [resolvedWorkspace, setResolvedWorkspace] = useState<Pick<FlinkJobComparisonSourceResponse, 'workspaceName' | 'workspaceSlug'> | null>(null);
@@ -114,8 +116,8 @@ export function JobDifferenceComparisonConfigModal({
         if (!nextOpen) setClearConfirmationOpen(false);
         onOpenChange(nextOpen);
       }}
-      title="作业差异对比配置"
-      description="维护当前工作空间的来源 RayFlow 开放 API，用于作业差异对比。"
+      title={migration ? 'RayFlow 作业迁移配置' : '作业差异对比配置'}
+      description={migration ? '维护当前工作空间的迁移来源 RayFlow 开放 API；此来源配置也用于作业差异对比。' : '维护当前工作空间的来源 RayFlow 开放 API，用于作业差异对比。'}
       size="wide"
       showSubmit={false}
       cancelLabel="关闭"
@@ -150,9 +152,9 @@ export function JobDifferenceComparisonConfigModal({
     </Modal>
     <ConfirmModal
       open={open && clearConfirmationOpen}
-      title="清空差异对比来源"
+      title={migration ? '清空迁移来源' : '清空差异对比来源'}
       confirmLabel="确认清空"
-      description="确定清空当前工作空间的差异对比来源配置吗？"
+      description="确定清空当前工作空间的来源配置吗？迁移和差异对比共用此配置。"
       tone="danger"
       loading={busy === 'clear'}
       onClose={() => setClearConfirmationOpen(false)}

@@ -47,6 +47,8 @@ public class JobComparisonSourceService {
     private final BuiltinPluginService pluginService;
     @jakarta.annotation.Resource
     private JobTransferService jobTransferService;
+    @jakarta.annotation.Resource
+    private JobMigrationTargetService jobMigrationTargetService;
 
     public JobComparisonSourceResponse get() {
         pluginService.requireInstalled(BuiltinPluginService.JOB_DIFFERENCE_COMPARISON);
@@ -100,6 +102,24 @@ public class JobComparisonSourceService {
         JobExportDocument source = fetch(requiredEntity());
         var wanted = request.getJobNames().stream().map(String::trim).collect(java.util.stream.Collectors.toSet());
         source.setJobs(source.getJobs().stream().filter(job -> wanted.contains(job.getJobName())).toList());
+        java.util.Map<String, Long> targetIds = java.util.Map.of();
+        JobImportResponse updated = JobImportResponse.builder().importedCount(0).jobs(java.util.List.of()).build();
+        if (request.getExistingJobStrategy() != null) {
+            JobTransferService.validateDocumentHeader(source);
+            var foundNames = source.getJobs().stream().map(JobExportDocument.JobDefinition::getJobName)
+                    .collect(java.util.stream.Collectors.toSet());
+            if (!foundNames.equals(wanted) || foundNames.size() != source.getJobs().size()) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "来源作业名称缺失或重复，请刷新来源后重试");
+            }
+            targetIds = jobMigrationTargetService.findExistingJobs(source.getJobs());
+            if (request.getExistingJobStrategy() == JobSourceNamesRequest.ExistingJobStrategy.SQL_ONLY) {
+                updated = jobMigrationTargetService.updateSql(source.getJobs(), targetIds);
+                var updatedNames = targetIds.keySet();
+                source.setJobs(source.getJobs().stream().filter(job -> !updatedNames.contains(job.getJobName())).toList());
+                targetIds = java.util.Map.of();
+                if (source.getJobs().isEmpty()) return updated;
+            }
+        }
         if (request.getClusterId() != null) {
             var cluster = flinkClusterService.getRequiredForTenant(request.getClusterId(), tenantAccessService.requireCurrentTenantId());
             source.getJobs().forEach(job -> {
@@ -133,7 +153,12 @@ public class JobComparisonSourceService {
         if (source.getJobs().isEmpty()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "来源中没有找到所选作业");
         }
-        JobImportResponse result = jobTransferService.importJobs(source);
+        JobImportResponse result = targetIds.isEmpty()
+                ? jobTransferService.importJobs(source) : jobTransferService.importJobs(source, targetIds);
+        var jobs = new java.util.ArrayList<>(updated.getJobs());
+        jobs.addAll(result.getJobs());
+        result.setJobs(jobs);
+        result.setImportedCount(jobs.size());
         result.setWarnings(migrationWarnings);
         return result;
     }

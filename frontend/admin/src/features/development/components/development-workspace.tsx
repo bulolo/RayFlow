@@ -4,6 +4,7 @@ import { ConfirmModal, Field, Modal, Tooltip } from '@/components/ui';
 import { DevelopmentContextMenus } from '@/features/development/components/development-context-menus';
 import { DevelopmentJobSidebar } from '@/features/development/components/development-job-sidebar';
 import { DevelopmentMainContent } from '@/features/development/components/development-main-content';
+import { PublishVersionModal } from '@/features/development/components/publish-version-modal';
 import { DevelopmentModals } from '@/features/development/components/development-modals';
 import { JobTransferModals } from '@/features/development/components/job-transfer-modals';
 import { LeftPanelTabs } from '@/features/development/components/panel-rails';
@@ -118,6 +119,10 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
     handleRun,
     handleRunJob,
     handlePublish,
+    publishDialog,
+    publishSubmitting,
+    closePublishDialog,
+    confirmPublishVersion,
     handleCloseJobTab,
     handleCloseJobTabs,
     handleValidateSql,
@@ -530,6 +535,15 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
           viewMode={viewMode}
         />
       </div>
+
+      {publishDialog ? (
+        <PublishVersionModal
+          jobNames={publishDialog.jobNames}
+          submitting={publishSubmitting}
+          onClose={closePublishDialog}
+          onConfirm={confirmPublishVersion}
+        />
+      ) : null}
 
       <DevelopmentContextMenus
         groupContextMenu={groupContextMenu}

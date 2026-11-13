@@ -863,6 +863,15 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
 
     @Transactional
     public void updateJob(Long id, Job nextJob) {
+        updateJobDefinition(id, nextJob, false);
+    }
+
+    @Transactional
+    public void overwriteJobDefinition(Long id, Job nextJob) {
+        updateJobDefinition(id, nextJob, true);
+    }
+
+    private void updateJobDefinition(Long id, Job nextJob, boolean replaceDefinition) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Job existing = getRequiredForTenantForUpdate(id, tenantId);
         nextJob.setId(existing.getId());
@@ -884,7 +893,42 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 : flinkClusterService.getRequiredForTenant(nextJob.getClusterId(), existing.getTenantId());
         validateAndNormalizeDefinition(nextJob, cluster);
         nextJob.setPublishStatus(jobVersionService.resolvePublishStatusAfterUpdate(existing, nextJob));
-        updateById(nextJob);
+        if (replaceDefinition) {
+            var replacement = new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Job>()
+                    .eq(Job::getId, id).eq(Job::getTenantId, tenantId);
+            replacement.set(nextJob.getJobGroup() == null, Job::getJobGroup, null);
+            replacement.set(nextJob.getRuntimeMode() == null, Job::getRuntimeMode, null);
+            replacement.set(nextJob.getSubmitType() == null, Job::getSubmitType, null);
+            replacement.set(nextJob.getExecutionMode() == null, Job::getExecutionMode, null);
+            replacement.set(nextJob.getClusterId() == null, Job::getClusterId, null);
+            replacement.set(nextJob.getServerConnectionId() == null, Job::getServerConnectionId, null);
+            replacement.set(nextJob.getStarrocksConnectionId() == null, Job::getStarrocksConnectionId, null);
+            replacement.set(nextJob.getStarrocksStatementType() == null, Job::getStarrocksStatementType, null);
+            replacement.set(nextJob.getStarrocksResultAssertions() == null, Job::getStarrocksResultAssertions, null);
+            replacement.set(nextJob.getStarrocksAssertionLogic() == null, Job::getStarrocksAssertionLogic, null);
+            replacement.set(nextJob.getContent() == null, Job::getContent, null);
+            replacement.set(nextJob.getShellWorkingDirectory() == null, Job::getShellWorkingDirectory, null);
+            replacement.set(nextJob.getMainClass() == null, Job::getMainClass, null);
+            replacement.set(nextJob.getUdfFunctionName() == null, Job::getUdfFunctionName, null);
+            replacement.set(nextJob.getArgs() == null, Job::getArgs, null);
+            replacement.set(nextJob.getFlinkConfig() == null, Job::getFlinkConfig, null);
+            replacement.set(nextJob.getParallelism() == null, Job::getParallelism, null);
+            replacement.set(nextJob.getJobManagerMemory() == null, Job::getJobManagerMemory, null);
+            replacement.set(nextJob.getJobManagerCpu() == null, Job::getJobManagerCpu, null);
+            replacement.set(nextJob.getTaskManagerMemory() == null, Job::getTaskManagerMemory, null);
+            replacement.set(nextJob.getTaskManagerCpu() == null, Job::getTaskManagerCpu, null);
+            replacement.set(nextJob.getTaskSlots() == null, Job::getTaskSlots, null);
+            replacement.set(nextJob.getJarUri() == null, Job::getJarUri, null);
+            replacement.set(nextJob.getDescription() == null, Job::getDescription, null);
+            replacement.set(nextJob.getJobTags() == null, Job::getJobTags, null);
+            replacement.set(nextJob.getDocUrl() == null, Job::getDocUrl, null);
+            replacement.set(nextJob.getAlertRule() == null, Job::getAlertRule, null);
+            replacement.set(nextJob.getDependencyRefs() == null, Job::getDependencyRefs, null);
+            replacement.set(nextJob.getAlertChannelId() == null, Job::getAlertChannelId, null);
+            update(nextJob, replacement);
+        } else {
+            updateById(nextJob);
+        }
         if (!Boolean.TRUE.equals(nextJob.getGenerateLineage()) || !FlinkJobLineageExtractor.supports(nextJob)) {
             jobLineageMapper.deleteForJob(nextJob.getId(), nextJob.getTenantId());
         } else {

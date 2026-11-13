@@ -75,6 +75,11 @@ type TriggerSavepointMutation = {
   }) => Promise<unknown>;
 };
 
+type PublishVersionDialog = {
+  jobNames: string[];
+  publish: (remark: string) => Promise<boolean | void>;
+};
+
 type OperatingJobAction = 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | 'recover' | boolean;
 
 type DeleteJobOptions = {
@@ -199,6 +204,24 @@ export function useDevelopmentJobActions({
   const [runPaimonStartupEnabled, setRunPaimonStartupEnabled] = useState(false);
   const [runSavepointsLoading, setRunSavepointsLoading] = useState(false);
   const [runSubmitting, setRunSubmitting] = useState(false);
+  const [publishDialog, setPublishDialog] = useState<PublishVersionDialog | null>(null);
+  const [publishSubmitting, setPublishSubmitting] = useState(false);
+
+  function closePublishDialog() {
+    if (!publishSubmitting) setPublishDialog(null);
+  }
+
+  async function confirmPublishVersion(remark: string) {
+    if (!publishDialog || publishSubmitting) return;
+    setPublishSubmitting(true);
+    try {
+      const result = await publishDialog.publish(remark);
+      if (result !== false) setPublishDialog(null);
+    } finally {
+      setPublishSubmitting(false);
+    }
+  }
+
 
   async function deleteJobImmediately(job: JobResponse, options: DeleteJobOptions = {}) {
     if (!job.id) return;
@@ -349,8 +372,23 @@ export function useDevelopmentJobActions({
       toast.error('请先选择作业');
       return;
     }
+    if (typeof remark === 'string') {
+      await publishSelectedJob(remark);
+      return;
+    }
+    setPublishDialog({
+      jobNames: [draft.jobName || selectedJob.jobName || String(selectedJob.id)],
+      publish: publishSelectedJob,
+    });
+  }
+
+  async function publishSelectedJob(remark: string) {
+    if (!selectedJob?.id) {
+      toast.error('请先选择作业');
+      return false;
+    }
     const saved = await handleSave();
-    if (!saved) return;
+    if (!saved) return false;
     try {
       const normalizedRemark = typeof remark === 'string' ? remark.trim() : '';
       const version = await publishJob.mutateAsync({
@@ -361,8 +399,10 @@ export function useDevelopmentJobActions({
       await queryClient.refetchQueries({ exact: true, queryKey: getListJobVersionsQueryKey(selectedJob.id) });
       await jobsRefetch();
       toast.success(`作业「${draft.jobName || selectedJob.jobName || selectedJob.id}」已发布 ${version.versionName ?? ''}`.trim());
+      return true;
     } catch (error) {
       toast.error(getErrorMessage(error, '发布作业版本失败'));
+      return false;
     }
   }
 
@@ -488,17 +528,26 @@ export function useDevelopmentJobActions({
     if (value) setRunSavepointPath('');
   }
 
-  async function handlePublishJob(job: JobResponse) {
-    if (!job.id) return;
+  async function handlePublishJob(job: JobResponse, remark?: string): Promise<boolean | void> {
+    if (!job.id) return false;
+    if (typeof remark !== 'string') {
+      setPublishDialog({
+        jobNames: [job.jobName || String(job.id)],
+        publish: (content) => handlePublishJob(job, content),
+      });
+      return;
+    }
     withOperatingFlag(setOperatingJobIds, [job.id], 'publish');
     try {
-      const version = await publishJob.mutateAsync({ id: job.id, data: undefined });
+      const version = await publishJob.mutateAsync({ id: job.id, data: { remark: remark.trim() || undefined } });
       await queryClient.invalidateQueries({ queryKey: getListJobVersionsQueryKey(job.id) });
       await queryClient.refetchQueries({ exact: true, queryKey: getListJobVersionsQueryKey(job.id) });
       await jobsRefetch();
       toast.success(`作业「${job.jobName ?? job.id}」已发布 ${version.versionName ?? ''}`.trim());
+      return true;
     } catch (error) {
       toast.error(getErrorMessage(error, '发布作业版本失败'));
+      return false;
     } finally {
       clearOperatingFlag(setOperatingJobIds, [job.id]);
     }
@@ -522,7 +571,7 @@ export function useDevelopmentJobActions({
     }
   }
 
-  async function handleBatchPublishJobs(rows: JobResponse[]) {
+  async function handleBatchPublishJobs(rows: JobResponse[], remark?: string) {
     const publishable = rows.filter(
       (job): job is JobResponse & { id: number } =>
         Boolean(job.id),
@@ -531,13 +580,20 @@ export function useDevelopmentJobActions({
       toast.info('没有可发布的作业');
       return;
     }
+    if (typeof remark !== 'string') {
+      setPublishDialog({
+        jobNames: publishable.map((job) => job.jobName || String(job.id)),
+        publish: (content) => handleBatchPublishJobs(publishable, content),
+      });
+      return;
+    }
     const jobIds = publishable.map((job) => job.id);
     withOperatingFlag(setOperatingJobIds, jobIds, 'publish');
     const failed: string[] = [];
     try {
       for (const job of publishable) {
         try {
-          await publishJob.mutateAsync({ id: job.id, data: undefined });
+          await publishJob.mutateAsync({ id: job.id, data: { remark: remark.trim() || undefined } });
           await queryClient.invalidateQueries({ queryKey: getListJobVersionsQueryKey(job.id) });
         } catch (error) {
           failed.push(`${job.jobName ?? job.id}：${getErrorMessage(error, '发布失败')}`);
@@ -793,6 +849,10 @@ export function useDevelopmentJobActions({
   }
 
   return {
+    publishDialog,
+    publishSubmitting,
+    closePublishDialog,
+    confirmPublishVersion,
     batchSavepointJobs,
     createOpen,
     handleBatchCancelJobs,

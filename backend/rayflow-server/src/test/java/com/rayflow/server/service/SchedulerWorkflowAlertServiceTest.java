@@ -1,5 +1,6 @@
 package com.rayflow.server.service;
 
+import com.rayflow.server.config.properties.RayflowCoreProperties;
 import com.rayflow.server.model.entity.SchedulerExecution;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,8 @@ class SchedulerWorkflowAlertServiceTest {
     void skipsSuccessNotificationByDefault() {
         NotificationChannelService notificationChannelService = mock(NotificationChannelService.class);
         UserService userService = mock(UserService.class);
-        SchedulerWorkflowAlertService service = new SchedulerWorkflowAlertService(notificationChannelService, userService);
+        SchedulerWorkflowAlertService service = new SchedulerWorkflowAlertService(notificationChannelService, userService,
+                new AlertTimeFormatter(new RayflowCoreProperties("Asia/Shanghai", null, null, null, null)));
         SchedulerWorkflow workflow = workflow();
         workflow.setAlertRule(null);
         SchedulerExecution execution = new SchedulerExecution();
@@ -42,7 +44,8 @@ class SchedulerWorkflowAlertServiceTest {
     void sendsConciseSuccessNotification() {
         NotificationChannelService notificationChannelService = mock(NotificationChannelService.class);
         UserService userService = mock(UserService.class);
-        SchedulerWorkflowAlertService service = new SchedulerWorkflowAlertService(notificationChannelService, userService);
+        SchedulerWorkflowAlertService service = new SchedulerWorkflowAlertService(notificationChannelService, userService,
+                new AlertTimeFormatter(new RayflowCoreProperties("Asia/Shanghai", null, null, null, null)));
         SchedulerWorkflow workflow = workflow();
         SchedulerExecution execution = new SchedulerExecution();
         execution.setId(38L);
@@ -68,6 +71,8 @@ class SchedulerWorkflowAlertServiceTest {
         assertTrue(contentCaptor.getValue().contains("运行实例 ID: 38"));
         assertTrue(contentCaptor.getValue().contains("触发类型: 定时调度"));
         assertTrue(contentCaptor.getValue().contains("触发人: 用户 #7"));
+        assertTrue(contentCaptor.getValue().contains("开始时间: 2026-07-20 09:56:27 +08:00 [Asia/Shanghai]"));
+        assertTrue(contentCaptor.getValue().contains("结束时间: 2026-07-20 09:57:35 +08:00 [Asia/Shanghai]"));
         assertTrue(contentCaptor.getValue().contains("运行耗时: 1 分 8 秒"));
         assertTrue(contentCaptor.getValue().contains("执行结果: 所有节点已按依赖完成"));
     }
