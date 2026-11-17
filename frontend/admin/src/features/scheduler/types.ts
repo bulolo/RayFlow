@@ -2,6 +2,7 @@ export interface Workflow {
   id: number;
   name: string;
   description: string;
+  tags: string;
   cron: string;
   period: string;
   timezone?: string;

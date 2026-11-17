@@ -39,6 +39,7 @@ export function toWorkflow(response: SchedulerWorkflowResponse): Workflow {
     id: response.id ?? 0,
     name: response.workflowName ?? '',
     description: response.description ?? '',
+    tags: response.tags ?? '',
     cron: response.cron ?? '',
     period: response.period ?? '',
     timezone: response.timezone,
@@ -78,6 +79,7 @@ export function toWorkflowRequest(workflow: Workflow): SchedulerWorkflowRequest 
   const request: SchedulerWorkflowRequest = {
     workflowName: workflow.name,
     description: workflow.description,
+    tags: workflow.tags,
     cron: workflow.cron,
     period: workflow.period,
     timezone: workflow.timezone,

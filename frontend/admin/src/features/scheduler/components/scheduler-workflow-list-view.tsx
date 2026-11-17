@@ -1,9 +1,10 @@
 'use client';
 
 import { Tooltip } from '@/components/ui';
-import { useMemo } from 'react';
-import { AlertCircle, Download, Upload, Copy, CalendarClock, GitBranch, LockKeyhole, Play, Plus, RefreshCw, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { AlertCircle, CalendarClock, Copy, Download, GitBranch, Loader2, LockKeyhole, MoreHorizontal, Play, Plus, RefreshCw, Rocket, Sliders, Terminal, Trash2, Upload, Waypoints, X } from 'lucide-react';
 import { Button, Badge } from '@/components/ui';
+import { FloatingMenu } from '@/components/ui/floating-menu';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
 import { executionStatusTone, schedulerStatusLabel } from '@/features/scheduler/status';
@@ -34,6 +35,79 @@ function workflowScheduleBadge(workflow: Workflow) {
     : { label: '定时暂停', dotClassName: 'bg-slate-300' };
 }
 
+export function WorkflowSettingsMenu({
+  workflow,
+  onScheduleOpen,
+  onRuntimeOpen,
+  runtimeDisabled = false,
+  compact = false,
+}: {
+  workflow: Workflow;
+  onScheduleOpen: (workflow: Workflow) => void;
+  onRuntimeOpen: (workflow: Workflow) => void | Promise<void>;
+  runtimeDisabled?: boolean;
+  compact?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLElement | null>(null);
+
+  return (
+    <div className="relative inline-flex">
+      <Button
+        onClick={(event) => {
+          triggerRef.current = event.currentTarget;
+          setOpen((current) => !current);
+        }}
+        variant="ghost"
+        className={compact ? 'h-7 px-2 text-xs' : 'h-8 px-2.5 text-xs'}
+        title="设置工作流调度与运行策略"
+        aria-expanded={open}
+        aria-haspopup="menu"
+      >
+        <Sliders className="h-3.5 w-3.5" />
+        {compact ? '设置' : '工作流设置'}
+      </Button>
+      <FloatingMenu
+        align="end"
+        role="menu"
+        aria-label={`${workflow.name}工作流设置`}
+        width={176}
+        className="overflow-hidden py-1"
+        triggerRef={triggerRef}
+        open={open}
+        onClose={() => setOpen(false)}
+      >
+        <button
+          type="button"
+          role="menuitem"
+          className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+          onClick={() => {
+            setOpen(false);
+            onScheduleOpen(workflow);
+          }}
+        >
+          <CalendarClock className="h-3.5 w-3.5" />
+          调度设置
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          disabled={runtimeDisabled}
+          title={runtimeDisabled ? '工作流运行中，暂不可修改运行配置' : undefined}
+          className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-45"
+          onClick={() => {
+            setOpen(false);
+            void onRuntimeOpen(workflow);
+          }}
+        >
+          <Sliders className="h-3.5 w-3.5" />
+          运行配置
+        </button>
+      </FloatingMenu>
+    </div>
+  );
+}
+
 export function WorkflowListView({
   alertFilter,
   channelsList,
@@ -52,9 +126,12 @@ export function WorkflowListView({
   onPageChange,
   onCancelRun,
   onRun,
+  onPublish,
+  openingPublishWorkflowId,
   onRefresh,
   onOpenPlatformSettings,
   onScheduleOpen,
+  onRuntimeOpen,
   runningWorkflowId,
   refreshing,
   onSearchChange,
@@ -91,9 +168,12 @@ export function WorkflowListView({
   onPageChange: (page: number) => void;
   onCancelRun: (workflow: Workflow) => void;
   onRun: (workflow: Workflow) => void;
+  onPublish: (workflow: Workflow) => void | Promise<void>;
+  openingPublishWorkflowId: number | null;
   onRefresh: () => void;
   onOpenPlatformSettings: () => void;
   onScheduleOpen: (workflow: Workflow) => void;
+  onRuntimeOpen: (workflow: Workflow) => void | Promise<void>;
   runningWorkflowId: number | null;
   refreshing: boolean;
   onSearchChange: (value: string) => void;
@@ -147,6 +227,8 @@ export function WorkflowListView({
     executionFilter !== 'all',
     alertFilter !== 'all',
   ].filter(Boolean).length;
+  const [openActionWorkflowId, setOpenActionWorkflowId] = useState<number | null>(null);
+  const actionMenuTriggerRef = useRef<HTMLElement | null>(null);
 
   return (
     <div className="space-y-6">
@@ -176,7 +258,7 @@ export function WorkflowListView({
           </>
         )}
         onSearchChange={onSearchChange}
-        searchPlaceholder="搜索工作流名称、描述、周期或 Cron"
+        searchPlaceholder="搜索工作流名称、标签、描述、周期或 Cron"
         searchValue={searchValue}
       />
 
@@ -278,6 +360,7 @@ export function WorkflowListView({
               rows.map((workflow) => {
                 const executionStatus = runningWorkflowId === workflow.id ? 'RUNNING' : workflow.latestExecutionStatus;
                 const scheduleBadge = workflowScheduleBadge(workflow);
+                const workflowTags = workflow.tags.split(/[,，]/).map((tag) => tag.trim()).filter(Boolean);
                 return (
                 <tr key={workflow.id} className="transition-colors hover:bg-slate-50/50">
                   <td className="max-w-[300px] px-5 py-3">
@@ -295,8 +378,15 @@ export function WorkflowListView({
                         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2 text-xs font-medium text-slate-400">
                           <span className="shrink-0 rounded bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 ring-1 ring-slate-200">ID {workflow.id}</span>
                           <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 ring-1 ring-slate-200">{workflow.nodeCount} 个节点</span>
-                          {workflow.description ? <Tooltip asChild content={workflow.description}><span className="truncate">{workflow.description}</span></Tooltip> : null}
                         </div>
+                        <Tooltip asChild content={workflow.description || '暂无描述'}><div className="mt-1 max-w-full truncate text-xs text-slate-500">{workflow.description || '暂无描述'}</div></Tooltip>
+                        {workflowTags.length ? (
+                          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1">
+                            {workflowTags.map((tag) => (
+                            <span key={tag} className="max-w-32 truncate rounded bg-primary/5 px-1.5 py-0.5 text-[10px] font-semibold text-primary" title={tag}>{tag}</span>
+                            ))}
+                          </div>
+                        ) : null}
                       </div>
                     </div>
                   </td>
@@ -366,9 +456,7 @@ export function WorkflowListView({
                   </td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-1.5">
-                      <Button onClick={() => onScheduleOpen(workflow)} variant="ghost" className="h-7 w-7 p-0" title="调度设置" aria-label="调度设置">
-                        <CalendarClock className="h-3.5 w-3.5" />
-                      </Button>
+                      <WorkflowSettingsMenu compact workflow={workflow} onScheduleOpen={onScheduleOpen} onRuntimeOpen={onRuntimeOpen} runtimeDisabled={executionStatus === 'RUNNING'} />
                       <Button onClick={() => onDesignerOpen(workflow)} variant="ghost" className="h-7 w-7 p-0" title="任务编排" aria-label="任务编排">
                         <Waypoints className="h-3.5 w-3.5" />
                       </Button>
@@ -381,17 +469,61 @@ export function WorkflowListView({
                       >
                         {runningWorkflowId === workflow.id ? <X className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                       </Button>
-                      <Button onClick={() => onLogsOpen(workflow)} variant="ghost" className="h-7 px-2 text-xs" title="运行日志" aria-label="运行日志">
-                        <Terminal className="h-3.5 w-3.5" />
-                        日志
+                      <Button
+                        onClick={() => onPublish(workflow)}
+                        variant="ghost"
+                        className="h-7 w-7 p-0"
+                        title={workflow.nodeCount <= 0 ? '请先添加至少一个作业节点' : executionStatus === 'RUNNING' ? '工作流运行中，暂不可发布' : '发布版本'}
+                        aria-label="发布版本"
+                        disabled={workflow.nodeCount <= 0 || executionStatus === 'RUNNING' || openingPublishWorkflowId !== null}
+                      >
+                        {openingPublishWorkflowId === workflow.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
                       </Button>
-                      <Button onClick={() => onExport(workflow)} variant="ghost" className="h-7 w-7 p-0" title="导出工作流" aria-label="导出工作流"><Download className="h-3.5 w-3.5" /></Button>
-                      <Button onClick={() => onCopy(workflow)} variant="ghost" className="h-7 w-7 p-0" title="复制工作流" aria-label="复制工作流">
-                        <Copy className="h-3.5 w-3.5" />
+                      <Button
+                        onClick={(event) => {
+                          actionMenuTriggerRef.current = event.currentTarget;
+                          setOpenActionWorkflowId((current) => current === workflow.id ? null : workflow.id);
+                        }}
+                        variant="ghost"
+                        className="h-7 w-7 p-0"
+                        title="更多操作"
+                        aria-label="更多操作"
+                        aria-haspopup="menu"
+                        aria-expanded={openActionWorkflowId === workflow.id}
+                      >
+                        <MoreHorizontal className="h-4 w-4" />
                       </Button>
-                      <Button onClick={() => onDelete(workflow)} variant="ghost" className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700" title="删除" aria-label="删除">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      <FloatingMenu
+                        align="end"
+                        role="menu"
+                        aria-label={`${workflow.name}更多操作`}
+                        width={176}
+                        className="overflow-hidden py-1"
+                        triggerRef={actionMenuTriggerRef}
+                        open={openActionWorkflowId === workflow.id}
+                        onClose={() => setOpenActionWorkflowId(null)}
+                      >
+                        {[
+                          { label: '运行日志', icon: Terminal, run: () => onLogsOpen(workflow) },
+                          { label: '导出工作流', icon: Download, run: () => onExport(workflow) },
+                          { label: '复制工作流', icon: Copy, run: () => onCopy(workflow) },
+                          { label: '删除工作流', icon: Trash2, danger: true, run: () => onDelete(workflow) },
+                        ].map((action) => (
+                          <button
+                            key={action.label}
+                            type="button"
+                            role="menuitem"
+                            className={`flex h-9 w-full items-center gap-2 px-3 text-left text-xs font-semibold transition ${action.danger ? 'text-rose-600 hover:bg-rose-50' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
+                            onClick={() => {
+                              setOpenActionWorkflowId(null);
+                              action.run();
+                            }}
+                          >
+                            <action.icon className="h-3.5 w-3.5" />
+                            {action.label}
+                          </button>
+                        ))}
+                      </FloatingMenu>
                     </div>
                   </td>
                 </tr>

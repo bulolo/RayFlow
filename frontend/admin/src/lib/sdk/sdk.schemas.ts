@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.5.6
+ * OpenAPI spec version: 1.5.7
  */
 export interface WorkspaceRoleRequest {
   /**
@@ -248,6 +248,11 @@ export interface SchedulerWorkflowRequest {
   description?: string;
   /**
      * @minLength 0
+     * @maxLength 512
+     */
+  tags?: string;
+  /**
+     * @minLength 0
      * @maxLength 128
      */
   cron?: string;
@@ -278,6 +283,7 @@ export interface SchedulerWorkflowResponse {
   id?: number;
   workflowName?: string;
   description?: string;
+  tags?: string;
   cron?: string;
   period?: string;
   timezone?: string;

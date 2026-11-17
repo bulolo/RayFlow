@@ -15,12 +15,11 @@ import {
 } from '@/features/scheduler/components/scheduler-history-modals';
 import { WorkflowDesignerView } from '@/features/scheduler/components/scheduler-workflow-designer-view';
 import { useSchedulerWorkflowTransfer } from '../hooks/use-scheduler-workflow-transfer';
-import { WorkflowListView } from '@/features/scheduler/components/scheduler-workflow-list-view';
+import { WorkflowListView, WorkflowSettingsMenu } from '@/features/scheduler/components/scheduler-workflow-list-view';
 import type { WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import {
   Calendar,
   ChevronDown,
-  Clock,
   History,
   Play,
   RefreshCw,
@@ -36,6 +35,7 @@ import { useState } from 'react';
 export function SchedulerWorkspace() {
   const [cancelReasonOpen, setCancelReasonOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [openingPublishWorkflowId, setOpeningPublishWorkflowId] = useState<number | null>(null);
   const {
     autoLayoutWorkflow,
     viewMode,
@@ -47,7 +47,6 @@ export function SchedulerWorkspace() {
     isRunning,
     setHistoryModalOpen,
     setWorkflowToConfig,
-    setWorkflowConfigMode,
     setWorkflowConfigModalOpen,
     cancelRunningWorkflow,
     runningExecutionId,
@@ -77,6 +76,7 @@ export function SchedulerWorkspace() {
     handleRefreshWorkflows,
     setPlatformOpen,
     handleOpenScheduleConfig,
+    handleOpenRuntimeConfig,
     runWorkflowFromList,
     runningWorkflowId,
     workflowsRefreshing,
@@ -159,10 +159,12 @@ export function SchedulerWorkspace() {
     handleOpenCopyModal,
     newWorkflowName,
     newWorkflowDesc,
+    newWorkflowTags,
     setCreateModalOpen,
     handleConfirmCreateWorkflow,
     setNewWorkflowName,
     setNewWorkflowDesc,
+    setNewWorkflowTags,
     executionLogsOpen,
     executionLogsWorkflow,
     executionRows,
@@ -239,20 +241,12 @@ export function SchedulerWorkspace() {
                 <History className="h-3.5 w-3.5" />
                 历史版本
               </Button>
-              <Button
-                onClick={() => {
-                  setWorkflowToConfig({ ...selectedWorkflow });
-                  setWorkflowConfigMode('runtime');
-                  setWorkflowConfigModalOpen(true);
-                }}
-                variant="secondary"
-                size="sm"
-                className="active:scale-95 transition-all"
-                disabled={isRunning}
-              >
-                <Clock className="h-3.5 w-3.5" />
-                运行配置
-              </Button>
+              <WorkflowSettingsMenu
+                workflow={selectedWorkflow}
+                onScheduleOpen={handleOpenScheduleConfig}
+                onRuntimeOpen={handleOpenRuntimeConfig}
+                runtimeDisabled={isRunning}
+              />
               <Button
                 onClick={() => setCancelReasonOpen(true)}
                 variant="secondary"
@@ -404,7 +398,18 @@ export function SchedulerWorkspace() {
           onRefresh={() => void handleRefreshWorkflows()}
           onOpenPlatformSettings={() => setPlatformOpen(true)}
           onScheduleOpen={handleOpenScheduleConfig}
+          onRuntimeOpen={handleOpenRuntimeConfig}
           onRun={runWorkflowFromList}
+          onPublish={async (workflow) => {
+            setOpeningPublishWorkflowId(workflow.id);
+            try {
+              const loadedWorkflow = await openWorkflowDesignerById(workflow.id, workflow);
+              if (loadedWorkflow) handleSaveClick();
+            } finally {
+              setOpeningPublishWorkflowId(null);
+            }
+          }}
+          openingPublishWorkflowId={openingPublishWorkflowId}
           runningWorkflowId={runningWorkflowId}
           refreshing={workflowsRefreshing}
           onSearchChange={handleWorkflowSearchChange}
@@ -621,10 +626,12 @@ export function SchedulerWorkspace() {
         copySourceName={workflowToCopy?.name}
         name={newWorkflowName}
         description={newWorkflowDesc}
+        tags={newWorkflowTags}
         onClose={setCreateModalOpen}
         onConfirm={handleConfirmCreateWorkflow}
         onNameChange={setNewWorkflowName}
         onDescriptionChange={setNewWorkflowDesc}
+        onTagsChange={setNewWorkflowTags}
       />
 
       <SchedulerExecutionLogsModal

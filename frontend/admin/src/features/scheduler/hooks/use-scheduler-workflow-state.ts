@@ -42,6 +42,7 @@ export function useSchedulerWorkflowState({
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [newWorkflowDesc, setNewWorkflowDesc] = useState('');
   const [newWorkflowName, setNewWorkflowName] = useState('');
+  const [newWorkflowTags, setNewWorkflowTags] = useState('');
   const [workflowConfigModalOpen, setWorkflowConfigModalOpen] = useState(false);
   const [workflowConfigMode, setWorkflowConfigMode] = useState<'schedule' | 'runtime'>('schedule');
   const [workflowKeyword, setWorkflowKeyword] = useState('');
@@ -107,6 +108,7 @@ export function useSchedulerWorkflowState({
     setWorkflowToCopy(null);
     setNewWorkflowName('');
     setNewWorkflowDesc('');
+    setNewWorkflowTags('');
     setCreateModalOpen(true);
   }
 
@@ -128,6 +130,7 @@ export function useSchedulerWorkflowState({
       id: 0,
       name: newWorkflowName.trim(),
       description: newWorkflowDesc.trim(),
+      tags: newWorkflowTags.trim(),
       cron: '',
       period: '',
       status: 'PAUSED',
@@ -302,11 +305,13 @@ export function useSchedulerWorkflowState({
     handleWorkflowSearchChange,
     newWorkflowDesc,
     newWorkflowName,
+    newWorkflowTags,
     workflowConfigModalOpen,
     setCreateModalOpen,
     setDeleteConfirmOpen,
     setNewWorkflowDesc,
     setNewWorkflowName,
+    setNewWorkflowTags,
     setWorkflowConfigModalOpen,
     setWorkflowPage,
     setWorkflowConfigMode,

@@ -18,6 +18,7 @@ public class SchedulerWorkflowResponse {
     private Long id;
     private String workflowName;
     private String description;
+    private String tags;
     private String cron;
     private String period;
     private String timezone;
@@ -47,6 +48,7 @@ public class SchedulerWorkflowResponse {
                 .id(workflow.getId())
                 .workflowName(workflow.getWorkflowName())
                 .description(workflow.getDescription())
+                .tags(workflow.getTags())
                 .cron(workflow.getCron())
                 .period(workflow.getPeriod())
                 .timezone(workflow.getTimezone())

@@ -24,7 +24,7 @@ import {
   SCHEDULER_MODE_PARAM,
   SCHEDULER_WORKFLOW_ID_PARAM,
 } from '@/features/scheduler/lib/workspace-navigation';
-import type { VersionSnapshot, Workflow, WorkflowNode } from '@/features/scheduler/types';
+import type { VersionSnapshot, Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import { formatBackendUtcDuration } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error-message';
 import type { SchedulerRunRequest } from '@/shared/api';
@@ -122,6 +122,11 @@ export function useSchedulerWorkspaceController() {
 
   const [viewMode, setViewMode] = useState<'workflows' | 'designer'>('workflows');
   const [selectedWorkflow, setSelectedWorkflow] = useState<Workflow | null>(null);
+  const [workflowConfigDefinition, setWorkflowConfigDefinition] = useState<{
+    workflowId: number;
+    nodes: WorkflowNode[];
+    edges: WorkflowEdge[];
+  } | null>(null);
   const [pendingDesignerNavigation, setPendingDesignerNavigation] =
     useState<PendingDesignerNavigation | null>(null);
   const [pendingRollbackSnapshot, setPendingRollbackSnapshot] = useState<VersionSnapshot | null>(null);
@@ -250,11 +255,13 @@ export function useSchedulerWorkspaceController() {
     handleWorkflowStatusFilterChange,
     newWorkflowDesc,
     newWorkflowName,
+    newWorkflowTags,
     workflowConfigModalOpen,
     setCreateModalOpen,
     setDeleteConfirmOpen,
     setNewWorkflowDesc,
     setNewWorkflowName,
+    setNewWorkflowTags,
     setWorkflowConfigModalOpen,
     setWorkflowPage,
     setWorkflowConfigMode,
@@ -398,7 +405,7 @@ export function useSchedulerWorkspaceController() {
 
   const openWorkflowDesignerById = useCallback(
     async (workflowId: number, initialWorkflow?: Workflow, syncUrl = true) => {
-      if (workflowId <= 0) return;
+      if (workflowId <= 0) return null;
 
       async function recoverLoadedWorkflowExecution(workflow: Workflow) {
         try {
@@ -484,7 +491,7 @@ export function useSchedulerWorkspaceController() {
 
       try {
         const definition = await getSchedulerWorkflowDefinition(workflowId);
-        if (loadingDesignerWorkflowIdRef.current !== workflowId) return;
+        if (loadingDesignerWorkflowIdRef.current !== workflowId) return null;
         const loadedNodes = (definition.nodes ?? []).map(toNode);
         const loadedEdges = (definition.edges ?? []).map(toEdge);
         setDesignerNodes(loadedNodes);
@@ -497,8 +504,9 @@ export function useSchedulerWorkspaceController() {
         }
         loadedDesignerWorkflowIdRef.current = workflowId;
         if (nextWorkflow) void recoverLoadedWorkflowExecution(nextWorkflow);
+        return nextWorkflow ?? null;
       } catch {
-        if (loadingDesignerWorkflowIdRef.current !== workflowId) return;
+        if (loadingDesignerWorkflowIdRef.current !== workflowId) return null;
         showToast('加载工作流编排失败');
         replaceSchedulerUrl('workflows');
         setSelectedWorkflow(null);
@@ -512,6 +520,7 @@ export function useSchedulerWorkspaceController() {
         setRunningExecutionId(null);
         setRunConsoleOpen(false);
         setRunLogs([]);
+        return null;
       } finally {
         if (loadingDesignerWorkflowIdRef.current === workflowId) {
           loadingDesignerWorkflowIdRef.current = null;
@@ -635,11 +644,43 @@ export function useSchedulerWorkspaceController() {
     const updatedWorkflow = await saveWorkflowConfigFields({ deferCompletion: true });
     if (!updatedWorkflow) return;
     setDraftChangedSincePublish(true);
-    const savedDefinition = await saveCurrentDefinition(updatedWorkflow, designerNodes, designerEdges);
-    if (!savedDefinition) return;
+    const configDefinition = workflowConfigDefinition;
+    if (!configDefinition || configDefinition.workflowId !== updatedWorkflow.id) {
+      showToast('无法加载工作流节点，请重新打开运行配置后重试');
+      return;
+    }
+    try {
+      await updateDefinitionMutation.mutateAsync({
+        id: updatedWorkflow.id,
+        data: toDefinitionRequest(updatedWorkflow, configDefinition.nodes, configDefinition.edges),
+      });
+      void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
+    } catch (error) {
+      showToast(getErrorMessage(error, '保存运行配置到草稿失败'));
+      return;
+    }
+    setWorkflowConfigDefinition(null);
     setWorkflowConfigModalOpen(false);
     setWorkflowToConfig(null);
     showToast('运行配置已保存到草稿，发布新版本后生效');
+  }
+
+  async function handleOpenRuntimeConfig(workflow: Workflow) {
+    try {
+      const definition = await getSchedulerWorkflowDefinition(workflow.id);
+      const loadedWorkflow = toWorkflowFromDefinition(definition);
+      if (!loadedWorkflow) throw new Error('工作流定义为空');
+      setWorkflowConfigDefinition({
+        workflowId: workflow.id,
+        nodes: (definition.nodes ?? []).map(toNode),
+        edges: (definition.edges ?? []).map(toEdge),
+      });
+      setWorkflowToConfig(loadedWorkflow);
+      setWorkflowConfigMode('runtime');
+      setWorkflowConfigModalOpen(true);
+    } catch (error) {
+      showToast(getErrorMessage(error, '加载工作流运行配置失败'));
+    }
   }
 
   async function saveNodeConfig() {
@@ -778,6 +819,7 @@ export function useSchedulerWorkspaceController() {
     handleRefreshWorkflows,
     setPlatformOpen,
     handleOpenScheduleConfig,
+    handleOpenRuntimeConfig,
     runWorkflowFromList,
     runningWorkflowId,
     workflowsRefreshing,
@@ -860,10 +902,12 @@ export function useSchedulerWorkspaceController() {
     handleOpenCopyModal,
     newWorkflowName,
     newWorkflowDesc,
+    newWorkflowTags,
     setCreateModalOpen,
     handleConfirmCreateWorkflow,
     setNewWorkflowName,
     setNewWorkflowDesc,
+    setNewWorkflowTags,
     executionLogsOpen,
     executionLogsWorkflow,
     executionRows,

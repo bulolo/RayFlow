@@ -1,0 +1,2 @@
+ALTER TABLE rf_scheduler_workflow
+    ADD COLUMN IF NOT EXISTS tags VARCHAR(512) NOT NULL DEFAULT '';

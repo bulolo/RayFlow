@@ -19,6 +19,7 @@ public class SchedulerWorkflow {
 
     private String workflowName;
     private String description;
+    private String tags;
     private String cron;
     private String period;
     private String timezone;

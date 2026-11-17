@@ -143,7 +143,9 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                         .or()
                         .like(SchedulerWorkflow::getPeriod, normalizedKeyword)
                         .or()
-                        .like(SchedulerWorkflow::getCron, normalizedKeyword))
+                        .like(SchedulerWorkflow::getCron, normalizedKeyword)
+                        .or()
+                        .like(SchedulerWorkflow::getTags, normalizedKeyword))
                 .eq(StringUtils.hasText(status), SchedulerWorkflow::getStatus, status)
                 .eq(StringUtils.hasText(failureStrategy), SchedulerWorkflow::getFailureStrategy, failureStrategy)
                 .eq(alertChannelId != null, SchedulerWorkflow::getAlertChannelId, alertChannelId)
@@ -491,6 +493,9 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     private void applyWorkflowRequest(SchedulerWorkflow workflow, SchedulerWorkflowRequest request) {
         workflow.setWorkflowName(request.getWorkflowName().trim());
         workflow.setDescription(request.getDescription());
+        if (request.getTags() != null || workflow.getTags() == null) {
+            workflow.setTags(defaultString(request.getTags(), "").trim());
+        }
         workflow.setCron(trimToNull(request.getCron()));
         workflow.setPeriod(trimToNull(request.getPeriod()));
         workflow.setTimezone(defaultString(request.getTimezone(), coreProperties.timezone()));

@@ -161,6 +161,13 @@ export function WorkflowConfigModal({
             <Field label="工作流名称" value={workflow.name} onChange={(event) => onWorkflowChange({ ...workflow, name: event.target.value })} required error={!workflow.name.trim() ? '请输入工作流名称' : undefined} />
             <Field label="周期描述" value={workflow.period} onChange={(event) => onWorkflowChange({ ...workflow, period: event.target.value })} placeholder="e.g. 每天 01:00" />
           </div>
+          <Field
+            label="标签"
+            value={workflow.tags}
+            maxLength={512}
+            onChange={(event) => onWorkflowChange({ ...workflow, tags: event.target.value })}
+            placeholder="多个标签用逗号分隔，例如：每日,核心链路"
+          />
 
           <div className="border-t border-border-subtle pt-4">
             <div className="mb-3 flex items-center gap-2">
@@ -645,22 +652,26 @@ export function NodeConfigModal({
 
 export function CreateWorkflowModal({
   description,
+  tags,
   copySourceName,
   submitting = false,
   name,
   onClose,
   onConfirm,
   onDescriptionChange,
+  onTagsChange,
   onNameChange,
   open,
 }: {
   description: string;
+  tags: string;
   copySourceName?: string;
   submitting?: boolean;
   name: string;
   onClose: (open: boolean) => void;
   onConfirm: () => void;
   onDescriptionChange: (value: string) => void;
+  onTagsChange: (value: string) => void;
   onNameChange: (value: string) => void;
   open: boolean;
 }) {
@@ -671,6 +682,7 @@ export function CreateWorkflowModal({
       <fieldset disabled={submitting} className="space-y-4">
         {copySourceName ? <p className="break-all text-sm text-muted-foreground">来源：{copySourceName}</p> : null}
         <Field maxLength={256} label="工作流名称" placeholder="例如：user_log_analysis_workflow" value={name} onChange={(event) => onNameChange(event.target.value)} required error={!name.trim() ? '请输入工作流名称' : undefined} />
+        {!copySourceName ? <Field maxLength={512} label="标签" placeholder="多个标签用逗号分隔，例如：每日,核心链路" value={tags} onChange={(event) => onTagsChange(event.target.value)} /> : null}
         <p className="text-xs text-muted-foreground">{copySourceName ? '复制已保存的节点、连线、变量及调度和告警配置，仍引用原作业。副本保持暂停且未发布，不复制发布版本和运行记录。' : '创建后从左侧拖入 Flink SQL、Flink JAR、StarRocks SQL 或 Shell 作业；发布或运行工作流前需先发布对应作业。'}</p>
         <Textarea label="描述说明" placeholder="请输入此数据调度工作流的具体业务背景和上下游职责..." value={description} onChange={(event) => onDescriptionChange(event.target.value)} />
       </fieldset>

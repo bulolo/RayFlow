@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.5.6"
+    "version": "1.5.7"
   },
   "servers": [
     {
@@ -22633,6 +22633,11 @@
           "description": {
             "type": "string"
           },
+          "tags": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          },
           "cron": {
             "maxLength": 128,
             "minLength": 0,
@@ -22686,6 +22691,9 @@
             "type": "string"
           },
           "description": {
+            "type": "string"
+          },
+          "tags": {
             "type": "string"
           },
           "cron": {

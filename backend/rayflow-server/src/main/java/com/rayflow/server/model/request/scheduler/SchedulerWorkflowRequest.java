@@ -25,6 +25,9 @@ public class SchedulerWorkflowRequest {
 
     private String description;
 
+    @Size(max = 512, message = "工作流标签不能超过 512 字符")
+    private String tags;
+
     @Size(max = 128, message = "Cron 表达式不能超过 128 字符")
     private String cron;
 
