@@ -29,6 +29,7 @@ import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS
 public class SchedulerWorkflowAlertService {
 
     private static final String SOURCE_TYPE = "SCHEDULER_WORKFLOW";
+    private static final String SCHEDULE_ACTOR_NAME = "系统调度";
 
     private final NotificationChannelService notificationChannelService;
     private final UserService userService;
@@ -59,7 +60,7 @@ public class SchedulerWorkflowAlertService {
                 "工作流名称: %s\n工作流 ID: %d\n触发类型: 定时调度\n触发人: %s\n状态: 失败\n失败原因: %s",
                 workflow.getWorkflowName(),
                 workflow.getId(),
-                actorName(workflow.getCreatedBy()),
+                SCHEDULE_ACTOR_NAME,
                 StringUtils.hasText(message) ? message : "未知错误");
         send(workflow, "[任务调度] 工作流触发失败告警", content);
     }
@@ -116,7 +117,7 @@ public class SchedulerWorkflowAlertService {
                 workflow.getId(),
                 execution.getId(),
                 triggerLabel(execution.getTriggerType()),
-                actorName(execution.getCreatedBy()),
+                triggerActorName(execution),
                 statusLabel(execution.getStatus()),
                 formatTime(execution.getStartedAt()),
                 formatTime(execution.getFinishedAt()),
@@ -140,6 +141,13 @@ public class SchedulerWorkflowAlertService {
             return user.getUsername();
         }
         return "用户 #" + userId;
+    }
+
+    private String triggerActorName(SchedulerExecution execution) {
+        if ("SCHEDULE".equalsIgnoreCase(execution.getTriggerType())) {
+            return SCHEDULE_ACTOR_NAME;
+        }
+        return actorName(execution.getCreatedBy());
     }
 
     private static String resultMessage(String status, String message) {

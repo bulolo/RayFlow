@@ -70,7 +70,7 @@ class SchedulerWorkflowAlertServiceTest {
         assertEquals("[任务调度] 工作流运行成功通知", titleCaptor.getValue());
         assertTrue(contentCaptor.getValue().contains("运行实例 ID: 38"));
         assertTrue(contentCaptor.getValue().contains("触发类型: 定时调度"));
-        assertTrue(contentCaptor.getValue().contains("触发人: 用户 #7"));
+        assertTrue(contentCaptor.getValue().contains("触发人: 系统调度"));
         assertTrue(contentCaptor.getValue().contains("开始时间: 2026-07-20 09:56:27 +08:00 [Asia/Shanghai]"));
         assertTrue(contentCaptor.getValue().contains("结束时间: 2026-07-20 09:57:35 +08:00 [Asia/Shanghai]"));
         assertTrue(contentCaptor.getValue().contains("运行耗时: 1 分 8 秒"));
