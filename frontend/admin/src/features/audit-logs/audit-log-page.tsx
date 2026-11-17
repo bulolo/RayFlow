@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ClipboardList, RefreshCw } from 'lucide-react';
 import { Badge, Button, Modal, Tooltip } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
@@ -24,13 +24,10 @@ export function AuditLogPage() {
   const [resourceType, setResourceType] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
-  const [timeZone, setTimeZone] = useState('UTC');
+  const [timeZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [selectedRecordId, setSelectedRecordId] = useState<number | null>(null);
-  useEffect(() => {
-    setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
-  }, []);
   const settingsQuery = useQuery({ queryKey: ['audit-log-settings', tenant], queryFn: getAuditLogSettings, enabled: Boolean(tenant) });
   const logsQuery = useQuery({
     queryKey: ['audit-logs', tenant, page, pageSize, keyword, outcome, actor, resourceType, fromDate, toDate, timeZone],
@@ -138,7 +135,7 @@ export function AuditLogPage() {
       open={selectedRecordId !== null}
       onOpenChange={(open) => { if (!open) setSelectedRecordId(null); }}
       title="审计记录详情"
-      description="采集范围内的请求参数按原值记录；超出采集上限的内容会省略。"
+      description="记录工作空间内的写操作请求。密码、令牌、密钥、联系方式和环境变量会脱敏；超出采集上限的请求内容会省略。"
       size="lg"
       showFooter={false}
     >

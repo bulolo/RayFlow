@@ -81,7 +81,7 @@ class AuditLogServiceTest {
     }
 
     @Test
-    void persistsSettingsChangeEvenWhenDisablingAudit() {
+    void updatesSettingsWithoutWritingASecondAuditRecord() {
         Tenant tenant = tenant();
         User user = user();
         AuditLogConfig stored = config(false);
@@ -96,13 +96,10 @@ class AuditLogServiceTest {
 
         var response = service.updateSettings(request);
 
-        ArgumentCaptor<AuditLogRecord> captor = ArgumentCaptor.forClass(AuditLogRecord.class);
         verify(configMapper).insert(any(AuditLogConfig.class));
-        verify(recordMapper).insert(captor.capture());
+        verify(recordMapper, never()).insert(any(AuditLogRecord.class));
         assertFalse(response.getEnabled());
         assertEquals(30, response.getRetentionDays());
-        assertEquals("停用审计日志（保留 30 天）", captor.getValue().getOperation());
-        assertEquals("SUCCESS", captor.getValue().getOutcome());
     }
 
     private static Tenant tenant() {

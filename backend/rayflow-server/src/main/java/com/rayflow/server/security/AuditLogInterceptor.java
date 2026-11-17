@@ -27,11 +27,12 @@ public class AuditLogInterceptor implements HandlerInterceptor {
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         String method = request.getMethod().toUpperCase(Locale.ROOT);
         if (!MUTATING_METHODS.contains(method)
-                || !request.getRequestURI().startsWith(request.getContextPath() + "/api/")
-                || request.getRequestURI().endsWith("/api/audit-logs/settings")) {
+                || !request.getRequestURI().startsWith(request.getContextPath() + "/api/")) {
             return true;
         }
-        AuditLogService.ActorContext actor = auditLogService.captureActor(request);
+        boolean auditSettingsMutation = request.getRequestURI().equals(
+                request.getContextPath() + "/api/audit-logs/settings");
+        AuditLogService.ActorContext actor = auditLogService.captureActor(request, auditSettingsMutation);
         if (actor == null) return true;
         String operation = handler instanceof HandlerMethod handlerMethod
                 ? operationName(handlerMethod) : method + " " + request.getRequestURI();

@@ -32,7 +32,7 @@ export function Permissions() {
   const [deleting, setDeleting] = useState<WorkspaceRole | null>(null);
 
   const roles = rolesQuery.data ?? [];
-  const catalog = catalogQuery.data ?? [];
+  const catalog = useMemo(() => catalogQuery.data ?? [], [catalogQuery.data]);
   const selected = roles.find((role) => role.id === selectedId) ?? roles[0];
   const sections = useMemo(() => [...new Set(catalog.map((module) => module.section))], [catalog]);
   const visibleModules = catalog
@@ -143,8 +143,8 @@ export function Permissions() {
           {visibleModules.map((module) => <fieldset key={module.key} className="rounded-lg border border-border p-3">
             <legend className="px-1 text-xs font-semibold">{module.label}</legend>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{module.actions.map((action) => <label key={action.key} className="flex cursor-pointer items-start gap-2 text-xs">
-              <input type="checkbox" aria-label={`${module.label}：${action.label}`} className="mt-0.5 accent-primary" checked={selected.permissionKeys.includes(action.key)} disabled={!canGrantPermissions || selected.systemKey === 'ADMIN' || saveRole.isPending} onChange={(event) => void togglePermission(action.key, event.target.checked)} />
-              <span>{action.label}</span>
+              <input type="checkbox" aria-label={`${module.label}：${action.label}（${action.key}）`} className="mt-0.5 accent-primary" checked={selected.permissionKeys.includes(action.key)} disabled={!canGrantPermissions || selected.systemKey === 'ADMIN' || saveRole.isPending} onChange={(event) => void togglePermission(action.key, event.target.checked)} />
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"><span>{action.label}</span><code className="break-all text-[10px] text-slate-400">{action.key}</code></span>
             </label>)}</div>
           </fieldset>)}
           {!visibleModules.length && <p className="text-sm text-muted-foreground">当前栏目没有匹配的模块或操作。</p>}

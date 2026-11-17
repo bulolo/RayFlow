@@ -87,7 +87,7 @@ export function StarRocksSqlCommandPanel({ catalogType, columns, disabled, onCha
   return (
     <div className={`grid min-h-[620px] w-full gap-3 ${showPaimonDefinitionNotice ? 'grid-rows-[auto_auto_auto_minmax(0,1fr)]' : 'grid-rows-[auto_auto_minmax(0,1fr)]'}`}>
       <div className="rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-xs font-semibold leading-5 text-sky-800">
-        SQL 命令支持对当前 StarRocks 连接执行单条 SQL。SELECT/WITH 未写 LIMIT 时后端默认追加 LIMIT 1000；DDL 或刷新类命令执行后会刷新资源目录缓存。
+        可执行当前 StarRocks 连接的单条 SQL。SELECT/WITH/SHOW/DESC/EXPLAIN 属于只读查询；DDL、数据变更和刷新命令需要相应的变更权限。SELECT/WITH 未写 LIMIT 时默认追加 LIMIT 1000。
       </div>
       {showPaimonDefinitionNotice ? <StarRocksPaimonDefinitionNotice /> : null}
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_auto]">

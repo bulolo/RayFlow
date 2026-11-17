@@ -42,9 +42,13 @@ public class AuditLogService {
     private final OpenApiService openApiService;
 
     public ActorContext captureActor(HttpServletRequest request) {
+        return captureActor(request, false);
+    }
+
+    public ActorContext captureActor(HttpServletRequest request, boolean includeWhenDisabled) {
         String path = request.getRequestURI();
         String apiPrefix = request.getContextPath() + "/api/";
-        if (path.startsWith(apiPrefix + "platform/") || path.startsWith(apiPrefix + "auth/")
+        if (path.startsWith(apiPrefix + "platform/") || path.equals(apiPrefix + "auth/login")
                 || path.equals(apiPrefix + "health")) {
             return null;
         }
@@ -60,7 +64,7 @@ public class AuditLogService {
         }
         try {
             Tenant tenant = tenantAccessService.requireCurrentTenant();
-            if (!isEnabled(tenant.getId())) return null;
+            if (!includeWhenDisabled && !isEnabled(tenant.getId())) return null;
             User user = tenantAccessService.requireCurrentUser();
             String actorName = StringUtils.hasText(user.getNickname()) ? user.getNickname() : user.getUsername();
             return new ActorContext(tenant.getId(), user.getId(), actorName);
@@ -94,7 +98,6 @@ public class AuditLogService {
     @Transactional
     public AuditLogSettingsResponse updateSettings(AuditLogSettingsRequest request) {
         Tenant tenant = tenantAccessService.requireCurrentTenant();
-        User user = tenantAccessService.requireCurrentUser();
         AuditLogConfig config = configMapper.selectById(tenant.getId());
         boolean creating = config == null;
         if (creating) {
@@ -106,9 +109,6 @@ public class AuditLogService {
         if (creating) configMapper.insert(config);
         else configMapper.updateById(config);
 
-        String action = Boolean.TRUE.equals(request.getEnabled()) ? "启用审计日志" : "停用审计日志";
-        persist(tenant.getId(), user.getId(), actorName(user), action + "（保留 " + request.getRetentionDays() + " 天）",
-                "PUT", "/api/audit-logs/settings", null, null, "SUCCESS", 200, null, null);
         return currentSettings();
     }
 
@@ -199,10 +199,6 @@ public class AuditLogService {
         recordMapper.insert(record);
     }
 
-    private static String actorName(User user) {
-        return StringUtils.hasText(user.getNickname()) ? user.getNickname() : user.getUsername();
-    }
-
     private static String trim(String value) {
         return value == null ? null : value.trim();
     }
@@ -217,10 +213,6 @@ public class AuditLogService {
     }
 
     private static String sanitizeFailureReason(String value) {
-        return value.replaceAll("[\\r\\n\\t]+", " ").trim()
-                .replaceAll("(?i)(password|passwd|pass|token|secret|credential|api[-_]?key|access[-_]?key|authorization|cookie|email|phone|mobile|telephone|address|id.?card)\\s*[:=]\\s*(?:'[^']*'|\"[^\"]*\"|[^,;\\s}]+)",
-                        "$1=[已脱敏]")
-                .replaceAll("(?i)[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[邮箱已脱敏]")
-                .replaceAll("(?i)([a-z][a-z0-9+.-]*://)[^/@\\s:]+:[^/@\\s]+@", "$1[凭证已脱敏]@");
+        return AuditLogRequestDetails.sanitizeText(value.replaceAll("[\\r\\n\\t]+", " ").trim());
     }
 }

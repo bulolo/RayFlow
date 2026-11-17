@@ -20,6 +20,8 @@ import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.StarRocksBrowserService;
 import com.rayflow.server.service.StarRocksConnectionService;
+import com.rayflow.server.service.StarRocksSqlAccessPolicy;
+import com.rayflow.server.service.WorkspacePermissionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -48,6 +50,7 @@ public class StarRocksConnectionController {
 
     private final StarRocksConnectionService starRocksConnectionService;
     private final StarRocksBrowserService starRocksBrowserService;
+    private final WorkspacePermissionService workspacePermissionService;
 
     @Operation(summary = "获取 StarRocks 连接列表", operationId = "listStarRocksConnections")
     @GetMapping
@@ -171,7 +174,9 @@ public class StarRocksConnectionController {
 
     @Operation(summary = "执行 StarRocks SQL 命令", operationId = "executeStarRocksQuery")
     @PostMapping("/{id}/query")
+    @RequireWorkspacePermission("starrocks:read")
     public R<StarRocksPreviewResponse> executeQuery(@PathVariable Long id, @Valid @RequestBody StarRocksSqlQueryRequest request) {
+        workspacePermissionService.requirePermission(StarRocksSqlAccessPolicy.requiredPermission(request.getSql()));
         return R.ok(starRocksBrowserService.executeQuery(id, request));
     }
 

@@ -18,7 +18,11 @@ public class AuditLogRequestFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith(request.getContextPath() + "/api/")
+        String path = request.getRequestURI();
+        String apiPrefix = request.getContextPath() + "/api/";
+        return !path.startsWith(apiPrefix)
+                || path.startsWith(apiPrefix + "platform/")
+                || path.equals(apiPrefix + "auth/login")
                 || !MUTATING_METHODS.contains(request.getMethod().toUpperCase(Locale.ROOT));
     }
 

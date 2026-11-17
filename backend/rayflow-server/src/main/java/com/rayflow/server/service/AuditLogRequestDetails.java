@@ -30,6 +30,16 @@ public class AuditLogRequestDetails {
     private static final int MAX_FIELDS = 30;
     private static final int MAX_DEPTH = 5;
     private static final Pattern ID_PATTERN = Pattern.compile("^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{27,})");
+    private static final Pattern SENSITIVE_FIELD = Pattern.compile(
+            "(?i).*(password|passwd|secret|credential|token|api[-_]?key|access[-_]?key|private[-_]?key|authorization|cookie|email|phone|mobile|telephone|id.?card).*"
+    );
+    private static final Pattern EMBEDDED_CREDENTIALS = Pattern.compile(
+            "(?i)([a-z][a-z0-9+.-]*://)[^/@\\s:]+:[^/@\\s]+@"
+    );
+    private static final Pattern EMAIL_ADDRESS = Pattern.compile("(?i)[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}");
+    private static final Pattern KEY_VALUE_SECRET = Pattern.compile(
+            "(?i)(^|[^a-z0-9])((?:password|passwd|secret|credential|token|api[-_]?key|access[-_]?key|private[-_]?key|authorization|cookie|email|phone|mobile|telephone|address|id.?card)[\\\"]?\\s*[:=]\\s*)(?:\\\"[^\\\"]*\\\"|'[^']*'|[^,;\\s}]+)"
+    );
     private static final Map<String, String> RESOURCE_LABELS = Map.ofEntries(
             Map.entry("jobs", "Flink 作业"), Map.entry("starrocks", "StarRocks 资源"),
             Map.entry("starrocks-deployment-jobs", "StarRocks 部署作业"),
@@ -40,7 +50,13 @@ public class AuditLogRequestDetails {
             Map.entry("kafka", "Kafka 资源"), Map.entry("kafka-clusters", "Kafka 集群"),
             Map.entry("kafka-topics", "Kafka Topic"), Map.entry("paimon", "Paimon 资源"),
             Map.entry("variables", "环境变量"), Map.entry("members", "工作空间成员"),
-            Map.entry("roles", "工作空间角色"), Map.entry("connections", "连接"));
+            Map.entry("users", "工作空间成员"), Map.entry("roles", "工作空间角色"),
+            Map.entry("connections", "连接"), Map.entry("runtimes", "Flink 运行时"),
+            Map.entry("jar-resources", "Flink JAR 资源"), Map.entry("job-comparison-source", "作业差异对比配置"),
+            Map.entry("notification-channels", "告警渠道"), Map.entry("server-connections", "服务器连接"),
+            Map.entry("audit-logs", "审计日志"), Map.entry("open-api", "开放 API"),
+            Map.entry("templates", "作业模板"), Map.entry("plugins", "插件"),
+            Map.entry("image-registry", "镜像仓库"), Map.entry("model-provider", "模型提供商"));
     private static final Set<String> NAME_KEYS = Set.of(
             "name", "jobname", "workflowname", "connectorname", "topicname", "clustername",
             "connectionname", "variablename", "rolename");
@@ -70,7 +86,7 @@ public class AuditLogRequestDetails {
                 String[] rawValues = entry.getValue();
                 if (rawValues != null) {
                     for (int i = 0; i < Math.min(rawValues.length, 10); i++) {
-                        values.add(safeValue(rawValues[i]));
+                        values.add(isSensitiveField(key) ? "[已脱敏]" : safeValue(rawValues[i]));
                     }
                 }
                 params.set(key, values.size() == 1 ? values.get(0) : values);
@@ -141,7 +157,8 @@ public class AuditLogRequestDetails {
             int count = 0;
             while (fields.hasNext() && count++ < MAX_FIELDS) {
                 Map.Entry<String, JsonNode> field = fields.next();
-                object.put(field.getKey(), sanitize(field.getValue(), depth + 1));
+                object.put(field.getKey(), isSensitiveField(field.getKey())
+                        ? "[已脱敏]" : sanitize(field.getValue(), depth + 1));
             }
             if (fields.hasNext()) object.put("_more", "[其余字段已省略]");
             return object;
@@ -188,7 +205,7 @@ public class AuditLogRequestDetails {
                 Map.Entry<String, JsonNode> field = fields.next();
                 if (NAME_KEYS.contains(field.getKey().toLowerCase(Locale.ROOT)) && field.getValue().isTextual()) {
                     String candidate = field.getValue().asText();
-                    if (StringUtils.hasText(candidate)) return limit(candidate.trim(), 128);
+                    if (StringUtils.hasText(candidate)) return limit(safeValue(candidate.trim()), 128);
                 }
                 String nested = findResourceName(field.getValue(), depth + 1);
                 if (nested != null) return nested;
@@ -203,8 +220,22 @@ public class AuditLogRequestDetails {
     }
 
     private static String safeValue(String value) {
+        return sanitizeText(value);
+    }
+
+    static String sanitizeText(String value) {
         if (value == null) return "";
-        return limit(value, MAX_VALUE_LENGTH);
+        String sanitized = EMBEDDED_CREDENTIALS.matcher(value).replaceAll("$1[凭证已脱敏]@");
+        sanitized = KEY_VALUE_SECRET.matcher(sanitized).replaceAll("$1$2[已脱敏]");
+        sanitized = EMAIL_ADDRESS.matcher(sanitized).replaceAll("[邮箱已脱敏]");
+        return limit(sanitized, MAX_VALUE_LENGTH);
+    }
+
+    private static boolean isSensitiveField(String key) {
+        if (key == null) return false;
+        String normalized = key.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        return "address".equals(normalized) || normalized.endsWith("variables")
+                || normalized.endsWith("variablevalue") || SENSITIVE_FIELD.matcher(normalized).matches();
     }
 
     private static String limit(String value, int maxLength) {

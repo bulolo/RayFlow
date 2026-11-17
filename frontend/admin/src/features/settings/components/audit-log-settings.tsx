@@ -54,7 +54,7 @@ export function AuditLogSettings() {
           <code className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-600">{settings.workspaceSlug}</code>
         </div>
       </SectionRow>
-      <SectionRow label="启用审计日志" description="开启后记录后续新增、编辑、删除、运行、发布、启停等写操作；停用期间不产生审计记录。">
+      <SectionRow label="启用审计日志" description="开启后记录新增、编辑、删除、运行、发布、启停等写操作。停用期间不记录其他操作，但启停设置本身始终留痕。">
         <div className="flex items-center gap-2">
           <Badge tone={enabled ? 'success' : 'neutral'}>{enabled ? '已启用' : '未启用'}</Badge>
           <Toggle checked={enabled} disabled={!canManage || saving} onChange={(nextEnabled) => void save({ enabled: nextEnabled, retentionDays })} />
