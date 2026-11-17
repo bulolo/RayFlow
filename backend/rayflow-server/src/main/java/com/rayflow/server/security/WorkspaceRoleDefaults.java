@@ -29,7 +29,7 @@ public final class WorkspaceRoleDefaults {
 
     private static List<String> readPermissions() {
         return WorkspacePermissionCatalog.allKeys().stream()
-                .filter(key -> key.endsWith(":read"))
+                .filter(key -> key.endsWith(":read") || key.endsWith(":query"))
                 .toList();
     }
 
