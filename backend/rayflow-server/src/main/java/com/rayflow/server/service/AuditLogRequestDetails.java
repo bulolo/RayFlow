@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.util.ContentCachingRequestWrapper;
+import org.springframework.web.servlet.HandlerMapping;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -56,10 +57,21 @@ public class AuditLogRequestDetails {
             Map.entry("notification-channels", "告警渠道"), Map.entry("server-connections", "服务器连接"),
             Map.entry("audit-logs", "审计日志"), Map.entry("open-api", "开放 API"),
             Map.entry("templates", "作业模板"), Map.entry("plugins", "插件"),
-            Map.entry("image-registry", "镜像仓库"), Map.entry("model-provider", "模型提供商"));
+            Map.entry("image-registry", "镜像仓库"), Map.entry("model-provider", "模型提供商"),
+            Map.entry("permissions", "工作空间权限"),
+            Map.entry("executions", "工作流运行记录"), Map.entry("versions", "发布版本"),
+            Map.entry("connectors", "Debezium 连接器"), Map.entry("catalogs", "Paimon Catalog"),
+            Map.entry("topics", "Kafka Topic"), Map.entry("consumers", "Kafka 消费组"),
+            Map.entry("databases", "数据库"), Map.entry("tables", "数据表"),
+            Map.entry("objects", "数据对象"), Map.entry("udf", "Flink UDF"),
+            Map.entry("alerts", "告警配置"), Map.entry("settings", "配置"));
     private static final Set<String> NAME_KEYS = Set.of(
-            "name", "jobname", "workflowname", "connectorname", "topicname", "clustername",
-            "connectionname", "variablename", "rolename");
+            "name", "title", "key", "jobname", "workflowname", "connectorname", "topicname",
+            "clustername", "connectionname", "variablename", "rolename", "pluginname", "pluginkey",
+            "resourcename", "templatename", "jarname", "filename", "objectname", "databasename",
+            "tablename", "membername", "username", "groupname", "channelname", "runtimename");
+    private static final Set<String> ID_KEYS = Set.of("id", "jobid", "workflowid", "executionid", "versionid",
+            "connectorid", "pluginid", "memberid", "userid", "roleid", "runtimeid", "connectionid");
 
     private final ObjectMapper objectMapper;
 
@@ -126,8 +138,50 @@ public class AuditLogRequestDetails {
                 if (matcher.find()) resourceId = matcher.group(1);
             }
         }
+        Map<String, String> pathVariables = pathVariables(request);
+        if (!StringUtils.hasText(resourceId)) resourceId = findIdentifier(pathVariables);
         String resourceName = findResourceName(body, 0);
+        if (!StringUtils.hasText(resourceName)) resourceName = findNamedValue(pathVariables);
+        if (!StringUtils.hasText(resourceName)) resourceName = findNamedValue(parameters);
         return new Summary(parametersSummary, resourceType, resourceId, resourceName);
+    }
+
+    private static Map<String, String> pathVariables(HttpServletRequest request) {
+        Object value = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
+        if (!(value instanceof Map<?, ?> variables)) return Map.of();
+        Map<String, String> result = new LinkedHashMap<>();
+        variables.forEach((key, item) -> {
+            if (key != null && item != null) result.put(key.toString(), item.toString());
+        });
+        return result;
+    }
+
+    private static String findIdentifier(Map<String, String> values) {
+        for (Map.Entry<String, String> entry : values.entrySet()) {
+            if (ID_KEYS.contains(entry.getKey().toLowerCase(Locale.ROOT)) && StringUtils.hasText(entry.getValue())) {
+                return limit(entry.getValue(), 128);
+            }
+        }
+        return null;
+    }
+
+    private static String findNamedValue(Map<String, String> values) {
+        for (Map.Entry<String, String> entry : values.entrySet()) {
+            if (NAME_KEYS.contains(entry.getKey().toLowerCase(Locale.ROOT)) && StringUtils.hasText(entry.getValue())) {
+                return limit(safeValue(entry.getValue().trim()), 128);
+            }
+        }
+        return null;
+    }
+
+    private static String findNamedValue(Map<String, String[]> values) {
+        for (Map.Entry<String, String[]> entry : values.entrySet()) {
+            if (!NAME_KEYS.contains(entry.getKey().toLowerCase(Locale.ROOT)) || entry.getValue() == null) continue;
+            for (String value : entry.getValue()) {
+                if (StringUtils.hasText(value)) return limit(safeValue(value.trim()), 128);
+            }
+        }
+        return null;
     }
 
     private JsonNode parseBody(HttpServletRequest request) {
