@@ -33,7 +33,7 @@ public class StreamParkMigrationController {
 
     @Operation(summary = "获取 StreamPark 迁移来源", operationId = "getStreamParkMigrationSource")
     @GetMapping("/source")
-    @RequireWorkspacePermission("plugin:manage")
+    @RequireWorkspacePermission("plugin:read")
     public R<StreamParkMigrationSourceResponse> getSource() { return R.ok(sourceService.get()); }
 
     @Operation(summary = "保存 StreamPark 迁移来源", operationId = "saveStreamParkMigrationSource")
@@ -55,7 +55,7 @@ public class StreamParkMigrationController {
 
     @Operation(summary = "获取 StreamPark 来源作业", operationId = "listStreamParkSourceJobs")
     @GetMapping("/jobs")
-    @RequireWorkspacePermission("plugin:migrate")
+    @RequireWorkspacePermission("plugin:read")
     public R<List<StreamParkSourceJobResponse>> listJobs() { return R.ok(sourceService.listJobs()); }
 
     @Operation(summary = "迁移选中的 StreamPark 作业", operationId = "migrateStreamParkJobs")

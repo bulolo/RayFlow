@@ -138,7 +138,7 @@ export function JobOpsView({
   const hasToken = useAuthStore((state) => state.authenticated);
   const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
   const workspacePermissions = useWorkspacePermissions();
-  const canTransferJobs = hasWorkspacePermission(workspacePermissions.data, 'flink-job:transfer');
+  const canReadJobs = hasWorkspacePermission(workspacePermissions.data, 'flink-job:read');
   const searchParams = useSearchParams();
   const plugins = useListBuiltinPlugins({
     query: {
@@ -251,7 +251,7 @@ export function JobOpsView({
 
   return (
     <section className="relative flex min-h-0 flex-1 flex-col bg-zinc-50/60">
-      {canTransferJobs ? <ProductionComparisonModal key={selectedTenantSlug ?? 'default'} open={comparisonOpen && comparisonInstalled} syncMode={searchParams.get('plugin') === 'rayflow-migration'} onOpenChange={setComparisonOpen} /> : null}
+      {canReadJobs ? <ProductionComparisonModal key={selectedTenantSlug ?? 'default'} open={comparisonOpen && comparisonInstalled} syncMode={searchParams.get('plugin') === 'rayflow-migration'} onOpenChange={setComparisonOpen} /> : null}
       <div className="flex h-12 shrink-0 items-center border-b border-slate-200 bg-white px-4">
         <div>
           <div className="text-sm font-bold text-slate-900">作业运维列表</div>
@@ -297,7 +297,7 @@ export function JobOpsView({
               <X className="h-3.5 w-3.5" />清空
             </Button>
           ) : null}
-          {comparisonInstalled && canTransferJobs ? <Button size="sm" variant="ghost" className="ml-auto h-8" onClick={() => setComparisonOpen(true)}>
+          {comparisonInstalled && canReadJobs ? <Button size="sm" variant="ghost" className="ml-auto h-8" onClick={() => setComparisonOpen(true)}>
             <GitCompare className="h-4 w-4" />差异对比
           </Button> : null}
         </div>

@@ -20,11 +20,16 @@ export function RayFlowMigrationModal({
   open,
   onOpenChange,
   onConfigure,
+  canMigrate,
+  canConfigure = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfigure: () => void;
+  canMigrate?: boolean;
+  canConfigure?: boolean;
 }) {
+  const mayMigrate = canMigrate ?? false;
   const [keyword, setKeyword] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [syncing, setSyncing] = useState(false);
@@ -145,14 +150,14 @@ export function RayFlowMigrationModal({
       ) : !sourceReady && !loading ? (
         <div className="py-12 text-center text-sm text-muted-foreground">
           <p>尚未配置来源 RayFlow。</p>
-          <Button className="mt-4" variant="primary" onClick={onConfigure}>
+          {canConfigure ? <Button className="mt-4" variant="primary" onClick={onConfigure}>
             <Settings2 className="h-4 w-4" />
             去配置
-          </Button>
+          </Button> : null}
         </div>
       ) : (
         <section className="flex min-h-0 flex-1 flex-col">
-          <div className="grid shrink-0 gap-4 border-b border-border-subtle bg-slate-50/60 px-4 py-4 sm:grid-cols-2 sm:px-6">
+          {mayMigrate ? <div className="grid shrink-0 gap-4 border-b border-border-subtle bg-slate-50/60 px-4 py-4 sm:grid-cols-2 sm:px-6">
             <div className="min-w-0 space-y-2">
               <div className="text-xs font-semibold text-slate-700">已有作业处理</div>
               <Select
@@ -194,7 +199,7 @@ export function RayFlowMigrationModal({
                   : selected.size ? '本次仅更新已有作业的 SQL，无需选择运行时。' : '选择作业后，需要新建或覆盖时再指定运行时。'}
               </p>
             </div>
-          </div>
+          </div> : null}
           <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border-subtle px-4 py-3 sm:px-6">
             <div className="mr-auto flex items-center gap-2">
               <strong className="text-sm text-slate-800">来源作业</strong>
@@ -230,13 +235,13 @@ export function RayFlowMigrationModal({
                 <thead className="sticky top-0 z-10 bg-slate-50 text-xs text-muted-foreground">
                   <tr>
                     <th className="w-12 px-4 py-3">
-                      <input
+                      {mayMigrate ? <input
                         type="checkbox"
                         aria-label="全选筛选结果中的来源作业"
                         checked={allSelected}
                         disabled={syncing || !names.length}
                         onChange={toggleAll}
-                      />
+                      /> : null}
                     </th>
                     <th className="px-4 py-3">作业</th>
                     <th className="px-4 py-3">类型</th>
@@ -248,13 +253,13 @@ export function RayFlowMigrationModal({
                   {items.map((item) => (
                     <tr key={item.key ?? item.jobName} className={`border-t border-border-subtle transition-colors ${item.jobName && selected.has(item.jobName) ? 'bg-blue-50/50' : 'hover:bg-slate-50/70'}`}>
                       <td className="px-4 py-3">
-                        <input
+                        {mayMigrate ? <input
                           type="checkbox"
                           disabled={syncing}
                           aria-label={`选择作业 ${item.jobName ?? '未命名'}`}
                           checked={Boolean(item.jobName && selected.has(item.jobName))}
                           onChange={() => toggle(item.jobName)}
-                        />
+                        /> : null}
                       </td>
                       <td className="px-4 py-3 font-semibold"><Tooltip asChild content={item.jobName}><div className="truncate">{item.jobName}</div></Tooltip></td>
                       <td className="px-4 py-3 text-muted-foreground">{item.productionJobType}</td>
@@ -280,6 +285,7 @@ export function RayFlowMigrationModal({
             </div>
           )}
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-slate-50/60 px-4 py-3 sm:px-6">
+            {!mayMigrate ? <div className="text-xs text-muted-foreground">只读查看模式</div> : <>
             <div className="space-y-1">
               <div className="text-xs font-medium text-slate-700">
                 已选 <strong className="text-primary">{selected.size}</strong> 个
@@ -298,6 +304,7 @@ export function RayFlowMigrationModal({
                 {syncing ? '迁移中…' : '迁移选中'}
               </Button>
             </div>
+            </>}
           </div>
         </section>
       )}

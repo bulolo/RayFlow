@@ -59,7 +59,7 @@ public class JobComparisonSourceController {
     }
 
     @Operation(summary = "实时对比已配置来源", operationId = "compareConfiguredFlinkJobSource")
-    @RequireWorkspacePermission("flink-job:transfer")
+    @RequireWorkspacePermission("flink-job:read")
     @GetMapping("/comparison")
     public R<JobComparisonResponse> compare() {
         return R.ok(service.compare());

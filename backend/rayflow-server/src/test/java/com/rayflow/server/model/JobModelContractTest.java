@@ -14,6 +14,8 @@ import com.rayflow.server.model.response.job.JobComparisonResponse;
 import com.rayflow.server.model.response.job.JobComparisonSourceResponse;
 import io.swagger.v3.core.converter.ModelConverters;
 import com.rayflow.server.controller.JobComparisonSourceController;
+import com.rayflow.server.security.RequireWorkspacePermission;
+import com.rayflow.server.security.WorkspaceRoleDefaults;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,12 +25,27 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class JobModelContractTest {
     @Test
+    void readOnlyRoleCanViewPluginsAndJobComparisonsWithoutMigrationPermissions() {
+        var readOnly = WorkspaceRoleDefaults.roles().stream()
+                .filter(role -> WorkspaceRoleDefaults.READ_ONLY.equals(role.key()))
+                .findFirst().orElseThrow();
+        assertTrue(readOnly.permissionKeys().contains("plugin:read"));
+        assertTrue(readOnly.permissionKeys().contains("flink-job:read"));
+        assertFalse(readOnly.permissionKeys().contains("plugin:manage"));
+        assertFalse(readOnly.permissionKeys().contains("plugin:migrate"));
+        assertFalse(readOnly.permissionKeys().contains("flink-job:transfer"));
+    }
+
+    @Test
     void comparisonControllerPreservesPublishedSdkGroupingAndOperations() throws Exception {
         Class<JobComparisonSourceController> controller = JobComparisonSourceController.class;
         assertEquals("/api/flink/job-comparison-source", controller.getAnnotation(RequestMapping.class).value()[0]);
         assertEquals("flink-job-comparison-source-controller", controller.getAnnotation(Tag.class).name());
         assertEquals("getFlinkJobComparisonSource", controller.getMethod("get").getAnnotation(Operation.class).operationId());
         assertEquals("compareConfiguredFlinkJobSource", controller.getMethod("compare").getAnnotation(Operation.class).operationId());
+        assertEquals("flink-job:read", controller.getMethod("compare").getAnnotation(RequireWorkspacePermission.class).value());
+        assertEquals("flink-job:transfer", controller.getMethod("importJobs", com.rayflow.server.model.request.job.JobSourceNamesRequest.class)
+                .getAnnotation(RequireWorkspacePermission.class).value());
     }
 
     @Test

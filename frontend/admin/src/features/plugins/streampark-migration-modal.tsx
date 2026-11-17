@@ -19,10 +19,12 @@ export function StreamParkMigrationModal({
   open,
   onOpenChange,
   workspaceKey,
+  canMigrate,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   workspaceKey?: string | null;
+  canMigrate: boolean;
 }) {
   const [configured, setConfigured] = useState(false);
   const [jobs, setJobs] = useState<StreamParkSourceJobResponse[]>([]);
@@ -161,8 +163,8 @@ export function StreamParkMigrationModal({
     <div>
       <section className="overflow-hidden rounded-xl border border-border">
         <div className="flex flex-wrap items-center gap-3 border-b border-border bg-white px-4 py-3">
-          <div className="font-bold">来源作业 <span className="ml-1 text-xs font-medium text-muted-foreground">共 {jobs.length} 个，已选 {selected.size} 个；单次最多 {MAX_MIGRATION_JOBS} 个</span></div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+          <div className="font-bold">来源作业 <span className="ml-1 text-xs font-medium text-muted-foreground">共 {jobs.length} 个{canMigrate ? <>，已选 {selected.size} 个；单次最多迁移 {MAX_MIGRATION_JOBS} 个</> : null}</span></div>
+          {canMigrate ? <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
             <span className="shrink-0">目标运行时</span>
             <Select
               className="w-64"
@@ -174,18 +176,18 @@ export function StreamParkMigrationModal({
               placeholder="选择 Flink 运行时"
               value={selectedClusterId}
             />
-          </div>
+          </div> : null}
           <label className="relative ml-auto min-w-56">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <input className="h-9 w-full rounded-lg border border-border pl-9 pr-3 text-sm outline-none focus:border-primary" value={keyword} placeholder="搜索作业或标签" onChange={(event) => setKeyword(event.target.value)} />
           </label>
           <Button variant="secondary" disabled={Boolean(busy) || !configured} onClick={() => void refreshJobs()}>{busy === 'load' ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}刷新</Button>
-          <Button variant="primary" disabled={Boolean(busy) || selected.size === 0} onClick={() => setConfirmationOpen(true)}>{busy === 'migrate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}迁移选中作业</Button>
+          {canMigrate ? <Button variant="primary" disabled={Boolean(busy) || selected.size === 0} onClick={() => setConfirmationOpen(true)}>{busy === 'migrate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}迁移选中作业</Button> : null}
         </div>
         {!configured && busy !== 'load' ? <div className="flex flex-col items-center py-12 text-center text-sm text-muted-foreground"><Unplug className="mb-3 h-8 w-8 text-slate-300" />尚未配置数据库来源，请先关闭窗口并在插件中完成配置。</div> : !jobs.length ? <div className="py-12 text-center text-sm text-muted-foreground">{busy === 'load' ? '正在读取来源作业…' : loadFailed ? '来源作业读取失败，请检查插件配置后重试。' : '来源数据库中没有可迁移作业。'}</div> : <div className="max-h-[52vh] overflow-auto">
           <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 bg-slate-50 text-xs text-muted-foreground"><tr><th className="w-12 px-4 py-3"><input type="checkbox" aria-label="选择当前列表全部作业" disabled={!canToggleAllVisible} checked={allVisibleSelected} onChange={toggleVisible} /></th><th className="px-3 py-3">作业</th><th className="px-3 py-3">类型</th><th className="px-3 py-3">标签</th><th className="px-3 py-3">并行度</th></tr></thead>
-            <tbody className="divide-y divide-border-subtle">{visibleJobs.map((job) => <tr key={job.jobName} className="hover:bg-slate-50"><td className="px-4 py-3"><input type="checkbox" aria-label={`选择 ${job.jobName}`} checked={Boolean(job.jobName && selected.has(job.jobName))} onChange={() => toggleJob(job.jobName)} /></td><td className="px-3 py-3"><div className="font-semibold">{job.jobName}</div>{job.description ? <div className="mt-1 max-w-xl truncate text-xs text-muted-foreground">{job.description}</div> : null}</td><td className="px-3 py-3">{job.jobType}</td><td className="px-3 py-3 text-xs text-muted-foreground">{job.tags || '-'}</td><td className="px-3 py-3">{job.parallelism ?? 1}</td></tr>)}</tbody>
+            <thead className="sticky top-0 bg-slate-50 text-xs text-muted-foreground"><tr><th className="w-12 px-4 py-3">{canMigrate ? <input type="checkbox" aria-label="选择当前列表全部作业" disabled={!canToggleAllVisible} checked={allVisibleSelected} onChange={toggleVisible} /> : null}</th><th className="px-3 py-3">作业</th><th className="px-3 py-3">类型</th><th className="px-3 py-3">标签</th><th className="px-3 py-3">并行度</th></tr></thead>
+            <tbody className="divide-y divide-border-subtle">{visibleJobs.map((job) => <tr key={job.jobName} className="hover:bg-slate-50"><td className="px-4 py-3">{canMigrate ? <input type="checkbox" aria-label={`选择 ${job.jobName}`} checked={Boolean(job.jobName && selected.has(job.jobName))} onChange={() => toggleJob(job.jobName)} /> : null}</td><td className="px-3 py-3"><div className="font-semibold">{job.jobName}</div>{job.description ? <div className="mt-1 max-w-xl truncate text-xs text-muted-foreground">{job.description}</div> : null}</td><td className="px-3 py-3">{job.jobType}</td><td className="px-3 py-3 text-xs text-muted-foreground">{job.tags || '-'}</td><td className="px-3 py-3">{job.parallelism ?? 1}</td></tr>)}</tbody>
           </table>
           {!visibleJobs.length ? <div className="py-10 text-center text-sm text-muted-foreground">没有符合搜索条件的作业</div> : null}
         </div>}

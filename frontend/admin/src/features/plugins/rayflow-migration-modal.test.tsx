@@ -43,7 +43,7 @@ beforeEach(async () => {
   root = createRoot(container);
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await act(async () => {
-    root.render(<QueryClientProvider client={client}><RayFlowMigrationModal open onOpenChange={vi.fn()} onConfigure={vi.fn()} /></QueryClientProvider>);
+    root.render(<QueryClientProvider client={client}><RayFlowMigrationModal open onOpenChange={vi.fn()} onConfigure={vi.fn()} canMigrate /></QueryClientProvider>);
   });
 });
 afterEach(async () => {
@@ -87,4 +87,14 @@ it('sends the overwrite strategy with the chosen runtime', async () => {
   await choose('目标运行时', '17');
   await act(async () => submit().click());
   expect(mocks.importJobs).toHaveBeenCalledWith({ jobNames: ['orders'], existingJobStrategy: 'OVERWRITE', clusterId: 17 });
+});
+
+it('allows viewing source jobs without migration controls', async () => {
+  await act(async () => {
+    root.render(<QueryClientProvider client={client}><RayFlowMigrationModal open onOpenChange={vi.fn()} onConfigure={vi.fn()} canMigrate={false} /></QueryClientProvider>);
+  });
+  expect(document.body.textContent).toContain('orders');
+  expect(document.body.textContent).toContain('只读查看模式');
+  expect(document.body.textContent).not.toContain('迁移选中');
+  expect(document.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
 });
