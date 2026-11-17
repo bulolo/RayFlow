@@ -88,6 +88,7 @@ interface SqlEditorProps {
   starRocksSql?: boolean;
   sqlSchema?: SqlSchemaMap;
   validateDisabled: boolean;
+  validateTooltip?: string;
   validating: boolean;
   validationDiagnostic?: SqlValidationDiagnostic | null;
   status?: string;
@@ -129,6 +130,7 @@ export function SqlEditor({
   starRocksSql = false,
   sqlSchema = {},
   validateDisabled,
+  validateTooltip,
   validating,
   validationDiagnostic,
   status,
@@ -259,7 +261,7 @@ export function SqlEditor({
               onClick={onValidate}
               disabled={validateDisabled}
               className="flex h-7 w-7 items-center justify-center p-0 text-cyan-600 transition-all hover:bg-cyan-50 hover:text-cyan-700 disabled:opacity-30"
-              tooltip={editorShortcutTooltip('校验 SQL', 'validate')}
+              tooltip={editorShortcutTooltip(validateTooltip ?? '校验 SQL', 'validate')}
             >
               <FileCheck2 className={`h-4 w-4 ${validating ? 'animate-pulse' : ''}`} />
             </EditorToolButton>

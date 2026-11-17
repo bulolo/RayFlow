@@ -89,7 +89,7 @@ export function useSchedulerVersionState({
         ...selectedWorkflow,
         latestVersion: version.versionName ?? selectedWorkflow.latestVersion,
       });
-      showToast(`已将 ${snapshot.version} 完整回滚并发布为 ${version.versionName ?? '新版本'}`);
+      showToast(`已将运行编排回滚至 ${snapshot.version} 并发布为 ${version.versionName ?? '新版本'}；调度计划和名称描述保持不变`);
       return true;
     } catch (error) {
       showToast(getErrorMessage(error, `回滚版本 ${snapshot.version} 失败`));

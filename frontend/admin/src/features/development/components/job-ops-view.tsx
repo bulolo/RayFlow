@@ -2,7 +2,7 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
-import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, Filter, GitCompare, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
+import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, GitCompare, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type JobResponse,
   useListServerConnections,
@@ -280,14 +280,6 @@ export function JobOpsView({
               className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </label>
-          <span aria-hidden="true" className="mx-0.5 hidden h-6 w-px shrink-0 bg-slate-200 sm:block" />
-          <span className="inline-flex h-8 shrink-0 items-center gap-1.5 px-1 text-xs font-semibold text-slate-500">
-            <Filter className="h-3.5 w-3.5" />筛选
-          </span>
-          <ColumnFilterHeader activeValue={typeFilterValue} label="类型" onChange={onTypeFilterChange} options={typeFilterOptions} />
-          <ColumnFilterHeader activeValue={modeFilterValue} label="模式" onChange={onModeFilterChange} options={modeFilterOptions} />
-          <ColumnFilterHeader activeValue={k8sStatusFilterValue} label="K8s 状态" onChange={onK8sStatusFilterChange} options={k8sStatusFilterOptions} />
-          <ColumnFilterHeader activeValue={statusFilterValue} label="作业状态" onChange={onStatusFilterChange} options={statusFilterOptions} />
           {hasActiveOpsFilters ? (
             <Button
               size="sm"
@@ -328,13 +320,13 @@ export function JobOpsView({
                 <th className="px-5 py-2 font-semibold">
                   <SortHeader field="jobName" label="作业名称" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>
-                <th className="px-5 py-2 font-semibold">类型</th>
-                <th className="px-5 py-2 font-semibold">模式</th>
+                <th className="px-5 py-2 font-semibold"><ColumnFilterHeader activeValue={typeFilterValue} label="类型" onChange={onTypeFilterChange} options={typeFilterOptions} /></th>
+                <th className="px-5 py-2 font-semibold"><ColumnFilterHeader activeValue={modeFilterValue} label="模式" onChange={onModeFilterChange} options={modeFilterOptions} /></th>
                 <th className="px-5 py-2 font-semibold">运行目标</th>
-                <th className="px-5 py-2 font-semibold">K8s 状态</th>
+                <th className="px-5 py-2 font-semibold"><ColumnFilterHeader activeValue={k8sStatusFilterValue} label="K8s 状态" onChange={onK8sStatusFilterChange} options={k8sStatusFilterOptions} /></th>
                 <th className="px-5 py-2 font-semibold">运行资源</th>
                 <th className="w-[150px] min-w-[150px] max-w-[150px] px-3 py-2 font-semibold">告警</th>
-                <th className="px-5 py-2 font-semibold">作业状态</th>
+                <th className="px-5 py-2 font-semibold"><ColumnFilterHeader activeValue={statusFilterValue} label="作业状态" onChange={onStatusFilterChange} options={statusFilterOptions} /></th>
                 <th className="px-5 py-2 font-semibold">
                   <SortHeader field="updatedAt" label="更新时间 / 更新人" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>

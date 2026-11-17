@@ -83,6 +83,10 @@ import type {
   ListSchedulerWorkflowsParams,
   PageResponseSchedulerExecutionResponse,
   PageResponseSchedulerWorkflowResponse,
+  PrepareSchedulerWorkflowSqlValidation400,
+  PrepareSchedulerWorkflowSqlValidation404,
+  PrepareSchedulerWorkflowSqlValidation405,
+  PrepareSchedulerWorkflowSqlValidation500,
   PreviewSchedulerWorkflowImport400,
   PreviewSchedulerWorkflowImport404,
   PreviewSchedulerWorkflowImport405,
@@ -105,6 +109,8 @@ import type {
   SchedulerExecutionResponse,
   SchedulerNodeExecutionResponse,
   SchedulerRunRequest,
+  SchedulerSqlValidationPrepareRequest,
+  SchedulerSqlValidationTargetResponse,
   SchedulerValidationResponse,
   SchedulerVersionRequest,
   SchedulerVersionResponse,
@@ -1094,6 +1100,76 @@ export const useCopySchedulerWorkflow = <TError = CopySchedulerWorkflow400 | Cop
         TContext
       > => {
       return useMutation(getCopySchedulerWorkflowMutationOptions(options), queryClient);
+    }
+    export const getPrepareSchedulerWorkflowSqlValidationUrl = () => {
+
+
+
+
+  return `/api/scheduler/workflows/sql-validation:prepare`
+}
+
+/**
+ * @summary 预检工作流 Flink SQL 校验运行时
+ */
+export const prepareSchedulerWorkflowSqlValidation = async (schedulerSqlValidationPrepareRequest: SchedulerSqlValidationPrepareRequest, options?: RequestInit): Promise<SchedulerSqlValidationTargetResponse[]> => {
+
+  return customFetch<SchedulerSqlValidationTargetResponse[]>(getPrepareSchedulerWorkflowSqlValidationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(schedulerSqlValidationPrepareRequest)
+  }
+);}
+
+
+
+
+
+export const getPrepareSchedulerWorkflowSqlValidationMutationOptions = <TError = PrepareSchedulerWorkflowSqlValidation400 | PrepareSchedulerWorkflowSqlValidation404 | PrepareSchedulerWorkflowSqlValidation405 | PrepareSchedulerWorkflowSqlValidation500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareSchedulerWorkflowSqlValidation>>, TError,{data: SchedulerSqlValidationPrepareRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof prepareSchedulerWorkflowSqlValidation>>, TError,{data: SchedulerSqlValidationPrepareRequest}, TContext> => {
+
+const mutationKey = ['prepareSchedulerWorkflowSqlValidation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof prepareSchedulerWorkflowSqlValidation>>, {data: SchedulerSqlValidationPrepareRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  prepareSchedulerWorkflowSqlValidation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrepareSchedulerWorkflowSqlValidationMutationResult = NonNullable<Awaited<ReturnType<typeof prepareSchedulerWorkflowSqlValidation>>>
+    export type PrepareSchedulerWorkflowSqlValidationMutationBody = SchedulerSqlValidationPrepareRequest
+    export type PrepareSchedulerWorkflowSqlValidationMutationError = PrepareSchedulerWorkflowSqlValidation400 | PrepareSchedulerWorkflowSqlValidation404 | PrepareSchedulerWorkflowSqlValidation405 | PrepareSchedulerWorkflowSqlValidation500
+
+    /**
+ * @summary 预检工作流 Flink SQL 校验运行时
+ */
+export const usePrepareSchedulerWorkflowSqlValidation = <TError = PrepareSchedulerWorkflowSqlValidation400 | PrepareSchedulerWorkflowSqlValidation404 | PrepareSchedulerWorkflowSqlValidation405 | PrepareSchedulerWorkflowSqlValidation500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareSchedulerWorkflowSqlValidation>>, TError,{data: SchedulerSqlValidationPrepareRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof prepareSchedulerWorkflowSqlValidation>>,
+        TError,
+        {data: SchedulerSqlValidationPrepareRequest},
+        TContext
+      > => {
+      return useMutation(getPrepareSchedulerWorkflowSqlValidationMutationOptions(options), queryClient);
     }
     export const getImportSchedulerWorkflowUrl = () => {
 

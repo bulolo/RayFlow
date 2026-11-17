@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
-import { AlertCircle, ChevronLeft, ChevronRight, ExternalLink, LayoutGrid, Link2, Search, Sliders, Terminal, Trash2, X } from 'lucide-react';
+import { AlertCircle, ChevronLeft, ChevronRight, ExternalLink, LayoutGrid, Link2, Maximize2, Minus, Plus, Search, Sliders, Terminal, Trash2, X } from 'lucide-react';
 import { Badge, Button, Tooltip } from '@/components/ui';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import { schedulerStatusLabel } from '@/features/scheduler/status';
@@ -11,6 +11,7 @@ import { SchedulerRunVersionBadge } from '@/features/scheduler/components/schedu
 import { useSchedulerDesignerLayout } from '@/features/scheduler/hooks/use-scheduler-designer-layout';
 import { SchedulerJobLink } from './scheduler-job-link';
 import { SchedulerJobModeBadge } from './scheduler-job-mode-badge';
+import { SchedulerWorkflowSqlValidationTool } from './scheduler-workflow-sql-validation-tool';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import { jobTypeLabel } from '@/shared/domain/job-labels';
 
@@ -106,6 +107,7 @@ function nodeRuntimeBadges(node: WorkflowNode) {
 export function WorkflowDesignerView({
   canvasRef,
   atomicJobs,
+  workflowVariables,
   connectingFromId,
   runConsoleOpen,
   runLogs,
@@ -114,6 +116,8 @@ export function WorkflowDesignerView({
   jobKeyword,
   jobsLoading,
   isRunning,
+  cancelDisabled,
+  onCancelRun,
   onAnchorClick,
   onCanvasClick,
   onCanvasDrop,
@@ -130,6 +134,7 @@ export function WorkflowDesignerView({
   onToggleEdgeStrategy,
 }: {
   atomicJobs: AtomicSchedulerJob[];
+  workflowVariables: Record<string, string>;
   canvasRef: React.RefObject<HTMLDivElement | null>;
   connectingFromId: string | null;
   runConsoleOpen: boolean;
@@ -139,6 +144,8 @@ export function WorkflowDesignerView({
   jobKeyword: string;
   jobsLoading: boolean;
   isRunning: boolean;
+  cancelDisabled: boolean;
+  onCancelRun: () => void;
   onAnchorClick: (event: React.MouseEvent, nodeId: string) => void;
   onCanvasClick: () => void;
   onCanvasDrop: (event: React.DragEvent) => void;
@@ -155,10 +162,13 @@ export function WorkflowDesignerView({
   onToggleEdgeStrategy: (event: React.MouseEvent, edge: WorkflowEdge) => void;
 }) {
   const logViewportRef = useRef<HTMLDivElement>(null);
-  const canvasPanRef = useRef({ startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 });
+  const canvasPanRef = useRef({ startX: 0, startY: 0, offsetX: 0, offsetY: 0 });
   const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
   const [isCanvasPanning, setIsCanvasPanning] = useState(false);
+  const [canvasView, setCanvasView] = useState({ scale: 1, x: 0, y: 0 });
+  const fitCanvasRef = useRef<() => void>(() => {});
+  const previousNodeCountRef = useRef(designerNodes.length);
   const [draggingOrderNodeId, setDraggingOrderNodeId] = useState<string | null>(null);
   const [orderDropTarget, setOrderDropTarget] = useState<{ nodeId: string; placement: 'before' | 'after' } | null>(null);
   const [jobSidebarOpen, setJobSidebarOpen] = useState(true);
@@ -221,6 +231,94 @@ export function WorkflowDesignerView({
     };
   }, [designerNodes]);
 
+  const fitCanvas = useCallback(() => {
+    const viewport = canvasRef.current;
+    if (!viewport) return;
+    const padding = 48;
+    const bounds = designerNodes.length > 0
+      ? designerNodes.reduce(
+          (current, node) => ({
+            left: Math.min(current.left, node.x),
+            top: Math.min(current.top, node.y),
+            right: Math.max(current.right, node.x + workflowNodeWidth),
+            bottom: Math.max(current.bottom, node.y + workflowNodeHeight),
+          }),
+          { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity },
+        )
+      : { left: 0, top: 0, right: canvasSize.width, bottom: canvasSize.height };
+    const contentWidth = Math.max(1, bounds.right - bounds.left);
+    const contentHeight = Math.max(1, bounds.bottom - bounds.top);
+    const scale = Math.min(
+      1,
+      (viewport.clientWidth - padding * 2) / contentWidth,
+      (viewport.clientHeight - padding * 2) / contentHeight,
+    );
+    const safeScale = Math.max(0.1, scale || 1);
+    const x = (viewport.clientWidth - contentWidth * safeScale) / 2 - bounds.left * safeScale;
+    const y = (viewport.clientHeight - contentHeight * safeScale) / 2 - bounds.top * safeScale;
+    setCanvasView({ scale: safeScale, x, y });
+  }, [canvasRef, canvasSize.height, canvasSize.width, designerNodes]);
+
+  useEffect(() => {
+    fitCanvasRef.current = fitCanvas;
+  }, [fitCanvas]);
+
+  const changeCanvasZoom = (nextScale: number, anchorX?: number, anchorY?: number) => {
+    setCanvasView((view) => {
+      const scale = Math.min(2, Math.max(0.25, nextScale));
+      const viewport = canvasRef.current;
+      const zoomAnchorX = anchorX ?? (viewport?.clientWidth ?? 0) / 2;
+      const zoomAnchorY = anchorY ?? (viewport?.clientHeight ?? 0) / 2;
+      const worldX = (zoomAnchorX - view.x) / view.scale;
+      const worldY = (zoomAnchorY - view.y) / view.scale;
+      return { scale, x: zoomAnchorX - worldX * scale, y: zoomAnchorY - worldY * scale };
+    });
+  };
+
+  const handleCanvasWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const factor = Math.exp(-event.deltaY * 0.001);
+    changeCanvasZoom(canvasView.scale * factor, event.clientX - rect.left, event.clientY - rect.top);
+  };
+
+  const handleCanvasKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+    if (event.key === '+' || event.key === '=') {
+      event.preventDefault();
+      changeCanvasZoom(canvasView.scale + 0.1);
+    } else if (event.key === '-') {
+      event.preventDefault();
+      changeCanvasZoom(canvasView.scale - 0.1);
+    } else if (event.key === '0') {
+      event.preventDefault();
+      fitCanvas();
+    }
+  };
+
+  useEffect(() => {
+    const viewport = canvasRef.current;
+    if (!viewport) return;
+    const observer = new ResizeObserver(() => fitCanvasRef.current());
+    observer.observe(viewport);
+    fitCanvasRef.current();
+    return () => observer.disconnect();
+  }, [canvasRef]);
+
+  useEffect(() => {
+    if (previousNodeCountRef.current === 0 && designerNodes.length > 0) fitCanvasRef.current();
+    previousNodeCountRef.current = designerNodes.length;
+  }, [designerNodes.length]);
+
+  useEffect(() => {
+    const viewport = canvasRef.current;
+    if (!viewport) return;
+    viewport.dataset.canvasScale = String(canvasView.scale);
+    viewport.dataset.canvasOffsetX = String(canvasView.x);
+    viewport.dataset.canvasOffsetY = String(canvasView.y);
+  }, [canvasRef, canvasView]);
+
   useEffect(() => {
     if (!runConsoleOpen) return;
     const viewport = logViewportRef.current;
@@ -235,8 +333,7 @@ export function WorkflowDesignerView({
       if (!canvas) return;
       const deltaX = event.clientX - canvasPanRef.current.startX;
       const deltaY = event.clientY - canvasPanRef.current.startY;
-      canvas.scrollLeft = canvasPanRef.current.scrollLeft - deltaX;
-      canvas.scrollTop = canvasPanRef.current.scrollTop - deltaY;
+      setCanvasView((view) => ({ ...view, x: canvasPanRef.current.offsetX + deltaX, y: canvasPanRef.current.offsetY + deltaY }));
     };
     const handleMouseUp = () => setIsCanvasPanning(false);
     window.addEventListener('mousemove', handleMouseMove);
@@ -254,14 +351,14 @@ export function WorkflowDesignerView({
   }, []);
 
   const startCanvasPan = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || event.target !== event.currentTarget) return;
+    if (event.button !== 0 || (event.target !== event.currentTarget && (event.target as HTMLElement).dataset.canvasPlane !== 'true')) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     canvasPanRef.current = {
       startX: event.clientX,
       startY: event.clientY,
-      scrollLeft: canvas.scrollLeft,
-      scrollTop: canvas.scrollTop,
+      offsetX: canvasView.x,
+      offsetY: canvasView.y,
     };
     setIsCanvasPanning(true);
     event.preventDefault();
@@ -280,11 +377,11 @@ export function WorkflowDesignerView({
     const canvas = canvasRef.current;
     if (!canvas) return;
     highlightDesignerNode(node.id);
-    canvas.scrollTo({
-      left: Math.max(0, node.x - canvas.clientWidth / 2 + workflowNodeWidth / 2),
-      top: Math.max(0, node.y - canvas.clientHeight / 2 + workflowNodeHeight / 2),
-      behavior: 'smooth',
-    });
+    setCanvasView((view) => ({
+      ...view,
+      x: canvas.clientWidth / 2 - (node.x + workflowNodeWidth / 2) * view.scale,
+      y: canvas.clientHeight / 2 - (node.y + workflowNodeHeight / 2) * view.scale,
+    }));
   };
 
   const updateOrderDropTarget = (event: React.DragEvent, targetNodeId: string) => {
@@ -410,10 +507,24 @@ export function WorkflowDesignerView({
         ) : null}
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-xl border border-border-subtle bg-white shadow-card">
-          <div className="flex items-center justify-between border-b border-border-subtle bg-zinc-50/50 px-4 py-3 backdrop-blur-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-zinc-50/50 px-4 py-3 backdrop-blur-sm">
             <span className="text-xs font-bold text-foreground">DAG 可视化拓扑连线画布</span>
-            <div className="flex items-center gap-3">
-              <span className="hidden text-xs font-medium text-muted-foreground md:inline">双击节点可配置执行状态、重试和超时策略</span>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <span className="hidden text-xs font-medium text-muted-foreground 2xl:inline">双击节点可配置执行状态、重试和超时策略</span>
+              <SchedulerWorkflowSqlValidationTool nodes={designerNodes} isRunning={isRunning} variables={workflowVariables} />
+              <Tooltip asChild content={isRunning ? '取消当前工作流运行；未运行的节点会跳过' : '当前没有运行中的工作流'}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={onCancelRun}
+                  disabled={!isRunning || cancelDisabled}
+                  className="h-7 gap-1.5 border-rose-200 px-2 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  取消运行
+                </Button>
+              </Tooltip>
               <Tooltip asChild content={isRunning ? '运行中不可整理节点' : '按依赖关系自动整理节点位置'}>
                 <Button
                   type="button"
@@ -427,11 +538,17 @@ export function WorkflowDesignerView({
                   一键整理
                 </Button>
               </Tooltip>
+              <div className="flex items-center gap-1 rounded-md border border-border bg-white px-1" title="快捷键：+ 放大，- 缩小，0 适配视图；鼠标位于画布时滚轮缩放">
+                <Tooltip asChild content="缩小画布"><Button type="button" variant="ghost" size="sm" onClick={() => changeCanvasZoom(canvasView.scale - 0.1)} className="h-7 w-7 p-0" aria-label="缩小画布"><Minus className="h-3.5 w-3.5" /></Button></Tooltip>
+                <span className="w-10 text-center text-[10px] tabular-nums text-muted-foreground">{Math.round(canvasView.scale * 100)}%</span>
+                <Tooltip asChild content="放大画布"><Button type="button" variant="ghost" size="sm" onClick={() => changeCanvasZoom(canvasView.scale + 0.1)} className="h-7 w-7 p-0" aria-label="放大画布"><Plus className="h-3.5 w-3.5" /></Button></Tooltip>
+                <Tooltip asChild content="适配视图"><Button type="button" variant="ghost" size="sm" onClick={fitCanvas} className="h-7 w-7 p-0" aria-label="适配视图"><Maximize2 className="h-3.5 w-3.5" /></Button></Tooltip>
+              </div>
             </div>
           </div>
           <div className="flex min-h-0 flex-1">
-          <div ref={canvasRef} onDragOver={(event) => event.preventDefault()} onDrop={isRunning ? undefined : onCanvasDrop} className={`data-stream-bg flex-1 overflow-auto bg-slate-50/20 select-none ${isCanvasPanning ? 'cursor-grabbing' : 'cursor-grab'}`} onClick={onCanvasClick}>
-            <div className="relative min-h-full min-w-full" style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px` }} onMouseDown={startCanvasPan}>
+          <div ref={canvasRef} tabIndex={0} onKeyDown={handleCanvasKeyDown} onWheel={handleCanvasWheel} onDragOver={(event) => event.preventDefault()} onDrop={isRunning ? undefined : onCanvasDrop} className={`data-stream-bg relative flex-1 overflow-hidden bg-slate-50/20 select-none outline-none ${isCanvasPanning ? 'cursor-grabbing' : 'cursor-grab'}`} onClick={onCanvasClick} onMouseDown={startCanvasPan}>
+            <div data-canvas-plane="true" className="absolute left-0 top-0" style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px`, transform: `translate(${canvasView.x}px, ${canvasView.y}px) scale(${canvasView.scale})`, transformOrigin: 'top left' }}>
               <svg className="absolute inset-0 z-0 pointer-events-none" width={canvasSize.width} height={canvasSize.height}>
                 {designerEdges.map((edge, index) => {
                   const fromNode = designerNodeById.get(edge.from);
@@ -450,17 +567,6 @@ export function WorkflowDesignerView({
                     <g key={`${edge.from}-${edge.to}-${index}`}>
                       <path d={pathData} fill="none" stroke={strokeColor} strokeWidth="2" strokeDasharray={dashArray} className="transition-all" />
                       <circle cx={endX} cy={endY} r="3.5" fill={strokeColor} />
-                      <foreignObject x={(startX + endX) / 2 - 62} y={(startY + endY) / 2 - 14} width="124" height="28" className="overflow-visible">
-                        <div className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-border bg-white px-2 py-1 shadow-sm transition-colors select-none">
-                          <Tooltip asChild content="点击切换依赖执行策略"><button onClick={(event) => !isRunning && onToggleEdgeStrategy(event, edge)} disabled={isRunning} className={`text-xs font-bold disabled:opacity-75 ${edge.strategy === 'WAIT_SUCCESS' ? 'text-emerald-600' : edge.strategy === 'WAIT_FAILED' ? 'text-rose-600' : 'text-blue-600'}`}>
-                            {edge.strategy === 'WAIT_SUCCESS' ? '成功/跳过触发' : edge.strategy === 'WAIT_FAILED' ? '失败触发' : '结束触发'}
-                          </button></Tooltip>
-                          <div className="h-3 w-px bg-border" />
-                          <Tooltip asChild content="断开此依赖线"><button onClick={(event) => { event.stopPropagation(); onDeleteEdge(edge); }} disabled={isRunning} className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30">
-                            <Trash2 className="h-2.5 w-2.5" />
-                          </button></Tooltip>
-                        </div>
-                      </foreignObject>
                     </g>
                   );
                 })}
@@ -632,6 +738,37 @@ export function WorkflowDesignerView({
                 </div></Tooltip>
                 );
               })}
+              <div
+                className="pointer-events-none absolute inset-0 z-20"
+                style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px` }}
+              >
+                {designerEdges.map((edge, index) => {
+                  const fromNode = designerNodeById.get(edge.from);
+                  const toNode = designerNodeById.get(edge.to);
+                  if (!fromNode || !toNode) return null;
+                  const startX = fromNode.x + workflowNodeWidth;
+                  const startY = fromNode.y + workflowNodeAnchorY;
+                  const endX = toNode.x;
+                  const endY = toNode.y + workflowNodeAnchorY;
+
+                  return (
+                    <div
+                      key={`${edge.from}-${edge.to}-${index}`}
+                      onMouseDown={(event) => event.stopPropagation()}
+                      style={{ left: `${(startX + endX) / 2}px`, top: `${(startY + endY) / 2}px` }}
+                      className="pointer-events-auto absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-lg border border-border bg-white px-2 py-1 shadow-md select-none"
+                    >
+                      <Tooltip asChild content="点击切换依赖执行策略"><button onClick={(event) => !isRunning && onToggleEdgeStrategy(event, edge)} disabled={isRunning} className={`text-xs font-bold disabled:opacity-75 ${edge.strategy === 'WAIT_SUCCESS' ? 'text-emerald-600' : edge.strategy === 'WAIT_FAILED' ? 'text-rose-600' : 'text-blue-600'}`}>
+                        {edge.strategy === 'WAIT_SUCCESS' ? '成功/跳过触发' : edge.strategy === 'WAIT_FAILED' ? '失败触发' : '结束触发'}
+                      </button></Tooltip>
+                      <div className="h-3 w-px bg-border" />
+                      <Tooltip asChild content="断开此依赖线"><button onClick={(event) => { event.stopPropagation(); onDeleteEdge(edge); }} disabled={isRunning} className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30">
+                        <Trash2 className="h-2.5 w-2.5" />
+                      </button></Tooltip>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
           </div>

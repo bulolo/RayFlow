@@ -51,10 +51,11 @@ export function useSchedulerDesignerState({
     const startY = event.clientY;
     const initialX = node.x;
     const initialY = node.y;
+    const canvasScale = Number(canvasRef.current?.dataset.canvasScale) || 1;
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
-      const dx = moveEvent.clientX - startX;
-      const dy = moveEvent.clientY - startY;
+      const dx = (moveEvent.clientX - startX) / canvasScale;
+      const dy = (moveEvent.clientY - startY) / canvasScale;
       setDesignerNodes((prev) =>
         prev.map((item) =>
           item.id === nodeId ? { ...item, x: Math.max(10, initialX + dx), y: Math.max(10, initialY + dy) } : item,
@@ -83,9 +84,13 @@ export function useSchedulerDesignerState({
       const jobDataStr = event.dataTransfer.getData('application/json');
       if (!jobDataStr) return;
       const job = JSON.parse(jobDataStr) as AtomicSchedulerJob;
-      const rect = canvasRef.current.getBoundingClientRect();
-      const x = Math.max(10, event.clientX - rect.left + canvasRef.current.scrollLeft - 100);
-      const y = Math.max(10, event.clientY - rect.top + canvasRef.current.scrollTop - 60);
+      const canvas = canvasRef.current;
+      const rect = canvas.getBoundingClientRect();
+      const scale = Number(canvas.dataset.canvasScale) || 1;
+      const offsetX = Number(canvas.dataset.canvasOffsetX) || 0;
+      const offsetY = Number(canvas.dataset.canvasOffsetY) || 0;
+      const x = Math.max(10, (event.clientX - rect.left - offsetX) / scale - 100);
+      const y = Math.max(10, (event.clientY - rect.top - offsetY) / scale - 60);
 
       const newNode: WorkflowNode = {
         id: String(Date.now()),

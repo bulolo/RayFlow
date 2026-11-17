@@ -156,7 +156,7 @@ export function WorkflowConfigModal({
       <div className="space-y-4">
         {mode === 'schedule' ? (
           <>
-          <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">本页设置保存后立即生效。</div>
+          <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">本页设置保存后立即生效，无需重新发布工作流版本；已运行的实例不受影响。</div>
           <div className="grid grid-cols-2 gap-4">
             <Field label="工作流名称" value={workflow.name} onChange={(event) => onWorkflowChange({ ...workflow, name: event.target.value })} required error={!workflow.name.trim() ? '请输入工作流名称' : undefined} />
             <Field label="周期描述" value={workflow.period} onChange={(event) => onWorkflowChange({ ...workflow, period: event.target.value })} placeholder="e.g. 每天 01:00" />
@@ -233,6 +233,9 @@ export function WorkflowConfigModal({
                 <span className="text-xs font-bold text-foreground">Cron 预览时间</span>
                 <span className="truncate font-mono text-[11px] font-semibold text-slate-400">{workflow.cron || '-'}</span>
               </div>
+              <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">
+                调度按工作流时区 {workflow.timezone || '（服务端默认）'} 计算；下方预览使用浏览器本地时区，时区不同时以工作流时区为准。
+              </p>
               {!workflow.cron.trim() ? (
                 <div className="text-xs font-medium text-slate-500">当前为手动运行工作流；列表和编排页仍可手动运行发布版本或草稿。</div>
               ) : cronPreview.error ? (
@@ -254,7 +257,7 @@ export function WorkflowConfigModal({
           </>
         ) : (
           <>
-          <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">本页设置保存到当前草稿，发布新版本后用于定时运行和“运行发布版本”。</div>
+          <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">保存后更新当前草稿；“运行草稿”立即采用这些设置，定时运行和“运行发布版本”在发布新版本后采用。</div>
           <div className="mt-2 border-t border-border-subtle pt-4">
             <div className="mb-3 flex items-center gap-2">
               <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">

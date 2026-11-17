@@ -12,18 +12,21 @@ import com.rayflow.server.model.request.scheduler.SchedulerRunRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerVersionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerWorkflowRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerWorkflowCopyRequest;
+import com.rayflow.server.model.request.scheduler.SchedulerSqlValidationPrepareRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerExecutionLogResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerExecutionResponse;
 import com.rayflow.server.model.request.CancelReasonRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerNodeExecutionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
+import com.rayflow.server.model.response.scheduler.SchedulerSqlValidationTargetResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerVersionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerWorkflowResponse;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.SchedulerWorkflowExecutionService;
 import com.rayflow.server.service.SchedulerWorkflowService;
+import com.rayflow.server.service.SchedulerWorkflowSqlValidationService;
 import com.rayflow.server.security.RequireLicenseFeature;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -73,6 +76,15 @@ public class SchedulerWorkflowController {
 
     private final SchedulerWorkflowService schedulerWorkflowService;
     private final SchedulerWorkflowExecutionService schedulerWorkflowExecutionService;
+    private final SchedulerWorkflowSqlValidationService schedulerWorkflowSqlValidationService;
+
+    @Operation(summary = "预检工作流 Flink SQL 校验运行时", operationId = "prepareSchedulerWorkflowSqlValidation")
+    @PostMapping("/workflows/sql-validation:prepare")
+    @RequireWorkspacePermission("flink-job:run")
+    public R<List<SchedulerSqlValidationTargetResponse>> prepareSqlValidation(
+            @Valid @RequestBody SchedulerSqlValidationPrepareRequest request) {
+        return R.ok(schedulerWorkflowSqlValidationService.prepare(request.getJobIds()));
+    }
 
     @Operation(summary = "查询调度工作流列表", operationId = "listSchedulerWorkflows")
     @GetMapping("/workflows")

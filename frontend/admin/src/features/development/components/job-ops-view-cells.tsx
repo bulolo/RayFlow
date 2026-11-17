@@ -4,7 +4,7 @@ import { Activity, Layers3 } from 'lucide-react';
 import { type JobResponse } from '@/shared/api';
 import { Badge, Tooltip } from '@/components/ui';
 import { jobStatusLabel, jobStatusTone, runtimeModeLabel } from '@/shared/domain/job-labels';
-import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
+import { isK8sApplicationJob, isK8sSessionJob } from '@/features/development/lib/execution-mode';
 import { flinkJobAlertRuleCompactLabel, formatFlinkJobAlertRules } from '@/features/development/lib/job-alerts';
 
 export function RuntimeModeIcon({ jobType, mode }: { jobType?: string; mode?: string }) {
@@ -135,6 +135,40 @@ export function actionTooltip(base: string, enabled: boolean, reason: string) {
 }
 
 export function K8sOpsSummary({ job }: { job: JobResponse }) {
+  if (isK8sSessionJob(job)) {
+    const sessionStatus = (job.status || 'UNKNOWN').toUpperCase();
+    const sessionStatusLabel: Record<string, string> = {
+      RUNNING: '运行中',
+      SUBMITTING: '提交中',
+      FAILED: '异常',
+      ERROR: '异常',
+      FINISHED: '已完成',
+      CANCELED: '已取消',
+      CANCELLED: '已取消',
+      SUSPENDED: '已暂停',
+      UNKNOWN: '状态未知',
+    };
+    const label = sessionStatusLabel[sessionStatus] ?? jobStatusLabel(job.status);
+    const tone = ['FAILED', 'ERROR'].includes(sessionStatus) ? 'danger'
+      : ['SUBMITTING'].includes(sessionStatus) ? 'warning'
+        : jobStatusTone(job.status);
+    return (
+      <Tooltip
+        side="top"
+        tooltipClassName="w-72 whitespace-pre-line text-left leading-5"
+        content={[
+          `K8s Session 作业状态: ${label}`,
+          `Flink Job ID: ${job.flinkJobId || '等待回写'}`,
+          '状态来自当前 Flink 作业运行状态；Session 集群本身由同一运行时中的作业共享。',
+        ].join('\n')}
+      >
+        <Badge tone={tone} className="cursor-help select-none gap-1.5 px-2 py-1 text-[10px]">
+          <span className={['h-1.5 w-1.5 shrink-0 rounded-full', sessionStatus === 'RUNNING' ? 'bg-emerald-500' : ['FAILED', 'ERROR'].includes(sessionStatus) ? 'bg-rose-500' : ['SUBMITTING'].includes(sessionStatus) ? 'bg-amber-500' : 'bg-slate-400'].join(' ')} />
+          K8s {label}
+        </Badge>
+      </Tooltip>
+    );
+  }
   if (!isK8sApplicationJob(job)) {
     return <span className="text-xs font-semibold text-slate-300 select-none">-</span>;
   }

@@ -82,6 +82,10 @@ public class VariableService extends ServiceImpl<VariableMapper, Variable> {
         return renderSql(sql, tenantAccessService.requireCurrentTenantId());
     }
 
+    public String renderSqlForCurrentTenant(String sql, Map<String, String> variableOverrides) {
+        return renderSql(sql, tenantAccessService.requireCurrentTenantId(), variableOverrides);
+    }
+
     public String renderSql(String sql, Long tenantId) {
         return renderText(sql, tenantId, Map.of(), true);
     }

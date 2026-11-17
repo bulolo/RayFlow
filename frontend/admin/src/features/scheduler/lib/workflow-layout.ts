@@ -20,10 +20,12 @@ export function layoutWorkflowNodes<T extends LayoutNode>(
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const indegree = new Map(nodes.map((node) => [node.id, 0]));
   const outgoing = new Map(nodes.map((node) => [node.id, [] as string[]]));
+  const incoming = new Map(nodes.map((node) => [node.id, [] as string[]]));
   edges.forEach((edge) => {
     if (!byId.has(edge.from) || !byId.has(edge.to)) return;
     indegree.set(edge.to, (indegree.get(edge.to) ?? 0) + 1);
     outgoing.get(edge.from)?.push(edge.to);
+    incoming.get(edge.to)?.push(edge.from);
   });
   const compare = (left: T, right: T) =>
     left.y - right.y || left.x - right.x || left.jobName.localeCompare(right.jobName);
@@ -42,6 +44,7 @@ export function layoutWorkflowNodes<T extends LayoutNode>(
     });
   }
 
+  const positions = new Map<string, { x: number; y: number }>();
   const columns = new Map<number, T[]>();
   nodes.forEach((node) => {
     const column = visited.has(node.id) ? (layer.get(node.id) ?? 0) : 0;
@@ -49,18 +52,35 @@ export function layoutWorkflowNodes<T extends LayoutNode>(
     items.push(node);
     columns.set(column, items);
   });
-  const positions = new Map<string, { x: number; y: number }>();
   let x = 60;
-  [...columns.entries()].sort(([left], [right]) => left - right).forEach(([, items]) => {
-    let y = 80;
+  const maxLayer = Math.max(0, ...columns.keys());
+  for (let column = 0; column <= maxLayer; column += 1) {
+    const items = columns.get(column) ?? [];
+    if (!items.length) continue;
+
+    const desiredY = (node: T) => {
+      const parentPositions = (incoming.get(node.id) ?? [])
+        .map((parentId) => positions.get(parentId)?.y)
+        .filter((value): value is number => value !== undefined);
+      if (!parentPositions.length) return node.y;
+      return parentPositions.reduce((sum, value) => sum + value, 0) / parentPositions.length;
+    };
+    if (column === 0) {
+      items.sort(compare);
+    } else {
+      items.sort((left, right) => desiredY(left) - desiredY(right) || compare(left, right));
+    }
+
+    let previousBottom = Number.NEGATIVE_INFINITY;
     let width = MIN_NODE_WIDTH;
-    items.sort(compare).forEach((node) => {
+    items.forEach((node) => {
+      const y = Math.max(column === 0 ? 80 : desiredY(node), previousBottom + ROW_GAP);
       positions.set(node.id, { x, y });
-      // Parallel nodes share a column. Advance past the full rendered card, including descriptions and badges.
-      y += Math.max(MIN_NODE_HEIGHT, sizes.get(node.id)?.height ?? 0) + ROW_GAP;
+      // Keep each branch on its parent's visual lane; only move nodes down when cards in this column would overlap.
+      previousBottom = y + Math.max(MIN_NODE_HEIGHT, sizes.get(node.id)?.height ?? 0);
       width = Math.max(width, sizes.get(node.id)?.width ?? 0);
     });
     x += width + COLUMN_GAP;
-  });
+  }
   return nodes.map((node) => ({ ...node, ...positions.get(node.id)! }));
 }

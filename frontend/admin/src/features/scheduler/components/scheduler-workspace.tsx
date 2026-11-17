@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, ConfirmModal, Modal, Textarea, Tooltip } from '@/components/ui';
+import { Button, ConfirmModal, Tooltip } from '@/components/ui';
 import { FloatingMenu } from '@/components/ui/floating-menu';
 import {
   CreateWorkflowModal,
@@ -26,15 +26,12 @@ import {
   Rocket,
   Save,
   Terminal,
-  X,
 } from 'lucide-react';
 
 import { useSchedulerWorkspaceController } from '../hooks/use-scheduler-workspace-controller';
 import { useState } from 'react';
 
 export function SchedulerWorkspace() {
-  const [cancelReasonOpen, setCancelReasonOpen] = useState(false);
-  const [cancelReason, setCancelReason] = useState('');
   const [openingPublishWorkflowId, setOpeningPublishWorkflowId] = useState<number | null>(null);
   const {
     autoLayoutWorkflow,
@@ -84,6 +81,7 @@ export function SchedulerWorkspace() {
     handleWorkflowSortChange,
     handleWorkflowStatusFilterChange,
     handleToggleWorkflowStatus,
+    handleUpdateWorkflowTags,
     workflowPage,
     workflowPageCount,
     workflowPageSize,
@@ -148,7 +146,6 @@ export function SchedulerWorkspace() {
     setVersionRemark,
     setSaveRemarkModalOpen,
     handleConfirmSaveVersion,
-    setDraftChangedSincePublish,
     workflowConfigMode,
     workflowConfigModalOpen,
     workflowToConfig,
@@ -247,16 +244,6 @@ export function SchedulerWorkspace() {
                 onRuntimeOpen={handleOpenRuntimeConfig}
                 runtimeDisabled={isRunning}
               />
-              <Button
-                onClick={() => setCancelReasonOpen(true)}
-                variant="secondary"
-                size="sm"
-                className="border-rose-200 text-rose-600 hover:bg-rose-50 active:scale-95 transition-all"
-                disabled={!runningExecutionId || cancelExecutionMutation.isPending}
-              >
-                <X className="h-3.5 w-3.5" />
-                取消运行
-              </Button>
               <div className="relative">
                 <Button
                   onClick={(event) => {
@@ -394,7 +381,9 @@ export function SchedulerWorkspace() {
             void openWorkflowExecutionLogs(workflow);
           }}
           onPageChange={setWorkflowPage}
-          onCancelRun={() => setCancelReasonOpen(true)}
+          onCancelRun={() => {
+            void cancelRunningWorkflow();
+          }}
           onRefresh={() => void handleRefreshWorkflows()}
           onOpenPlatformSettings={() => setPlatformOpen(true)}
           onScheduleOpen={handleOpenScheduleConfig}
@@ -416,6 +405,7 @@ export function SchedulerWorkspace() {
           onSortChange={handleWorkflowSortChange}
           onStatusFilterChange={handleWorkflowStatusFilterChange}
           onToggleStatus={handleToggleWorkflowStatus}
+          onUpdateTags={handleUpdateWorkflowTags}
           page={workflowPage}
           pageCount={workflowPageCount}
           pageSize={workflowPageSize}
@@ -435,6 +425,7 @@ export function SchedulerWorkspace() {
         <div className="min-h-0 flex-1">
           <WorkflowDesignerView
             atomicJobs={atomicJobs}
+            workflowVariables={Object.fromEntries((selectedWorkflow.variables ?? []).map((item) => [item.key, item.value]))}
             canvasRef={canvasRef}
             connectingFromId={connectingFromId}
             runConsoleOpen={runConsoleOpen}
@@ -444,6 +435,10 @@ export function SchedulerWorkspace() {
             jobKeyword={jobKeyword}
             jobsLoading={flinkJobsQuery.isFetching}
             isRunning={isRunning}
+            cancelDisabled={!runningExecutionId || cancelExecutionMutation.isPending}
+            onCancelRun={() => {
+              void cancelRunningWorkflow();
+            }}
             onAnchorClick={handleAnchorClick}
             onCanvasClick={() => setConnectingFromId(null)}
             onCanvasDrop={handleCanvasDrop}
@@ -601,8 +596,7 @@ export function SchedulerWorkspace() {
         onRemarkChange={setVersionRemark}
         onClose={() => setSaveRemarkModalOpen(false)}
         onConfirm={async () => {
-          const published = await handleConfirmSaveVersion();
-          if (published) setDraftChangedSincePublish(false);
+          await handleConfirmSaveVersion();
         }}
       />
 
@@ -656,33 +650,6 @@ export function SchedulerWorkspace() {
         jobNamesById={Object.fromEntries(atomicJobs.map((job) => [job.id, job.name]))}
         jobRuntimeNamesById={Object.fromEntries(atomicJobs.map((job) => [job.id, job.runtimeName ?? '']))}
       />
-      <Modal
-        open={cancelReasonOpen}
-        onOpenChange={(open) => {
-          setCancelReasonOpen(open);
-          if (!open) setCancelReason('');
-        }}
-        title="取消工作流运行"
-        submitLabel="确认取消"
-        disabled={cancelExecutionMutation.isPending}
-        onSubmit={async () => {
-          if (await cancelRunningWorkflow(cancelReason)) {
-            setCancelReasonOpen(false);
-            setCancelReason('');
-          }
-        }}
-        size="sm"
-      >
-        <Textarea
-          label="取消原因"
-          placeholder="填写取消原因（选填）"
-          value={cancelReason}
-          onChange={(event) => setCancelReason(event.target.value)}
-          maxLength={500}
-          rows={3}
-          hint="取消原因会记录在工作流运行记录中。"
-        />
-      </Modal>
     </main>
   );
 }

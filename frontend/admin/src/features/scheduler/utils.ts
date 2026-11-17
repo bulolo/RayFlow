@@ -41,8 +41,8 @@ export function flinkJobSchedulePublishBadge(
   if (publishStatus === 'OUTDATED') {
     return {
       label: `运行版本 ${version}`,
-      statusLabel: '草稿待发布',
-      title: `调度运行会提交最新发布版本 ${version}；当前作业草稿有未发布改动`,
+      statusLabel: '作业草稿待发布',
+      title: `关联作业有未发布改动，调度仍执行其最新发布版本 ${version}；发布作业新版本后无需重新发布工作流`,
       tone: 'warning',
     };
   }

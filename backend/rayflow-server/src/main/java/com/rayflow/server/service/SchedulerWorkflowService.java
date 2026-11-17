@@ -695,22 +695,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         if (snapshot == null || workflowNode == null || !workflowNode.isObject()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流历史版本缺少工作流配置，不能回滚");
         }
-        workflow.setWorkflowName(snapshotValue(workflowNode, "workflowName", snapshot.getWorkflowName(), workflow.getWorkflowName()));
-        if (workflowNode.has("description")) {
-            workflow.setDescription(snapshot.getDescription());
-        }
-        if (workflowNode.has("cron")) {
-            workflow.setCron(trimToNull(snapshot.getCron()));
-        }
-        if (workflowNode.has("period")) {
-            workflow.setPeriod(trimToNull(snapshot.getPeriod()));
-        }
-        if (workflowNode.has("timezone")) {
-            workflow.setTimezone(defaultString(snapshot.getTimezone(), coreProperties.timezone()));
-        }
-        if (workflowNode.has("status")) {
-            workflow.setStatus(defaultString(snapshot.getStatus(), WORKFLOW_STATUS_PAUSED));
-        }
+        // Name, schedule, and enable state are immediate workflow settings, not part of rollback.
         if (workflowNode.has("executionMode")) {
             workflow.setExecutionMode(defaultString(snapshot.getExecutionMode(), EXECUTION_MODE_TOPOLOGY));
         }
@@ -727,10 +712,6 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
             workflow.setAlertRule(defaultString(snapshot.getAlertRule(), ALERT_RULE_DEFAULT));
         }
         workflow.setNextRunTime(nextRunTime(workflow));
-    }
-
-    private static String snapshotValue(JsonNode node, String field, String value, String fallback) {
-        return node.has(field) && StringUtils.hasText(value) ? value.trim() : fallback;
     }
 
     private String writeSnapshot(SchedulerDefinitionResponse definition) {

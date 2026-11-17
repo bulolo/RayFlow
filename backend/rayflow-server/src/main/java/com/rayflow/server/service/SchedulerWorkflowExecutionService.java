@@ -714,12 +714,13 @@ public class SchedulerWorkflowExecutionService {
         JsonNode workflowNode = workflowSnapshotNode(version);
         SchedulerWorkflow workflow = new SchedulerWorkflow();
         workflow.setId(fallback.getId());
-        workflow.setWorkflowName(defaultString(response.getWorkflowName(), fallback.getWorkflowName()));
-        workflow.setDescription(response.getDescription());
-        workflow.setCron(response.getCron());
-        workflow.setPeriod(response.getPeriod());
-        workflow.setTimezone(defaultString(response.getTimezone(), fallback.getTimezone()));
-        workflow.setStatus(defaultString(response.getStatus(), fallback.getStatus()));
+        // Schedule and display metadata are live workflow settings, not versioned runtime config.
+        workflow.setWorkflowName(fallback.getWorkflowName());
+        workflow.setDescription(fallback.getDescription());
+        workflow.setCron(fallback.getCron());
+        workflow.setPeriod(fallback.getPeriod());
+        workflow.setTimezone(fallback.getTimezone());
+        workflow.setStatus(fallback.getStatus());
         workflow.setExecutionMode(fieldPresent(workflowNode, "executionMode") ? defaultString(response.getExecutionMode(), fallback.getExecutionMode()) : fallback.getExecutionMode());
         workflow.setFailureStrategy(fieldPresent(workflowNode, "failureStrategy") ? defaultString(response.getFailureStrategy(), fallback.getFailureStrategy()) : fallback.getFailureStrategy());
         workflow.setConcurrentPolicy(fieldPresent(workflowNode, "concurrentPolicy") ? defaultString(response.getConcurrentPolicy(), fallback.getConcurrentPolicy()) : fallback.getConcurrentPolicy());

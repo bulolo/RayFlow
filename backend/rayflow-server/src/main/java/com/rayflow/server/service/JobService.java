@@ -539,44 +539,61 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         String normalized = k8sStatus.trim().toLowerCase();
         if ("non_k8s".equals(normalized) || "non-k8s".equals(normalized)) {
             query.and(wrapper -> wrapper
-                    .ne(Job::getExecutionMode, "k8s-application")
+                    .notIn(Job::getExecutionMode, "k8s-application", "k8s-session")
                     .or()
                     .isNull(Job::getExecutionMode));
             return;
         }
-        if (!Set.of("not_running", "not-running", "running", "deploying", "abnormal", "finished", "canceled", "cancelled", "suspended")
+        if (!Set.of("not_running", "not-running", "running", "submitting", "deploying", "abnormal", "finished", "canceled", "cancelled", "suspended")
                 .contains(normalized)) {
             log.warn("Ignored unsupported K8s status filter: {}", k8sStatus);
             return;
         }
-        query.eq(Job::getExecutionMode, "k8s-application");
         switch (normalized) {
             case "not_running", "not-running" -> query.and(wrapper -> wrapper
-                    .isNull(Job::getK8sDeploymentName)
-                    .or()
-                    .eq(Job::getK8sDeploymentName, ""));
-            case "running" -> query
-                    .eq(Job::getStatus, "RUNNING")
-                    .isNotNull(Job::getK8sDeploymentName)
-                    .ne(Job::getK8sDeploymentName, "")
-                    .apply(k8sStatusExistsSql("""
+                    .and(application -> application.eq(Job::getExecutionMode, "k8s-application")
+                            .and(deployment -> deployment.isNull(Job::getK8sDeploymentName)
+                                    .or().eq(Job::getK8sDeploymentName, "")))
+                    .or(session -> session.eq(Job::getExecutionMode, "k8s-session")
+                            .notIn(Job::getStatus, "RUNNING", "SUBMITTING")));
+            case "running" -> query.and(wrapper -> wrapper
+                    .and(application -> application.eq(Job::getExecutionMode, "k8s-application")
+                            .eq(Job::getStatus, "RUNNING")
+                            .isNotNull(Job::getK8sDeploymentName)
+                            .ne(Job::getK8sDeploymentName, "")
+                            .apply(k8sStatusExistsSql("""
                             UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) = 'RUNNING'
                             AND UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) IN ('', 'STABLE')
                             AND UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobManagerDeploymentStatus', '')) IN ('', 'READY')
-                            """));
-            case "deploying" -> query
-                    .in(Job::getStatus, "SUBMITTING", "RUNNING")
-                    .isNotNull(Job::getK8sDeploymentName)
-                    .ne(Job::getK8sDeploymentName, "")
-                    .apply(k8sStatusExistsSql("""
+                            """)))
+                    .or(session -> session.eq(Job::getExecutionMode, "k8s-session")
+                            .eq(Job::getStatus, "RUNNING")));
+            case "submitting" -> query.eq(Job::getExecutionMode, "k8s-session")
+                    .eq(Job::getStatus, "SUBMITTING");
+            case "deploying" -> query.and(wrapper -> wrapper
+                    .and(application -> application.eq(Job::getExecutionMode, "k8s-application")
+                            .in(Job::getStatus, "SUBMITTING", "RUNNING")
+                            .isNotNull(Job::getK8sDeploymentName)
+                            .ne(Job::getK8sDeploymentName, "")
+                            .apply(k8sStatusExistsSql("""
                             UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) IN ('CREATED', 'INITIALIZING', 'RECONCILING')
                             OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) IN ('DEPLOYING', 'DEPLOYED', 'UPGRADING', 'RECONCILING')
                             OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobManagerDeploymentStatus', '')) IN ('DEPLOYING', 'DEPLOYED_NOT_READY', 'MISSING')
-                            """));
-            case "abnormal" -> query.in(Job::getStatus, "FAILED", "ERROR");
-            case "finished" -> query.eq(Job::getStatus, "FINISHED");
-            case "canceled", "cancelled" -> query.in(Job::getStatus, "CANCELED", "CANCELLED");
-            case "suspended" -> query.eq(Job::getStatus, "SUSPENDED");
+                            """)))
+                    .or(session -> session.eq(Job::getExecutionMode, "k8s-session")
+                            .eq(Job::getStatus, "SUBMITTING")));
+            case "abnormal" -> query.and(wrapper -> wrapper
+                    .in(Job::getStatus, "FAILED", "ERROR")
+                    .in(Job::getExecutionMode, "k8s-application", "k8s-session"));
+            case "finished" -> query.and(wrapper -> wrapper
+                    .eq(Job::getStatus, "FINISHED")
+                    .in(Job::getExecutionMode, "k8s-application", "k8s-session"));
+            case "canceled", "cancelled" -> query.and(wrapper -> wrapper
+                    .in(Job::getStatus, "CANCELED", "CANCELLED")
+                    .in(Job::getExecutionMode, "k8s-application", "k8s-session"));
+            case "suspended" -> query.and(wrapper -> wrapper
+                    .eq(Job::getStatus, "SUSPENDED")
+                    .in(Job::getExecutionMode, "k8s-application", "k8s-session"));
             default -> {
             }
         }

@@ -8020,6 +8020,80 @@
         }
       }
     },
+    "/api/scheduler/workflows/sql-validation:prepare": {
+      "post": {
+        "tags": [
+          "Scheduler Workflow Management"
+        ],
+        "summary": "预检工作流 Flink SQL 校验运行时",
+        "operationId": "prepareSchedulerWorkflowSqlValidation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulerSqlValidationPrepareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SchedulerSqlValidationTargetResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/scheduler/workflows/import": {
       "post": {
         "tags": [
@@ -24773,6 +24847,57 @@
           }
         }
       },
+      "SchedulerSqlValidationPrepareRequest": {
+        "required": [
+          "jobIds"
+        ],
+        "type": "object",
+        "properties": {
+          "jobIds": {
+            "maxItems": 200,
+            "minItems": 0,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "SchedulerSqlValidationTargetResponse": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "versionName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "runtimeName": {
+            "type": "string"
+          },
+          "runtimeMode": {
+            "type": "string"
+          },
+          "sql": {
+            "type": "string"
+          }
+        }
+      },
       "Binding": {
         "required": [
           "jobName",
@@ -26089,6 +26214,12 @@
           "runtimeMode": {
             "pattern": "BATCH|STREAMING",
             "type": "string"
+          },
+          "variables": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },

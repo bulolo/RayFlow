@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
 import { Button, Modal } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
-import { apiClient } from '@/shared/api/client';
+import { getListUsersQueryKey, updateUser } from '@/shared/api';
 import { useWorkspaceRoles, type WorkspaceRole } from '../api/workspace-roles';
 import { hasWorkspacePermission, useWorkspacePermissions } from '@/shared/auth/workspace-permissions';
 
@@ -36,13 +36,9 @@ export function MemberRolePreview({
   async function save() {
     setSaving(true);
     try {
-      await apiClient(`/api/users/${userId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workspaceRoleIds: selection }),
-      });
+      await updateUser(userId, { workspaceRoleIds: selection });
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['listUsers'] }),
+        queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() }),
         queryClient.invalidateQueries({ queryKey: ['workspace-roles'] }),
       ]);
       setOpen(false);

@@ -1,7 +1,7 @@
 import { jobTypeLabel } from '@/shared/domain/job-labels';
 
 export const opsStatusFilters = ['all', 'running', 'submitting', 'abnormal', 'created', 'suspended', 'canceled', 'finished'] as const;
-export const opsK8sStatusFilters = ['all', 'running', 'deploying', 'abnormal', 'finished', 'canceled', 'suspended', 'not_running', 'non_k8s'] as const;
+export const opsK8sStatusFilters = ['all', 'running', 'submitting', 'deploying', 'abnormal', 'finished', 'canceled', 'suspended', 'not_running', 'non_k8s'] as const;
 export const opsTypeFilters = ['all', 'SQL', 'JAR', 'STARROCKS_SQL', 'SHELL', 'FLINK_UDF'] as const;
 export const opsModeFilters = ['all', 'STREAMING', 'BATCH'] as const;
 
@@ -43,6 +43,7 @@ export function opsK8sStatusFilterLabel(filter: OpsK8sStatusFilter) {
   const labels: Record<OpsK8sStatusFilter, string> = {
     all: '全部',
     running: '运行中',
+    submitting: '提交中',
     deploying: '部署中',
     abnormal: '异常',
     finished: '已完成',

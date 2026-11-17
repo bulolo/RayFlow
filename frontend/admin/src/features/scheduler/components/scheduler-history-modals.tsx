@@ -101,7 +101,7 @@ export function SaveVersionModal({
     >
       <div className="space-y-4">
         <p className="text-xs leading-relaxed text-muted-foreground">
-          本次发布将生成新的生产快照，请输入备注以记录本次工作流拓扑的修改背景。
+          本次发布将生成新的工作流运行快照，包含编排、节点策略、运行配置和变量。调度计划、启停状态及名称描述按当前工作流设置生效，不随版本回滚。
         </p>
         <Textarea
           label="版本修改备注"

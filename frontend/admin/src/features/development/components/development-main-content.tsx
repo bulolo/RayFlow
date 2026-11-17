@@ -291,15 +291,17 @@ export function DevelopmentMainContent({
   const [tabContextMenu, setTabContextMenu] = useState<{ jobId: number; x: number; y: number } | null>(null);
   const [publishElapsedSeconds, setPublishElapsedSeconds] = useState(0);
   useEffect(() => {
-    if (!publishPending) {
-      setPublishElapsedSeconds(0);
-      return;
-    }
+    if (!publishPending) return;
     const startedAt = Date.now();
-    const timer = window.setInterval(() => {
+    const updateElapsed = () => {
       setPublishElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
-    }, 1000);
-    return () => window.clearInterval(timer);
+    };
+    const initialUpdate = window.setTimeout(updateElapsed, 0);
+    const timer = window.setInterval(updateElapsed, 1000);
+    return () => {
+      window.clearTimeout(initialUpdate);
+      window.clearInterval(timer);
+    };
   }, [publishPending]);
   const selectedJobVersions = useListJobVersions(selectedJob?.id ?? 0, {
     query: {
@@ -363,6 +365,15 @@ export function DevelopmentMainContent({
   const [udfDebugRunning, setUdfDebugRunning] = useState(false);
   const isStarRocksSql = draft.jobType === 'STARROCKS_SQL';
   const isSqlEditor = isSql || isStarRocksSql;
+  const selectedFlinkRuntime = clusterList.find((cluster) => cluster.id === draft.clusterId);
+  const selectedFlinkRuntimeName = selectedFlinkRuntime?.clusterName || `Flink Runtime #${draft.clusterId}`;
+  const sqlValidationTooltip = !draft.clusterId
+    ? '请先选择 Flink 运行时'
+    : k8sApplicationDraft && !selectedFlinkRuntime?.gatewayAddress
+      ? '校验运行时：RayFlow 全局运行时「内置」。所选 Application 运行时没有 SQL Gateway，因此使用内置运行时检查；不会启动 Application 作业。'
+      : selectedFlinkRuntime?.gatewayAddress
+        ? `校验运行时：${selectedFlinkRuntimeName}。使用该运行时的 SQL Gateway 检查执行计划，不会启动 Flink 作业。`
+        : `校验运行时：${selectedFlinkRuntimeName}。未配置 SQL Gateway，当前无法校验。`;
   const showBottomPanel = previewHeight >= 36 && ((isSql && !isStarRocksSql) || isShell || previewTab === 'output');
   const tabContextJob = tabContextMenu ? openJobs.find((job) => job.id === tabContextMenu.jobId) : undefined;
   const tabContextJobId = tabContextJob?.id;
@@ -726,6 +737,7 @@ export function DevelopmentMainContent({
                   onRunVersion={handleRunVersion}
                   onSave={onSave}
                   onValidate={onValidateSql}
+                  validateTooltip={sqlValidationTooltip}
                   onCancel={onCancel}
                   queryDisabled={isStarRocksSql || !selectedJob || previewLoading || previewRunning}
                   showPreview={!isStarRocksSql}

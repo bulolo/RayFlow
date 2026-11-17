@@ -41,7 +41,7 @@ public class FlinkSqlValidationService {
             return invalid(validationRuntime.error(), 1, 1, 0);
         }
         try {
-            String renderedSql = variableService.renderSqlForCurrentTenant(request.getSql());
+            String renderedSql = variableService.renderSqlForCurrentTenant(request.getSql(), request.getVariables());
             String runtimeSql = JobDefinitionPolicy.applySqlRuntimeMode(
                     renderedSql, request.getRuntimeMode());
             FlinkSqlStatementInspector.SqlAnalysis analysis = FlinkSqlStatementInspector.analyze(runtimeSql);

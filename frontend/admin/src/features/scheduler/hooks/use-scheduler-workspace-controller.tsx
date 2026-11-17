@@ -17,7 +17,6 @@ import {
   draftFingerprint,
   formatExecutionLogs,
   formatSchedulerTime,
-  workflowConfigFingerprint,
 } from '@/features/scheduler/lib/runtime';
 import {
   buildSchedulerWorkspaceUrl,
@@ -134,7 +133,6 @@ export function useSchedulerWorkspaceController() {
   const [runningExecutionId, setRunningExecutionId] = useState<number | null>(null);
   const [runMenuOpen, setRunMenuOpen] = useState(false);
   const [savedDraftFingerprint, setSavedDraftFingerprint] = useState<string | null>(null);
-  const [draftChangedSincePublish, setDraftChangedSincePublish] = useState(false);
   const loadingDesignerWorkflowIdRef = useRef<number | null>(null);
   const loadedDesignerWorkflowIdRef = useRef<number | null>(null);
   const runMenuTriggerRef = useRef<HTMLElement | null>(null);
@@ -250,6 +248,7 @@ export function useSchedulerWorkspaceController() {
     handleWorkflowExecutionFilterChange,
     handleWorkflowSortChange,
     handleToggleWorkflowStatus,
+    handleUpdateWorkflowTags,
     handleWorkflowPageSizeChange,
     handleWorkflowSearchChange,
     handleWorkflowStatusFilterChange,
@@ -330,27 +329,19 @@ export function useSchedulerWorkspaceController() {
       latestPublishedSnapshot.edges,
     );
   }, [latestPublishedSnapshot, selectedWorkflow]);
-  const publishedWorkflowConfigFingerprint =
-    selectedWorkflow && latestPublishedSnapshot?.workflowConfig
-      ? workflowConfigFingerprint({ ...selectedWorkflow, ...latestPublishedSnapshot.workflowConfig })
-      : null;
-  const currentWorkflowConfigFingerprint = selectedWorkflow
-    ? workflowConfigFingerprint(selectedWorkflow)
-    : null;
   const hasUnpublishedDraftChanges = Boolean(
     currentDraftFingerprint &&
-      (draftChangedSincePublish ||
-        !selectedWorkflow?.latestVersion?.trim() ||
-        (publishedDraftFingerprint !== null && currentDraftFingerprint !== publishedDraftFingerprint) ||
-        (publishedWorkflowConfigFingerprint !== null &&
-          currentWorkflowConfigFingerprint !== publishedWorkflowConfigFingerprint)),
+      (!selectedWorkflow?.latestVersion?.trim() ||
+        (publishedDraftFingerprint !== null && currentDraftFingerprint !== publishedDraftFingerprint)),
   );
   // The publish dot represents persisted draft changes, not transient canvas
   // edits. Auto-layout changes remain unsaved until the user clicks Save Draft.
   const savedDraftDiffersFromPublished = Boolean(
     savedDraftFingerprint && publishedDraftFingerprint && savedDraftFingerprint !== publishedDraftFingerprint,
   );
-  const showPublishAttention = draftChangedSincePublish || savedDraftDiffersFromPublished;
+  const showPublishAttention = Boolean(
+    savedDraftFingerprint && (!selectedWorkflow?.latestVersion?.trim() || savedDraftDiffersFromPublished),
+  );
 
   const replaceSchedulerUrl = useCallback(
     (nextViewMode: 'workflows' | 'designer', workflowId?: number) => {
@@ -378,7 +369,6 @@ export function useSchedulerWorkspaceController() {
     setDesignerEdges([]);
     setConnectingFromId(null);
     setSavedDraftFingerprint(null);
-    setDraftChangedSincePublish(false);
     setIsRunning(false);
     setRunningWorkflowId(null);
     setRunningExecutionId(null);
@@ -500,7 +490,6 @@ export function useSchedulerWorkspaceController() {
         if (nextWorkflow) {
           setSelectedWorkflow(nextWorkflow);
           setSavedDraftFingerprint(draftFingerprint(nextWorkflow, loadedNodes, loadedEdges));
-          setDraftChangedSincePublish(false);
         }
         loadedDesignerWorkflowIdRef.current = workflowId;
         if (nextWorkflow) void recoverLoadedWorkflowExecution(nextWorkflow);
@@ -511,7 +500,6 @@ export function useSchedulerWorkspaceController() {
         replaceSchedulerUrl('workflows');
         setSelectedWorkflow(null);
         setSavedDraftFingerprint(null);
-        setDraftChangedSincePublish(false);
         setViewMode('workflows');
         setDesignerNodes([]);
         setDesignerEdges([]);
@@ -627,7 +615,6 @@ export function useSchedulerWorkspaceController() {
       setDesignerNodes(savedNodes);
       setDesignerEdges(savedEdges);
       setSavedDraftFingerprint(draftFingerprint(nextWorkflow ?? workflow, savedNodes, savedEdges));
-      setDraftChangedSincePublish(true);
       void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
       return nextWorkflow ?? workflow;
     } catch (error) {
@@ -643,17 +630,25 @@ export function useSchedulerWorkspaceController() {
     }
     const updatedWorkflow = await saveWorkflowConfigFields({ deferCompletion: true });
     if (!updatedWorkflow) return;
-    setDraftChangedSincePublish(true);
     const configDefinition = workflowConfigDefinition;
     if (!configDefinition || configDefinition.workflowId !== updatedWorkflow.id) {
       showToast('无法加载工作流节点，请重新打开运行配置后重试');
       return;
     }
     try {
-      await updateDefinitionMutation.mutateAsync({
+      const savedDefinition = await updateDefinitionMutation.mutateAsync({
         id: updatedWorkflow.id,
         data: toDefinitionRequest(updatedWorkflow, configDefinition.nodes, configDefinition.edges),
       });
+      const savedWorkflow = toWorkflowFromDefinition(savedDefinition) ?? updatedWorkflow;
+      const savedNodes = (savedDefinition.nodes ?? []).map(toNode);
+      const savedEdges = (savedDefinition.edges ?? []).map(toEdge);
+      if (selectedWorkflow?.id === updatedWorkflow.id) {
+        setSelectedWorkflow(savedWorkflow);
+        setDesignerNodes(savedNodes);
+        setDesignerEdges(savedEdges);
+        setSavedDraftFingerprint(draftFingerprint(savedWorkflow, savedNodes, savedEdges));
+      }
       void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
     } catch (error) {
       showToast(getErrorMessage(error, '保存运行配置到草稿失败'));
@@ -827,6 +822,7 @@ export function useSchedulerWorkspaceController() {
     handleWorkflowSortChange,
     handleWorkflowStatusFilterChange,
     handleToggleWorkflowStatus,
+    handleUpdateWorkflowTags,
     workflowPage,
     workflowPageCount,
     workflowPageSize,
@@ -891,7 +887,6 @@ export function useSchedulerWorkspaceController() {
     setVersionRemark,
     setSaveRemarkModalOpen,
     handleConfirmSaveVersion,
-    setDraftChangedSincePublish,
     workflowConfigMode,
     workflowConfigModalOpen,
     workflowToConfig,

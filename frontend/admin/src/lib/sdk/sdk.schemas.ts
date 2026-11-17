@@ -1370,6 +1370,26 @@ export interface SchedulerWorkflowCopyRequest {
   description?: string;
 }
 
+export interface SchedulerSqlValidationPrepareRequest {
+  /**
+     * @minItems 0
+     * @maxItems 200
+     */
+  jobIds: number[];
+}
+
+export interface SchedulerSqlValidationTargetResponse {
+  jobId?: number;
+  jobName?: string;
+  versionName?: string;
+  status?: string;
+  message?: string;
+  clusterId?: number;
+  runtimeName?: string;
+  runtimeMode?: string;
+  sql?: string;
+}
+
 export interface Binding {
   nodeKey: string;
   jobName: string;
@@ -1910,11 +1930,14 @@ export interface JobGroupPathRequest {
   jobGroup: string;
 }
 
+export type FlinkSqlValidateRequestVariables = {[key: string]: string};
+
 export interface FlinkSqlValidateRequest {
   clusterId: number;
   sql: string;
   /** @pattern BATCH|STREAMING */
   runtimeMode?: string;
+  variables?: FlinkSqlValidateRequestVariables;
 }
 
 export interface StatementResult {
@@ -4208,6 +4231,14 @@ export type CopySchedulerWorkflow404 = { [key: string]: unknown };
 export type CopySchedulerWorkflow405 = { [key: string]: unknown };
 
 export type CopySchedulerWorkflow500 = { [key: string]: unknown };
+
+export type PrepareSchedulerWorkflowSqlValidation400 = { [key: string]: unknown };
+
+export type PrepareSchedulerWorkflowSqlValidation404 = { [key: string]: unknown };
+
+export type PrepareSchedulerWorkflowSqlValidation405 = { [key: string]: unknown };
+
+export type PrepareSchedulerWorkflowSqlValidation500 = { [key: string]: unknown };
 
 export type ImportSchedulerWorkflow400 = { [key: string]: unknown };
 

@@ -2,7 +2,7 @@
 
 import { Tooltip } from '@/components/ui';
 import { useMemo, useRef, useState } from 'react';
-import { AlertCircle, CalendarClock, Copy, Download, GitBranch, Loader2, LockKeyhole, MoreHorizontal, Play, Plus, RefreshCw, Rocket, Sliders, Terminal, Trash2, Upload, Waypoints, X } from 'lucide-react';
+import { AlertCircle, CalendarClock, Check, Copy, Download, GitBranch, Loader2, LockKeyhole, MoreHorizontal, Pencil, Play, Plus, RefreshCw, Rocket, Sliders, Terminal, Trash2, Upload, Waypoints, X } from 'lucide-react';
 import { Button, Badge } from '@/components/ui';
 import { FloatingMenu } from '@/components/ui/floating-menu';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
@@ -132,6 +132,7 @@ export function WorkflowListView({
   onOpenPlatformSettings,
   onScheduleOpen,
   onRuntimeOpen,
+  onUpdateTags,
   runningWorkflowId,
   refreshing,
   onSearchChange,
@@ -174,6 +175,7 @@ export function WorkflowListView({
   onOpenPlatformSettings: () => void;
   onScheduleOpen: (workflow: Workflow) => void;
   onRuntimeOpen: (workflow: Workflow) => void | Promise<void>;
+  onUpdateTags: (workflow: Workflow, tags: string) => Promise<void>;
   runningWorkflowId: number | null;
   refreshing: boolean;
   onSearchChange: (value: string) => void;
@@ -227,8 +229,45 @@ export function WorkflowListView({
     executionFilter !== 'all',
     alertFilter !== 'all',
   ].filter(Boolean).length;
+  const [editingTagWorkflowId, setEditingTagWorkflowId] = useState<number | null>(null);
+  const [tagDraft, setTagDraft] = useState('');
+  const [savingTagWorkflowId, setSavingTagWorkflowId] = useState<number | null>(null);
   const [openActionWorkflowId, setOpenActionWorkflowId] = useState<number | null>(null);
   const actionMenuTriggerRef = useRef<HTMLElement | null>(null);
+
+  function normalizedTags(value: string) {
+    return Array.from(new Set(value.split(/[\s,，]+/).map((tag) => tag.trim()).filter(Boolean))).join(',');
+  }
+
+  function startEditingTags(workflow: Workflow) {
+    setEditingTagWorkflowId(workflow.id);
+    setTagDraft(normalizedTags(workflow.tags));
+  }
+
+  function cancelEditingTags() {
+    if (savingTagWorkflowId !== null) return;
+    setEditingTagWorkflowId(null);
+    setTagDraft('');
+  }
+
+  async function saveTags(workflow: Workflow) {
+    if (savingTagWorkflowId !== null) return;
+    const tags = normalizedTags(tagDraft);
+    if (tags === normalizedTags(workflow.tags)) {
+      cancelEditingTags();
+      return;
+    }
+    setSavingTagWorkflowId(workflow.id);
+    try {
+      await onUpdateTags(workflow, tags);
+      setEditingTagWorkflowId(null);
+      setTagDraft('');
+    } catch {
+      // The controller shows the update error; keep the editor open for correction.
+    } finally {
+      setSavingTagWorkflowId(null);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -360,7 +399,7 @@ export function WorkflowListView({
               rows.map((workflow) => {
                 const executionStatus = runningWorkflowId === workflow.id ? 'RUNNING' : workflow.latestExecutionStatus;
                 const scheduleBadge = workflowScheduleBadge(workflow);
-                const workflowTags = workflow.tags.split(/[,，]/).map((tag) => tag.trim()).filter(Boolean);
+                const workflowTags = normalizedTags(workflow.tags).split(',').filter(Boolean);
                 return (
                 <tr key={workflow.id} className="transition-colors hover:bg-slate-50/50">
                   <td className="max-w-[300px] px-5 py-3">
@@ -380,13 +419,63 @@ export function WorkflowListView({
                           <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 ring-1 ring-slate-200">{workflow.nodeCount} 个节点</span>
                         </div>
                         <Tooltip asChild content={workflow.description || '暂无描述'}><div className="mt-1 max-w-full truncate text-xs text-slate-500">{workflow.description || '暂无描述'}</div></Tooltip>
-                        {workflowTags.length ? (
-                          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1">
-                            {workflowTags.map((tag) => (
-                            <span key={tag} className="max-w-32 truncate rounded bg-primary/5 px-1.5 py-0.5 text-[10px] font-semibold text-primary" title={tag}>{tag}</span>
-                            ))}
+                        {editingTagWorkflowId === workflow.id ? (
+                          <div className="mt-1 flex min-w-0 items-center gap-1">
+                            <input
+                              autoFocus
+                              value={tagDraft}
+                              onChange={(event) => setTagDraft(event.target.value)}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault();
+                                  void saveTags(workflow);
+                                }
+                                if (event.key === 'Escape') {
+                                  event.preventDefault();
+                                  cancelEditingTags();
+                                }
+                              }}
+                              placeholder="多个标签用逗号分隔"
+                              className="h-7 min-w-0 flex-1 rounded-md border border-primary/40 bg-white px-2 text-xs outline-none ring-2 ring-primary/10 placeholder:text-slate-300"
+                              aria-label={`${workflow.name}标签`}
+                              disabled={savingTagWorkflowId === workflow.id}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void saveTags(workflow)}
+                              disabled={savingTagWorkflowId === workflow.id}
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-emerald-600 transition hover:bg-emerald-100 disabled:opacity-50"
+                              aria-label="保存标签"
+                            >
+                              {savingTagWorkflowId === workflow.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelEditingTags}
+                              disabled={savingTagWorkflowId === workflow.id}
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 disabled:opacity-50"
+                              aria-label="取消修改标签"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
                           </div>
-                        ) : null}
+                        ) : (
+                          <div className="group/workflow-tags mt-1 flex min-h-6 min-w-0 flex-wrap items-start gap-1">
+                            {workflowTags.map((tag) => (
+                              <span key={tag} className="max-w-32 truncate rounded bg-primary/5 px-1.5 py-0.5 text-[10px] font-semibold text-primary" title={tag}>{tag}</span>
+                            ))}
+                            <Tooltip content={workflowTags.length ? '编辑标签' : '添加标签'}>
+                              <button
+                                type="button"
+                                onClick={() => startEditingTags(workflow)}
+                                className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-dashed transition ${workflowTags.length ? 'border-transparent text-slate-300 opacity-0 hover:border-slate-200 hover:bg-white hover:text-primary group-hover/workflow-tags:opacity-100 focus:opacity-100' : 'border-slate-200 bg-white text-slate-400 hover:border-primary/30 hover:text-primary'}`}
+                                aria-label={`${workflow.name}快速编辑标签`}
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                            </Tooltip>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </td>

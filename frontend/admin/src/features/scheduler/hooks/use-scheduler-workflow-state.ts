@@ -185,6 +185,23 @@ export function useSchedulerWorkflowState({
     }
   }
 
+  async function handleUpdateWorkflowTags(workflow: Workflow, tags: string) {
+    try {
+      const updated = await updateWorkflowMutation.mutateAsync({
+        id: workflow.id,
+        data: toWorkflowRequest({ ...workflow, tags }),
+      });
+      invalidateWorkflows();
+      if (selectedWorkflow?.id === workflow.id) {
+        setSelectedWorkflow({ ...selectedWorkflow, tags: updated.tags ?? tags });
+      }
+      showToast('工作流标签已更新');
+    } catch (error) {
+      showToast(getErrorMessage(error, '更新工作流标签失败'));
+      throw error;
+    }
+  }
+
   async function handleToggleWorkflowStatus(workflow: Workflow) {
     const nextStatus = workflow.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
     if (nextStatus === 'ACTIVE' && !workflow.latestVersion?.trim()) {
@@ -301,6 +318,7 @@ export function useSchedulerWorkflowState({
     handleWorkflowStatusFilterChange,
     handleWorkflowSortChange,
     handleToggleWorkflowStatus,
+    handleUpdateWorkflowTags,
     handleWorkflowPageSizeChange,
     handleWorkflowSearchChange,
     newWorkflowDesc,
