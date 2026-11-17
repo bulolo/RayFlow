@@ -142,7 +142,7 @@ public class AuditLogRequestDetails {
         if (!StringUtils.hasText(resourceId)) resourceId = findIdentifier(pathVariables);
         String resourceName = findResourceName(body, 0);
         if (!StringUtils.hasText(resourceName)) resourceName = findNamedValue(pathVariables);
-        if (!StringUtils.hasText(resourceName)) resourceName = findNamedValue(parameters);
+        if (!StringUtils.hasText(resourceName)) resourceName = findNamedParameter(parameters);
         return new Summary(parametersSummary, resourceType, resourceId, resourceName);
     }
 
@@ -174,7 +174,7 @@ public class AuditLogRequestDetails {
         return null;
     }
 
-    private static String findNamedValue(Map<String, String[]> values) {
+    private static String findNamedParameter(Map<String, String[]> values) {
         for (Map.Entry<String, String[]> entry : values.entrySet()) {
             if (!NAME_KEYS.contains(entry.getKey().toLowerCase(Locale.ROOT)) || entry.getValue() == null) continue;
             for (String value : entry.getValue()) {
