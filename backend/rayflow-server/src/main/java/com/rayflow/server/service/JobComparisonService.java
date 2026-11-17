@@ -40,9 +40,8 @@ public class JobComparisonService {
     private final WorkspacePermissionService workspacePermissionService;
 
     public JobComparisonResponse compareDocument(JobExportDocument document) {
-        Set<String> readableTypes = Set.copyOf(workspacePermissionService.jobTypesWithPermission("read"));
-        List<String> permittedTypes = workspacePermissionService.jobTypesWithPermission("transfer").stream()
-                .filter(readableTypes::contains).filter(COMPARABLE_JOB_TYPES::contains).toList();
+        List<String> permittedTypes = workspacePermissionService.jobTypesWithPermission("read").stream()
+                .filter(COMPARABLE_JOB_TYPES::contains).toList();
         return compareDocument(tenantAccessService.requireCurrentTenant(), comparisonSnapshot(document, permittedTypes), permittedTypes);
     }
 
