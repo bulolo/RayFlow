@@ -174,9 +174,11 @@ export function JobOpsView({
     (starrocksConnections.data?.list ?? []).forEach((connection) => {
       if (connection.id) options.push({ key: `STARROCKS:${connection.id}`, label: `StarRocks · ${connection.connectionName ?? `连接 ${connection.id}`}` });
     });
-    if (targetFilterValue !== 'all' && !options.some((option) => option.key === targetFilterValue)) {
-      options.push({ key: targetFilterValue, label: `运行目标 · ${targetFilterValue.split(':')[1]}` });
-    }
+    (targetFilterValue === 'all' ? [] : targetFilterValue.split(',')).forEach((selectedTarget) => {
+      if (!options.some((option) => option.key === selectedTarget)) {
+        options.push({ key: selectedTarget, label: `运行目标 · ${selectedTarget.split(':')[1]}` });
+      }
+    });
     return options;
   }, [clusterNameById, serverNameById, starrocksConnections.data?.list, targetFilterValue]);
   const comparisonInstalled = plugins.data?.some((plugin) => (
@@ -381,7 +383,7 @@ export function JobOpsView({
                 </th>
                 <th className="px-5 py-2 font-semibold"><ColumnFilterHeader activeValue={typeFilterValue} label="类型" onChange={onTypeFilterChange} options={typeFilterOptions} /></th>
                 <th className="px-5 py-2 font-semibold"><ColumnFilterHeader activeValue={modeFilterValue} label="模式" onChange={onModeFilterChange} options={modeFilterOptions} /></th>
-                <th className="w-[220px] min-w-[220px] px-4 py-2 font-semibold"><ColumnFilterHeader activeValue={targetFilterValue} label="运行目标" onChange={onTargetFilterChange} options={targetFilterOptions} /></th>
+                <th className="w-[220px] min-w-[220px] px-4 py-2 font-semibold"><ColumnFilterHeader activeValue={targetFilterValue} label="运行目标" multiple onChange={onTargetFilterChange} options={targetFilterOptions} /></th>
                 <th className="px-5 py-2 font-semibold"><ColumnFilterHeader activeValue={k8sStatusFilterValue} label="K8s 状态" onChange={onK8sStatusFilterChange} options={k8sStatusFilterOptions} /></th>
                 <th className="px-5 py-2 font-semibold">运行资源</th>
                 <th className="w-[150px] min-w-[150px] max-w-[150px] px-3 py-2 font-semibold">告警</th>

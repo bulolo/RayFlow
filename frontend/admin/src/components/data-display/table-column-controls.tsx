@@ -43,18 +43,22 @@ export function SortHeader<T extends string>({
 export function ColumnFilterHeader<T extends string>({
   activeValue,
   label,
+  multiple = false,
   onChange,
   options,
 }: {
   activeValue: T;
   label: string;
+  multiple?: boolean;
   onChange: (value: T) => void;
   options: Array<ColumnFilterOption<T>>;
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLDivElement>(null);
-  const activeOption = options.find((option) => option.key === activeValue);
-  const filtered = activeValue !== 'all';
+  const selectedValues = multiple && activeValue !== 'all' ? activeValue.split(',') as T[] : activeValue === 'all' ? [] : [activeValue];
+  const activeOption = options.find((option) => option.key === selectedValues[0]);
+  const filtered = selectedValues.length > 0;
+  const selectedLabel = multiple && selectedValues.length > 1 ? `${selectedValues.length} 项` : activeOption?.label ?? '全部';
 
   return (
     <div ref={triggerRef} className="relative inline-flex">
@@ -65,22 +69,34 @@ export function ColumnFilterHeader<T extends string>({
           filtered ? 'bg-primary/8 text-primary' : 'text-slate-500 hover:bg-white hover:text-slate-800'
         }`}
         aria-expanded={open}
-        aria-label={`${label}筛选，当前${activeOption?.label ?? '全部'}`}
+        aria-label={`${label}筛选，当前${selectedLabel}`}
       >
         <span>{label}</span>
-        {filtered ? <span className="max-w-28 truncate rounded bg-primary/10 px-1.5 py-0.5 text-[10px]" title={activeOption?.label}>{activeOption?.label}</span> : null}
+        {filtered ? <span className="max-w-28 truncate rounded bg-primary/10 px-1.5 py-0.5 text-[10px]" title={selectedLabel}>{selectedLabel}</span> : null}
         <ChevronDown className={`h-3.5 w-3.5 transition ${open ? 'rotate-180' : ''}`} />
       </button>
       <FloatingMenu className="p-1.5" onClose={() => setOpen(false)} open={open} triggerRef={triggerRef} width={144}>
         {options.map((option) => {
-          const active = option.key === activeValue;
+          const active = option.key === 'all' ? !filtered : selectedValues.includes(option.key);
           return (
             <button
               key={option.key}
               type="button"
               onClick={() => {
-                onChange(option.key);
-                setOpen(false);
+                if (multiple) {
+                  if (option.key === 'all') {
+                    onChange('all' as T);
+                    setOpen(false);
+                    return;
+                  }
+                  const next = active
+                    ? selectedValues.filter((value) => value !== option.key)
+                    : [...selectedValues, option.key];
+                  onChange((next.length ? next.join(',') : 'all') as T);
+                } else {
+                  onChange(option.key);
+                  setOpen(false);
+                }
               }}
               className={`flex h-8 w-full items-center justify-between rounded-md px-2 text-xs font-semibold transition ${
                 active ? 'bg-primary/8 text-primary' : 'text-slate-600 hover:bg-slate-50'

@@ -242,8 +242,7 @@ export function useDevelopmentWorkspaceController({
       k8sStatus: opsK8sStatusFilter === 'all' ? undefined : opsK8sStatusFilter,
       jobType: opsTypeFilter === 'all' ? undefined : opsTypeFilter,
       runtimeMode: opsModeFilter === 'all' ? undefined : opsModeFilter,
-      targetType: opsTargetFilter === 'all' ? undefined : opsTargetFilter.split(':')[0],
-      targetId: opsTargetFilter === 'all' ? undefined : Number(opsTargetFilter.split(':')[1]),
+      targets: opsTargetFilter === 'all' ? undefined : opsTargetFilter,
       sort: opsSortField,
       order: opsSortOrder,
   };

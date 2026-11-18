@@ -151,15 +151,15 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             String order,
             List<String> permittedJobTypes) {
         return pageJobs(page, keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order,
-                null, null, permittedJobTypes);
+                null, permittedJobTypes);
     }
 
     public IPage<Job> pageJobs(
             Page<Job> page, String keyword, String jobName, String jobTags, String status, String k8sStatus,
-            String jobType, String runtimeMode, String sort, String order, String targetType, Long targetId,
+            String jobType, String runtimeMode, String sort, String order, String targets,
             List<String> permittedJobTypes) {
         IPage<Job> result = buildJobQuery(keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order,
-                targetType, targetId, permittedJobTypes)
+                targets, permittedJobTypes)
                 .page(page);
         enrichJobList(result.getRecords());
         return result;
@@ -485,13 +485,13 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             String runtimeMode,
             String sort,
             String order,
-            String targetType,
-            Long targetId,
+            String targets,
             List<String> permittedJobTypes) {
         String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
         String trimmedJobName = StringUtils.hasText(jobName) ? jobName.trim() : null;
         String trimmedJobTags = StringUtils.hasText(jobTags) ? jobTags.trim() : null;
         String[] statusValues = StringUtils.hasText(status) ? status.split(",") : new String[0];
+        Map<String, Set<Long>> targetFilters = parseTargetFilters(targets);
         SortRequestParams sorting = SortRequestParams.of(sort, order, "jobName", JOB_SORT_FIELDS);
         boolean ascending = sorting.isAscending();
         return this.lambdaQuery()
@@ -504,9 +504,24 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .eq(StringUtils.hasText(jobType), Job::getJobType, jobType)
                 .in(permittedJobTypes != null, Job::getJobType, permittedJobTypes)
                 .eq(StringUtils.hasText(runtimeMode), Job::getRuntimeMode, runtimeMode)
-                .eq("FLINK".equals(targetType) && targetId != null, Job::getClusterId, targetId)
-                .eq("SHELL".equals(targetType) && targetId != null, Job::getServerConnectionId, targetId)
-                .eq("STARROCKS".equals(targetType) && targetId != null, Job::getStarrocksConnectionId, targetId)
+                .and(StringUtils.hasText(targets), wrapper -> {
+                    if (targetFilters.isEmpty()) {
+                        wrapper.eq(Job::getId, -1L);
+                        return;
+                    }
+                    boolean[] first = {true};
+                    targetFilters.forEach((type, ids) -> {
+                        if (ids.isEmpty()) return;
+                        if (!first[0]) wrapper.or();
+                        switch (type) {
+                            case "FLINK" -> wrapper.in(Job::getClusterId, ids);
+                            case "SHELL" -> wrapper.in(Job::getServerConnectionId, ids);
+                            case "STARROCKS" -> wrapper.in(Job::getStarrocksConnectionId, ids);
+                            default -> { }
+                        }
+                        first[0] = false;
+                    });
+                })
                 .orderByAsc(sorting.isSort("jobName") && ascending, Job::getJobName)
                 .orderByDesc(sorting.isSort("jobName") && !ascending, Job::getJobName)
                 .orderByAsc(sorting.isSort("id") && ascending, Job::getId)
@@ -514,6 +529,21 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .orderByAsc(sorting.isSort("updatedAt") && ascending, Job::getUpdatedAt)
                 .orderByDesc(sorting.isSort("updatedAt") && !ascending, Job::getUpdatedAt)
                 .orderByDesc(Job::getId);
+    }
+
+    private Map<String, Set<Long>> parseTargetFilters(String targets) {
+        Map<String, Set<Long>> filters = new HashMap<>();
+        if (!StringUtils.hasText(targets)) return filters;
+        for (String target : targets.split(",")) {
+            String[] parts = target.split(":", 2);
+            if (parts.length != 2 || !Set.of("FLINK", "SHELL", "STARROCKS").contains(parts[0])) continue;
+            try {
+                filters.computeIfAbsent(parts[0], ignored -> new LinkedHashSet<>()).add(Long.parseLong(parts[1]));
+            } catch (NumberFormatException ignored) {
+                // Ignore malformed target IDs; a request containing no valid targets matches no jobs.
+            }
+        }
+        return filters;
     }
 
     private void applyJobKeywordFilter(LambdaQueryWrapper<Job> wrapper, String keyword) {

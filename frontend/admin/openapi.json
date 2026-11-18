@@ -10768,20 +10768,11 @@
             }
           },
           {
-            "name": "targetType",
+            "name": "targets",
             "in": "query",
             "required": false,
             "schema": {
               "type": "string"
-            }
-          },
-          {
-            "name": "targetId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
             }
           },
           {
