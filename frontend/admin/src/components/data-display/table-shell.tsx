@@ -41,26 +41,31 @@ export function TableEmpty({
 
 export function TableToolbar({
   action,
+  searchExtra,
   onSearchChange,
   searchPlaceholder = '搜索',
   searchValue,
 }: {
   action?: ReactNode;
+  searchExtra?: ReactNode;
   onSearchChange: (value: string) => void;
   searchPlaceholder?: string;
   searchValue: string;
 }) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <label className="relative w-full sm:max-w-sm">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <input
-          value={searchValue}
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder={searchPlaceholder}
-          className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
-        />
-      </label>
+      <div className="flex w-full flex-wrap items-center gap-2 sm:max-w-2xl">
+        <label className="relative w-full sm:max-w-sm sm:flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            value={searchValue}
+            onChange={(event) => onSearchChange(event.target.value)}
+            placeholder={searchPlaceholder}
+            className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
+          />
+        </label>
+        {searchExtra}
+      </div>
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         {action}
       </div>

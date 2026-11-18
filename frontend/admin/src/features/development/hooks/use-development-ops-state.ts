@@ -21,6 +21,7 @@ export function useDevelopmentOpsState() {
   const [debouncedOpsTagKeyword, setDebouncedOpsTagKeyword] = useState('');
   const [opsTypeFilter, setOpsTypeFilter] = useState<OpsTypeFilter>('all');
   const [opsModeFilter, setOpsModeFilter] = useState<OpsModeFilter>('all');
+  const [opsTargetFilter, setOpsTargetFilter] = useState('all');
   const [opsPage, setOpsPage] = useState(1);
   const [opsPageSize, setOpsPageSize] = useState(10);
   const [opsSortField, setOpsSortField] = useState<OpsSortField>('jobName');
@@ -74,6 +75,12 @@ export function useDevelopmentOpsState() {
     setSelectedOpsJobIds([]);
   }
 
+  function handleOpsTargetFilterChange(filter: string) {
+    setOpsTargetFilter(filter);
+    setOpsPage(1);
+    setSelectedOpsJobIds([]);
+  }
+
   function handleOpsJobNameSearchChange(value: string) {
     setOpsJobNameKeyword(value);
   }
@@ -104,6 +111,7 @@ export function useDevelopmentOpsState() {
     handleOpsSortChange,
     handleOpsTypeFilterChange,
     handleOpsModeFilterChange,
+    handleOpsTargetFilterChange,
     opsJobNameKeyword,
     opsK8sStatusFilter,
     opsPage,
@@ -115,6 +123,7 @@ export function useDevelopmentOpsState() {
     opsTagKeyword,
     opsTypeFilter,
     opsModeFilter,
+    opsTargetFilter,
     selectedOpsJobIds,
     setOpsPage,
     setOpsPageSize,

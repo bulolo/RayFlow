@@ -150,8 +150,16 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             String sort,
             String order,
             List<String> permittedJobTypes) {
+        return pageJobs(page, keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order,
+                null, null, permittedJobTypes);
+    }
+
+    public IPage<Job> pageJobs(
+            Page<Job> page, String keyword, String jobName, String jobTags, String status, String k8sStatus,
+            String jobType, String runtimeMode, String sort, String order, String targetType, Long targetId,
+            List<String> permittedJobTypes) {
         IPage<Job> result = buildJobQuery(keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order,
-                permittedJobTypes)
+                targetType, targetId, permittedJobTypes)
                 .page(page);
         enrichJobList(result.getRecords());
         return result;
@@ -477,6 +485,8 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             String runtimeMode,
             String sort,
             String order,
+            String targetType,
+            Long targetId,
             List<String> permittedJobTypes) {
         String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
         String trimmedJobName = StringUtils.hasText(jobName) ? jobName.trim() : null;
@@ -494,6 +504,9 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .eq(StringUtils.hasText(jobType), Job::getJobType, jobType)
                 .in(permittedJobTypes != null, Job::getJobType, permittedJobTypes)
                 .eq(StringUtils.hasText(runtimeMode), Job::getRuntimeMode, runtimeMode)
+                .eq("FLINK".equals(targetType) && targetId != null, Job::getClusterId, targetId)
+                .eq("SHELL".equals(targetType) && targetId != null, Job::getServerConnectionId, targetId)
+                .eq("STARROCKS".equals(targetType) && targetId != null, Job::getStarrocksConnectionId, targetId)
                 .orderByAsc(sorting.isSort("jobName") && ascending, Job::getJobName)
                 .orderByDesc(sorting.isSort("jobName") && !ascending, Job::getJobName)
                 .orderByAsc(sorting.isSort("id") && ascending, Job::getId)

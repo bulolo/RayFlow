@@ -68,7 +68,7 @@ export function ColumnFilterHeader<T extends string>({
         aria-label={`${label}筛选，当前${activeOption?.label ?? '全部'}`}
       >
         <span>{label}</span>
-        {filtered ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px]">{activeOption?.label}</span> : null}
+        {filtered ? <span className="max-w-28 truncate rounded bg-primary/10 px-1.5 py-0.5 text-[10px]" title={activeOption?.label}>{activeOption?.label}</span> : null}
         <ChevronDown className={`h-3.5 w-3.5 transition ${open ? 'rotate-180' : ''}`} />
       </button>
       <FloatingMenu className="p-1.5" onClose={() => setOpen(false)} open={open} triggerRef={triggerRef} width={144}>
@@ -86,7 +86,7 @@ export function ColumnFilterHeader<T extends string>({
                 active ? 'bg-primary/8 text-primary' : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
-              <span>{option.label}</span>
+              <span className="min-w-0 truncate" title={option.label}>{option.label}</span>
               {active ? <Check className="h-3.5 w-3.5" /> : null}
             </button>
           );

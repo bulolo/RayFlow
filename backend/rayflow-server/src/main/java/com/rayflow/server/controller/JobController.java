@@ -1,6 +1,7 @@
 package com.rayflow.server.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
 import com.rayflow.server.converter.JobConverter;
 import com.rayflow.server.model.request.job.JobRequest;
@@ -147,9 +148,11 @@ public class JobController {
             @RequestParam(name = "k8sStatus", required = false) String k8sStatus,
             @RequestParam(name = "jobType", required = false) String jobType,
             @RequestParam(name = "runtimeMode", required = false) String runtimeMode,
+            @RequestParam(name = "targetType", required = false) String targetType,
+            @RequestParam(name = "targetId", required = false) Long targetId,
             @RequestParam(name = "sort", defaultValue = "jobName") String sort,
             @RequestParam(name = "order", defaultValue = "asc") String order) {
-        PageRequestParams pagination = PageRequestParams.of(1, page, size);
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         List<String> permittedJobTypes = workspacePermissionService.jobTypesWithPermission("read");
         if (jobType != null && !jobType.isBlank()) {
             workspacePermissionService.requireJobPermission(jobType, "read");
@@ -157,8 +160,10 @@ public class JobController {
         if (permittedJobTypes.isEmpty()) {
             return R.ok(PageResponse.fromList(List.of()));
         }
+        Page<Job> queryPage = pagination.isPaged() ? pagination.toPage() : new Page<>(1, -1, false);
         IPage<Job> result = jobService.pageJobs(
-                pagination.toPage(), keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order,
+                queryPage, keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order,
+                targetType, targetId,
                 permittedJobTypes);
         return R.ok(PageResponse.fromPage(result, JobResponse::from));
     }

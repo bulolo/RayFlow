@@ -136,6 +136,7 @@ export function WorkflowListView({
   runningWorkflowId,
   refreshing,
   onSearchChange,
+  onTagFilterChange,
   onSortChange,
   onStatusFilterChange,
   onToggleStatus,
@@ -144,6 +145,7 @@ export function WorkflowListView({
   pageSize,
   rows,
   searchValue,
+  tagFilterValue,
   setPageSize,
   sortField,
   sortOrder,
@@ -179,6 +181,7 @@ export function WorkflowListView({
   runningWorkflowId: number | null;
   refreshing: boolean;
   onSearchChange: (value: string) => void;
+  onTagFilterChange: (value: string) => void;
   onSortChange: (field: WorkflowSortField) => void;
   onStatusFilterChange: (value: WorkflowStatusFilter) => void;
   onToggleStatus: (workflow: Workflow) => void;
@@ -187,6 +190,7 @@ export function WorkflowListView({
   pageSize: number;
   rows: Workflow[];
   searchValue: string;
+  tagFilterValue: string;
   setPageSize: (size: number) => void;
   sortField: WorkflowSortField;
   sortOrder: WorkflowSortOrder;
@@ -228,6 +232,7 @@ export function WorkflowListView({
     statusFilter !== 'all',
     executionFilter !== 'all',
     alertFilter !== 'all',
+    Boolean(tagFilterValue.trim()),
   ].filter(Boolean).length;
   const [editingTagWorkflowId, setEditingTagWorkflowId] = useState<number | null>(null);
   const [tagDraft, setTagDraft] = useState('');
@@ -297,7 +302,18 @@ export function WorkflowListView({
           </>
         )}
         onSearchChange={onSearchChange}
-        searchPlaceholder="搜索工作流名称、标签、描述、周期或 Cron"
+        searchExtra={(
+          <label className="w-full sm:w-44">
+            <input
+              value={tagFilterValue}
+              onChange={(event) => onTagFilterChange(event.target.value)}
+              placeholder="按标签筛选"
+              aria-label="按工作流标签筛选"
+              className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
+            />
+          </label>
+        )}
+        searchPlaceholder="搜索工作流名称、描述、周期或 Cron"
         searchValue={searchValue}
       />
 

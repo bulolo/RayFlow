@@ -149,6 +149,8 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
     opsTypeFilter,
     opsModeFilterOptions,
     opsModeFilter,
+    opsTargetFilter,
+    handleOpsTargetFilterChange,
     previewData,
     activePreviewJobIds,
     previewLoading,
@@ -500,6 +502,8 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
           opsTypeFilterValue={opsTypeFilter}
           opsModeFilterOptions={opsModeFilterOptions}
           opsModeFilterValue={opsModeFilter}
+          onOpsTargetFilterChange={handleOpsTargetFilterChange}
+          opsTargetFilterValue={opsTargetFilter}
           previewData={previewData}
           activePreviewJobIds={activePreviewJobIds}
           previewHeight={previewHeight}

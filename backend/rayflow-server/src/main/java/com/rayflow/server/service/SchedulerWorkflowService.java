@@ -78,6 +78,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     public PageResponse<SchedulerWorkflowResponse> listWorkflowResponses(
             PageRequestParams pagination,
             String keyword,
+            String tag,
             String status,
             String latestExecutionStatus,
             String failureStrategy,
@@ -85,7 +86,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
             Long alertChannelId,
             String sort,
             String order) {
-        LambdaQueryWrapper<SchedulerWorkflow> query = baseWorkflowQuery(keyword, status, failureStrategy, alertBinding, alertChannelId);
+        LambdaQueryWrapper<SchedulerWorkflow> query = baseWorkflowQuery(keyword, tag, status, failureStrategy, alertBinding, alertChannelId);
         if (canPageAtDatabase(latestExecutionStatus, sort)) {
             applyWorkflowOrder(query, sort, order);
             if (pagination.isPaged()) {
@@ -129,6 +130,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
 
     private LambdaQueryWrapper<SchedulerWorkflow> baseWorkflowQuery(
             String keyword,
+            String tag,
             String status,
             String failureStrategy,
             String alertBinding,
@@ -143,9 +145,8 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                         .or()
                         .like(SchedulerWorkflow::getPeriod, normalizedKeyword)
                         .or()
-                        .like(SchedulerWorkflow::getCron, normalizedKeyword)
-                        .or()
-                        .like(SchedulerWorkflow::getTags, normalizedKeyword))
+                        .like(SchedulerWorkflow::getCron, normalizedKeyword))
+                .like(StringUtils.hasText(trimToNull(tag)), SchedulerWorkflow::getTags, trimToNull(tag))
                 .eq(StringUtils.hasText(status), SchedulerWorkflow::getStatus, status)
                 .eq(StringUtils.hasText(failureStrategy), SchedulerWorkflow::getFailureStrategy, failureStrategy)
                 .eq(alertChannelId != null, SchedulerWorkflow::getAlertChannelId, alertChannelId)

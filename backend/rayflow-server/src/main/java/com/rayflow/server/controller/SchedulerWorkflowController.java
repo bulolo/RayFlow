@@ -93,6 +93,7 @@ public class SchedulerWorkflowController {
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size,
             @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "tag", required = false) String tag,
             @RequestParam(name = "status", required = false) String status,
             @RequestParam(name = "latestExecutionStatus", required = false) String latestExecutionStatus,
             @RequestParam(name = "failureStrategy", required = false) String failureStrategy,
@@ -104,6 +105,7 @@ public class SchedulerWorkflowController {
         return R.ok(schedulerWorkflowService.listWorkflowResponses(
                 pagination,
                 keyword,
+                tag,
                 status,
                 latestExecutionStatus,
                 failureStrategy,

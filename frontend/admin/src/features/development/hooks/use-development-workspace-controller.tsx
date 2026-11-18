@@ -177,6 +177,7 @@ export function useDevelopmentWorkspaceController({
     handleOpsSortChange,
     handleOpsTypeFilterChange,
     handleOpsModeFilterChange,
+    handleOpsTargetFilterChange,
     opsJobNameKeyword,
     opsK8sStatusFilter,
     opsPage,
@@ -188,6 +189,7 @@ export function useDevelopmentWorkspaceController({
     opsTagKeyword,
     opsTypeFilter,
     opsModeFilter,
+    opsTargetFilter,
     selectedOpsJobIds,
     setOpsPage,
     setOpsPageSize,
@@ -233,19 +235,24 @@ export function useDevelopmentWorkspaceController({
     hasToken && viewMode === 'develop' && Boolean(debouncedJobSearch.trim()),
     debouncedJobSearch,
   );
-  const opsJobs = useListJobs(
-    {
-      isPager: 1,
-      page: opsPage,
-      size: opsPageSize,
+  const opsJobFilters = {
       jobName: debouncedOpsJobNameKeyword.trim() || undefined,
       jobTags: debouncedOpsTagKeyword.trim() || undefined,
       status: opsStatusParam(opsStatusFilter),
       k8sStatus: opsK8sStatusFilter === 'all' ? undefined : opsK8sStatusFilter,
       jobType: opsTypeFilter === 'all' ? undefined : opsTypeFilter,
       runtimeMode: opsModeFilter === 'all' ? undefined : opsModeFilter,
+      targetType: opsTargetFilter === 'all' ? undefined : opsTargetFilter.split(':')[0],
+      targetId: opsTargetFilter === 'all' ? undefined : Number(opsTargetFilter.split(':')[1]),
       sort: opsSortField,
       order: opsSortOrder,
+  };
+  const opsJobs = useListJobs(
+    {
+      isPager: 1,
+      page: opsPage,
+      size: opsPageSize,
+      ...opsJobFilters,
     },
     { query: { enabled: hasToken && viewMode === 'ops' } },
   );
@@ -922,6 +929,7 @@ export function useDevelopmentWorkspaceController({
     handleOpsFilterChange,
     handleOpsTypeFilterChange,
     handleOpsModeFilterChange,
+    handleOpsTargetFilterChange,
     previewDialogRequestRef,
     previewDefaults,
     setPreviewParallelism,
@@ -967,6 +975,7 @@ export function useDevelopmentWorkspaceController({
     opsTypeFilter,
     opsModeFilterOptions,
     opsModeFilter,
+    opsTargetFilter,
     previewData,
     activePreviewJobIds,
     previewLoading,

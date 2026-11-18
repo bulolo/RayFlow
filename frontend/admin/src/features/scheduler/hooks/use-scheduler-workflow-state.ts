@@ -46,6 +46,7 @@ export function useSchedulerWorkflowState({
   const [workflowConfigModalOpen, setWorkflowConfigModalOpen] = useState(false);
   const [workflowConfigMode, setWorkflowConfigMode] = useState<'schedule' | 'runtime'>('schedule');
   const [workflowKeyword, setWorkflowKeyword] = useState('');
+  const [workflowTagFilter, setWorkflowTagFilter] = useState('');
   const [workflowPage, setWorkflowPage] = useState(1);
   const [workflowPageSize, setWorkflowPageSize] = useState(10);
   const [workflowStatusFilter, setWorkflowStatusFilter] = useState<WorkflowStatusFilter>('all');
@@ -60,6 +61,7 @@ export function useSchedulerWorkflowState({
     alertChannelId: workflowAlertFilter.startsWith('channel:') ? Number(workflowAlertFilter.slice('channel:'.length)) : undefined,
     isPager: 1,
     keyword: workflowKeyword || undefined,
+    tag: workflowTagFilter.trim() || undefined,
     latestExecutionStatus: workflowExecutionFilter === 'all' ? undefined : workflowExecutionFilter,
     order: workflowSortOrder,
     page: workflowPage,
@@ -228,6 +230,11 @@ export function useSchedulerWorkflowState({
     setWorkflowPage(1);
   }
 
+  function handleWorkflowTagFilterChange(value: string) {
+    setWorkflowTagFilter(value);
+    setWorkflowPage(1);
+  }
+
   function handleWorkflowStatusFilterChange(value: WorkflowStatusFilter) {
     setWorkflowStatusFilter(value);
     setWorkflowPage(1);
@@ -257,6 +264,7 @@ export function useSchedulerWorkflowState({
     setWorkflowStatusFilter('all');
     setWorkflowExecutionFilter('all');
     setWorkflowAlertFilter('all');
+    setWorkflowTagFilter('');
     setWorkflowPage(1);
   }
 
@@ -321,6 +329,7 @@ export function useSchedulerWorkflowState({
     handleUpdateWorkflowTags,
     handleWorkflowPageSizeChange,
     handleWorkflowSearchChange,
+    handleWorkflowTagFilterChange,
     newWorkflowDesc,
     newWorkflowName,
     newWorkflowTags,
@@ -342,6 +351,7 @@ export function useSchedulerWorkflowState({
       && workflowsQuery.error.status === 403
       && workflowsQuery.error.message.includes('advanced_scheduler'),
     workflowKeyword,
+    workflowTagFilter,
     workflowAlertFilter,
     workflowConfigMode,
     workflowExecutionFilter,

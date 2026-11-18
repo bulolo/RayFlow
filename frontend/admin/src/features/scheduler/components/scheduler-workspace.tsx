@@ -78,6 +78,7 @@ export function SchedulerWorkspace() {
     runningWorkflowId,
     workflowsRefreshing,
     handleWorkflowSearchChange,
+    handleWorkflowTagFilterChange,
     handleWorkflowSortChange,
     handleWorkflowStatusFilterChange,
     handleToggleWorkflowStatus,
@@ -87,6 +88,7 @@ export function SchedulerWorkspace() {
     workflowPageSize,
     workflowRows,
     workflowKeyword,
+    workflowTagFilter,
     handleWorkflowPageSizeChange,
     workflowSortField,
     workflowSortOrder,
@@ -402,6 +404,7 @@ export function SchedulerWorkspace() {
           runningWorkflowId={runningWorkflowId}
           refreshing={workflowsRefreshing}
           onSearchChange={handleWorkflowSearchChange}
+          onTagFilterChange={handleWorkflowTagFilterChange}
           onSortChange={handleWorkflowSortChange}
           onStatusFilterChange={handleWorkflowStatusFilterChange}
           onToggleStatus={handleToggleWorkflowStatus}
@@ -411,6 +414,7 @@ export function SchedulerWorkspace() {
           pageSize={workflowPageSize}
           rows={workflowRows}
           searchValue={workflowKeyword}
+          tagFilterValue={workflowTagFilter}
           setPageSize={handleWorkflowPageSizeChange}
           sortField={workflowSortField}
           sortOrder={workflowSortOrder}

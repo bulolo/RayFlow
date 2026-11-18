@@ -6,6 +6,7 @@ import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, Ex
 import {
   type JobResponse,
   useListServerConnections,
+  useListStarRocksConnections,
   useListBuiltinPlugins,
 } from '@/shared/api';
 import { useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
@@ -71,6 +72,7 @@ export function JobOpsView({
   onSelectionModeChange,
   onTypeFilterChange,
   onModeFilterChange,
+  onTargetFilterChange,
   statusFilterOptions,
   statusFilterValue,
   k8sStatusFilterOptions,
@@ -81,6 +83,7 @@ export function JobOpsView({
   typeFilterValue,
   modeFilterOptions,
   modeFilterValue,
+  targetFilterValue,
 }: {
   clusterNameById: Map<number | undefined, string | undefined>;
   clusterAddressById: Map<number | undefined, string | undefined>;
@@ -124,6 +127,7 @@ export function JobOpsView({
   onSelectionModeChange: (enabled: boolean) => void;
   onTypeFilterChange: (value: string) => void;
   onModeFilterChange: (value: string) => void;
+  onTargetFilterChange: (value: string) => void;
   statusFilterOptions: OpsColumnFilterOption[];
   statusFilterValue: string;
   k8sStatusFilterOptions: OpsColumnFilterOption[];
@@ -134,6 +138,7 @@ export function JobOpsView({
   typeFilterValue: string;
   modeFilterOptions: OpsColumnFilterOption[];
   modeFilterValue: string;
+  targetFilterValue: string;
 }) {
   const hasToken = useAuthStore((state) => state.authenticated);
   const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
@@ -149,9 +154,31 @@ export function JobOpsView({
   const serverConnections = useListServerConnections({
     query: { enabled: hasToken },
   });
+  const starrocksConnections = useListStarRocksConnections({ isPager: 0 }, {
+    query: {
+      enabled: hasToken,
+      queryKey: ['listStarRocksConnections', selectedTenantSlug ?? 'default', { isPager: 0 }],
+    },
+  });
   const serverNameById = useMemo(() => new Map(
     (serverConnections.data?.list ?? []).map((server) => [server.id, server.connectionName]),
   ), [serverConnections.data?.list]);
+  const targetFilterOptions = useMemo(() => {
+    const options: ColumnFilterOption[] = [{ key: 'all', label: '全部' }];
+    clusterNameById.forEach((name, id) => {
+      if (id !== undefined && name) options.push({ key: `FLINK:${id}`, label: `Flink · ${name}` });
+    });
+    serverNameById.forEach((name, id) => {
+      if (id !== undefined && name) options.push({ key: `SHELL:${id}`, label: `服务器 · ${name}` });
+    });
+    (starrocksConnections.data?.list ?? []).forEach((connection) => {
+      if (connection.id) options.push({ key: `STARROCKS:${connection.id}`, label: `StarRocks · ${connection.connectionName ?? `连接 ${connection.id}`}` });
+    });
+    if (targetFilterValue !== 'all' && !options.some((option) => option.key === targetFilterValue)) {
+      options.push({ key: targetFilterValue, label: `运行目标 · ${targetFilterValue.split(':')[1]}` });
+    }
+    return options;
+  }, [clusterNameById, serverNameById, starrocksConnections.data?.list, targetFilterValue]);
   const comparisonInstalled = plugins.data?.some((plugin) => (
     (plugin.pluginKey === 'job-difference-comparison' || plugin.pluginKey === 'rayflow-migration') && plugin.installed
   )) ?? false;
@@ -216,9 +243,34 @@ export function JobOpsView({
       || typeFilterValue !== 'all'
       || modeFilterValue !== 'all'
       || statusFilterValue !== 'all'
-      || k8sStatusFilterValue !== 'all',
+      || k8sStatusFilterValue !== 'all'
+      || targetFilterValue !== 'all',
   );
   const selectedActiveJobs = useMemo(() => selectedJobs.filter((job) => isActiveJobStatus(job.status)), [selectedJobs]);
+  const resourceSummary = useMemo(() => {
+    const number = (value?: number | string) => {
+      if (typeof value === 'number') return value;
+      if (!value) return 0;
+      const match = String(value).trim().match(/^([\d.]+)\s*([kmgt]i?b?|)$/i);
+      if (!match) return 0;
+      const amount = Number(match[1]);
+      const unit = (match[2] ?? '').toLowerCase();
+      const factor = unit.startsWith('g') ? 1024 : unit.startsWith('m') ? 1 : unit.startsWith('k') ? 1 / 1024 : 1024;
+      return amount * factor;
+    };
+    return jobs.reduce((total, job) => {
+      const parallelism = Math.max(1, Number(job.parallelism) || 1);
+      const slots = Math.max(1, Number(job.taskSlots) || 1);
+      const taskManagers = Math.ceil(parallelism / slots);
+      const cpu = (value?: number | string) => Number(value) || 0;
+      total.jmCpu += cpu(job.jobManagerCpu);
+      total.jmMemory += number(job.jobManagerMemory);
+      total.tmCpu += cpu(job.taskManagerCpu) * taskManagers;
+      total.tmMemory += number(job.taskManagerMemory) * taskManagers;
+      total.slots += taskManagers * slots;
+      return total;
+    }, { jmCpu: 0, jmMemory: 0, tmCpu: 0, tmMemory: 0, slots: 0 });
+  }, [jobs]);
   const selectedRunningJobs = useMemo(() => selectedJobs.filter((job) => job.status === 'RUNNING'), [selectedJobs]);
   const selectedPublishTargetJobs = useMemo(
     () => selectedJobs.filter((job) => job.id),
@@ -290,6 +342,7 @@ export function JobOpsView({
                 onTagKeywordChange('');
                 onTypeFilterChange('all');
                 onModeFilterChange('all');
+                onTargetFilterChange('all');
                 onStatusFilterChange('all');
                 onK8sStatusFilterChange('all');
               }}
@@ -300,6 +353,12 @@ export function JobOpsView({
           {comparisonInstalled && canReadJobs ? <Button size="sm" variant="ghost" className="ml-auto h-8" onClick={() => setComparisonOpen(true)}>
             <GitCompare className="h-4 w-4" />差异对比
           </Button> : null}
+        </div>
+        <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-blue-100 bg-blue-50/70 px-4 py-3 text-xs font-semibold text-slate-600">
+          <span className="text-slate-800">资源总使用情况 <span className="font-medium text-slate-400">({jobs.length} 个作业)</span></span>
+          <span>JM：CPU <b className="text-slate-900">{resourceSummary.jmCpu.toFixed(2)} C</b> · 内存 <b className="text-slate-900">{(resourceSummary.jmMemory / 1024).toFixed(2)} GiB</b></span>
+          <span>TM：CPU <b className="text-slate-900">{resourceSummary.tmCpu.toFixed(2)} C</b> · 内存 <b className="text-slate-900">{(resourceSummary.tmMemory / 1024).toFixed(2)} GiB</b></span>
+          <span>总计：CPU <b className="text-slate-900">{(resourceSummary.jmCpu + resourceSummary.tmCpu).toFixed(2)} C</b> · 内存 <b className="text-slate-900">{((resourceSummary.jmMemory + resourceSummary.tmMemory) / 1024).toFixed(2)} GiB</b> · Slots <b className="text-slate-900">{resourceSummary.slots}</b></span>
         </div>
         <TableShell className="min-h-[240px] flex flex-col justify-between">
           <table className="w-full min-w-[1160px] border-collapse text-left text-sm">
@@ -322,7 +381,7 @@ export function JobOpsView({
                 </th>
                 <th className="px-5 py-2 font-semibold"><ColumnFilterHeader activeValue={typeFilterValue} label="类型" onChange={onTypeFilterChange} options={typeFilterOptions} /></th>
                 <th className="px-5 py-2 font-semibold"><ColumnFilterHeader activeValue={modeFilterValue} label="模式" onChange={onModeFilterChange} options={modeFilterOptions} /></th>
-                <th className="px-5 py-2 font-semibold">运行目标</th>
+                <th className="w-[220px] min-w-[220px] px-4 py-2 font-semibold"><ColumnFilterHeader activeValue={targetFilterValue} label="运行目标" onChange={onTargetFilterChange} options={targetFilterOptions} /></th>
                 <th className="px-5 py-2 font-semibold"><ColumnFilterHeader activeValue={k8sStatusFilterValue} label="K8s 状态" onChange={onK8sStatusFilterChange} options={k8sStatusFilterOptions} /></th>
                 <th className="px-5 py-2 font-semibold">运行资源</th>
                 <th className="w-[150px] min-w-[150px] max-w-[150px] px-3 py-2 font-semibold">告警</th>

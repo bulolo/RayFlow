@@ -108,6 +108,7 @@ interface DevelopmentMainContentProps {
   onK8sStatusFilterChange: (value: string) => void;
   onOpsTypeFilterChange: (value: string) => void;
   onOpsModeFilterChange: (value: string) => void;
+  onOpsTargetFilterChange: (value: string) => void;
   onTagKeywordChange: (value: string) => void;
   onUpdateJobTags: (job: JobResponse, tags: string) => Promise<void>;
   onPreview: () => void;
@@ -147,6 +148,7 @@ interface DevelopmentMainContentProps {
   opsTypeFilterValue: string;
   opsModeFilterOptions: OpsColumnFilterOption[];
   opsModeFilterValue: string;
+  opsTargetFilterValue: string;
   previewData: PreviewData | null;
   activePreviewJobIds: number[];
   previewHeight: number;
@@ -220,6 +222,7 @@ export function DevelopmentMainContent({
   onK8sStatusFilterChange,
   onOpsTypeFilterChange,
   onOpsModeFilterChange,
+  onOpsTargetFilterChange,
   onTagKeywordChange,
   onUpdateJobTags,
   onPreview,
@@ -259,6 +262,7 @@ export function DevelopmentMainContent({
   opsTypeFilterValue,
   opsModeFilterOptions,
   opsModeFilterValue,
+  opsTargetFilterValue,
   previewData,
   activePreviewJobIds,
   previewHeight,
@@ -549,6 +553,7 @@ export function DevelopmentMainContent({
           onK8sStatusFilterChange={onK8sStatusFilterChange}
           onTypeFilterChange={onOpsTypeFilterChange}
           onModeFilterChange={onOpsModeFilterChange}
+          onTargetFilterChange={onOpsTargetFilterChange}
           onTagKeywordChange={onTagKeywordChange}
           onUpdateJobTags={onUpdateJobTags}
           onRun={onRunJob}
@@ -578,6 +583,7 @@ export function DevelopmentMainContent({
           typeFilterValue={opsTypeFilterValue}
           modeFilterOptions={opsModeFilterOptions}
           modeFilterValue={opsModeFilterValue}
+          targetFilterValue={opsTargetFilterValue}
         />
       ) : !hasJobs ? (
         <section className="flex min-h-0 flex-1 items-center justify-center bg-zinc-50/60 p-8">
