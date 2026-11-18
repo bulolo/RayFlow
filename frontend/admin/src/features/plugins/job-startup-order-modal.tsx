@@ -294,9 +294,11 @@ const MIN_CANVAS_HEIGHT = 1600;
 export function JobStartupOrderModal({
   open,
   onOpenChange,
+  initialJobId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialJobId?: number | null;
 }) {
   const dragRef = useRef<{ pointerId: number; x: number; y: number; left: number; top: number } | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -310,6 +312,13 @@ export function JobStartupOrderModal({
   const [sourceFilter, setSourceFilter] = useState('all');
   const [runtimeModeFilter, setRuntimeModeFilter] = useState<'all' | 'STREAMING' | 'BATCH' | 'UNKNOWN'>('all');
   const [lineageDirection, setLineageDirection] = useState<LineageDirection>('both');
+  useEffect(() => {
+    if (!open || initialJobId == null) return;
+    setSelectedJobIds(new Set([initialJobId]));
+    setFocusJobId(initialJobId);
+    setSearchTerm('');
+    setSourceFilter('all');
+  }, [open, initialJobId]);
   const lineageQuery = useListJobLineage({ query: { enabled: open, refetchInterval: 5000 } });
   const edges = useMemo(
     () => (lineageQuery.data ?? []).filter((edge): edge is LineageEdge => Boolean(edge.sourceTable && edge.targetTable)),
@@ -445,7 +454,7 @@ export function JobStartupOrderModal({
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [selectedJobIds, focusJobId, searchTerm, lineageDirection]);
+  }, [selectedJobIds, focusJobId, searchTerm, lineageDirection, topology.nodes]);
 
   return (
     <Modal

@@ -5,7 +5,7 @@ import { autocompletion, type CompletionContext } from '@codemirror/autocomplete
 import { linter } from '@codemirror/lint';
 import { sql } from '@codemirror/lang-sql';
 import CodeMirror from '@uiw/react-codemirror';
-import { BookOpen, BugPlay, ChevronDown, ExternalLink, FileCheck2, FileCode2, Play, Rocket, Save, Square, Wand2 } from 'lucide-react';
+import { BookOpen, BugPlay, ChevronDown, ExternalLink, FileCheck2, FileCode2, GitBranch, Play, Rocket, Save, Square, Wand2 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
 import { FloatingMenu } from '@/components/ui/floating-menu';
 import { codeMirrorChinesePhrases } from '@/components/ui/codemirror-localization';
@@ -65,6 +65,7 @@ interface SqlEditorProps {
   onCancel: () => void;
   onChange: (content: string) => void;
   onFormat: () => void;
+  onOpenLineage?: () => void;
   onPublish: () => void;
   onQuery: () => void;
   onRun: () => void;
@@ -107,6 +108,7 @@ export function SqlEditor({
   onCancel,
   onChange,
   onFormat,
+  onOpenLineage,
   onPublish,
   onQuery,
   onRun,
@@ -256,6 +258,12 @@ export function SqlEditor({
           >
             <Wand2 className="h-4 w-4 text-primary" />
           </EditorToolButton>
+          {onOpenLineage ? <EditorToolButton
+            onClick={onOpenLineage}
+            disabled={!jobName}
+            className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 transition-all hover:bg-violet-50 hover:text-violet-700 disabled:opacity-30"
+            tooltip="打开当前作业的血缘窗口"
+          ><GitBranch className="h-4 w-4" /></EditorToolButton> : null}
           {showValidate ? (
             <EditorToolButton
               onClick={onValidate}

@@ -35,6 +35,7 @@ import { EditorToolButton, getJobStatusMeta } from '@/features/development/compo
 import { CODE_EDITOR_BASIC_SETUP, CODE_EDITOR_VISUAL_EXTENSIONS } from '@/features/development/components/code-editor-config';
 import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
 import { ACTION_TOOLTIP_CLASS_NAME } from '@/features/development/lib/publish-status';
+import { JobStartupOrderModal } from '@/features/plugins/job-startup-order-modal';
 
 const editorSkeletonRows = Array.from({ length: 13 });
 const settingsSkeletonRows = Array.from({ length: 6 });
@@ -291,6 +292,7 @@ export function DevelopmentMainContent({
   sqlValidationDiagnostic,
   viewMode,
 }: DevelopmentMainContentProps) {
+  const [lineageJobId, setLineageJobId] = useState<number | null>(null);
   const jobTabRefs = useRef(new Map<number, HTMLDivElement>());
   const [tabContextMenu, setTabContextMenu] = useState<{ jobId: number; x: number; y: number } | null>(null);
   const [publishElapsedSeconds, setPublishElapsedSeconds] = useState(0);
@@ -314,6 +316,7 @@ export function DevelopmentMainContent({
     },
   });
   const latestVersionLabel = latestPublishedVersionLabel(selectedJobVersions.data);
+  const openSelectedJobLineage = selectedJob?.id ? () => setLineageJobId(selectedJob.id!) : undefined;
   const latestImageBuilding = latestVersionImageBuilding(selectedJobVersions.data);
   const k8sApplicationDraft = isK8sApplicationJob(draft);
   const hasUnsavedChanges = Boolean(selectedJobId && dirtyJobIds.has(selectedJobId));
@@ -528,6 +531,13 @@ export function DevelopmentMainContent({
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <JobStartupOrderModal
+        open={lineageJobId !== null}
+        initialJobId={lineageJobId}
+        onOpenChange={(open) => {
+          if (!open) setLineageJobId(null);
+        }}
+      />
       {viewMode === 'ops' ? (
         <JobOpsView
           clusterNameById={clusterNameById}
@@ -728,6 +738,7 @@ export function DevelopmentMainContent({
               <div className="min-h-0 min-w-0 flex-1">
               {isSqlEditor ? (
                 <SqlEditor
+                  onOpenLineage={openSelectedJobLineage}
                   content={draft.content ?? ''}
                   placeholders={sqlPlaceholders}
                   unresolvedPlaceholders={unresolvedSqlPlaceholders}
@@ -850,6 +861,7 @@ export function DevelopmentMainContent({
                 </div>
               ) : isShell ? (
                 <ShellEditor
+                  onOpenLineage={openSelectedJobLineage}
                   content={draft.content ?? ''}
                   jobName={draft.jobName || '未命名 Shell 作业'}
                   onChange={(content) => onChangeDraft({ ...draft, content })}
@@ -876,6 +888,7 @@ export function DevelopmentMainContent({
                 />
               ) : (
                 <JarConfigPanel
+                  onOpenLineage={openSelectedJobLineage}
                   draft={draft}
                   onChange={onChangeDraft}
                   onSave={onSave}

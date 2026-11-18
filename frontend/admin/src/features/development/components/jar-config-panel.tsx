@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, BookOpen, BugPlay, ExternalLink, FileCode2, PackagePlus, Play, Rocket, Save, Square } from 'lucide-react';
+import { ArrowRight, BookOpen, BugPlay, ExternalLink, FileCode2, GitBranch, PackagePlus, Play, Rocket, Save, Square } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo } from 'react';
 import { type JobRequest, useListFlinkJarResources } from '@/shared/api';
@@ -25,6 +25,7 @@ interface JarConfigPanelProps {
   flinkUiUrl?: string;
   onCancel: () => void;
   onChange: (value: JobRequest) => void;
+  onOpenLineage?: () => void;
   onPublish: () => void;
   onRun: () => void;
   onRunVersion?: () => void;
@@ -51,6 +52,7 @@ export function JarConfigPanel({
   flinkUiUrl,
   onCancel,
   onChange,
+  onOpenLineage,
   onPublish,
   onRun,
   onRunVersion,
@@ -138,6 +140,11 @@ export function JarConfigPanel({
           >
             <Save className="h-4 w-4" />
           </EditorToolButton>
+          {onOpenLineage ? <EditorToolButton
+            onClick={onOpenLineage}
+            className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 transition-all hover:bg-violet-50 hover:text-violet-700"
+            tooltip="打开当前作业的血缘窗口"
+          ><GitBranch className="h-4 w-4" /></EditorToolButton> : null}
         </div>
         <div className="flex items-center gap-1.5">
           <EditorToolButton

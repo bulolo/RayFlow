@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
-import { AlertCircle, ChevronLeft, ChevronRight, ExternalLink, LayoutGrid, Link2, Maximize2, Minus, Plus, Search, Sliders, Terminal, Trash2, X } from 'lucide-react';
+import { AlertCircle, ChevronLeft, ChevronRight, ExternalLink, GitBranch, LayoutGrid, Link2, Maximize2, Minus, Plus, Search, Sliders, Terminal, Trash2, X } from 'lucide-react';
 import { Badge, Button, Tooltip } from '@/components/ui';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import { schedulerStatusLabel } from '@/features/scheduler/status';
@@ -14,6 +14,7 @@ import { SchedulerJobModeBadge } from './scheduler-job-mode-badge';
 import { SchedulerWorkflowSqlValidationTool } from './scheduler-workflow-sql-validation-tool';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import { jobTypeLabel } from '@/shared/domain/job-labels';
+import { JobStartupOrderModal } from '@/features/plugins/job-startup-order-modal';
 
 const workflowNodeWidth = 256;
 const workflowNodeHeight = 164;
@@ -165,6 +166,7 @@ export function WorkflowDesignerView({
   const canvasPanRef = useRef({ startX: 0, startY: 0, offsetX: 0, offsetY: 0 });
   const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
+  const [lineageJobId, setLineageJobId] = useState<number | null>(null);
   const [isCanvasPanning, setIsCanvasPanning] = useState(false);
   const [canvasView, setCanvasView] = useState({ scale: 1, x: 0, y: 0 });
   const fitCanvasRef = useRef<() => void>(() => {});
@@ -412,6 +414,7 @@ export function WorkflowDesignerView({
     setOrderDropTarget(null);
   };
   return (
+    <>
     <div className="flex h-full min-h-0 flex-col">
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:flex lg:gap-0">
         {jobSidebarOpen ? (
@@ -680,6 +683,17 @@ export function WorkflowDesignerView({
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         <SchedulerJobLink jobId={node.jobId} />
+                        <Tooltip asChild content="打开该作业的血缘窗口"><button
+                          type="button"
+                          disabled={!node.jobId}
+                          onMouseDown={(event) => event.stopPropagation()}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            if (node.jobId) setLineageJobId(node.jobId);
+                          }}
+                          aria-label={`查看作业 ${node.jobName} 的血缘`}
+                          className="flex h-6 w-6 items-center justify-center rounded-md text-violet-600 transition-colors hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-30"
+                        ><GitBranch className="h-3.5 w-3.5" /></button></Tooltip>
                         {flinkUiUrl ? (
                           <Tooltip asChild content="打开 Flink UI"><a
                             href={flinkUiUrl}
@@ -942,5 +956,13 @@ export function WorkflowDesignerView({
         </div>
       ) : null}
     </div>
+    <JobStartupOrderModal
+      open={lineageJobId !== null}
+      initialJobId={lineageJobId}
+      onOpenChange={(open) => {
+        if (!open) setLineageJobId(null);
+      }}
+    />
+    </>
   );
 }
