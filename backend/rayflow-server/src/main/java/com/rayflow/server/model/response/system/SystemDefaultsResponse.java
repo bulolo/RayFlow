@@ -18,6 +18,7 @@ public class SystemDefaultsResponse {
     private Integer jobVersionRetention;
     private Integer workflowVersionRetention;
     private Integer jobExecutionRetention;
+    private Boolean blockFlinkSqlDropTable;
 
     public static SystemDefaultsResponse from(Tenant tenant) {
         return SystemDefaultsResponse.builder()
@@ -30,6 +31,7 @@ public class SystemDefaultsResponse {
                 .jobVersionRetention(defaultNumber(tenant.getJobVersionRetention(), SystemDefaultsService.DEFAULT_JOB_VERSION_RETENTION))
                 .workflowVersionRetention(defaultNumber(tenant.getWorkflowVersionRetention(), SystemDefaultsService.DEFAULT_WORKFLOW_VERSION_RETENTION))
                 .jobExecutionRetention(defaultNumber(tenant.getJobExecutionRetention(), SystemDefaultsService.DEFAULT_JOB_EXECUTION_RETENTION))
+                .blockFlinkSqlDropTable(Boolean.TRUE.equals(tenant.getBlockFlinkSqlDropTable()))
                 .build();
     }
 

@@ -22520,6 +22520,9 @@
             "minimum": 1,
             "type": "integer",
             "format": "int32"
+          },
+          "blockFlinkSqlDropTable": {
+            "type": "boolean"
           }
         }
       },
@@ -22561,6 +22564,9 @@
           "jobExecutionRetention": {
             "type": "integer",
             "format": "int32"
+          },
+          "blockFlinkSqlDropTable": {
+            "type": "boolean"
           }
         }
       },

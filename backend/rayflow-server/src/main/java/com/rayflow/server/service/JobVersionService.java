@@ -20,6 +20,7 @@ import com.rayflow.server.model.response.job.JobResponse;
 import com.rayflow.server.model.response.job.JobVersionDetailResponse;
 import com.rayflow.server.model.response.flink.FlinkJobVersionImageBuildResponse;
 import com.rayflow.server.model.response.job.JobVersionResponse;
+import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -56,6 +57,7 @@ public class JobVersionService {
     private final UserService userService;
     private final ObjectMapper objectMapper;
     private final FlinkUdfBuildService flinkUdfBuildService;
+    private final VariableService variableService;
 
     @Transactional
     public JobVersionResponse publishVersion(Long jobId, String remark) {
@@ -64,6 +66,13 @@ public class JobVersionService {
         Job job = getRequiredForTenantForUpdate(jobId, tenantId);
         JobDefinitionPolicy.normalize(job);
         boolean udf = "FLINK_UDF".equalsIgnoreCase(job.getJobType());
+        if ("SQL".equalsIgnoreCase(job.getJobType())
+                && systemDefaultsService.isFlinkSqlDropTableBlocked(job.getTenantId())
+                && FlinkSqlStatementInspector.containsDropTable(
+                        variableService.renderText(job.getContent(), job.getTenantId(), Map.of(), false))) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "Flink SQL 包含未注释的 DROP TABLE，当前工作空间不允许发布版本。请注释或移除该语句。");
+        }
         if (!udf) {
             JobDefinitionPolicy.validateResourceConfigOwnership(job, objectMapper);
             JobDefinitionPolicy.validateSqlRuntimeModeConsistency(job);

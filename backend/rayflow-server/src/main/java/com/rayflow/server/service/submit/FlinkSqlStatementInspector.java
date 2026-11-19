@@ -83,6 +83,10 @@ public final class FlinkSqlStatementInspector {
     }
 
     private static String stripComments(String sql) {
+        return stripComments(sql, true);
+    }
+
+    private static String stripComments(String sql, boolean preserveHints) {
         if (sql == null || sql.isEmpty()) {
             return "";
         }
@@ -106,11 +110,11 @@ public final class FlinkSqlStatementInspector {
                 continue;
             }
             if (blockComment) {
-                if (blockHint) {
+                if (blockHint && preserveHints) {
                     cleaned.append(current);
                 }
                 if (current == '*' && next == '/') {
-                    if (blockHint) {
+                    if (blockHint && preserveHints) {
                         cleaned.append(next);
                     } else if (cleaned.length() > 0
                             && !Character.isWhitespace(cleaned.charAt(cleaned.length() - 1))) {
@@ -154,7 +158,7 @@ public final class FlinkSqlStatementInspector {
             if (current == '/' && next == '*') {
                 blockComment = true;
                 blockHint = i + 2 < sql.length() && sql.charAt(i + 2) == '+';
-                if (blockHint) {
+                if (blockHint && preserveHints) {
                     cleaned.append(current).append(next);
                 }
                 i++;
@@ -184,6 +188,15 @@ public final class FlinkSqlStatementInspector {
             }
         }
         return normalized.substring(0, Math.max(end, 1)).toUpperCase(Locale.ROOT);
+    }
+
+    public static boolean containsDropTable(String sql) {
+        return splitStatements(sql).stream().anyMatch(FlinkSqlStatementInspector::isDropTableStatement);
+    }
+
+    private static boolean isDropTableStatement(String statement) {
+        String executable = stripComments(statement, false).trim();
+        return executable.matches("(?is)DROP\\s+(?:(?:TEMPORARY|TEMP)\\s+)?TABLE(?:\\s|$).*");
     }
 
     public static String setOptionValue(String statement, String optionKey) {

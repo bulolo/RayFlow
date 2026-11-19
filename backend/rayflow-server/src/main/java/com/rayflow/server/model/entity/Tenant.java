@@ -45,6 +45,8 @@ public class Tenant {
 
     private Integer jobExecutionRetention;
 
+    private Boolean blockFlinkSqlDropTable;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 

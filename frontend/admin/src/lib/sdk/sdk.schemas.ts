@@ -126,6 +126,7 @@ export interface SystemDefaultsRequest {
      * @maximum 5000
      */
   jobExecutionRetention?: number;
+  blockFlinkSqlDropTable?: boolean;
 }
 
 export interface SystemDefaultsResponse {
@@ -138,6 +139,7 @@ export interface SystemDefaultsResponse {
   jobVersionRetention?: number;
   workflowVersionRetention?: number;
   jobExecutionRetention?: number;
+  blockFlinkSqlDropTable?: boolean;
 }
 
 export interface StarRocksDeploymentJobRequest {

@@ -39,6 +39,7 @@ import com.rayflow.server.model.vo.SortRequestParams;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import com.rayflow.server.service.submit.FlinkJobLineageExtractor;
 import com.rayflow.server.service.submit.FlinkSqlLineageExtractor;
+import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -1004,6 +1005,13 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             job.setGenerateLineage(true);
         }
         JobDefinitionPolicy.normalize(job);
+        if ("SQL".equalsIgnoreCase(job.getJobType())
+                && systemDefaultsService.isFlinkSqlDropTableBlocked(job.getTenantId())
+                && FlinkSqlStatementInspector.containsDropTable(
+                        variableService.renderText(job.getContent(), job.getTenantId(), Map.of(), false))) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "Flink SQL 包含未注释的 DROP TABLE，当前工作空间不允许保存。请注释或移除该语句。");
+        }
         if (isUdfJob(job)) {
             if (!StringUtils.hasText(job.getContent())) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "UDF Java 源码不能为空");
             if (!StringUtils.hasText(job.getMainClass())) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请填写 UDF Java 类全名");

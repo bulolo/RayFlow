@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
-import { Button, SectionCard, SectionHeader, SectionRow } from '@/components/ui';
+import { Button, SectionCard, SectionHeader, SectionRow, Toggle } from '@/components/ui';
 import {
   getGetSystemDefaultsQueryKey,
   type SystemDefaultsRequest,
@@ -22,6 +22,7 @@ type DefaultsDraft = {
   jobVersionRetention: number;
   workflowVersionRetention: number;
   savepointRetention: number;
+  blockFlinkSqlDropTable: boolean;
 };
 
 const fallbackDefaults: DefaultsDraft = {
@@ -34,6 +35,7 @@ const fallbackDefaults: DefaultsDraft = {
   jobVersionRetention: 5,
   workflowVersionRetention: 5,
   savepointRetention: 5,
+  blockFlinkSqlDropTable: false,
 };
 
 function normalizeNumber(value: number | undefined, fallback: number) {
@@ -51,6 +53,7 @@ function toDefaults(source?: SystemDefaultsRequest): DefaultsDraft {
     jobVersionRetention: normalizeNumber(source?.jobVersionRetention, fallbackDefaults.jobVersionRetention),
     workflowVersionRetention: normalizeNumber(source?.workflowVersionRetention, fallbackDefaults.workflowVersionRetention),
     savepointRetention: normalizeNumber(source?.savepointRetention, fallbackDefaults.savepointRetention),
+    blockFlinkSqlDropTable: source?.blockFlinkSqlDropTable ?? false,
   };
 }
 
@@ -61,7 +64,7 @@ export function DefaultSettings() {
   const [draft, setDraft] = useState<DefaultsDraft | null>(null);
   const current = draft ?? toDefaults(defaults.data);
 
-  function setNumber(key: keyof DefaultsDraft, value: string) {
+  function setNumber(key: Exclude<keyof DefaultsDraft, 'blockFlinkSqlDropTable'>, value: string) {
     setDraft((current) => ({
       ...(current ?? toDefaults(defaults.data)),
       [key]: normalizeNumber(Number(value), fallbackDefaults[key]),
@@ -111,6 +114,21 @@ export function DefaultSettings() {
         </SectionRow>
         <SectionRow label="默认预览超时（秒）" description="批处理预览等待结果的最长时间，超时后取消预览；范围 1～1800 秒。">
           <NumberInput value={current.previewTimeoutSeconds} onChange={(value) => setNumber('previewTimeoutSeconds', value)} disabled={loading || saving} />
+        </SectionRow>
+      </SectionCard>
+      <SectionCard title="Flink SQL 保存与发布校验">
+        <SectionRow
+          label="保存和发布时拦截未注释的 DROP TABLE"
+          description="开启后，新建、保存 Flink SQL 作业或发布版本时，包含未注释 DROP TABLE 的 SQL 将被拒绝；注释中的示例不受影响。不会拦截已保存作业的运行，也不影响 Paimon Catalog 中手动删除表。"
+        >
+          <Toggle
+            checked={current.blockFlinkSqlDropTable}
+            disabled={loading || saving}
+            onChange={(checked) => setDraft((value) => ({
+              ...(value ?? toDefaults(defaults.data)),
+              blockFlinkSqlDropTable: checked,
+            }))}
+          />
         </SectionRow>
       </SectionCard>
       <SectionCard title="Flink 作业历史保留">

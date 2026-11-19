@@ -42,8 +42,15 @@ public class SystemDefaultsService {
         tenant.setJobVersionRetention(normalize(request.getJobVersionRetention(), DEFAULT_JOB_VERSION_RETENTION));
         tenant.setWorkflowVersionRetention(normalize(request.getWorkflowVersionRetention(), DEFAULT_WORKFLOW_VERSION_RETENTION));
         tenant.setJobExecutionRetention(normalize(request.getJobExecutionRetention(), DEFAULT_JOB_EXECUTION_RETENTION));
+        if (request.getBlockFlinkSqlDropTable() != null) {
+            tenant.setBlockFlinkSqlDropTable(request.getBlockFlinkSqlDropTable());
+        }
         tenantService.updateById(tenant);
         return SystemDefaultsResponse.from(tenant);
+    }
+
+    public boolean isFlinkSqlDropTableBlocked(Long tenantId) {
+        return Boolean.TRUE.equals(tenantService.getRequiredById(tenantId).getBlockFlinkSqlDropTable());
     }
 
     public int jobVersionRetention(Long tenantId) {
