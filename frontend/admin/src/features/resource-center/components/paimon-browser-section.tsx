@@ -29,6 +29,7 @@ import {
   FolderTree,
   History,
   Info,
+  Loader2,
   RefreshCw,
   Table2,
   Trash2,
@@ -36,10 +37,6 @@ import {
 import { type MouseEvent as ReactMouseEvent, useEffect, useEffectEvent, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
-
-function quoteFlinkIdentifier(value: string) {
-  return `\`${value.replace(/`/g, '``')}\``;
-}
 import {
   DrilldownPanel,
   FileContentPreview,
@@ -49,17 +46,24 @@ import {
   TableFilesPanel,
 } from './paimon-table-details';
 
+function quoteFlinkIdentifier(value: string) {
+  return `\`${value.replace(/`/g, '``')}\``;
+}
+
+type PendingPaimonDelete =
+  | { type: 'database'; databaseName: string }
+  | { type: 'table'; databaseName: string; tableName: string };
+
+type ActivePaimonDelete = PendingPaimonDelete & { status: 'deleting' | 'uncertain' };
+
 export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogResponse }) {
   const catalogId = catalog?.id ?? 0;
   const deleteDatabase = useDeletePaimonDatabase();
   const deleteTable = useDeletePaimonTable();
   const [selectedDatabase, setSelectedDatabase] = useState('');
   const [selectedTable, setSelectedTable] = useState('');
-  const [pendingDelete, setPendingDelete] = useState<
-    | { type: 'database'; databaseName: string }
-    | { type: 'table'; databaseName: string; tableName: string }
-    | null
-  >(null);
+  const [pendingDelete, setPendingDelete] = useState<PendingPaimonDelete | null>(null);
+  const [activeDelete, setActiveDelete] = useState<ActivePaimonDelete | null>(null);
   const [activeDetail, setActiveDetail] = useState<
     'definition' | 'schema' | 'snapshots' | 'files' | 'preview'
   >('definition');
@@ -297,24 +301,27 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
 
   async function handleDelete() {
     if (!pendingDelete || deleteTable.isPending || deleteDatabase.isPending) return;
+    const target = pendingDelete;
+    setPendingDelete(null);
+    setActiveDelete({ ...target, status: 'deleting' });
     try {
-      if (pendingDelete.type === 'table') {
+      if (target.type === 'table') {
         await deleteTable.mutateAsync({
           id: catalogId,
-          databaseName: pendingDelete.databaseName,
-          tableName: pendingDelete.tableName,
+          databaseName: target.databaseName,
+          tableName: target.tableName,
         });
-        if (resolvedDatabase === pendingDelete.databaseName && resolvedTable === pendingDelete.tableName) {
+        if (resolvedDatabase === target.databaseName && resolvedTable === target.tableName) {
           setSelectedTable('');
           setFilesPath('');
           setFilesPage(1);
           clearDrilldown();
         }
         await tables.refetch();
-        toast.success(`Paimon Table「${pendingDelete.tableName}」已删除`);
+        toast.success(`Paimon Table「${target.tableName}」已删除`);
       } else {
-        await deleteDatabase.mutateAsync({ id: catalogId, databaseName: pendingDelete.databaseName });
-        if (resolvedDatabase === pendingDelete.databaseName) {
+        await deleteDatabase.mutateAsync({ id: catalogId, databaseName: target.databaseName });
+        if (resolvedDatabase === target.databaseName) {
           setSelectedDatabase('');
           setSelectedTable('');
           setFilesPath('');
@@ -322,23 +329,24 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
           clearDrilldown();
         }
         await databases.refetch();
-        toast.success(`Paimon Database「${pendingDelete.databaseName}」已删除`);
+        toast.success(`Paimon Database「${target.databaseName}」已删除`);
       }
-      setPendingDelete(null);
+      setActiveDelete(null);
     } catch (error) {
       if (
-        pendingDelete.type === 'table' &&
+        target.type === 'table' &&
         error instanceof ApiError &&
         [0, 502, 504].includes(error.status)
       ) {
+        setActiveDelete({ ...target, status: 'uncertain' });
         toast.error('删除请求连接中断或超时，后台可能仍在删除。请稍后刷新表列表确认结果，勿重复提交删除。');
-        setPendingDelete(null);
         return;
       }
+      setActiveDelete(null);
       toast.error(
         getErrorMessage(
           error,
-          pendingDelete.type === 'table' ? '删除 Paimon Table 失败' : '删除 Paimon Database 失败',
+          target.type === 'table' ? '删除 Paimon Table 失败' : '删除 Paimon Database 失败',
         ),
       );
     }
@@ -346,7 +354,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
 
   return (
     <>
-      <div className="grid min-h-0 w-full flex-1 grid-rows-[auto_minmax(0,1fr)] bg-slate-50/60">
+      <div className="grid min-h-0 w-full flex-1 grid-rows-[auto_auto_minmax(0,1fr)] bg-slate-50/60">
         <div className="flex items-center justify-between gap-4 border-b border-border-subtle bg-white px-5 py-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
@@ -374,6 +382,39 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
             </Button>
           </Tooltip>
         </div>
+
+        {activeDelete ? (
+          <div
+            className={cn(
+              'flex items-center justify-between gap-3 border-b px-5 py-2.5 text-xs font-semibold',
+              activeDelete.status === 'uncertain'
+                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                : 'border-sky-200 bg-sky-50 text-sky-900',
+            )}
+            role="status"
+            aria-live="polite"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              {activeDelete.status === 'uncertain' ? (
+                <Info className="h-4 w-4 shrink-0" />
+              ) : (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+              )}
+              <span className="truncate">
+                {activeDelete.status === 'uncertain'
+                  ? `删除请求超时，无法确认「${activeDelete.type === 'table' ? `${activeDelete.databaseName}.${activeDelete.tableName}` : activeDelete.databaseName}」是否仍在清理。请刷新目录确认结果，避免重复删除。`
+                  : activeDelete.type === 'table'
+                    ? `正在删除 Paimon Table「${activeDelete.databaseName}.${activeDelete.tableName}」，大表清理可能需要较长时间。`
+                    : `正在删除 Paimon Database「${activeDelete.databaseName}」…`}
+              </span>
+            </div>
+            {activeDelete.status === 'uncertain' ? (
+              <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-xs" onClick={() => setActiveDelete(null)}>
+                我已确认清理完成，关闭提示
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className="flex min-h-0 flex-col gap-0 xl:flex-row">
           <div
@@ -445,7 +486,8 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
                             <button
                               type="button"
                               aria-label={`删除 Database ${databaseName}`}
-                              className="mr-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                              disabled={Boolean(activeDelete)}
+                              className="mr-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
                               onClick={() => setPendingDelete({ type: 'database', databaseName })}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -489,7 +531,8 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
                                       <button
                                         type="button"
                                         aria-label={`删除 Table ${tableName}`}
-                                        className="mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                                        disabled={Boolean(activeDelete)}
+                                        className="mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
                                         onClick={() =>
                                           setPendingDelete({ type: 'table', databaseName, tableName })
                                         }
