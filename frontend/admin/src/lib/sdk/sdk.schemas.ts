@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.5.8
+ * OpenAPI spec version: 1.5.9
  */
 export interface WorkspaceRoleRequest {
   /**
