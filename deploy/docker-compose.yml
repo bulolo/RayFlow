@@ -115,7 +115,7 @@ services:
         condition: service_healthy
 
   nginx:
-    image: nginx:alpine
+    image: nginx:1.31.9-alpine3.24
     pull_policy: if_not_present
     container_name: rayflow_nginx
     restart: unless-stopped
