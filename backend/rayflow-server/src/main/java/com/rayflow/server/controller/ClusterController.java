@@ -46,21 +46,26 @@ public class ClusterController {
     public R<PageResponse<FlinkClusterResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
-            @RequestParam(name = "size", defaultValue = "10") int size) {
+            @RequestParam(name = "size", defaultValue = "10") int size,
+            jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        var responseMapper = clusterService.responseMapper();
         if (!pagination.isPaged()) {
-            return R.ok(PageResponse.fromList(clusterService.listCurrentTenantClusters(), FlinkClusterResponse::from));
+            return R.ok(PageResponse.fromList(clusterService.listCurrentTenantClusters(), responseMapper));
         }
         IPage<FlinkCluster> clusters = clusterService.pageCurrentTenantClusters(
                 pagination.toPage()
         );
-        return R.ok(PageResponse.fromPage(clusters, FlinkClusterResponse::from));
+        return R.ok(PageResponse.fromPage(clusters, responseMapper));
     }
 
     @Operation(summary = "获取运行时详情", operationId = "getFlinkRuntime")
     @GetMapping("/{id}")
-    public R<FlinkClusterResponse> detail(@PathVariable Long id) {
-        return R.ok(FlinkClusterResponse.from(clusterService.getRequired(id)));
+    public R<FlinkClusterResponse> detail(@PathVariable Long id,
+            jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        return R.ok(clusterService.toResponse(clusterService.getRequired(id)));
     }
 
     @Operation(summary = "查看引用运行时的作业", operationId = "listFlinkRuntimeReferences")

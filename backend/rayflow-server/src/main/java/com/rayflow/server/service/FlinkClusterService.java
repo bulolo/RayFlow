@@ -14,7 +14,9 @@ import com.rayflow.server.service.submit.K8sSessionRuntimeService;
 import org.springframework.transaction.annotation.Transactional;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.ResourceStatus;
+import com.rayflow.server.model.enums.PlatformRole;
 import com.rayflow.server.model.response.flink.FlinkClusterResponse;
 import com.rayflow.server.security.SecretCipher;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
@@ -36,6 +38,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * Flink 运行时服务
@@ -89,6 +92,26 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
         return cluster;
+    }
+
+    public FlinkClusterResponse toResponse(FlinkCluster cluster) {
+        User user = tenantAccessService.requireCurrentUser();
+        return toResponse(cluster, PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole()));
+    }
+
+    public Function<FlinkCluster, FlinkClusterResponse> responseMapper() {
+        User user = tenantAccessService.requireCurrentUser();
+        boolean revealKubeConfig = PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole());
+        return cluster -> toResponse(cluster, revealKubeConfig);
+    }
+
+    private FlinkClusterResponse toResponse(FlinkCluster cluster, boolean revealKubeConfig) {
+        if (revealKubeConfig) {
+            String kubeConfig = StringUtils.hasText(cluster.getKubeConfigRef())
+                    ? secretCipher.decrypt(cluster.getKubeConfigRef()) : null;
+            return FlinkClusterResponse.from(cluster, kubeConfig);
+        }
+        return FlinkClusterResponse.from(cluster);
     }
 
     public FlinkCluster getRequiredForTenant(Long id, Long tenantId) {
@@ -173,6 +196,11 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         FlinkClusterRuntimePolicy.normalizeRuntimeFields(cluster);
         FlinkClusterRuntimePolicy.validateRuntimeFields(cluster);
         if (FlinkClusterResponse.SECRET_MASK.equals(cluster.getKubeConfigRef())) {
+            cluster.setKubeConfigRef(existing.getKubeConfigRef());
+        } else if (Objects.equals(cluster.getKubeConfigRef(), secretCipher.decrypt(existing.getKubeConfigRef()))) {
+            // Encryption uses a random IV. Keep the stored ciphertext when a privileged
+            // editor submits the same plaintext, so a no-op save does not look like a
+            // K8s Session configuration change and trigger an unnecessary restart.
             cluster.setKubeConfigRef(existing.getKubeConfigRef());
         } else {
             encryptKubeConfig(cluster);

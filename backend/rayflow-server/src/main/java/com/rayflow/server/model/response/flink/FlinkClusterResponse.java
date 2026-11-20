@@ -57,6 +57,11 @@ public class FlinkClusterResponse {
     private LocalDateTime updatedAt;
 
     public static FlinkClusterResponse from(FlinkCluster cluster) {
+        return from(cluster, cluster.getKubeConfigRef() == null || cluster.getKubeConfigRef().isBlank()
+                ? null : SECRET_MASK);
+    }
+
+    public static FlinkClusterResponse from(FlinkCluster cluster, String kubeConfigRef) {
         return FlinkClusterResponse.builder()
                 .id(cluster.getId())
                 .clusterName(cluster.getClusterName())
@@ -80,7 +85,7 @@ public class FlinkClusterResponse {
                 .gatewayMemoryRequestMiB(cluster.getGatewayMemoryRequestMiB())
                 .gatewayMemoryLimitMiB(cluster.getGatewayMemoryLimitMiB())
                 .gatewayHeapMiB(cluster.getGatewayHeapMiB())
-                .kubeConfigRef(cluster.getKubeConfigRef() == null || cluster.getKubeConfigRef().isBlank() ? null : SECRET_MASK)
+                .kubeConfigRef(kubeConfigRef)
                 .podTemplate(cluster.getPodTemplate())
                 .flinkConfig(cluster.getFlinkConfig())
                 .defaultParallelism(cluster.getDefaultParallelism())
