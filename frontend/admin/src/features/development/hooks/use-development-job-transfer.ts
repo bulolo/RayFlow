@@ -9,6 +9,7 @@ import {
   type JobImportValidationResponse,
   type JobResponse,
   type NotificationChannelResponse,
+  type ServerConnectionResponse,
   type StarRocksConnectionResponse,
   useCopyJob,
   useExportJobs,
@@ -20,6 +21,7 @@ import { getErrorMessage } from '@/lib/error-message';
 import { normalizeGroupPath } from '@/features/development/lib/job-groups';
 import {
   useDevelopmentNotificationChannels,
+  useDevelopmentServerConnections,
   useDevelopmentStarRocksConnections,
 } from '@/features/development/hooks/use-development-options';
 import { jobNameError } from '@/features/development/lib/job-name';
@@ -43,11 +45,13 @@ export function useDevelopmentJobTransfer({
   const [copySource, setCopySource] = useState<JobResponse | null>(null);
   const [copyDraft, setCopyDraft] = useState<JobCopyRequest>({});
   const [importOpen, setImportOpen] = useState(false);
+  const [importSourceDocument, setImportSourceDocument] = useState<JobExportDocument | null>(null);
   const notificationChannels = useDevelopmentNotificationChannels(importOpen);
+  const needsServerMapping = Boolean(importSourceDocument?.jobs.some((job) => job.jobType === 'SHELL'));
+  const serverConnectionsQuery = useDevelopmentServerConnections(importOpen && needsServerMapping);
   const starRocksConnectionsQuery = useDevelopmentStarRocksConnections(importOpen);
   const [importFileName, setImportFileName] = useState('');
   const [importDocument, setImportDocument] = useState<JobExportDocument | null>(null);
-  const [importSourceDocument, setImportSourceDocument] = useState<JobExportDocument | null>(null);
   const [importValidation, setImportValidation] = useState<JobImportValidationResponse | null>(null);
   const [importError, setImportError] = useState('');
   const [importGroupMode, setImportGroupModeState] = useState<ImportGroupMode>('PRESERVE');
@@ -55,6 +59,7 @@ export function useDevelopmentJobTransfer({
   const [importRuntimeMappings, setImportRuntimeMappings] = useState<Record<string, number>>({});
   const [importAlertMappings, setImportAlertMappings] = useState<Record<string, number>>({});
   const [importStarRocksMappings, setImportStarRocksMappings] = useState<Record<string, number>>({});
+  const [importServerMappings, setImportServerMappings] = useState<Record<string, number>>({});
   const importValidationRequestId = useRef(0);
   const alertChannels = notificationChannels.data ?? [];
 
@@ -115,6 +120,7 @@ export function useDevelopmentJobTransfer({
     setImportRuntimeMappings({});
     setImportAlertMappings({});
     setImportStarRocksMappings({});
+    setImportServerMappings({});
     importValidationRequestId.current += 1;
   }
 
@@ -125,8 +131,9 @@ export function useDevelopmentJobTransfer({
     runtimeMappings: Record<string, number>,
     alertMappings: Record<string, number>,
     starRocksMappings: Record<string, number>,
+    serverMappings: Record<string, number>,
   ) {
-    const document = applyImportAlertMappings(
+    const document = applyImportServerMappings(applyImportAlertMappings(
       applyImportStarRocksMappings(
         applyImportRuntimeMappings(
           applyImportPlacement(source, mode, targetGroup),
@@ -138,7 +145,7 @@ export function useDevelopmentJobTransfer({
       ),
       alertMappings,
       alertChannels,
-    );
+    ), serverMappings, serverConnectionsQuery.data ?? []);
     const requestId = ++importValidationRequestId.current;
     setImportDocument(document);
     setImportValidation(null);
@@ -161,6 +168,7 @@ export function useDevelopmentJobTransfer({
     setImportRuntimeMappings({});
     setImportAlertMappings({});
     setImportStarRocksMappings({});
+    setImportServerMappings({});
     importValidationRequestId.current += 1;
     setImportFileName(file?.name ?? '');
     if (!file) return;
@@ -171,7 +179,7 @@ export function useDevelopmentJobTransfer({
     try {
       const parsed = JSON.parse(await file.text()) as JobExportDocument;
       setImportSourceDocument(parsed);
-      await validateImportDocument(parsed, importGroupMode, importTargetGroup, {}, {}, {});
+      await validateImportDocument(parsed, importGroupMode, importTargetGroup, {}, {}, {}, {});
     } catch (error) {
       setImportError(getErrorMessage(error, 'JSON 文件格式不正确'));
     }
@@ -187,6 +195,7 @@ export function useDevelopmentJobTransfer({
         importRuntimeMappings,
         importAlertMappings,
         importStarRocksMappings,
+        importServerMappings,
       );
     }
   }
@@ -202,6 +211,7 @@ export function useDevelopmentJobTransfer({
         importRuntimeMappings,
         importAlertMappings,
         importStarRocksMappings,
+        importServerMappings,
       );
     }
   }
@@ -219,6 +229,7 @@ export function useDevelopmentJobTransfer({
         nextMappings,
         importAlertMappings,
         importStarRocksMappings,
+        importServerMappings,
       );
     }
   }
@@ -236,6 +247,7 @@ export function useDevelopmentJobTransfer({
         importRuntimeMappings,
         nextMappings,
         importStarRocksMappings,
+        importServerMappings,
       );
     }
   }
@@ -253,6 +265,25 @@ export function useDevelopmentJobTransfer({
         importRuntimeMappings,
         importAlertMappings,
         nextMappings,
+        importServerMappings,
+      );
+    }
+  }
+
+  async function setImportServerMapping(sourceConnectionName: string, connectionId?: number) {
+    const nextMappings = { ...importServerMappings };
+    if (connectionId) nextMappings[sourceConnectionName] = connectionId;
+    else delete nextMappings[sourceConnectionName];
+    setImportServerMappings(nextMappings);
+    if (importSourceDocument) {
+      await validateImportDocument(
+        importSourceDocument,
+        importGroupMode,
+        importTargetGroup,
+        importRuntimeMappings,
+        importAlertMappings,
+        importStarRocksMappings,
+        nextMappings,
       );
     }
   }
@@ -261,6 +292,8 @@ export function useDevelopmentJobTransfer({
   const importAlertNames = unresolvedAlertNames(importSourceDocument, alertChannels, importAlertMappings);
   const starRocksConnections = starRocksConnectionsQuery.data ?? [];
   const importStarRocksNames = unresolvedStarRocksNames(importSourceDocument, starRocksConnections, importStarRocksMappings);
+  const serverConnections = serverConnectionsQuery.data ?? [];
+  const importServerNames = importServerNamesFromDocument(importSourceDocument, importServerMappings);
 
   async function submitImport() {
     if (!importDocument || !importValidation?.valid) return;
@@ -291,8 +324,11 @@ export function useDevelopmentJobTransfer({
     importOpen,
     importPending: importMutation.isPending,
     importAlertMappings,
+    importServerMappings,
     importStarRocksMappings,
     importStarRocksNames,
+    importServerNames,
+    serverConnections,
     starRocksConnections,
     importAlertNames,
     importRuntimeMappings,
@@ -308,12 +344,44 @@ export function useDevelopmentJobTransfer({
     setImportOpen,
     setImportGroupMode,
     setImportAlertMapping,
+    setImportServerMapping,
     setImportStarRocksMapping,
     setImportRuntimeMapping,
     setImportTargetGroup,
     submitCopy,
     submitImport,
     validateImportPending: validateImportMutation.isPending,
+  };
+}
+
+function importServerNamesFromDocument(
+  document: JobExportDocument | null,
+  mappings: Record<string, number>,
+) {
+  const names = document?.jobs
+    .map((job) => job.server)
+    .filter((server) => server?.name)
+    .map((server) => server?.name)
+    .filter((name): name is string => Boolean(name)) ?? [];
+  return Array.from(new Set([...Object.keys(mappings), ...names]));
+}
+
+export function applyImportServerMappings(
+  document: JobExportDocument,
+  mappings: Record<string, number>,
+  connections: ServerConnectionResponse[],
+): JobExportDocument {
+  if (!Object.keys(mappings).length) return document;
+  const connectionById = new Map(connections.map((connection) => [connection.id, connection]));
+  return {
+    ...document,
+    jobs: document.jobs.map((job) => {
+      const sourceName = job.server?.name;
+      const target = sourceName ? connectionById.get(mappings[sourceName]) : undefined;
+      return target?.connectionName
+        ? { ...job, server: { name: target.connectionName } }
+        : job;
+    }),
   };
 }
 

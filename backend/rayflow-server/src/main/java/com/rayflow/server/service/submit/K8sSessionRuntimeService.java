@@ -7,6 +7,7 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.service.FlinkK8sMode;
 import com.rayflow.flink.client.FlinkRestClient;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
+import io.fabric8.kubernetes.api.model.Pod;
 import io.fabric8.kubernetes.api.model.Service;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.dsl.base.ResourceDefinitionContext;
@@ -16,6 +17,8 @@ import org.springframework.stereotype.Component;
 import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,6 +26,8 @@ import java.util.Set;
 @Component
 @RequiredArgsConstructor
 public class K8sSessionRuntimeService {
+    private static final String OPERATOR_FINALIZER = "flinkdeployments.flink.apache.org/finalizer";
+    private static final Duration CLEANUP_WAIT = Duration.ofSeconds(15);
     private final KubernetesClientFactory clientFactory;
     private final K8sFlinkDeploymentManifestBuilder manifestBuilder;
     private final K8sOperatorPreflightService preflightService;
@@ -137,6 +142,145 @@ public class K8sSessionRuntimeService {
             assertNoActiveJobs(overview);
             client.genericKubernetesResources(context()).inNamespace(cluster.getNamespaceName())
                     .withName(deploymentName(cluster)).delete();
+        }
+    }
+
+    /**
+     * Last-resort cleanup for a broken Session whose REST endpoint cannot be queried.
+     * The caller must first reject RayFlow-tracked active executions. We let the
+     * Operator clean up normally, and only remove its finalizer after confirming
+     * that no non-terminal JobManager/TaskManager pod remains.
+     */
+    public void forceCleanup(FlinkCluster cluster) {
+        try (var client = client(cluster)) {
+            var resource = resource(client, cluster);
+            if (resource == null) {
+                waitForSessionChildrenCleanup(client, cluster);
+                return;
+            }
+
+            String uid = resource.getMetadata().getUid();
+            if (uid == null) throw invalid("无法确认 Session 资源 UID，拒绝强制清理");
+            if (resource.getMetadata().getDeletionTimestamp() == null && isRestReachable(client, cluster)) {
+                throw invalid("Session REST 当前可用，请先使用常规停止操作；强制清理仅用于不可达或卡住的资源");
+            }
+            var handle = client.genericKubernetesResources(context()).inNamespace(cluster.getNamespaceName())
+                    .withName(deploymentName(cluster));
+            if (resource.getMetadata().getDeletionTimestamp() == null) handle.delete();
+
+            resource = waitForResourceDeletion(client, cluster, uid, CLEANUP_WAIT);
+            if (resource != null) {
+                if (hasActiveWorkerPods(client, cluster) || hasActiveWorkerDeployments(client, cluster)) {
+                    throw invalid("仍有活动的 JobManager/TaskManager 工作负载，未移除 Operator finalizer；请检查资源状态后重试");
+                }
+                // Some Operator versions cannot clean up a resource that failed before
+                // its first deployment. In that case the finalizer itself blocks recovery.
+                resource = removeOperatorFinalizer(handle, uid);
+                if (resource != null) {
+                    waitForResourceDeletion(client, cluster, uid, Duration.ofSeconds(10));
+                }
+            }
+
+            var remaining = client.genericKubernetesResources(context()).inNamespace(cluster.getNamespaceName())
+                    .withName(deploymentName(cluster)).get();
+            if (remaining != null) throw invalid("FlinkDeployment 仍在清理，请稍后重试");
+            waitForSessionChildrenCleanup(client, cluster);
+        }
+    }
+
+    private boolean isRestReachable(KubernetesClient client, FlinkCluster cluster) {
+        try {
+            String address = restAddress(client, cluster);
+            return new FlinkRestClient(address, Math.min(3000, flinkProperties.restConnectTimeoutMs()),
+                    Math.min(5000, flinkProperties.restReadTimeoutMs())).getJobsOverview() != null;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private GenericKubernetesResource waitForResourceDeletion(KubernetesClient client, FlinkCluster cluster,
+                                                               String uid, Duration timeout) {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        do {
+            var current = client.genericKubernetesResources(context()).inNamespace(cluster.getNamespaceName())
+                    .withName(deploymentName(cluster)).get();
+            if (current == null) return null;
+            if (!uid.equals(current.getMetadata().getUid())) throw invalid("Session 资源 UID 已变化，停止清理以保护新资源");
+            sleepForCleanupPoll();
+        } while (System.nanoTime() < deadline);
+        return client.genericKubernetesResources(context()).inNamespace(cluster.getNamespaceName())
+                .withName(deploymentName(cluster)).get();
+    }
+
+    private GenericKubernetesResource removeOperatorFinalizer(
+            io.fabric8.kubernetes.client.dsl.Resource<GenericKubernetesResource> handle, String uid) {
+        var current = handle.get();
+        if (current == null) return null;
+        if (!uid.equals(current.getMetadata().getUid())) throw invalid("Session 资源 UID 已变化，停止清理以保护新资源");
+        List<String> finalizers = current.getMetadata().getFinalizers();
+        if (finalizers == null || !finalizers.contains(OPERATOR_FINALIZER)) return current;
+        return handle.edit(existing -> {
+            if (!uid.equals(existing.getMetadata().getUid())) throw invalid("Session 资源 UID 已变化，停止清理以保护新资源");
+            List<String> remaining = new ArrayList<>(existing.getMetadata().getFinalizers());
+            remaining.remove(OPERATOR_FINALIZER);
+            existing.getMetadata().setFinalizers(remaining.isEmpty() ? null : remaining);
+            return existing;
+        });
+    }
+
+    private boolean hasActiveWorkerPods(KubernetesClient client, FlinkCluster cluster) {
+        var pods = client.pods().inNamespace(cluster.getNamespaceName())
+                .withLabel("app", deploymentName(cluster)).list();
+        if (pods == null || pods.getItems() == null) return false;
+        return pods.getItems().stream().anyMatch(this::isActivePod);
+    }
+
+    private boolean hasActiveWorkerDeployments(KubernetesClient client, FlinkCluster cluster) {
+        var deployments = client.apps().deployments().inNamespace(cluster.getNamespaceName())
+                .withLabel("app", deploymentName(cluster)).list();
+        if (deployments == null || deployments.getItems() == null) return false;
+        return deployments.getItems().stream().anyMatch(deployment -> {
+            Integer desired = deployment.getSpec() == null ? null : deployment.getSpec().getReplicas();
+            Integer available = deployment.getStatus() == null ? null : deployment.getStatus().getAvailableReplicas();
+            return (desired != null && desired > 0) || (available != null && available > 0);
+        });
+    }
+
+    private boolean isActivePod(Pod pod) {
+        if (pod.getMetadata() != null && pod.getMetadata().getDeletionTimestamp() != null) return false;
+        String phase = pod.getStatus() == null ? null : pod.getStatus().getPhase();
+        return phase == null || (!"Succeeded".equals(phase) && !"Failed".equals(phase));
+    }
+
+    private void waitForSessionChildrenCleanup(KubernetesClient client, FlinkCluster cluster) {
+        long deadline = System.nanoTime() + CLEANUP_WAIT.toNanos();
+        while (hasSessionChildren(client, cluster) && System.nanoTime() < deadline) {
+            sleepForCleanupPoll();
+        }
+        if (hasSessionChildren(client, cluster)) {
+            throw invalid("Session 或 SQL Gateway 关联资源仍在清理，请等待 Kubernetes 垃圾回收后重试");
+        }
+    }
+
+    private boolean hasSessionChildren(KubernetesClient client, FlinkCluster cluster) {
+        String name = deploymentName(cluster);
+        return K8sSessionGateway.resourcesPresent(client, cluster)
+                || client.apps().deployments().inNamespace(cluster.getNamespaceName()).withLabel("app", name).list()
+                        .getItems().size() > 0
+                || client.services().inNamespace(cluster.getNamespaceName()).withLabel("app", name).list()
+                        .getItems().size() > 0
+                || client.configMaps().inNamespace(cluster.getNamespaceName()).withName("flink-config-" + name).get() != null
+                || client.configMaps().inNamespace(cluster.getNamespaceName()).withName("pod-template-" + name).get() != null
+                || client.pods().inNamespace(cluster.getNamespaceName()).withLabel("app", name).list().getItems().stream()
+                        .anyMatch(pod -> pod.getMetadata().getDeletionTimestamp() == null);
+    }
+
+    private static void sleepForCleanupPoll() {
+        try {
+            Thread.sleep(500);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw invalid("强制清理已中断；资源可能仍在 Kubernetes 中清理");
         }
     }
 

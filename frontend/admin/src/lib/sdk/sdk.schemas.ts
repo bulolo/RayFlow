@@ -6123,3 +6123,11 @@ export type DeleteDebeziumRemoteConnector404 = { [key: string]: unknown };
 export type DeleteDebeziumRemoteConnector405 = { [key: string]: unknown };
 
 export type DeleteDebeziumRemoteConnector500 = { [key: string]: unknown };
+
+export type ForceCleanupFlinkSessionRuntime400 = { [key: string]: unknown };
+
+export type ForceCleanupFlinkSessionRuntime404 = { [key: string]: unknown };
+
+export type ForceCleanupFlinkSessionRuntime405 = { [key: string]: unknown };
+
+export type ForceCleanupFlinkSessionRuntime500 = { [key: string]: unknown };

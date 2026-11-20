@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { listFlinkJarResources, listJobTemplates, listNotificationChannels, listStarRocksConnections } from '@/shared/api';
+import { listFlinkJarResources, listJobTemplates, listNotificationChannels, listServerConnections, listStarRocksConnections } from '@/shared/api';
 import { collectAllPages } from '@/shared/api/pagination';
 import { getStoredTenantSlug } from '@/shared/tenant/storage';
 
@@ -55,5 +55,14 @@ export function useDevelopmentStarRocksConnections(enabled: boolean) {
       (connection) => connection.id,
       OPTIONS_PAGE_SIZE,
     ),
+  });
+}
+
+export function useDevelopmentServerConnections(enabled: boolean) {
+  const tenantSlug = getStoredTenantSlug();
+  return useQuery({
+    queryKey: ['development-server-connections', tenantSlug],
+    enabled,
+    queryFn: async () => (await listServerConnections()).list ?? [],
   });
 }

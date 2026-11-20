@@ -29,6 +29,7 @@ import {
   useCheckFlinkRuntime,
   useCreateFlinkRuntime,
   useDeleteFlinkRuntime,
+  useForceCleanupFlinkSessionRuntime,
   useStartFlinkSessionGateway,
   useStartFlinkSessionRuntime,
   useStopFlinkSessionGateway,
@@ -107,6 +108,7 @@ export function FlinkRuntimePanel() {
   const deleteFlinkRuntime = useDeleteFlinkRuntime();
   const startSession = useStartFlinkSessionRuntime();
   const stopSession = useStopFlinkSessionRuntime();
+  const forceCleanupSession = useForceCleanupFlinkSessionRuntime();
   const startGateway = useStartFlinkSessionGateway();
   const stopGateway = useStopFlinkSessionGateway();
   const runtimes = useMemo(() => runtimeSettings.runtimes.data?.list ?? [], [runtimeSettings.runtimes.data]);
@@ -118,7 +120,8 @@ export function FlinkRuntimePanel() {
     startSession.isPending ||
     stopSession.isPending ||
     startGateway.isPending ||
-    stopGateway.isPending;
+    stopGateway.isPending ||
+    forceCleanupSession.isPending;
   const initialLoading =
     hasToken &&
     !runtimeSettings.runtimes.data &&
@@ -259,6 +262,21 @@ export function FlinkRuntimePanel() {
     }
   }
 
+  async function handleForceCleanup(runtime: FlinkRuntimeResponse) {
+    if (!runtime.id) return false;
+    try {
+      const result = await forceCleanupSession.mutateAsync({ id: runtime.id });
+      await runtimeSettings.runtimes.refetch();
+      if (result.failureReason) toast.warning(result.failureReason);
+      else toast.success(`「${runtime.clusterName}」Session 资源已清理，可以重新启动`);
+      return true;
+    } catch (error) {
+      await runtimeSettings.runtimes.refetch();
+      toast.error(getErrorMessage(error, '强制清理 Session 资源失败'));
+      return false;
+    }
+  }
+
   // Recover from transient probe failures too; do not poll stopped or healthy runtimes.
   async function handleGateway(runtime: FlinkRuntimeResponse, action: 'start' | 'stop') {
     if (!runtime.id) return false;
@@ -329,7 +347,9 @@ export function FlinkRuntimePanel() {
       onDelete={handleDeleteRuntime}
       onUpdate={handleUpdateRuntime}
       onSession={handleSession}
+      onForceCleanup={handleForceCleanup}
       onGateway={handleGateway}
+      forceCleanupPending={forceCleanupSession.isPending}
       runtimes={runtimes}
     />
   );
@@ -346,7 +366,9 @@ function FlinkRuntimeContent({
   onDelete,
   onUpdate,
   onSession,
+  onForceCleanup,
   onGateway,
+  forceCleanupPending,
   runtimes,
 }: {
   canManage: boolean;
@@ -359,7 +381,9 @@ function FlinkRuntimeContent({
   onDelete: (runtime: FlinkRuntimeResponse) => Promise<boolean>;
   onUpdate: (runtime: FlinkRuntimeResponse, data: FlinkRuntimeRequest) => Promise<boolean>;
   onSession: (runtime: FlinkRuntimeResponse, action: 'start' | 'stop') => Promise<boolean>;
+  onForceCleanup: (runtime: FlinkRuntimeResponse) => Promise<boolean>;
   onGateway: (runtime: FlinkRuntimeResponse, action: 'start' | 'stop') => Promise<boolean>;
+  forceCleanupPending: boolean;
   runtimes: FlinkRuntimeResponse[];
 }) {
   const [keyword, setKeyword] = useState('');
@@ -385,6 +409,7 @@ function FlinkRuntimeContent({
   const [referenceRuntime, setReferenceRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [pendingDeleteRuntime, setPendingDeleteRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [pendingStopRuntime, setPendingStopRuntime] = useState<FlinkRuntimeResponse | null>(null);
+  const [pendingForceCleanupRuntime, setPendingForceCleanupRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [pendingStopGateway, setPendingStopGateway] = useState<FlinkRuntimeResponse | null>(null);
   const [gatewayConfigRuntime, setGatewayConfigRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [gatewayConfig, setGatewayConfig] = useState<GatewayResourceRequest>({});
@@ -721,6 +746,11 @@ function FlinkRuntimeContent({
                                     disabled: runtime.status === 'STOPPED' || runtime.status === 'STOPPING',
                                     run: () => setPendingStopRuntime(runtime),
                                   },
+                                  {
+                                    label: '强制清理 Session 资源',
+                                    disabled: runtime.status === 'RUNNING' || runtime.clusterScope === 'PLATFORM',
+                                    run: () => setPendingForceCleanupRuntime(runtime),
+                                  },
                                   ...(gatewayAction.visible && gatewayAction.primary === 'start'
                                     ? [
                                         {
@@ -935,6 +965,31 @@ function FlinkRuntimeContent({
         }}
         open={Boolean(pendingStopRuntime)}
         title="停止 Kubernetes Session"
+        tone="danger"
+      />
+      <ConfirmModal
+        confirmLabel="强制清理资源"
+        confirmDisabled={mutating}
+        description={
+          <>
+            <p>
+              将删除「{pendingForceCleanupRuntime?.clusterName ?? ''}」对应的 Kubernetes Session 和 SQL Gateway 资源，供重新启动时按已保存配置重建。
+            </p>
+            <p className="mt-2">
+              此操作不会创建保存点；若仍有作业运行，会中断作业。外部检查点和对象存储数据不会删除。请先停止作业，并仅在普通停止失败或资源卡在清理状态时使用。
+            </p>
+          </>
+        }
+        loading={forceCleanupPending}
+        onClose={() => setPendingForceCleanupRuntime(null)}
+        onConfirm={() => {
+          if (pendingForceCleanupRuntime && !mutating)
+            void onForceCleanup(pendingForceCleanupRuntime).then((ok) => {
+              if (ok) setPendingForceCleanupRuntime(null);
+            });
+        }}
+        open={Boolean(pendingForceCleanupRuntime)}
+        title="强制清理 Kubernetes Session"
         tone="danger"
       />
       {(pendingDeleteRuntime || referenceRuntime) && (

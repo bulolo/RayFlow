@@ -524,6 +524,23 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         return checkSession(cluster);
     }
 
+    @Transactional
+    public FlinkClusterCheckResponse forceCleanupSession(Long id) {
+        FlinkCluster cluster = getRequired(id);
+        ensureTenantManaged(cluster);
+        if (!FlinkK8sMode.isSession(cluster)) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "仅 K8s Session 支持强制清理");
+        cluster = lockSession(cluster);
+        assertNoSessionExecutions(cluster);
+        sessionRuntimeService.forceCleanup(activeSessionContext(cluster));
+        lambdaUpdate().eq(FlinkCluster::getId, cluster.getId())
+                .set(FlinkCluster::getStatus, ResourceStatus.STOPPED.value())
+                .set(FlinkCluster::getAddress, null)
+                .set(FlinkCluster::getGatewayStatus, "NOT_CONFIGURED")
+                .set(FlinkCluster::getGatewayAddress, null).update();
+        return new FlinkClusterCheckResponse(false, ResourceStatus.STOPPED.value(), "NOT_CONFIGURED",
+                cluster.getFlinkVersion(), "Session Kubernetes 资源已清理；待重启配置将在下次启动时应用");
+    }
+
     private FlinkClusterCheckResponse checkSession(FlinkCluster cluster) {
         K8sSessionRuntimeService.SessionStatus status;
         try { status = sessionRuntimeService.status(activeSessionContext(cluster)); }

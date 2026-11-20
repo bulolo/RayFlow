@@ -54,6 +54,10 @@ import type {
   FlinkRuntimeOverviewResponse,
   FlinkRuntimeRequest,
   FlinkRuntimeResponse,
+  ForceCleanupFlinkSessionRuntime400,
+  ForceCleanupFlinkSessionRuntime404,
+  ForceCleanupFlinkSessionRuntime405,
+  ForceCleanupFlinkSessionRuntime500,
   GatewayResourceRequest,
   GetFlinkRuntime400,
   GetFlinkRuntime404,
@@ -1538,3 +1542,79 @@ export function useGetFlinkRuntimeLogContent<TData = Awaited<ReturnType<typeof g
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+export const getForceCleanupFlinkSessionRuntimeUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/runtimes/${id}:force-cleanup`
+}
+
+/**
+ * @summary 强制清理不可用的 K8s Session 资源
+ */
+export const forceCleanupFlinkSessionRuntime = async (id: number, options?: RequestInit): Promise<FlinkRuntimeCheckResponse> => {
+
+  return customFetch<FlinkRuntimeCheckResponse>(getForceCleanupFlinkSessionRuntimeUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getForceCleanupFlinkSessionRuntimeMutationOptions = <TError = ForceCleanupFlinkSessionRuntime400 | ForceCleanupFlinkSessionRuntime404 | ForceCleanupFlinkSessionRuntime405 | ForceCleanupFlinkSessionRuntime500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof forceCleanupFlinkSessionRuntime>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof forceCleanupFlinkSessionRuntime>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['forceCleanupFlinkSessionRuntime'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof forceCleanupFlinkSessionRuntime>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  forceCleanupFlinkSessionRuntime(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ForceCleanupFlinkSessionRuntimeMutationResult = NonNullable<Awaited<ReturnType<typeof forceCleanupFlinkSessionRuntime>>>
+
+    export type ForceCleanupFlinkSessionRuntimeMutationError = ForceCleanupFlinkSessionRuntime400 | ForceCleanupFlinkSessionRuntime404 | ForceCleanupFlinkSessionRuntime405 | ForceCleanupFlinkSessionRuntime500
+
+    /**
+ * @summary 强制清理不可用的 K8s Session 资源
+ */
+export const useForceCleanupFlinkSessionRuntime = <TError = ForceCleanupFlinkSessionRuntime400 | ForceCleanupFlinkSessionRuntime404 | ForceCleanupFlinkSessionRuntime405 | ForceCleanupFlinkSessionRuntime500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof forceCleanupFlinkSessionRuntime>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof forceCleanupFlinkSessionRuntime>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getForceCleanupFlinkSessionRuntimeMutationOptions(options), queryClient);
+    }

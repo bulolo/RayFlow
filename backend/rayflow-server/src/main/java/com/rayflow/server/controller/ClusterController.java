@@ -129,6 +129,13 @@ public class ClusterController {
         return R.ok(clusterService.stopSession(id));
     }
 
+    @Operation(summary = "强制清理不可用的 K8s Session 资源", operationId = "forceCleanupFlinkSessionRuntime")
+    @PostMapping("/{id}:force-cleanup")
+    @RequireWorkspacePermission("flink-runtime:session")
+    public R<FlinkClusterCheckResponse> forceCleanupSession(@PathVariable Long id) {
+        return R.ok(clusterService.forceCleanupSession(id));
+    }
+
     @Operation(summary = "独立启动 K8s Session SQL Gateway", operationId = "startFlinkSessionGateway")
     @PostMapping("/{id}/gateway:start")
     public R<FlinkClusterCheckResponse> startGateway(@PathVariable Long id) {

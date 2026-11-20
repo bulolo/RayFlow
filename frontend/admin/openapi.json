@@ -22314,6 +22314,78 @@
           }
         }
       }
+    },
+    "/api/flink/runtimes/{id}:force-cleanup": {
+      "post": {
+        "tags": [
+          "Flink Runtime Management"
+        ],
+        "summary": "强制清理不可用的 K8s Session 资源",
+        "operationId": "forceCleanupFlinkSessionRuntime",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkRuntimeCheckResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
