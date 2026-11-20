@@ -20,6 +20,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -39,6 +40,15 @@ public class JobRuntimeSnapshotBuilder {
     }
 
     public String buildSubmitPayload(Job job, FlinkCluster cluster, JobVersion version, String paimonStartupOverrides) {
+        return buildSubmitPayload(job, cluster, version, paimonStartupOverrides, null);
+    }
+
+    public String buildSubmitPayload(
+            Job job,
+            FlinkCluster cluster,
+            JobVersion version,
+            String paimonStartupOverrides,
+            String triggerType) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("submitter", job.getSubmitType());
         payload.put("jobId", job.getId());
@@ -60,6 +70,9 @@ public class JobRuntimeSnapshotBuilder {
         payload.put("kubernetesServiceExposureType", cluster.getServiceExposureType());
         payload.put("versionId", version == null ? null : version.getId());
         payload.put("versionName", version == null ? "草稿" : version.getVersionName());
+        if (StringUtils.hasText(triggerType)) {
+            payload.put("triggerType", triggerType.trim().toUpperCase(Locale.ROOT));
+        }
         payload.put("parallelism", job.getParallelism());
         payload.put("jobManagerMemory", job.getJobManagerMemory());
         payload.put("jobManagerCpu", job.getJobManagerCpu());

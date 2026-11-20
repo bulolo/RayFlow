@@ -131,7 +131,7 @@ class SchedulerWorkflowRunnerTest {
 
         when(executionMapper.update(any(), any())).thenReturn(1);
         when(executionMapper.selectById(10L)).thenReturn(execution);
-        when(jobRuntimeService.startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any())).thenReturn(runtimeJob);
+        when(jobRuntimeService.startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any(), any())).thenReturn(runtimeJob);
         when(shellService.executeScript(eq("scheduler-node:31"), eq(9L), eq(2L), eq("echo ok"), any(), any(), eq(0)))
                 .thenReturn(new RemoteShellExecutionService.ShellResult(0, "ok\n", "", false, false));
 
@@ -143,7 +143,7 @@ class SchedulerWorkflowRunnerTest {
         assertEquals("flink-stream-id", streamExecution.getFlinkRuntimeJobId());
         verify(nodeExecutionMapper, times(2)).updateById(streamExecution);
         verify(shellService).executeScript(eq("scheduler-node:31"), eq(9L), eq(2L), eq("echo ok"), any(), any(), eq(0));
-        verify(jobRuntimeService).startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any());
+        verify(jobRuntimeService).startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any(), any());
     }
 
     private SchedulerWorkflowNode shellNode(String nodeKey) {
@@ -289,7 +289,7 @@ class SchedulerWorkflowRunnerTest {
         ArgumentCaptor<SchedulerNodeExecution> nodeCaptor = ArgumentCaptor.forClass(SchedulerNodeExecution.class);
         verify(nodeExecutionMapper).updateById(nodeCaptor.capture());
         assertEquals(EXECUTION_STATUS_SKIPPED, nodeCaptor.getValue().getStatus());
-        verify(jobRuntimeService, never()).startLatestPublishedJobForTenant(any(), any(), any(), any());
+        verify(jobRuntimeService, never()).startLatestPublishedJobForTenant(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -392,7 +392,7 @@ class SchedulerWorkflowRunnerTest {
         when(executionMapper.update(any(), any())).thenReturn(1);
         when(executionMapper.selectById(10L))
                 .thenReturn(execution, execution, execution, failedExecution, failedExecution);
-        when(jobRuntimeService.startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any()))
+        when(jobRuntimeService.startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any(), any()))
                 .thenThrow(new BusinessException(ResultCode.BAD_REQUEST.getCode(), "提交连接超时"));
 
         runner.execute(workflow, execution, List.of(node), List.of(), Map.of("node_a", nodeExecution), Map.of());
@@ -449,7 +449,7 @@ class SchedulerWorkflowRunnerTest {
         when(executionMapper.selectById(10L)).thenReturn(execution);
         when(executionMapper.update(any(), any())).thenReturn(1);
         when(workflowVariableMapper.selectList(any())).thenReturn(List.of());
-        when(jobRuntimeService.startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any()))
+        when(jobRuntimeService.startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any(), any()))
                 .thenThrow(new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业还没有发布版本，请先发布后再运行"));
 
         runner.execute(
@@ -462,7 +462,7 @@ class SchedulerWorkflowRunnerTest {
         ArgumentCaptor<SchedulerNodeExecution> nodeCaptor = ArgumentCaptor.forClass(SchedulerNodeExecution.class);
         verify(nodeExecutionMapper, times(2)).updateById(nodeCaptor.capture());
         assertEquals(EXECUTION_STATUS_FAILED, nodeCaptor.getValue().getStatus());
-        verify(jobRuntimeService, times(1)).startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any());
+        verify(jobRuntimeService, times(1)).startLatestPublishedJobForTenant(eq(20L), eq(2L), any(), any(), any());
         verify(executionLogService, never()).appendNodeExecutionLog(any(), any(), anyString(), eq("NODE_RETRY_SLEEP"), anyString());
     }
 }

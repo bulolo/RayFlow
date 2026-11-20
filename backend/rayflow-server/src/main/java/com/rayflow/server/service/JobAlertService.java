@@ -28,6 +28,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class JobAlertService {
 
+    private static final String SCHEDULE_ACTOR_NAME = "系统调度";
+
     private final NotificationChannelService notificationChannelService;
     private final JobExecutionService jobExecutionService;
     private final JobVersionMapper jobVersionMapper;
@@ -62,13 +64,13 @@ public class JobAlertService {
         }
         Job alertJob = resolveAlertJob(job, execution);
         sendStatusAlert(job, alertJob, execution, previousStatus, currentStatus, flinkJobId, errorLog,
-                actorName(resolveActorUserId(job, execution, operatorUserId)));
+                resolveActorName(job, execution, operatorUserId));
     }
 
     /** Sends the job's configured alert for a Shell job executed as a scheduler node. */
     public void notifySchedulerShellStatusChange(Job job, String currentStatus, String output,
                                                LocalDateTime startTime, LocalDateTime endTime,
-                                               Long operatorUserId, Job versionSnapshot) {
+                                               Long operatorUserId, Job versionSnapshot, String triggerType) {
         if (job == null || !"SHELL".equalsIgnoreCase(job.getJobType()) || !isAlertStatus(currentStatus)) {
             return;
         }
@@ -92,7 +94,9 @@ public class JobAlertService {
         }
 
         sendStatusAlert(job, alertJob, execution, JobStatus.RUNNING.value(), currentStatus, null, output,
-                actorName(operatorUserId != null ? operatorUserId : job.getCreatedBy()));
+                "SCHEDULE".equalsIgnoreCase(triggerType)
+                        ? SCHEDULE_ACTOR_NAME
+                        : actorName(operatorUserId != null ? operatorUserId : job.getCreatedBy()));
     }
 
     private void sendStatusAlert(
@@ -490,6 +494,26 @@ public class JobAlertService {
             return execution.getCreatedBy();
         }
         return job == null ? null : job.getCreatedBy();
+    }
+
+    private String resolveActorName(Job job, JobExecution execution, Long operatorUserId) {
+        if (operatorUserId != null) {
+            return actorName(operatorUserId);
+        }
+        if (execution != null && execution.getId() != null) {
+            JobExecution runtimeReference = jobExecutionService.getRuntimeReferenceById(execution.getId());
+            if (runtimeReference != null && StringUtils.hasText(runtimeReference.getSubmitPayload())) {
+                try {
+                    JsonNode payload = objectMapper.readTree(runtimeReference.getSubmitPayload());
+                    if ("SCHEDULE".equalsIgnoreCase(payload.path("triggerType").asText())) {
+                        return SCHEDULE_ACTOR_NAME;
+                    }
+                } catch (Exception ignored) {
+                    // Older executions or malformed legacy payloads fall back to their stored user.
+                }
+            }
+        }
+        return actorName(resolveActorUserId(job, execution, operatorUserId));
     }
 
     private String formatTime(LocalDateTime time) {

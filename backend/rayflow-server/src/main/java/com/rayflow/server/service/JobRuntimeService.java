@@ -280,10 +280,21 @@ public class JobRuntimeService {
 
     @Transactional(noRollbackFor = BusinessException.class)
     public Job startLatestPublishedJobForTenant(Long id, Long tenantId, Map<String, String> variableOverrides, Long operatorId) {
+        return startLatestPublishedJobForTenant(id, tenantId, variableOverrides, operatorId, null);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public Job startLatestPublishedJobForTenant(
+            Long id,
+            Long tenantId,
+            Map<String, String> variableOverrides,
+            Long operatorId,
+            String triggerType) {
         Job job = getRequiredForTenantForUpdate(id, tenantId);
         rejectUdfExecution(job);
         JobVersion version = jobVersionService.latestVersionRequired(job.getId(), tenantId);
-        return startJob(job, tenantId, version, variableOverrides, operatorId, null);
+        return startJob(job, tenantId, version, variableOverrides, operatorId, null,
+                null, null, null, null, null, triggerType);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
@@ -461,6 +472,23 @@ public class JobRuntimeService {
             Long paimonStartupTimestampMillis,
             Long paimonStartupSnapshotId,
             String paimonStartupOverrides) {
+        return startJob(job, tenantId, version, variableOverrides, operatorId, savepointPath, existingExecution,
+                paimonStartupMode, paimonStartupTimestampMillis, paimonStartupSnapshotId, paimonStartupOverrides, null);
+    }
+
+    private Job startJob(
+            Job job,
+            Long tenantId,
+            JobVersion version,
+            Map<String, String> variableOverrides,
+            Long operatorId,
+            String savepointPath,
+            JobExecution existingExecution,
+            String paimonStartupMode,
+            Long paimonStartupTimestampMillis,
+            Long paimonStartupSnapshotId,
+            String paimonStartupOverrides,
+            String triggerType) {
         rejectUdfExecution(job);
         boolean nonFlinkJob = "SHELL".equalsIgnoreCase(job.getJobType()) || "STARROCKS_SQL".equalsIgnoreCase(job.getJobType());
         if (existingExecution == null && !nonFlinkJob && JobStatus.isActive(job.getStatus())) {
@@ -528,7 +556,7 @@ public class JobRuntimeService {
         updateJobRuntimeState(job, true);
         jobRuntimeHistoryPruner.prune(job.getId(), tenantId);
         jobExecutionService.attachSubmitPayload(execution,
-                runtimeSnapshotBuilder.buildSubmitPayload(runtimeJob, cluster, version, paimonStartupOverrides));
+                runtimeSnapshotBuilder.buildSubmitPayload(runtimeJob, cluster, version, paimonStartupOverrides, triggerType));
 
         // A user may cancel while this asynchronous submission is waiting in the
         // queue. Do not create a remote Flink job after that cancellation.

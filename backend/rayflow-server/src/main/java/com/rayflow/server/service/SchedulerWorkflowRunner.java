@@ -493,7 +493,8 @@ public class SchedulerWorkflowRunner {
                         node.getJobId(),
                         execution.getTenantId(),
                         workflowVariables,
-                        execution.getCreatedBy());
+                        execution.getCreatedBy(),
+                        execution.getTriggerType());
                 assertExecutionRunning(execution.getId());
                 nodeExecution.setFlinkRuntimeJobId(runtimeJob.getFlinkJobId());
                 boolean streamingJob = "STREAMING".equalsIgnoreCase(runtimeJob.getRuntimeMode());
@@ -672,7 +673,8 @@ public class SchedulerWorkflowRunner {
         try {
             Job job = jobService.getRequiredForTenant(node.getJobId(), execution.getTenantId());
             jobAlertService.notifySchedulerShellStatusChange(
-                    job, status, output, startTime, endTime, execution.getCreatedBy(), shellSnapshot);
+                    job, status, output, startTime, endTime, execution.getCreatedBy(), shellSnapshot,
+                    execution.getTriggerType());
         } catch (Exception e) {
             log.warn("Failed to send scheduler Shell job alert: workflowId={}, jobId={}, status={}, error={}",
                     execution.getWorkflowId(), node.getJobId(), status, e.getMessage());

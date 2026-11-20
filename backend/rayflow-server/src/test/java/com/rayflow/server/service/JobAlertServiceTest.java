@@ -326,7 +326,7 @@ class JobAlertServiceTest {
         Job current = job(); current.setJobType("SHELL"); current.setAlertRecipients("new-owner");
         Job snapshot = job(); snapshot.setJobType("SHELL"); snapshot.setAlertChannelId(12L);
         snapshot.setAlertRule("FAILED"); snapshot.setAlertRecipients("executed-version-owner");
-        service.notifySchedulerShellStatusChange(current, "FAILED", "error", null, null, null, snapshot);
+        service.notifySchedulerShellStatusChange(current, "FAILED", "error", null, null, null, snapshot, null);
         verify(notificationChannelService).sendAlert(eq(12L), any(), any(), eq("SHELL_JOB"), eq(99L), any(), eq("executed-version-owner"));
         verify(jobVersionMapper, never()).selectOne(any());
     }
