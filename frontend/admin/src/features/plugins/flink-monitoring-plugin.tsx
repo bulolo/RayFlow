@@ -27,9 +27,9 @@ const METRICS: { key: MetricKey; label: string; unit: string; color: string; ico
   { key: 'jmProcessCpuLimitCores', label: 'JobManager CPU 配额', unit: '核', color: '#4f46e5', icon: Cpu },
   { key: 'jmProcessCpuUsedCores', label: 'JobManager CPU 用量', unit: '核', color: '#a21caf', icon: Cpu },
   { key: 'jmProcessCpuQuotaUsagePercent', label: 'JobManager CPU 配额使用率', unit: '%', color: '#7c3aed', icon: Cpu },
-  { key: 'tmProcessMemoryLimitGiB', label: 'TaskManager 进程内存配额', unit: 'GiB', color: '#1d4ed8', icon: MemoryStick },
+  { key: 'tmProcessMemoryLimitGiB', label: 'TaskManager 进程内存上限', unit: 'GiB', color: '#1d4ed8', icon: MemoryStick },
   { key: 'tmProcessMemoryUsedGiB', label: 'TaskManager 内存占用', unit: 'GiB', color: '#0f766e', icon: MemoryStick },
-  { key: 'jmProcessMemoryLimitGiB', label: 'JobManager 进程内存配额', unit: 'GiB', color: '#4f46e5', icon: MemoryStick },
+  { key: 'jmProcessMemoryLimitGiB', label: 'JobManager 进程内存上限', unit: 'GiB', color: '#4f46e5', icon: MemoryStick },
   { key: 'jmProcessMemoryUsedGiB', label: 'JobManager 内存占用', unit: 'GiB', color: '#a21caf', icon: MemoryStick },
   { key: 'taskSlotsTotal', label: 'TaskManager Slots 总数', unit: '个', color: '#64748b', icon: Cpu },
   { key: 'tmHeapUsedGiB', label: 'TM JVM 堆已用', unit: 'GiB', color: '#2563eb', icon: MemoryStick },
@@ -54,9 +54,9 @@ const METRIC_HELP: Partial<Record<MetricKey, string>> = {
   jmProcessCpuLimitCores: 'JM 容器 CPU 配额。',
   jmProcessCpuUsedCores: 'JM 最近 5 分钟的 CPU 使用量。',
   jmProcessCpuQuotaUsagePercent: 'JM CPU 使用量占其配额的比例。',
-  tmProcessMemoryLimitGiB: '内存上限对应 Flink 参数 taskmanager.memory.process.size。',
+  tmProcessMemoryLimitGiB: 'Kubernetes 容器的实际内存限制；应与 taskmanager.memory.process.size 相符。',
   tmProcessMemoryUsedGiB: 'TaskManager 容器内存使用量，与 kubectl top 口径接近。',
-  jmProcessMemoryLimitGiB: '内存上限对应 Flink 参数 jobmanager.memory.process.size。',
+  jmProcessMemoryLimitGiB: 'Kubernetes 容器的实际内存限制；应与 jobmanager.memory.process.size 相符。',
   jmProcessMemoryUsedGiB: 'JobManager 容器内存使用量，与 kubectl top 口径接近。',
   taskSlotsTotal: '此部署中 TaskManager 的 Slots 总数。',
   recordsIn: 'TaskManager 每秒读入的记录数。',
@@ -95,7 +95,9 @@ export function FlinkMonitoringPluginActions({ canManage, afterView, initialSele
   const [configOpen, setConfigOpen] = useState(false);
   const [dashboardOpen, setDashboardOpen] = useState(false);
   useEffect(() => {
-    if (autoOpen && initialSelection?.namespace) setDashboardOpen(true);
+    if (!autoOpen || !initialSelection?.namespace) return;
+    const frame = requestAnimationFrame(() => setDashboardOpen(true));
+    return () => cancelAnimationFrame(frame);
   }, [autoOpen, initialSelection?.deploymentName, initialSelection?.jobName, initialSelection?.namespace]);
   return <>
     <Button size="sm" onClick={() => setDashboardOpen(true)}><Gauge className="h-4 w-4" />查看监控</Button>
@@ -258,11 +260,12 @@ function DashboardModal({ open, onOpenChange, initialSelection, syncUrl = false 
       <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:p-6">
         <div className="flex items-start gap-3 border-b border-slate-100 pb-4"><span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><Cpu className="h-4 w-4" /></span><div><h3 className="text-sm font-bold text-slate-900">资源概览</h3><p className="mt-1 text-xs leading-5 text-slate-500">分别查看 JobManager 和 TaskManager 的 CPU、内存使用情况。</p></div></div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <RoleResourceCard title="JobManager" help="CPU 上限取自 Kubernetes；内存上限对应 Flink 参数 jobmanager.memory.process.size。" cpuUsed={data.jmProcessCpuUsedCores} cpuLimit={data.jmProcessCpuLimitCores} memoryUsed={data.jmProcessMemoryUsedGiB} memoryLimit={data.jmProcessMemoryLimitGiB} loading={loading} />
-          <RoleResourceCard title="TaskManager" help="CPU 上限取自 Kubernetes；内存上限对应 Flink 参数 taskmanager.memory.process.size。" cpuUsed={data.tmProcessCpuUsedCores} cpuLimit={data.tmProcessCpuLimitCores} memoryUsed={data.tmProcessMemoryUsedGiB} memoryLimit={data.tmProcessMemoryLimitGiB} slots={data.taskSlotsTotal} loading={loading} />
+          <RoleResourceCard title="JobManager" help="CPU 和内存上限都取自 Kubernetes 容器限制；Flink 参数 jobmanager.memory.process.size 应与容器内存限制相符。" cpuUsed={data.jmProcessCpuUsedCores} cpuLimit={data.jmProcessCpuLimitCores} memoryUsed={data.jmProcessMemoryUsedGiB} memoryLimit={data.jmProcessMemoryLimitGiB} loading={loading} />
+          <RoleResourceCard title="TaskManager" help="CPU 和内存上限都取自 Kubernetes 容器限制；Flink 参数 taskmanager.memory.process.size 应与容器内存限制相符。" cpuUsed={data.tmProcessCpuUsedCores} cpuLimit={data.tmProcessCpuLimitCores} memoryUsed={data.tmProcessMemoryUsedGiB} memoryLimit={data.tmProcessMemoryLimitGiB} slots={data.taskSlotsTotal} loading={loading} />
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="lg:col-span-2"><MetricChart title="CPU 配额使用率" unit="%" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: 'JobManager', values: data.jmProcessCpuQuotaUsagePercent?.[0]?.values ?? [], color: '#7c3aed' }, { name: 'TaskManager', values: data.tmProcessCpuQuotaUsagePercent?.[0]?.values ?? [], color: '#0891b2' }]} loading={loading} /></div>
+          <div className="lg:col-span-2 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3"><div className="text-xs font-semibold text-blue-950">JVM 堆怎么看</div><p className="mt-1 text-xs leading-5 text-blue-900">JVM 堆是 Flink 进程内存的一部分，主要用于存放 Java 对象。悬浮查看已用量占堆上限的比例；短时升高先观察，持续接近上限并伴随作业变慢时再排查内存压力。</p></div>
           <MetricChart title="JobManager JVM 堆内存" unit="GiB" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '已用', values: data.jmHeapUsedGiB?.[0]?.values ?? [], color: '#db2777' }, { name: '上限', values: data.jmHeapMaxGiB?.[0]?.values ?? [], color: '#94a3b8' }]} loading={loading} />
           <MetricChart title="TaskManager JVM 堆内存" unit="GiB" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '已用', values: data.tmHeapUsedGiB?.[0]?.values ?? [], color: '#2563eb' }, { name: '上限', values: data.tmHeapMaxGiB?.[0]?.values ?? [], color: '#94a3b8' }]} loading={loading} />
         </div>
@@ -317,7 +320,7 @@ function RoleResourceCard({ title, help, cpuUsed, cpuLimit, memoryUsed, memoryLi
 }) {
   const slotsCount = latestMetricValue(slots);
   return <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm">
-    <div className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-700">{title}<HelpTooltip content={help} /></span>{title === 'TaskManager' ? <Cpu className="h-4 w-4 text-slate-400" /> : <MemoryStick className="h-4 w-4 text-slate-400" />}</div>
+    <div className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-700">{title}<HelpTooltip content={help} /></span><Cpu className="h-4 w-4 text-slate-400" /></div>
     <div className="mt-4 space-y-4">
       <ResourceUsageRow label="CPU" used={cpuUsed} limit={cpuLimit} unit="核" loading={loading} />
       <ResourceUsageRow label="进程内存" used={memoryUsed} limit={memoryLimit} unit="GiB" loading={loading} />
@@ -333,7 +336,7 @@ function ResourceUsageRow({ label, used, limit, unit, loading }: { label: string
   const width = Math.min(100, Math.max(0, usagePercent ?? 0));
   const barColor = usagePercent !== undefined && usagePercent >= 90 ? 'bg-rose-500' : usagePercent !== undefined && usagePercent >= 80 ? 'bg-amber-500' : 'bg-teal-600';
   return <div>
-    <div className="flex items-baseline justify-between gap-3"><span className="text-xs font-medium text-slate-500">{label}</span><span className="text-xs text-slate-500"><strong className="text-base font-semibold text-slate-900">{loading ? '—' : usedValue === undefined ? '暂无数据' : formatNumber(usedValue)}</strong> / {loading ? '—' : limitValue === undefined ? '—' : formatNumber(limitValue)} {unit}{usagePercent !== undefined ? <span className="ml-2">{formatNumber(usagePercent)}%</span> : null}</span></div>
+    <div className="flex items-baseline justify-between gap-3"><span className="text-xs font-medium text-slate-500">{label}</span><span className="text-xs text-slate-500"><strong className="text-base font-semibold text-slate-900">{loading ? '—' : usedValue === undefined ? '暂无数据' : formatResourceValue(usedValue, unit)}</strong> / {loading ? '—' : limitValue === undefined ? '—' : formatResourceValue(limitValue, unit)} {unit}{usagePercent !== undefined ? <span className="ml-2">{formatNumber(usagePercent)}%</span> : null}</span></div>
     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full transition-[width] ${barColor}`} style={{ width: `${width}%` }} /></div>
   </div>;
 }
@@ -371,13 +374,18 @@ function MetricChart({ title, unit, hours, rangeEnd, series, loading }: { title:
     const nearest = item.values.reduce<[number, string] | undefined>((best, point) => !best || Math.abs(point[0] - hover.timestamp) < Math.abs(best[0] - hover.timestamp) ? point : best, undefined);
     return nearest ? [{ name: item.name, color: item.color, point: nearest }] : [];
   }) : [];
+  const heapUsed = Number(hoverValues.find((entry) => entry.name === '已用')?.point[1]);
+  const heapLimit = Number(hoverValues.find((entry) => entry.name === '上限')?.point[1]);
+  const heapUsagePercent = title.endsWith('JVM 堆内存') && Number.isFinite(heapUsed) && Number.isFinite(heapLimit) && heapLimit > 0
+    ? heapUsed / heapLimit * 100
+    : undefined;
   const formatTime = (time: number) => Number.isFinite(time) ? new Date(time * 1000).toLocaleString('zh-CN', { ...(new Date(minTime * 1000).toDateString() !== new Date(maxTime * 1000).toDateString() ? { month: '2-digit', day: '2-digit' } : {}), hour: '2-digit', minute: '2-digit' }) : '--:--';
   const tickCount = hours >= 24 ? 7 : hours >= 6 ? 5 : 3;
   const timeTicks = Array.from({ length: tickCount }, (_, index) => {
     const ratio = index / (tickCount - 1);
     return { x: ratio * 100, label: formatTime(minTime + ratio * (maxTime - minTime)) };
   });
-  return <section className="min-w-0 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm transition hover:shadow-md"><div className="flex items-start justify-between gap-3"><div><div className="flex items-center gap-1.5"><h3 className="text-sm font-bold text-slate-800">{title}</h3>{CHART_HELP[title] ? <HelpTooltip content={CHART_HELP[title]} /> : null}</div><p className="mt-1 text-[11px] text-slate-400">纵轴：{unit}{unit === '%' ? ' · 固定 0–100%' : ' · 自动缩放'}</p></div>{loading ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <Activity className="h-4 w-4 text-slate-300" />}</div><div className="relative mt-4 h-44 overflow-hidden rounded-lg bg-gradient-to-b from-slate-50 to-white px-2 pt-3" onPointerMove={handlePointerMove} onPointerLeave={() => setHover(null)}><div className="pointer-events-none absolute inset-y-3 left-2 z-[1] flex w-14 flex-col justify-between bg-gradient-to-r from-slate-50 via-slate-50/90 to-transparent py-0.5 pr-1 text-[9px] tabular-nums text-slate-500"><span>{formatNumber(max)} {unit}</span><span>{formatNumber(max / 2)} {unit}</span><span>0 {unit}</span></div><svg viewBox="0 0 100 40" preserveAspectRatio="none" className="h-full w-full overflow-visible"><defs>{paths.map((line, index) => <linearGradient key={line.name} id={`${chartId}-${index}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={line.color} stopOpacity=".12" /><stop offset="100%" stopColor={line.color} stopOpacity="0" /></linearGradient>)}</defs><path d="M0 36 H100 M0 21 H100 M0 6 H100" stroke="#e2e8f0" strokeWidth=".35" vectorEffect="non-scaling-stroke" />{timeTicks.slice(1, -1).map((tick) => <path key={tick.x} d={`M ${tick.x} 6 V 36`} stroke="#e2e8f0" strokeWidth=".3" vectorEffect="non-scaling-stroke" />)}{paths.map((line, index) => <g key={line.name}><path d={line.area} fill={`url(#${chartId}-${index})`} /><path d={line.line} fill="none" stroke={line.color} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></g>)}{hover ? <path d={`M ${hover.x} 4 V 37`} stroke="#64748b" strokeWidth=".45" strokeDasharray="1.2 1.2" vectorEffect="non-scaling-stroke" /> : null}</svg>{hover && hoverValues.length ? <div className="pointer-events-none absolute z-10 min-w-36 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-[11px] shadow-lg" style={{ left: `${Math.min(hover.x, 72)}%`, top: `${Math.min(hover.y, 55)}%` }}><div className="mb-1 font-medium text-slate-400">{formatTime(hover.timestamp)}</div>{hoverValues.map((entry) => <div key={entry.name} className="flex items-center justify-between gap-4"><span className="flex items-center gap-1.5 text-slate-600"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />{entry.name}</span><strong className="text-slate-900">{formatNumber(Number(entry.point[1]))} {unit}</strong></div>)}</div> : null}{!loading && all.length === 0 ? <div className="absolute inset-0 flex items-center justify-center text-xs text-slate-400">暂无指标数据</div> : null}</div><div className="ml-14 mt-1 grid text-[9px] tabular-nums text-slate-400" style={{ gridTemplateColumns: `repeat(${tickCount}, minmax(0, 1fr))` }}>{timeTicks.map((tick, index) => <span key={tick.x} className={`${index === 0 ? 'text-left' : index === tickCount - 1 ? 'text-right' : 'text-center'} whitespace-nowrap`}>{tick.label}</span>)}</div><div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{series.map((item) => <span key={item.name} className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500"><i className="h-2 w-2 rounded-full ring-2 ring-white shadow-sm" style={{ backgroundColor: item.color }} />{item.name}</span>)}</div></section>;
+  return <section className="min-w-0 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm transition hover:shadow-md"><div className="flex items-start justify-between gap-3"><div><div className="flex items-center gap-1.5"><h3 className="text-sm font-bold text-slate-800">{title}</h3>{CHART_HELP[title] ? <HelpTooltip content={CHART_HELP[title]} /> : null}</div><p className="mt-1 text-[11px] text-slate-400">纵轴：{unit}{unit === '%' ? ' · 固定 0–100%' : ' · 自动缩放'}</p></div>{loading ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <Activity className="h-4 w-4 text-slate-300" />}</div><div className="relative mt-4 h-44 overflow-hidden rounded-lg bg-gradient-to-b from-slate-50 to-white px-2 pt-3" onPointerMove={handlePointerMove} onPointerLeave={() => setHover(null)}><div className="pointer-events-none absolute inset-y-3 left-2 z-[1] flex w-14 flex-col justify-between bg-gradient-to-r from-slate-50 via-slate-50/90 to-transparent py-0.5 pr-1 text-[9px] tabular-nums text-slate-500"><span>{formatNumber(max)} {unit}</span><span>{formatNumber(max / 2)} {unit}</span><span>0 {unit}</span></div><svg viewBox="0 0 100 40" preserveAspectRatio="none" className="h-full w-full overflow-visible"><defs>{paths.map((line, index) => <linearGradient key={line.name} id={`${chartId}-${index}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={line.color} stopOpacity=".12" /><stop offset="100%" stopColor={line.color} stopOpacity="0" /></linearGradient>)}</defs><path d="M0 36 H100 M0 21 H100 M0 6 H100" stroke="#e2e8f0" strokeWidth=".35" vectorEffect="non-scaling-stroke" />{timeTicks.slice(1, -1).map((tick) => <path key={tick.x} d={`M ${tick.x} 6 V 36`} stroke="#e2e8f0" strokeWidth=".3" vectorEffect="non-scaling-stroke" />)}{paths.map((line, index) => <g key={line.name}><path d={line.area} fill={`url(#${chartId}-${index})`} /><path d={line.line} fill="none" stroke={line.color} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></g>)}{hover ? <path d={`M ${hover.x} 4 V 37`} stroke="#64748b" strokeWidth=".45" strokeDasharray="1.2 1.2" vectorEffect="non-scaling-stroke" /> : null}</svg>{hover && hoverValues.length ? <div className="pointer-events-none absolute z-10 min-w-36 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-[11px] shadow-lg" style={{ left: `${Math.min(hover.x, 72)}%`, top: `${Math.min(hover.y, 55)}%` }}><div className="mb-1 font-medium text-slate-400">{formatTime(hover.timestamp)}</div>{hoverValues.map((entry) => <div key={entry.name} className="flex items-center justify-between gap-4"><span className="flex items-center gap-1.5 text-slate-600"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />{entry.name}</span><strong className="text-slate-900">{formatNumber(Number(entry.point[1]))} {unit}{entry.name === '已用' && heapUsagePercent !== undefined ? `（${formatNumber(heapUsagePercent)}%）` : ''}</strong></div>)}</div> : null}{!loading && all.length === 0 ? <div className="absolute inset-0 flex items-center justify-center text-xs text-slate-400">暂无指标数据</div> : null}</div><div className="ml-14 mt-1 grid text-[9px] tabular-nums text-slate-400" style={{ gridTemplateColumns: `repeat(${tickCount}, minmax(0, 1fr))` }}>{timeTicks.map((tick, index) => <span key={tick.x} className={`${index === 0 ? 'text-left' : index === tickCount - 1 ? 'text-right' : 'text-center'} whitespace-nowrap`}>{tick.label}</span>)}</div><div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{series.map((item) => <span key={item.name} className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500"><i className="h-2 w-2 rounded-full ring-2 ring-white shadow-sm" style={{ backgroundColor: item.color }} />{item.name}</span>)}</div></section>;
 }
 
 function HelpTooltip({ content }: { content: string }) {
@@ -387,4 +395,9 @@ function HelpTooltip({ content }: { content: string }) {
 }
 
 function formatNumber(value: number) { return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(value); }
+function formatResourceValue(value: number, unit: string) {
+  return unit === '核'
+    ? new Intl.NumberFormat('zh-CN', { maximumSignificantDigits: 3 }).format(value)
+    : formatNumber(value);
+}
 function toPrometheusJobLabel(value: string) { return value.replace(/[^a-zA-Z0-9:_]/g, '_'); }
