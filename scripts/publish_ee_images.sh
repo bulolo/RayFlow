@@ -235,6 +235,11 @@ for SERVICE_CONFIG in "${SERVICES[@]}"; do
     --platform "$PLATFORMS"
     "${BUILD_TAGS[@]}"
     -f "${CONTEXT_DIR}/${DOCKERFILE}"
+  )
+  if [[ "$SERVICE_NAME" == "admin" ]]; then
+    BUILD_CMD+=(--build-context "monitoring=${ROOT_DIR}/deploy/monitoring/downloads")
+  fi
+  BUILD_CMD+=(
     "${CONTEXT_DIR}"
     --label "org.opencontainers.image.revision=${GIT_SHA}"
     --label "org.opencontainers.image.version=${VERSION}"

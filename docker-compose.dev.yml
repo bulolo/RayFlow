@@ -124,6 +124,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./frontend/admin:/app
+      - ./deploy/monitoring/downloads:/app/public/downloads:ro
       - /app/node_modules
     environment:
       - CI=true

@@ -1,0 +1,25 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: flink-metrics
+  namespace: monitoring
+  labels:
+    release: prometheus-stack
+spec:
+  namespaceSelector:
+    matchNames:
+      - flink
+      - flink-dev
+  selector:
+    matchLabels:
+      type: flink-native-kubernetes
+  podTargetLabels:
+    - app
+    - component
+    - type
+  podMetricsEndpoints:
+    # JobManager and TaskManager templates both declare this metrics port.
+    - port: prometheus
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s

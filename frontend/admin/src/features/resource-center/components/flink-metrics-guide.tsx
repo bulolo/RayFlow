@@ -67,32 +67,10 @@ export function FlinkMetricsGuide() {
         </Step>
 
         <Step id="flink-guide-step-04" number="04" title="创建 PodMonitor" hint="示例使用 monitoring 命名空间与 kube-prometheus-stack。">
-          <p>下面是 <code className={inlineCode}>flink-metrics</code> PodMonitor 示例。按需修改 Flink 命名空间；<code className={inlineCode}>release</code> 标签必须匹配 Prometheus 对象的 PodMonitor selector：</p>
-          <Code label="YAML · flink-podmonitor.yaml">{`apiVersion: monitoring.coreos.com/v1
-kind: PodMonitor
-metadata:
-  name: flink-metrics
-  namespace: monitoring
-  labels:
-    release: prometheus-stack
-spec:
-  namespaceSelector:
-    matchNames:
-      - flink
-      - flink-dev
-  selector:
-    matchLabels:
-      type: flink-native-kubernetes
-  podTargetLabels:
-    - app
-    - component
-    - type
-  podMetricsEndpoints:
-    - port: prometheus
-      path: /metrics
-      interval: 30s
-      scrapeTimeout: 10s
-`}</Code>
+          <p>下载完整的 <code className={inlineCode}>flink-metrics</code> PodMonitor 配置。部署前按需修改 Flink 命名空间；<code className={inlineCode}>release</code> 标签必须匹配 Prometheus 对象的 PodMonitor selector：</p>
+          <a className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-primary/30 hover:bg-primary/5 hover:text-primary" href="/downloads/flink-podmonitor.yaml" download="flink-podmonitor.yaml">
+            下载 PodMonitor 采集配置 <ArrowDownToLine className="h-3.5 w-3.5" />
+          </a>
           <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
             <span className="text-slate-600">应用 PodMonitor 配置</span>
             <code className="font-mono font-semibold text-slate-800">kubectl apply -f flink-podmonitor.yaml</code>

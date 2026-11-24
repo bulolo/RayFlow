@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.7
 FROM node:22-alpine AS builder
 WORKDIR /app
 
@@ -17,6 +18,9 @@ RUN --mount=type=cache,id=rayflow-admin-pnpm,target=/pnpm/store \
   && pnpm install --frozen-lockfile
 
 COPY . .
+RUN mkdir -p public/downloads
+COPY --from=monitoring /flink-job-monitoring.json ./public/downloads/flink-job-monitoring.json
+COPY --from=monitoring /flink-podmonitor.yaml ./public/downloads/flink-podmonitor.yaml
 RUN pnpm build
 
 FROM node:22-alpine AS runner
