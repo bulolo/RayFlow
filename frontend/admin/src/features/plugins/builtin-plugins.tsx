@@ -72,6 +72,10 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedConfiguration = searchParams.get('configure');
+  const requestedMonitorNamespace = searchParams.get('monitorNamespace') ?? '';
+  const requestedMonitorDeployment = searchParams.get('monitorDeployment') ?? '';
+  const requestedMonitorHours = searchParams.get('monitorHours') ?? '';
+  const openRequestedMonitoring = Boolean(requestedMonitorNamespace);
   const selectedTenantSlug = useTenantStore((state) => (
     scope === 'workspace' ? state.selectedTenantSlug : null
   ));
@@ -223,7 +227,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
               <JobStartupOrderModal open={startupOrderOpen} onOpenChange={setStartupOrderOpen} />
             </> : null}
             {scope === 'workspace' && (plugin.pluginKey !== 'flink-sql-lineage' || !plugin.installed) ? <>
-              {plugin.installed && plugin.pluginKey === 'flink-monitoring' && canReadPlugins ? <FlinkMonitoringPluginActions canManage={canManageWorkspacePlugins} afterView={canManageWorkspacePlugins ? <Button size="sm" variant="ghost" className="text-rose-600" disabled={busy} onClick={() => setPendingUninstall(plugin)}><Trash2 className="h-4 w-4" />移除</Button> : null} /> : null}
+              {plugin.installed && plugin.pluginKey === 'flink-monitoring' && canReadPlugins ? <FlinkMonitoringPluginActions canManage={canManageWorkspacePlugins} initialSelection={openRequestedMonitoring ? { namespace: requestedMonitorNamespace, deploymentName: requestedMonitorDeployment || undefined, hours: requestedMonitorHours } : undefined} autoOpen={openRequestedMonitoring} syncUrl afterView={canManageWorkspacePlugins ? <Button size="sm" variant="ghost" className="text-rose-600" disabled={busy} onClick={() => setPendingUninstall(plugin)}><Trash2 className="h-4 w-4" />移除</Button> : null} /> : null}
               {plugin.installed && plugin.pluginKey === 'streampark-migration' && canReadPlugins ? <Button size="sm" variant="secondary" onClick={() => setStreamParkOpen(true)}><PlugZap className="h-4 w-4" />{canMigratePlugins ? '迁移' : '查看来源作业'}</Button> : null}
               {plugin.installed && plugin.pluginKey === 'rayflow-migration' && canReadJobs ? <Button size="sm" variant="secondary" onClick={() => setRayFlowOpen(true)}><PlugZap className="h-4 w-4" />{canTransferJobs ? '迁移' : '查看来源作业'}</Button> : null}
               {plugin.installed && plugin.pluginKey !== 'streampark-migration' && plugin.pluginKey !== 'rayflow-migration' && meta?.actionLabel && plugin.entryPath ? <Button size="sm" asChild variant="secondary"><Link href={plugin.entryPath}><PlugZap className="h-4 w-4" />{meta.actionLabel}</Link></Button> : null}

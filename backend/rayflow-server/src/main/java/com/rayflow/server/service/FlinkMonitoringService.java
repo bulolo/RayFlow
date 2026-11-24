@@ -92,7 +92,10 @@ public class FlinkMonitoringService {
         if (StringUtils.hasText(namespace) && !allowedNamespaces.contains(namespace)) throw badRequest("所选命名空间未在插件配置中启用");
         String appSelector = selector(namespace, app, allowedNamespaces);
         String expression = switch (metric) {
-            case "processMemoryLimitGiB", "processMemoryUsedGiB" -> processMemoryExpression(metric, processContainerSelector(namespace, app));
+            case "tmProcessCpuLimitCores", "tmProcessCpuUsedCores", "tmProcessCpuQuotaUsagePercent" -> processResourceExpression(metric, processContainerSelector(namespace, app, "taskmanager"));
+            case "jmProcessCpuLimitCores", "jmProcessCpuUsedCores", "jmProcessCpuQuotaUsagePercent" -> processResourceExpression(metric, processContainerSelector(namespace, app, "jobmanager"));
+            case "tmProcessMemoryLimitGiB", "tmProcessMemoryUsedGiB" -> processResourceExpression(metric, processContainerSelector(namespace, app, "taskmanager"));
+            case "jmProcessMemoryLimitGiB", "jmProcessMemoryUsedGiB" -> processResourceExpression(metric, processContainerSelector(namespace, app, "jobmanager"));
             default -> metricExpression(metric, appSelector);
         };
         long end = System.currentTimeMillis() / 1000;
@@ -280,6 +283,7 @@ public class FlinkMonitoringService {
             case "tmCpu" -> "avg(flink_taskmanager_Status_JVM_CPU_Load" + appSelector + ") * 100";
             case "tmHeapUsedGiB" -> "sum(flink_taskmanager_Status_JVM_Memory_Heap_Used" + appSelector + ") / 1073741824";
             case "tmHeapMaxGiB" -> "sum(flink_taskmanager_Status_JVM_Memory_Heap_Max" + appSelector + ") / 1073741824";
+            case "taskSlotsTotal" -> "sum(flink_jobmanager_taskSlotsTotal" + appSelector + ")";
             case "tmHeapUsagePercent" -> "100 * sum(flink_taskmanager_Status_JVM_Memory_Heap_Used" + appSelector + ") / clamp_min(sum(flink_taskmanager_Status_JVM_Memory_Heap_Max" + appSelector + "), 1)";
             case "tmGcTimeMsPerSecond" -> "avg(flink_taskmanager_Status_JVM_GarbageCollector_All_TimeMsPerSecond" + appSelector + ")";
             case "jmCpu" -> "avg(flink_jobmanager_Status_JVM_CPU_Load" + appSelector + ") * 100";
@@ -299,18 +303,26 @@ public class FlinkMonitoringService {
         };
     }
 
-    private static String processMemoryExpression(String metric, String containerSelector) {
+    private static String processResourceExpression(String metric, String containerSelector) {
         return switch (metric) {
-            case "processMemoryLimitGiB" -> "sum(kube_pod_container_resource_limits" + addMatchers(containerSelector, ",resource=\"memory\",unit=\"byte\"") + ") / 1073741824";
-            case "processMemoryUsedGiB" -> "sum(container_memory_usage_bytes" + containerSelector + ") / 1073741824";
+            case "tmProcessCpuLimitCores", "jmProcessCpuLimitCores" -> "sum(kube_pod_container_resource_limits" + addMatchers(containerSelector, ",resource=\"cpu\",unit=\"core\"") + ")";
+            case "tmProcessCpuUsedCores", "jmProcessCpuUsedCores" -> "sum(rate(container_cpu_usage_seconds_total" + containerSelector + "[5m]))";
+            case "tmProcessCpuQuotaUsagePercent", "jmProcessCpuQuotaUsagePercent" -> "100 * sum(rate(container_cpu_usage_seconds_total" + containerSelector + "[5m])) / clamp_min(sum(kube_pod_container_resource_limits" + addMatchers(containerSelector, ",resource=\"cpu\",unit=\"core\"") + "), 0.001)";
+            case "tmProcessMemoryLimitGiB", "jmProcessMemoryLimitGiB" -> "sum(kube_pod_container_resource_limits" + addMatchers(containerSelector, ",resource=\"memory\",unit=\"byte\"") + ") / 1073741824";
+            case "tmProcessMemoryUsedGiB", "jmProcessMemoryUsedGiB" -> "sum(container_memory_working_set_bytes" + containerSelector + ") / 1073741824";
             default -> throw badRequest("不支持的监控指标");
         };
     }
 
-    private static String processContainerSelector(String namespace, String app) {
+    private static String processContainerSelector(String namespace, String app, String role) {
         StringBuilder selector = new StringBuilder();
         appendLabel(selector, "namespace", namespace);
-        appendMatcher(selector, "pod", "=~", "^" + escapeRegex(app) + "-.*$");
+        String podPattern = switch (role) {
+            case "taskmanager" -> "^" + escapeRegex(app) + "-taskmanager-.*$";
+            case "jobmanager" -> "^" + escapeRegex(app) + "-[^-]+-[^-]+$";
+            default -> "^" + escapeRegex(app) + "-.*$";
+        };
+        appendMatcher(selector, "pod", "=~", podPattern);
         appendLabel(selector, "container", "flink-main-container");
         return "{" + selector + "}";
     }
