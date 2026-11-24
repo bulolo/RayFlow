@@ -6051,7 +6051,6 @@ export type QueryFlinkMonitoringMetricParams = {
 metric: string;
 namespace?: string;
 app?: string;
-jobName?: string;
 hours?: number;
 };
 
@@ -6066,7 +6065,6 @@ export type QueryFlinkMonitoringMetric500 = { [key: string]: unknown };
 export type ListFlinkMonitoringLabelsParams = {
 name: string;
 namespace?: string;
-app?: string;
 };
 
 export type ListFlinkMonitoringLabels400 = { [key: string]: unknown };

@@ -49,17 +49,15 @@ public class FlinkMonitoringController {
     public R<JsonNode> query(@RequestParam String metric,
                              @RequestParam(required = false) String namespace,
                              @RequestParam(required = false) String app,
-                             @RequestParam(required = false) String jobName,
                              @RequestParam(defaultValue = "1") int hours) {
-        return R.ok(service.query(metric, namespace, app, jobName, hours));
+        return R.ok(service.query(metric, namespace, app, hours));
     }
 
     @GetMapping("/labels")
     @Operation(operationId = "listFlinkMonitoringLabels", summary = "查询 Flink 监控标签值")
     @RequireWorkspacePermission("plugin:read")
     public R<List<String>> labels(@RequestParam String name,
-                              @RequestParam(required = false) String namespace,
-                              @RequestParam(required = false) String app) {
-        return R.ok(service.labelValues(name, namespace, app));
+                              @RequestParam(required = false) String namespace) {
+        return R.ok(service.labelValues(name, namespace));
     }
 }

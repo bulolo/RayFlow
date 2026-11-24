@@ -21782,14 +21782,6 @@
             }
           },
           {
-            "name": "jobName",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "hours",
             "in": "query",
             "required": false,
@@ -21872,14 +21864,6 @@
           },
           {
             "name": "namespace",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "app",
             "in": "query",
             "required": false,
             "schema": {
