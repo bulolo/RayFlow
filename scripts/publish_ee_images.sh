@@ -232,6 +232,7 @@ for SERVICE_CONFIG in "${SERVICES[@]}"; do
   fi
   BUILD_CMD=(
     docker buildx build
+    --builder "$BUILDER_NAME"
     --platform "$PLATFORMS"
     "${BUILD_TAGS[@]}"
     -f "${CONTEXT_DIR}/${DOCKERFILE}"
