@@ -302,7 +302,7 @@ public class FlinkMonitoringService {
     private static String processMemoryExpression(String metric, String containerSelector) {
         return switch (metric) {
             case "processMemoryLimitGiB" -> "sum(kube_pod_container_resource_limits" + addMatchers(containerSelector, ",resource=\"memory\",unit=\"byte\"") + ") / 1073741824";
-            case "processMemoryUsedGiB" -> "sum(container_memory_working_set_bytes" + containerSelector + ") / 1073741824";
+            case "processMemoryUsedGiB" -> "sum(container_memory_usage_bytes" + containerSelector + ") / 1073741824";
             default -> throw badRequest("不支持的监控指标");
         };
     }
