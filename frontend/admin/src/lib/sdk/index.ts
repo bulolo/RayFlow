@@ -8,6 +8,7 @@ export * from './debezium-connector-management';
 export * from './flink-dependency-management';
 export * from './flink-jar-resource-management';
 export * from './flink-job-comparison-source-controller';
+export * from './flink-monitoring-controller';
 export * from './flink-runtime-management';
 export * from './flink-sql-debugging';
 export * from './flink-version-support';

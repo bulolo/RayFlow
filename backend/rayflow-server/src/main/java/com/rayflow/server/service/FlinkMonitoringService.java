@@ -95,13 +95,13 @@ public class FlinkMonitoringService {
         return requestPrometheus(configData(config), "/api/v1/query_range?query=" + query).path("data").path("result");
     }
 
-    public JsonNode labelValues(String label, String namespace, String app) {
+    public List<String> labelValues(String label, String namespace, String app) {
         requirePlugin();
         if (!"namespace".equals(label) && !"app".equals(label) && !"job_name".equals(label)) throw badRequest("不支持的标签");
         if ("namespace".equals(label)) {
             FlinkMonitoringConfig config = findCurrent();
             if (config == null) throw badRequest("请先配置 Prometheus 数据源");
-            return objectMapper.valueToTree(readNamespaces(config.getNamespaces()));
+            return readNamespaces(config.getNamespaces());
         }
         FlinkMonitoringConfig config = findCurrent();
         if (config == null) throw badRequest("请先配置 Prometheus 数据源");
@@ -115,7 +115,10 @@ public class FlinkMonitoringService {
             String appSelector = selector(namespace, app, null, allowedNamespaces);
             series = "flink_taskmanager_job_task_numRecordsInPerSecond" + appSelector;
         }
-        return requestPrometheus(configData(config), "/api/v1/label/" + labelPath + "/values?match%5B%5D=" + encode(series)).path("data");
+        JsonNode values = requestPrometheus(configData(config), "/api/v1/label/" + labelPath + "/values?match%5B%5D=" + encode(series)).path("data");
+        List<String> result = new ArrayList<>();
+        values.forEach(value -> result.add(value.asText()));
+        return result;
     }
 
     private JsonNode requestPrometheus(ConfigData config, String path) {

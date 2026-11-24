@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.5.9
+ * OpenAPI spec version: 1.6.0
  */
 export interface WorkspaceRoleRequest {
   /**
@@ -1140,6 +1140,42 @@ export interface FlinkJarResourceRequest {
      * @maxLength 128
      */
   pluginDirectory?: string;
+}
+
+export interface FlinkMonitoringConfigRequest {
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  prometheusUrl: string;
+  /** @pattern NONE|BASIC|BEARER */
+  authType: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  username?: string;
+  /**
+     * @minLength 0
+     * @maxLength 2048
+     */
+  secret?: string;
+  /**
+     * @minItems 0
+     * @maxItems 100
+     * @items.minLength 0
+     * @items.maxLength 128
+     */
+  namespaces?: string[];
+}
+
+export interface FlinkMonitoringConfigResponse {
+  prometheusUrl?: string;
+  namespaces?: string[];
+  authType?: string;
+  username?: string;
+  secretConfigured?: boolean;
+  configured?: boolean;
 }
 
 export interface DebeziumCdcJobRequest {
@@ -3142,6 +3178,8 @@ export interface PageResponseFlinkJarResourceResponse {
   pagination?: Pagination;
 }
 
+export interface JsonNode { [key: string]: unknown }
+
 export interface PageResponseDebeziumCdcJobResponse {
   list?: DebeziumCdcJobResponse[];
   pagination?: Pagination;
@@ -3864,6 +3902,22 @@ export type DeleteFlinkJarResource404 = { [key: string]: unknown };
 export type DeleteFlinkJarResource405 = { [key: string]: unknown };
 
 export type DeleteFlinkJarResource500 = { [key: string]: unknown };
+
+export type GetFlinkMonitoringConfig400 = { [key: string]: unknown };
+
+export type GetFlinkMonitoringConfig404 = { [key: string]: unknown };
+
+export type GetFlinkMonitoringConfig405 = { [key: string]: unknown };
+
+export type GetFlinkMonitoringConfig500 = { [key: string]: unknown };
+
+export type SaveFlinkMonitoringConfig400 = { [key: string]: unknown };
+
+export type SaveFlinkMonitoringConfig404 = { [key: string]: unknown };
+
+export type SaveFlinkMonitoringConfig405 = { [key: string]: unknown };
+
+export type SaveFlinkMonitoringConfig500 = { [key: string]: unknown };
 
 export type GetDebeziumCdcJob400 = { [key: string]: unknown };
 
@@ -4927,6 +4981,14 @@ export type StartFlinkSessionRuntime405 = { [key: string]: unknown };
 
 export type StartFlinkSessionRuntime500 = { [key: string]: unknown };
 
+export type ForceCleanupFlinkSessionRuntime400 = { [key: string]: unknown };
+
+export type ForceCleanupFlinkSessionRuntime404 = { [key: string]: unknown };
+
+export type ForceCleanupFlinkSessionRuntime405 = { [key: string]: unknown };
+
+export type ForceCleanupFlinkSessionRuntime500 = { [key: string]: unknown };
+
 export type ExportFlinkRuntimeKubeConfig200 = {[key: string]: string};
 
 export type ExportFlinkRuntimeKubeConfig400 = { [key: string]: unknown };
@@ -5035,6 +5097,14 @@ export type UploadFlinkJarResource404 = { [key: string]: unknown };
 export type UploadFlinkJarResource405 = { [key: string]: unknown };
 
 export type UploadFlinkJarResource500 = { [key: string]: unknown };
+
+export type TestFlinkMonitoringConfig400 = { [key: string]: unknown };
+
+export type TestFlinkMonitoringConfig404 = { [key: string]: unknown };
+
+export type TestFlinkMonitoringConfig405 = { [key: string]: unknown };
+
+export type TestFlinkMonitoringConfig500 = { [key: string]: unknown };
 
 export type ListDebeziumCdcJobsParams = {
 isPager?: number;
@@ -5977,6 +6047,36 @@ export type CompareConfiguredFlinkJobSource405 = { [key: string]: unknown };
 
 export type CompareConfiguredFlinkJobSource500 = { [key: string]: unknown };
 
+export type QueryFlinkMonitoringMetricParams = {
+metric: string;
+namespace?: string;
+app?: string;
+jobName?: string;
+hours?: number;
+};
+
+export type QueryFlinkMonitoringMetric400 = { [key: string]: unknown };
+
+export type QueryFlinkMonitoringMetric404 = { [key: string]: unknown };
+
+export type QueryFlinkMonitoringMetric405 = { [key: string]: unknown };
+
+export type QueryFlinkMonitoringMetric500 = { [key: string]: unknown };
+
+export type ListFlinkMonitoringLabelsParams = {
+name: string;
+namespace?: string;
+app?: string;
+};
+
+export type ListFlinkMonitoringLabels400 = { [key: string]: unknown };
+
+export type ListFlinkMonitoringLabels404 = { [key: string]: unknown };
+
+export type ListFlinkMonitoringLabels405 = { [key: string]: unknown };
+
+export type ListFlinkMonitoringLabels500 = { [key: string]: unknown };
+
 export type ListDebeziumRemoteConnectors400 = { [key: string]: unknown };
 
 export type ListDebeziumRemoteConnectors404 = { [key: string]: unknown };
@@ -6123,11 +6223,3 @@ export type DeleteDebeziumRemoteConnector404 = { [key: string]: unknown };
 export type DeleteDebeziumRemoteConnector405 = { [key: string]: unknown };
 
 export type DeleteDebeziumRemoteConnector500 = { [key: string]: unknown };
-
-export type ForceCleanupFlinkSessionRuntime400 = { [key: string]: unknown };
-
-export type ForceCleanupFlinkSessionRuntime404 = { [key: string]: unknown };
-
-export type ForceCleanupFlinkSessionRuntime405 = { [key: string]: unknown };
-
-export type ForceCleanupFlinkSessionRuntime500 = { [key: string]: unknown };

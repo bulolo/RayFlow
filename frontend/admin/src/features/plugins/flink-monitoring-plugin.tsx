@@ -4,11 +4,18 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Activity, ArrowDown, ArrowUp, Cpu, Database, Gauge, Loader2, MemoryStick, Plus, RefreshCw, RotateCcw, Settings2, Timer, TrendingUp, TriangleAlert, Waves, X, type LucideIcon } from 'lucide-react';
 import { Button, Field, Modal, Select } from '@/components/ui';
-import { apiClient } from '@/shared/api/client';
+import {
+  getFlinkMonitoringConfig,
+  listFlinkMonitoringLabels,
+  queryFlinkMonitoringMetric,
+  saveFlinkMonitoringConfig,
+  testFlinkMonitoringConfig,
+  type FlinkMonitoringConfigResponse,
+} from '@/shared/api';
 import { toast } from '@/lib/toast';
 import { getErrorMessage } from '@/lib/error-message';
 
-type Config = { prometheusUrl?: string; namespaces?: string[]; authType?: 'NONE' | 'BASIC' | 'BEARER'; username?: string; secretConfigured?: boolean; configured?: boolean };
+type Config = FlinkMonitoringConfigResponse;
 type ConfigForm = { prometheusUrl: string; namespaces: string[]; authType: 'NONE' | 'BASIC' | 'BEARER'; username: string; secret: string };
 type MatrixSeries = { metric?: Record<string, string>; values?: [number, string][] }[];
 type MetricKey = 'tmCpu' | 'tmHeapUsedGiB' | 'tmHeapMaxGiB' | 'tmHeapUsagePercent' | 'jmCpu' | 'jmHeapUsedGiB' | 'jmHeapMaxGiB' | 'jmHeapUsagePercent' | 'tmGcTimeMsPerSecond' | 'recordsIn' | 'recordsOut' | 'taskBusyPercent' | 'taskIdlePercent' | 'backpressure' | 'checkpointDuration' | 'checkpointAge' | 'failedCheckpoints' | 'restarts';
@@ -68,16 +75,16 @@ function ConfigModal({ open, onOpenChange }: { open: boolean; onOpenChange: (ope
   useEffect(() => {
     if (!open) return;
     setLoading(true);
-    void apiClient<Config>('/api/flink-monitoring/config').then((config) => {
+    void getFlinkMonitoringConfig().then((config) => {
       setConfigured(Boolean(config.configured));
-      setForm({ prometheusUrl: config.prometheusUrl ?? '', namespaces: config.namespaces ?? [], authType: config.authType ?? 'NONE', username: config.username ?? '', secret: '' });
+      setForm({ prometheusUrl: config.prometheusUrl ?? '', namespaces: config.namespaces ?? [], authType: (config.authType ?? 'NONE') as ConfigForm['authType'], username: config.username ?? '', secret: '' });
     }).catch((error) => toast.error(getErrorMessage(error, '读取数据源配置失败'))).finally(() => setLoading(false));
   }, [open]);
   const save = async (testFirst: boolean) => {
     setSaving(true);
     try {
-      if (testFirst) await apiClient<boolean>('/api/flink-monitoring/test', { method: 'POST', body: JSON.stringify(form) });
-      const saved = await apiClient<Config>('/api/flink-monitoring/config', { method: 'PUT', body: JSON.stringify(form) });
+      if (testFirst) await testFlinkMonitoringConfig(form);
+      const saved = await saveFlinkMonitoringConfig(form);
       setConfigured(Boolean(saved.configured));
       setForm((current) => ({ ...current, secret: '' }));
       toast.success(testFirst ? '连接成功，数据源已保存' : 'Prometheus 数据源已保存');
@@ -125,7 +132,7 @@ function DashboardModal({ open, onOpenChange, initialSelection }: { open: boolea
       const query = new URLSearchParams({ hours });
       if (namespace) query.set('namespace', namespace);
       if (jobName) query.set('jobName', jobName);
-      const results = await Promise.all(METRICS.map(({ key }) => apiClient<MatrixSeries>(`/api/flink-monitoring/query?metric=${key}&${query.toString()}`)));
+      const results = await Promise.all(METRICS.map(({ key }) => queryFlinkMonitoringMetric({ metric: key, hours: Number(hours), ...(namespace ? { namespace } : {}), ...(jobName ? { jobName } : {}) }) as unknown as Promise<MatrixSeries>));
       setData(Object.fromEntries(METRICS.map(({ key }, index) => [key, results[index]])) as MetricData);
       setConfigured(true);
       setLastUpdated(Date.now());
@@ -138,7 +145,7 @@ function DashboardModal({ open, onOpenChange, initialSelection }: { open: boolea
   useEffect(() => {
     if (!open) return;
     setReady(false);
-    void apiClient<Config>('/api/flink-monitoring/config').then((config) => {
+    void getFlinkMonitoringConfig().then((config) => {
       const configuredNamespaces = config.namespaces ?? [];
       setNamespaces(configuredNamespaces);
       const requestedNamespace = initialSelection?.namespace;
@@ -155,9 +162,7 @@ function DashboardModal({ open, onOpenChange, initialSelection }: { open: boolea
   }, [initialSelection?.jobName, initialSelection?.namespace, open]);
   useEffect(() => {
     if (!open || !ready || !configured) return;
-    const query = new URLSearchParams({ name: 'job_name' });
-    if (namespace) query.set('namespace', namespace);
-    void apiClient<string[]>(`/api/flink-monitoring/labels?${query.toString()}`).then((values) => {
+    void listFlinkMonitoringLabels({ name: 'job_name', ...(namespace ? { namespace } : {}) }).then((values) => {
       setJobNames(values);
       if (initialSelection?.jobName) {
         const exact = initialSelection.jobName;
