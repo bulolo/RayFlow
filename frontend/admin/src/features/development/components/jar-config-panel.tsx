@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo } from 'react';
 import { type JobRequest, useListFlinkJarResources } from '@/shared/api';
 import { Button, SelectField, Tooltip } from '@/components/ui';
-import { EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
+import { EditorMonitoringToolButton, EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';
 import { jobArgsPlaceholder } from '@/features/development/lib/job-command-preview';
 import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
@@ -23,6 +23,9 @@ interface JarConfigPanelProps {
   docUrl?: string;
   flinkJobId?: string;
   flinkUiUrl?: string;
+  monitoringDisabled: boolean;
+  monitoringTooltip: string;
+  onOpenMonitoring: () => void;
   onCancel: () => void;
   onChange: (value: JobRequest) => void;
   onOpenLineage?: () => void;
@@ -50,6 +53,9 @@ export function JarConfigPanel({
   docUrl,
   flinkJobId,
   flinkUiUrl,
+  monitoringDisabled,
+  monitoringTooltip,
+  onOpenMonitoring,
   onCancel,
   onChange,
   onOpenLineage,
@@ -197,6 +203,7 @@ export function JarConfigPanel({
           ) : null}
         </div>
         <div className="ml-auto flex shrink-0 items-center">
+          <EditorMonitoringToolButton disabled={monitoringDisabled} onClick={onOpenMonitoring} tooltip={monitoringTooltip} />
           {docUrl ? (
             <Tooltip content="查看作业文档">
               <button

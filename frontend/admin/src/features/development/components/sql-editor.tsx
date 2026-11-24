@@ -11,7 +11,7 @@ import { FloatingMenu } from '@/components/ui/floating-menu';
 import { codeMirrorChinesePhrases } from '@/components/ui/codemirror-localization';
 import type { SqlSchemaMap } from '@/features/development/lib/job-forms';
 import { buildSqlDiagnostics, type SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
-import { EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
+import { EditorMonitoringToolButton, EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
 import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
 import { useDevelopmentEditorShortcuts } from '@/features/development/hooks/use-development-editor-shortcuts';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
@@ -62,6 +62,9 @@ interface SqlEditorProps {
   flinkUiUrl?: string;
   flinkJobId?: string;
   jobName: string;
+  monitoringDisabled: boolean;
+  monitoringTooltip: string;
+  onOpenMonitoring: () => void;
   onCancel: () => void;
   onChange: (content: string) => void;
   onFormat: () => void;
@@ -105,6 +108,9 @@ export function SqlEditor({
   flinkUiUrl,
   jobDescription,
   jobName,
+  monitoringDisabled,
+  monitoringTooltip,
+  onOpenMonitoring,
   onCancel,
   onChange,
   onFormat,
@@ -363,6 +369,7 @@ export function SqlEditor({
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <EditorMonitoringToolButton disabled={monitoringDisabled} onClick={onOpenMonitoring} tooltip={monitoringTooltip} />
           {docUrl ? (
             <Tooltip content="查看作业文档">
               <button

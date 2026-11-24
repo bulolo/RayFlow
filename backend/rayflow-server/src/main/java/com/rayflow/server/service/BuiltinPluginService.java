@@ -23,6 +23,7 @@ public class BuiltinPluginService {
     public static final String STREAMPARK_MIGRATION = "streampark-migration";
     public static final String RAYFLOW_MIGRATION = "rayflow-migration";
     public static final String FLINK_SQL_LINEAGE = "flink-sql-lineage";
+    public static final String FLINK_MONITORING = "flink-monitoring";
 
     private static final Map<String, Definition> DEFINITIONS = definitions();
 
@@ -139,34 +140,42 @@ public class BuiltinPluginService {
         values.put(JOB_DIFFERENCE_COMPARISON, new Definition(
                 JOB_DIFFERENCE_COMPARISON,
                 "作业差异对比",
-                "连接其他 RayFlow 工作空间的开放 API，实时比较 SQL、JAR 与 Flink 作业配置。",
+                "对比不同 RayFlow 工作空间的作业 SQL 与配置。",
                 "WORKSPACE_APP",
                 "1.0.0",
-                "在此配置来源 RayFlow 开放 API；配置完成后，可在作业运维中查看实时差异。",
+                "配置来源 RayFlow API 后，在作业运维中查看差异。",
                 "/development?view=ops&plugin=job-difference-comparison"));
         values.put(STREAMPARK_MIGRATION, new Definition(
                 STREAMPARK_MIGRATION,
                 "StreamPark 迁移",
-                "读取 StreamPark 数据库中的作业定义，并将作业、依赖与变量迁移到当前工作空间。",
+                "将 StreamPark 作业、依赖和变量迁入当前工作空间。",
                 "WORKSPACE_TOOL",
                 "1.0.0",
-                "在此配置 StreamPark 数据库来源；配置完成后，可预览并迁移来源作业。",
+                "配置 StreamPark 数据库后，预览并迁移作业。",
                 null));
         values.put(RAYFLOW_MIGRATION, new Definition(
                 RAYFLOW_MIGRATION,
                 "RayFlow 作业迁移",
-                "通过另一套 RayFlow 的开放 API 对比并迁移作业定义。",
+                "从其他 RayFlow 工作空间迁移作业定义。",
                 "WORKSPACE_TOOL",
                 "1.0.0",
-                "配置来源 RayFlow 开放 API 后，可选择作业和目标运行时进行迁移。",
+                "配置来源 API 后，选择作业和目标运行时。",
                 "/development?view=ops&plugin=rayflow-migration"));
         values.put(FLINK_SQL_LINEAGE, new Definition(
                 FLINK_SQL_LINEAGE,
                 "数据血缘",
-                "汇总 Flink SQL、Paimon CDC 与已启用 Debezium 作业的表级读写关系，展示表间数据流向和作业依赖。",
+                "查看 Flink SQL、Paimon CDC 与 Debezium 的表级读写关系。",
                 "WORKSPACE_APP",
                 "1.0.0",
-                "点击“生成”更新已标记的 Flink SQL 和 Paimon CDC 作业关系；已启用的 Debezium 作业会自动纳入表血缘。",
+                "生成血缘以更新作业关系。",
+                null));
+        values.put(FLINK_MONITORING, new Definition(
+                FLINK_MONITORING,
+                "Flink 作业监控",
+                "查看 Flink 资源、吞吐、Checkpoint 与反压指标。",
+                "WORKSPACE_APP",
+                "1.0.0",
+                "配置 Prometheus 地址和命名空间。",
                 null));
         return Collections.unmodifiableMap(values);
     }

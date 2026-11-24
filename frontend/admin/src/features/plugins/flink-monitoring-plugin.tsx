@@ -1,0 +1,262 @@
+'use client';
+
+import { useCallback, useEffect, useId, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Activity, ArrowDown, ArrowUp, Cpu, Database, Gauge, Loader2, MemoryStick, Plus, RefreshCw, RotateCcw, Settings2, Timer, TrendingUp, TriangleAlert, Waves, X, type LucideIcon } from 'lucide-react';
+import { Button, Field, Modal, Select } from '@/components/ui';
+import { apiClient } from '@/shared/api/client';
+import { toast } from '@/lib/toast';
+import { getErrorMessage } from '@/lib/error-message';
+
+type Config = { prometheusUrl?: string; namespaces?: string[]; authType?: 'NONE' | 'BASIC' | 'BEARER'; username?: string; secretConfigured?: boolean; configured?: boolean };
+type ConfigForm = { prometheusUrl: string; namespaces: string[]; authType: 'NONE' | 'BASIC' | 'BEARER'; username: string; secret: string };
+type MatrixSeries = { metric?: Record<string, string>; values?: [number, string][] }[];
+type MetricKey = 'tmCpu' | 'tmHeapUsedGiB' | 'tmHeapMaxGiB' | 'tmHeapUsagePercent' | 'jmCpu' | 'jmHeapUsedGiB' | 'jmHeapMaxGiB' | 'jmHeapUsagePercent' | 'tmGcTimeMsPerSecond' | 'recordsIn' | 'recordsOut' | 'taskBusyPercent' | 'taskIdlePercent' | 'backpressure' | 'checkpointDuration' | 'checkpointAge' | 'failedCheckpoints' | 'restarts';
+type MetricData = Partial<Record<MetricKey, MatrixSeries>>;
+
+const EMPTY_FORM: ConfigForm = { prometheusUrl: '', namespaces: [], authType: 'NONE', username: '', secret: '' };
+const METRICS: { key: MetricKey; label: string; unit: string; color: string; icon: LucideIcon }[] = [
+  { key: 'tmCpu', label: 'TaskManager CPU', unit: '%', color: '#0891b2', icon: Cpu },
+  { key: 'tmHeapUsedGiB', label: 'TaskManager 已用堆内存', unit: 'GiB', color: '#2563eb', icon: MemoryStick },
+  { key: 'tmHeapMaxGiB', label: 'TaskManager 堆内存上限', unit: 'GiB', color: '#94a3b8', icon: MemoryStick },
+  { key: 'tmHeapUsagePercent', label: 'TaskManager 堆内存使用率', unit: '%', color: '#4f46e5', icon: MemoryStick },
+  { key: 'jmCpu', label: 'JobManager CPU', unit: '%', color: '#7c3aed', icon: Cpu },
+  { key: 'jmHeapUsedGiB', label: 'JobManager 已用堆内存', unit: 'GiB', color: '#db2777', icon: Database },
+  { key: 'jmHeapMaxGiB', label: 'JobManager 堆内存上限', unit: 'GiB', color: '#94a3b8', icon: Database },
+  { key: 'jmHeapUsagePercent', label: 'JobManager 堆内存使用率', unit: '%', color: '#c026d3', icon: Database },
+  { key: 'tmGcTimeMsPerSecond', label: 'TaskManager GC 时间', unit: '毫秒/秒', color: '#ea580c', icon: Activity },
+  { key: 'recordsIn', label: '输入记录速率', unit: '条/秒', color: '#2563eb', icon: ArrowDown },
+  { key: 'recordsOut', label: '输出记录速率', unit: '条/秒', color: '#16a34a', icon: ArrowUp },
+  { key: 'taskBusyPercent', label: '任务忙碌时间', unit: '%', color: '#0891b2', icon: Activity },
+  { key: 'taskIdlePercent', label: '任务空闲时间', unit: '%', color: '#94a3b8', icon: Timer },
+  { key: 'backpressure', label: '反压时间占比', unit: '%', color: '#e11d48', icon: Waves },
+  { key: 'checkpointDuration', label: 'Checkpoint 耗时', unit: '秒', color: '#7c3aed', icon: Timer },
+  { key: 'checkpointAge', label: '距上次成功 Checkpoint', unit: '分钟', color: '#d97706', icon: Timer },
+  { key: 'failedCheckpoints', label: '失败 Checkpoint', unit: '次', color: '#dc2626', icon: TriangleAlert },
+  { key: 'restarts', label: '作业重启次数', unit: '次', color: '#ea580c', icon: RotateCcw },
+];
+const RESOURCE_METRICS = METRICS.filter((metric) => ['tmCpu', 'tmHeapUsagePercent', 'jmCpu', 'jmHeapUsagePercent', 'tmGcTimeMsPerSecond'].includes(metric.key));
+const STABILITY_METRICS = METRICS.filter((metric) => ['checkpointAge', 'failedCheckpoints', 'restarts'].includes(metric.key));
+type MonitorSelection = { namespace?: string; jobName?: string };
+
+export function FlinkMonitoringPluginActions({ canManage, afterView }: { canManage: boolean; afterView?: ReactNode }) {
+  const [configOpen, setConfigOpen] = useState(false);
+  const [dashboardOpen, setDashboardOpen] = useState(false);
+  return <>
+    <Button size="sm" onClick={() => setDashboardOpen(true)}><Gauge className="h-4 w-4" />查看监控</Button>
+    {canManage ? <Button size="sm" variant="secondary" onClick={() => setConfigOpen(true)}><Settings2 className="h-4 w-4" />配置</Button> : null}
+    {afterView}
+    {canManage ? <ConfigModal open={configOpen} onOpenChange={setConfigOpen} /> : null}
+    <DashboardModal open={dashboardOpen} onOpenChange={setDashboardOpen} />
+  </>;
+}
+
+export function FlinkMonitoringDashboardDialog({ open, onOpenChange, initialSelection }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  initialSelection?: MonitorSelection;
+}) {
+  return <DashboardModal open={open} onOpenChange={onOpenChange} initialSelection={initialSelection} />;
+}
+
+function ConfigModal({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [form, setForm] = useState<ConfigForm>(EMPTY_FORM);
+  const [configured, setConfigured] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [namespaceInput, setNamespaceInput] = useState('');
+  useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    void apiClient<Config>('/api/flink-monitoring/config').then((config) => {
+      setConfigured(Boolean(config.configured));
+      setForm({ prometheusUrl: config.prometheusUrl ?? '', namespaces: config.namespaces ?? [], authType: config.authType ?? 'NONE', username: config.username ?? '', secret: '' });
+    }).catch((error) => toast.error(getErrorMessage(error, '读取数据源配置失败'))).finally(() => setLoading(false));
+  }, [open]);
+  const save = async (testFirst: boolean) => {
+    setSaving(true);
+    try {
+      if (testFirst) await apiClient<boolean>('/api/flink-monitoring/test', { method: 'POST', body: JSON.stringify(form) });
+      const saved = await apiClient<Config>('/api/flink-monitoring/config', { method: 'PUT', body: JSON.stringify(form) });
+      setConfigured(Boolean(saved.configured));
+      setForm((current) => ({ ...current, secret: '' }));
+      toast.success(testFirst ? '连接成功，数据源已保存' : 'Prometheus 数据源已保存');
+      if (testFirst) onOpenChange(false);
+    } catch (error) { toast.error(getErrorMessage(error, '保存数据源失败')); }
+    finally { setSaving(false); }
+  };
+  const addNamespace = () => {
+    const value = namespaceInput.trim();
+    if (value && !form.namespaces.includes(value)) setForm((current) => ({ ...current, namespaces: [...current.namespaces, value] }));
+    setNamespaceInput('');
+  };
+  return <Modal open={open} onOpenChange={onOpenChange} title="Prometheus 数据源" description="RayFlow 服务端通过此地址读取监控数据，密钥会加密保存。" showFooter={false} size="lg">
+    {loading ? <div className="flex justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div> : <div className="space-y-5">
+      <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-sm leading-6 text-blue-950">地址必须能从 RayFlow 后端访问。Docker 开发环境请用 <code className="rounded bg-white px-1.5 py-0.5 font-mono text-xs">http://host.docker.internal:端口</code>；Kubernetes 环境请用 Prometheus Service DNS，例如 <code className="rounded bg-white px-1.5 py-0.5 font-mono text-xs">http://prometheus-operated.monitoring.svc:9090</code>。不要填 localhost 或附带路径。</div>
+      <Field label="Prometheus 地址" required value={form.prometheusUrl} placeholder="http://host.docker.internal:60959" onChange={(event) => setForm({ ...form, prometheusUrl: event.target.value })} />
+      <div className="space-y-2"><div><h3 className="text-sm font-semibold text-slate-700">监控命名空间</h3><p className="mt-1 text-xs leading-5 text-slate-500">添加一个或多个 Kubernetes 命名空间；面板只查询这些命名空间。</p></div><div className="flex items-end gap-2"><div className="flex-1"><Field label="添加命名空间" value={namespaceInput} placeholder="例如 flink-dev" onChange={(event) => setNamespaceInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addNamespace(); } }} /></div><Button type="button" variant="secondary" disabled={!namespaceInput.trim()} onClick={addNamespace}><Plus className="h-4 w-4" />添加</Button></div><div className="flex min-h-10 flex-wrap gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2">{form.namespaces.length ? form.namespaces.map((value) => <span key={value} className="inline-flex items-center gap-1 rounded-full border border-blue-100 bg-white px-2.5 py-1 text-xs font-medium text-blue-800">{value}<button type="button" aria-label={`移除 ${value}`} className="rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600" onClick={() => setForm((current) => ({ ...current, namespaces: current.namespaces.filter((item) => item !== value) }))}><X className="h-3 w-3" /></button></span>) : <span className="px-1 py-1 text-xs text-slate-400">尚未添加命名空间</span>}</div></div>
+      <label className="block space-y-1.5 text-sm font-medium text-slate-700"><span>认证方式</span><Select value={form.authType} onValueChange={(value) => setForm({ ...form, authType: value as ConfigForm['authType'] })} options={[{ value: 'NONE', label: '无认证' }, { value: 'BASIC', label: 'Basic Auth' }, { value: 'BEARER', label: 'Bearer Token' }]} /></label>
+      {form.authType === 'BASIC' ? <Field label="用户名" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} /> : null}
+      {form.authType !== 'NONE' ? <Field label={form.authType === 'BASIC' ? '密码' : 'Bearer Token'} type="password" value={form.secret} placeholder={configured ? '留空以保留已保存的密钥' : ''} onChange={(event) => setForm({ ...form, secret: event.target.value })} /> : null}
+      {configured ? <p className="text-xs text-emerald-700">当前已配置数据源。更新地址或认证方式后保存即可生效。</p> : null}
+      <div className="flex justify-end gap-2 border-t border-slate-100 pt-4"><Button variant="secondary" onClick={() => onOpenChange(false)}>取消</Button><Button variant="secondary" disabled={saving || !form.namespaces.length} onClick={() => void save(false)}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}保存</Button><Button disabled={saving || !form.prometheusUrl.trim() || !form.namespaces.length} onClick={() => void save(true)}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Activity className="h-4 w-4" />}测试并保存</Button></div>
+    </div>}
+  </Modal>;
+}
+
+function DashboardModal({ open, onOpenChange, initialSelection }: { open: boolean; onOpenChange: (open: boolean) => void; initialSelection?: MonitorSelection }) {
+  const [namespace, setNamespace] = useState('');
+  const [jobName, setJobName] = useState('');
+  const [hours, setHours] = useState('6');
+  const [data, setData] = useState<MetricData>({});
+  const [loading, setLoading] = useState(false);
+  const [namespaces, setNamespaces] = useState<string[]>([]);
+  const [jobNames, setJobNames] = useState<string[]>([]);
+  const [configured, setConfigured] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [namespaceUnavailable, setNamespaceUnavailable] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  const [rangeEnd, setRangeEnd] = useState(() => Date.now() / 1000);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setRangeEnd(Date.now() / 1000);
+    try {
+      const query = new URLSearchParams({ hours });
+      if (namespace) query.set('namespace', namespace);
+      if (jobName) query.set('jobName', jobName);
+      const results = await Promise.all(METRICS.map(({ key }) => apiClient<MatrixSeries>(`/api/flink-monitoring/query?metric=${key}&${query.toString()}`)));
+      setData(Object.fromEntries(METRICS.map(({ key }, index) => [key, results[index]])) as MetricData);
+      setConfigured(true);
+      setLastUpdated(Date.now());
+    } catch (error) {
+      setData({});
+      if (getErrorMessage(error, '').includes('配置 Prometheus')) setConfigured(false);
+      else toast.error(getErrorMessage(error, '读取监控指标失败'));
+    } finally { setLoading(false); }
+  }, [hours, jobName, namespace]);
+  useEffect(() => {
+    if (!open) return;
+    setReady(false);
+    void apiClient<Config>('/api/flink-monitoring/config').then((config) => {
+      const configuredNamespaces = config.namespaces ?? [];
+      setNamespaces(configuredNamespaces);
+      const requestedNamespace = initialSelection?.namespace;
+      const namespaceAvailable = Boolean(requestedNamespace && configuredNamespaces.includes(requestedNamespace));
+      setNamespaceUnavailable(Boolean(requestedNamespace && !namespaceAvailable));
+      setNamespace(requestedNamespace ? namespaceAvailable ? requestedNamespace : '' : configuredNamespaces[0] ?? '');
+      const requestedJobName = initialSelection?.jobName ?? '';
+      setJobName(requestedNamespace ? namespaceAvailable ? requestedJobName : '' : requestedJobName);
+      setConfigured(Boolean(config.configured && configuredNamespaces.length));
+    }).catch((error) => {
+      setConfigured(false);
+      toast.error(getErrorMessage(error, '读取监控配置失败'));
+    }).finally(() => setReady(true));
+  }, [initialSelection?.jobName, initialSelection?.namespace, open]);
+  useEffect(() => {
+    if (!open || !ready || !configured) return;
+    const query = new URLSearchParams({ name: 'job_name' });
+    if (namespace) query.set('namespace', namespace);
+    void apiClient<string[]>(`/api/flink-monitoring/labels?${query.toString()}`).then((values) => {
+      setJobNames(values);
+      if (initialSelection?.jobName) {
+        const exact = initialSelection.jobName;
+        const filtered = toPrometheusJobLabel(exact);
+        setJobName(values.includes(exact) ? exact : values.includes(filtered) ? filtered : exact);
+      }
+    }).catch(() => setJobNames([]));
+  }, [configured, initialSelection?.jobName, namespace, open, ready]);
+  useEffect(() => { if (open && ready && configured && !namespaceUnavailable) void load(); }, [load, namespaceUnavailable, open, ready, configured, refresh]);
+  const jobOptions = [{ value: '', label: '全部作业' }, ...jobNames.map((value) => ({ value, label: value }))];
+  if (jobName && !jobNames.includes(jobName)) jobOptions.push({ value: jobName, label: jobName });
+  return <Modal open={open} onOpenChange={onOpenChange} title="Flink 作业监控" description={`Prometheus 指标 · ${Number(hours) > 24 ? '120' : '30'} 秒查询步长`} size="fullscreen" showFooter={false} bodyClassName="bg-slate-50/80">
+    <div className="space-y-5">
+      {!configured && ready ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">请先在配置中心的 Flink 作业监控插件中配置 Prometheus 地址和命名空间。</div> : null}
+      {namespaceUnavailable && ready ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">当前作业所在命名空间尚未加入监控配置，请先在配置中心 → 插件 → Flink 作业监控中添加该命名空间。</div> : null}
+      {configured ? <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs leading-5 text-slate-600">作业筛选值来自 Flink Prometheus Reporter 的 <code className="rounded bg-slate-100 px-1 py-0.5 font-mono">job_name</code> 标签。开启标签字符过滤时，短横线会变成下划线；关闭过滤后会保留原名。该标签与 Pod 名称无关，编辑器会兼容两种形式。</div> : null}
+      {configured ? <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <label className="min-w-52 flex-1 space-y-1.5 text-xs font-semibold text-slate-500">命名空间<Select value={namespace} onValueChange={(value) => { setNamespace(value); setJobName(''); }} options={[{ value: '', label: '全部已配置命名空间' }, ...namespaces.map((value) => ({ value, label: value }))]} /></label>
+        <label className="min-w-52 flex-1 space-y-1.5 text-xs font-semibold text-slate-500">Prometheus 作业标签（job_name）<Select value={jobName} onValueChange={setJobName} options={[{ value: '', label: '该范围内全部作业' }, ...jobOptions.slice(1)]} /></label>
+        <label className="w-36 space-y-1.5 text-xs font-semibold text-slate-500">时间范围<Select value={hours} onValueChange={setHours} options={[{ value: '1', label: '最近 1 小时' }, { value: '6', label: '最近 6 小时' }, { value: '24', label: '最近 24 小时' }, { value: '72', label: '最近 3 天' }]} /></label>
+        <div className="flex items-center gap-3"><span className="text-[11px] tabular-nums text-slate-400">{lastUpdated ? `更新于 ${new Date(lastUpdated).toLocaleTimeString('zh-CN')}` : '等待数据'}</span><Button variant="secondary" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}刷新</Button></div>
+      </div> : null}
+      <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-slate-100/50 p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3"><div><div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-100 text-blue-700"><Cpu className="h-4 w-4" /></span><h3 className="text-sm font-bold text-slate-800">JM / TM 资源</h3></div><p className="mt-2 text-xs text-slate-500">CPU、堆内存和 TaskManager 垃圾回收情况，按所选命名空间统计</p></div><span className="rounded-full border border-blue-100 bg-white px-2.5 py-1 text-[10px] font-semibold text-blue-700">JVM 监控</span></div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          {RESOURCE_METRICS.map((metric) => <MetricCard key={metric.key} metric={metric} series={data[metric.key]} loading={loading} />)}
+        </div>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <div className="xl:col-span-2"><MetricChart title="CPU 使用率" unit="%" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: 'TaskManager', values: data.tmCpu?.[0]?.values ?? [], color: '#0891b2' }, { name: 'JobManager', values: data.jmCpu?.[0]?.values ?? [], color: '#7c3aed' }]} loading={loading} /></div>
+          <MetricChart title="TaskManager 堆内存" unit="GiB" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '已用', values: data.tmHeapUsedGiB?.[0]?.values ?? [], color: '#2563eb' }, { name: '上限', values: data.tmHeapMaxGiB?.[0]?.values ?? [], color: '#94a3b8' }]} loading={loading} />
+          <MetricChart title="JobManager 堆内存" unit="GiB" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '已用', values: data.jmHeapUsedGiB?.[0]?.values ?? [], color: '#db2777' }, { name: '上限', values: data.jmHeapMaxGiB?.[0]?.values ?? [], color: '#94a3b8' }]} loading={loading} />
+        </div>
+      </section>
+      <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-slate-100/50 p-4 sm:p-5">
+        <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-violet-700"><Activity className="h-4 w-4" /></span><div><h3 className="text-sm font-bold text-slate-800">作业运行指标</h3><p className="mt-1 text-xs text-slate-500">数据吞吐、Checkpoint、反压与稳定性</p></div></div>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <MetricChart title="输入 / 输出记录速率" unit="条/秒" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '输入', values: data.recordsIn?.[0]?.values ?? [], color: '#2563eb' }, { name: '输出', values: data.recordsOut?.[0]?.values ?? [], color: '#16a34a' }]} loading={loading} />
+          <MetricChart title="Checkpoint 耗时" unit="秒" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '耗时', values: data.checkpointDuration?.[0]?.values ?? [], color: '#7c3aed' }]} loading={loading} />
+          <div className="xl:col-span-2"><MetricChart title="任务时间分布" unit="%" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '忙碌', values: data.taskBusyPercent?.[0]?.values ?? [], color: '#0891b2' }, { name: '空闲', values: data.taskIdlePercent?.[0]?.values ?? [], color: '#94a3b8' }, { name: '反压', values: data.backpressure?.[0]?.values ?? [], color: '#e11d48' }]} loading={loading} /></div>
+          <div className="xl:col-span-2"><div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Checkpoint 与稳定性</div><div className="grid gap-3 sm:grid-cols-3">{STABILITY_METRICS.map((metric) => <MetricCard key={metric.key} metric={metric} series={data[metric.key]} loading={loading} />)}</div></div>
+        </div>
+      </section>
+    </div>
+  </Modal>;
+}
+
+function MetricCard({ metric, series, loading }: { metric: (typeof METRICS)[number]; series?: MatrixSeries; loading: boolean }) {
+  const values = (series ?? []).flatMap((item) => item.values ?? []).map((point) => Number(point[1])).filter(Number.isFinite);
+  const latest = values.at(-1);
+  const Icon = metric.icon;
+  const max = Math.max(...values, 1);
+  const health = ['tmCpu', 'tmHeapUsagePercent', 'jmCpu', 'jmHeapUsagePercent'].includes(metric.key) && latest !== undefined
+    ? latest >= 90 ? 'high' : latest >= 80 ? 'warn' : 'normal'
+    : null;
+  const sparkline = values.map((value, index) => `${index / Math.max(1, values.length - 1) * 100},${18 - (value / max) * 14}`).join(' ');
+  return <div className="group relative overflow-hidden rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"><div className="absolute inset-x-0 top-0 h-0.5 opacity-70" style={{ backgroundColor: metric.color }} /><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-slate-500">{metric.label}</span><span title={latest === undefined ? metric.label : `${metric.label}：${formatNumber(latest)} ${metric.unit}`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border" style={{ color: metric.color, backgroundColor: `${metric.color}0D`, borderColor: `${metric.color}20` }}><Icon className="h-4 w-4" /></span></div><div className="mt-3 flex items-baseline gap-1.5"><strong className={`text-2xl font-semibold tracking-tight ${health === 'high' ? 'text-rose-700' : health === 'warn' ? 'text-amber-700' : 'text-slate-900'}`}>{loading ? '—' : latest === undefined ? '暂无数据' : formatNumber(latest)}</strong>{latest !== undefined ? <span className="text-xs text-slate-400">{metric.unit}</span> : null}{health ? <span className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-semibold ${health === 'high' ? 'bg-rose-50 text-rose-700' : health === 'warn' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{health === 'high' ? '高负载' : health === 'warn' ? '需关注' : '正常'}</span> : null}</div><div className="mt-2 h-7">{values.length > 1 ? <svg viewBox="0 0 100 20" preserveAspectRatio="none" className="h-full w-full overflow-visible"><polyline points={sparkline} fill="none" stroke={metric.color} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /></svg> : <span className="text-[10px] text-slate-400">Prometheus 指标</span>}</div></div>;
+}
+
+function MetricChart({ title, unit, hours, rangeEnd, series, loading }: { title: string; unit: string; hours: number; rangeEnd: number; series: { name: string; values: [number, string][]; color: string }[]; loading: boolean }) {
+  const chartId = `flink-chart-${useId().replace(/:/g, '')}`;
+  const [hover, setHover] = useState<{ x: number; y: number; timestamp: number } | null>(null);
+  const all = series.flatMap((item) => item.values.map((point) => Number(point[1])).filter(Number.isFinite));
+  const max = unit === '%' ? 100 : Math.max(...all, 1);
+  const times = series.flatMap((item) => item.values.map(([timestamp]) => timestamp));
+  const minTime = rangeEnd - hours * 3600;
+  const maxTime = rangeEnd;
+  const paths = series.map((item) => {
+    const points = item.values.map((point) => ({ x: maxTime === minTime ? 50 : (point[0] - minTime) / (maxTime - minTime) * 100, y: 36 - (Number(point[1]) / max) * 30 }));
+    let line = points.length ? `M ${points[0].x},${points[0].y}` : '';
+    for (let index = 1; index < points.length; index++) {
+      const previous = points[index - 1];
+      const current = points[index];
+      const middle = (previous.x + current.x) / 2;
+      line += ` C ${middle},${previous.y} ${middle},${current.y} ${current.x},${current.y}`;
+    }
+    const area = points.length ? `${line} L ${points.at(-1)?.x},38 L ${points[0].x},38 Z` : '';
+    return { ...item, line, area, points };
+  });
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    if (!times.length) return;
+    const targetTime = minTime + ratio * (maxTime - minTime);
+    const timestamp = times.reduce((nearest, time) => Math.abs(time - targetTime) < Math.abs(nearest - targetTime) ? time : nearest, times[0]);
+    const x = maxTime === minTime ? 50 : (timestamp - minTime) / (maxTime - minTime) * 100;
+    setHover({ x, y: Math.max(8, Math.min(78, (event.clientY - rect.top) / rect.height * 100)), timestamp });
+  };
+  const hoverValues = hover ? series.flatMap((item) => {
+    const nearest = item.values.reduce<[number, string] | undefined>((best, point) => !best || Math.abs(point[0] - hover.timestamp) < Math.abs(best[0] - hover.timestamp) ? point : best, undefined);
+    return nearest ? [{ name: item.name, color: item.color, point: nearest }] : [];
+  }) : [];
+  const formatTime = (time: number) => Number.isFinite(time) ? new Date(time * 1000).toLocaleString('zh-CN', { ...(new Date(minTime * 1000).toDateString() !== new Date(maxTime * 1000).toDateString() ? { month: '2-digit', day: '2-digit' } : {}), hour: '2-digit', minute: '2-digit' }) : '--:--';
+  const tickCount = hours >= 24 ? 7 : hours >= 6 ? 5 : 3;
+  const timeTicks = Array.from({ length: tickCount }, (_, index) => {
+    const ratio = index / (tickCount - 1);
+    return { x: ratio * 100, label: formatTime(minTime + ratio * (maxTime - minTime)) };
+  });
+  return <section className="min-w-0 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm transition hover:shadow-md"><div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-bold text-slate-800">{title}</h3><p className="mt-1 text-[11px] text-slate-400">纵轴：{unit}{unit === '%' ? ' · 固定 0–100%' : ' · 自动缩放'}</p></div>{loading ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <Activity className="h-4 w-4 text-slate-300" />}</div><div className="relative mt-4 h-44 overflow-hidden rounded-lg bg-gradient-to-b from-slate-50 to-white px-2 pt-3" onPointerMove={handlePointerMove} onPointerLeave={() => setHover(null)}><div className="pointer-events-none absolute inset-y-3 left-2 z-[1] flex w-14 flex-col justify-between bg-gradient-to-r from-slate-50 via-slate-50/90 to-transparent py-0.5 pr-1 text-[9px] tabular-nums text-slate-500"><span>{formatNumber(max)} {unit}</span><span>{formatNumber(max / 2)} {unit}</span><span>0 {unit}</span></div><svg viewBox="0 0 100 40" preserveAspectRatio="none" className="h-full w-full overflow-visible"><defs>{paths.map((line, index) => <linearGradient key={line.name} id={`${chartId}-${index}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={line.color} stopOpacity=".12" /><stop offset="100%" stopColor={line.color} stopOpacity="0" /></linearGradient>)}</defs><path d="M0 36 H100 M0 21 H100 M0 6 H100" stroke="#e2e8f0" strokeWidth=".35" vectorEffect="non-scaling-stroke" />{timeTicks.slice(1, -1).map((tick) => <path key={tick.x} d={`M ${tick.x} 6 V 36`} stroke="#e2e8f0" strokeWidth=".3" vectorEffect="non-scaling-stroke" />)}{paths.map((line, index) => <g key={line.name}><path d={line.area} fill={`url(#${chartId}-${index})`} /><path d={line.line} fill="none" stroke={line.color} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></g>)}{hover ? <path d={`M ${hover.x} 4 V 37`} stroke="#64748b" strokeWidth=".45" strokeDasharray="1.2 1.2" vectorEffect="non-scaling-stroke" /> : null}</svg>{hover && hoverValues.length ? <div className="pointer-events-none absolute z-10 min-w-36 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-[11px] shadow-lg" style={{ left: `${Math.min(hover.x, 72)}%`, top: `${Math.min(hover.y, 55)}%` }}><div className="mb-1 font-medium text-slate-400">{formatTime(hover.timestamp)}</div>{hoverValues.map((entry) => <div key={entry.name} className="flex items-center justify-between gap-4"><span className="flex items-center gap-1.5 text-slate-600"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />{entry.name}</span><strong className="text-slate-900">{formatNumber(Number(entry.point[1]))} {unit}</strong></div>)}</div> : null}{!loading && all.length === 0 ? <div className="absolute inset-0 flex items-center justify-center text-xs text-slate-400">暂无指标数据</div> : null}</div><div className="ml-14 mt-1 grid text-[9px] tabular-nums text-slate-400" style={{ gridTemplateColumns: `repeat(${tickCount}, minmax(0, 1fr))` }}>{timeTicks.map((tick, index) => <span key={tick.x} className={`${index === 0 ? 'text-left' : index === tickCount - 1 ? 'text-right' : 'text-center'} whitespace-nowrap`}>{tick.label}</span>)}</div><div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{series.map((item) => <span key={item.name} className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500"><i className="h-2 w-2 rounded-full ring-2 ring-white shadow-sm" style={{ backgroundColor: item.color }} />{item.name}</span>)}</div></section>;
+}
+
+function formatNumber(value: number) { return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(value); }
+function toPrometheusJobLabel(value: string) { return value.replace(/[^a-zA-Z0-9:_]/g, '_'); }

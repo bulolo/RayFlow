@@ -6,19 +6,22 @@ import { StreamLanguage } from '@codemirror/language';
 import { shell } from '@codemirror/legacy-modes/mode/shell';
 import { BookOpen, BugPlay, FileTerminal, GitBranch, Play, Rocket, Save, Square } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
-import { EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
+import { EditorMonitoringToolButton, EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
 import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
 import { useDevelopmentEditorShortcuts } from '@/features/development/hooks/use-development-editor-shortcuts';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
 import { ACTION_TOOLTIP_CLASS_NAME, type PublishAttentionTone } from '@/features/development/lib/publish-status';
 import { CODE_EDITOR_BASIC_SETUP, CODE_EDITOR_VISUAL_EXTENSIONS } from '@/features/development/components/code-editor-config';
 
-export function ShellEditor({ cancelDisabled, content, docUrl, jobDescription, jobName, onCancel, onChange, onOpenLineage, onPublish, onRun, onRunVersion, onSave, publishDisabled, publishStatusDot, publishTooltip, runDisabled, runTooltip, runVersionDisabled, runVersionTooltip, saveDisabled, status }: {
+export function ShellEditor({ cancelDisabled, content, docUrl, jobDescription, jobName, monitoringDisabled, monitoringTooltip, onOpenMonitoring, onCancel, onChange, onOpenLineage, onPublish, onRun, onRunVersion, onSave, publishDisabled, publishStatusDot, publishTooltip, runDisabled, runTooltip, runVersionDisabled, runVersionTooltip, saveDisabled, status }: {
   cancelDisabled: boolean;
   content: string;
   docUrl?: string;
   jobDescription?: string;
   jobName: string;
+  monitoringDisabled: boolean;
+  monitoringTooltip: string;
+  onOpenMonitoring: () => void;
   onCancel: () => void;
   onChange: (content: string) => void;
   onOpenLineage?: () => void;
@@ -67,6 +70,7 @@ export function ShellEditor({ cancelDisabled, content, docUrl, jobDescription, j
           {active ? <EditorToolButton onClick={onCancel} disabled={cancelDisabled} className="flex h-7 w-7 items-center justify-center p-0 text-rose-500 hover:bg-rose-50 hover:text-rose-600" tooltip={editorShortcutTooltip('停止运行', 'stop')}><Square className="h-4 w-4 fill-current" /></EditorToolButton> : <EditorToolButton onClick={onRun} disabled={runDisabled} className="flex h-7 w-7 items-center justify-center p-0 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700" tooltip={editorShortcutTooltip(runTooltip ?? '调试运行草稿', 'run')}><BugPlay className="h-4 w-4" /></EditorToolButton>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <EditorMonitoringToolButton disabled={monitoringDisabled} onClick={onOpenMonitoring} tooltip={monitoringTooltip} />
           {docUrl ? (
             <Tooltip content="查看作业文档">
               <button type="button" onClick={() => window.open(docUrl, '_blank', 'noopener,noreferrer')} aria-label="查看作业文档" className="flex h-7 w-7 items-center justify-center rounded text-primary transition hover:bg-primary/10">

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { FileCode2, Folder, FolderPlus, LoaderCircle, Play, Plus, Rocket, Save, X } from 'lucide-react';
+import { BookOpen, FileCode2, Folder, FolderPlus, LoaderCircle, Play, Plus, Rocket, Save, X } from 'lucide-react';
 import { StreamLanguage } from '@codemirror/language';
 import { java } from '@codemirror/legacy-modes/mode/clike';
 import CodeMirror from '@uiw/react-codemirror';
@@ -11,6 +11,7 @@ import {
   type JobResponse,
   type JobRequest,
   useListJobVersions,
+  useListBuiltinPlugins,
   executeFlinkSqlPreview,
 } from '@/shared/api';
 import { Button, Modal, Tooltip } from '@/components/ui';
@@ -31,11 +32,15 @@ import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/us
 import { EDITOR_SHORTCUTS } from '@/features/development/lib/editor-shortcuts';
 import { publishActionTooltip, publishAttentionTone } from '@/features/development/lib/publish-status';
 import { ShellEditor } from '@/features/development/components/shell-editor';
-import { EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
+import { EditorMonitoringToolButton, EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
 import { CODE_EDITOR_BASIC_SETUP, CODE_EDITOR_VISUAL_EXTENSIONS } from '@/features/development/components/code-editor-config';
 import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
 import { ACTION_TOOLTIP_CLASS_NAME } from '@/features/development/lib/publish-status';
 import { JobStartupOrderModal } from '@/features/plugins/job-startup-order-modal';
+import { FlinkMonitoringDashboardDialog } from '@/features/plugins/flink-monitoring-plugin';
+import { hasWorkspacePermission, useWorkspacePermissions } from '@/shared/auth/workspace-permissions';
+import { useAuthStore } from '@/stores/auth-store';
+import { useTenantStore } from '@/stores/tenant-store';
 
 const editorSkeletonRows = Array.from({ length: 13 });
 const settingsSkeletonRows = Array.from({ length: 6 });
@@ -293,6 +298,16 @@ export function DevelopmentMainContent({
   viewMode,
 }: DevelopmentMainContentProps) {
   const [lineageJobId, setLineageJobId] = useState<number | null>(null);
+  const [monitoringOpen, setMonitoringOpen] = useState(false);
+  const hasToken = useAuthStore((state) => state.authenticated);
+  const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
+  const workspacePermissions = useWorkspacePermissions();
+  const builtinPlugins = useListBuiltinPlugins({
+    query: {
+      enabled: hasToken,
+      queryKey: ['listBuiltinPlugins', selectedTenantSlug ?? 'default'],
+    },
+  });
   const jobTabRefs = useRef(new Map<number, HTMLDivElement>());
   const [tabContextMenu, setTabContextMenu] = useState<{ jobId: number; x: number; y: number } | null>(null);
   const [publishElapsedSeconds, setPublishElapsedSeconds] = useState(0);
@@ -317,6 +332,26 @@ export function DevelopmentMainContent({
   });
   const latestVersionLabel = latestPublishedVersionLabel(selectedJobVersions.data);
   const openSelectedJobLineage = selectedJob?.id ? () => setLineageJobId(selectedJob.id!) : undefined;
+  const monitoringInstalled = builtinPlugins.data?.some((plugin) => plugin.pluginKey === 'flink-monitoring' && plugin.installed) ?? false;
+  const canReadMonitoringJob = hasWorkspacePermission(workspacePermissions.data, 'flink-job:read');
+  const canReadMonitoringPlugin = hasWorkspacePermission(workspacePermissions.data, 'plugin:read');
+  const monitoringDisabledReason = !selectedJob
+    ? '请先在编辑器中打开一个作业'
+    : !['SQL', 'JAR'].includes(selectedJob.jobType ?? '')
+      ? '监控入口仅支持 Flink SQL / JAR 作业'
+      : builtinPlugins.isError || workspacePermissions.isError
+        ? '读取监控插件或权限状态失败'
+        : !builtinPlugins.isSuccess || !workspacePermissions.isSuccess
+          ? '正在检查监控插件和访问权限'
+          : !monitoringInstalled
+            ? '请先在配置中心 → 插件中安装 Flink 作业监控'
+            : !canReadMonitoringJob || !canReadMonitoringPlugin
+              ? '当前账号缺少查看 Flink 作业或插件的权限'
+              : undefined;
+  const openSelectedJobMonitoring = () => {
+    if (!monitoringDisabledReason) setMonitoringOpen(true);
+  };
+  const selectedMonitoringNamespace = clusterList.find((cluster) => cluster.id === selectedJob?.clusterId)?.namespaceName;
   const latestImageBuilding = latestVersionImageBuilding(selectedJobVersions.data);
   const k8sApplicationDraft = isK8sApplicationJob(draft);
   const hasUnsavedChanges = Boolean(selectedJobId && dirtyJobIds.has(selectedJobId));
@@ -537,6 +572,12 @@ export function DevelopmentMainContent({
         onOpenChange={(open) => {
           if (!open) setLineageJobId(null);
         }}
+      />
+      <FlinkMonitoringDashboardDialog
+        key={selectedJob?.id ?? 'no-selected-job'}
+        open={monitoringOpen}
+        onOpenChange={setMonitoringOpen}
+        initialSelection={{ namespace: selectedMonitoringNamespace, jobName: selectedJob?.jobName }}
       />
       {viewMode === 'ops' ? (
         <JobOpsView
@@ -778,6 +819,9 @@ export function DevelopmentMainContent({
                   flinkUiUrl={isStarRocksSql ? undefined : flinkUiUrl}
                   jobName={draft.jobName || '未命名作业'}
                   jobDescription={jobDescription || ''}
+                  monitoringDisabled={Boolean(monitoringDisabledReason)}
+                  monitoringTooltip={monitoringDisabledReason ?? '打开当前 Flink 作业监控'}
+                  onOpenMonitoring={openSelectedJobMonitoring}
                   status={status}
                   docUrl={draft.docUrl}
                 />
@@ -821,6 +865,10 @@ export function DevelopmentMainContent({
                           <Play className="h-4 w-4" />
                         </EditorToolButton>
                       </div>
+                    </div>
+                    <div className="ml-auto flex shrink-0 items-center gap-2">
+                      <EditorMonitoringToolButton disabled={Boolean(monitoringDisabledReason)} onClick={openSelectedJobMonitoring} tooltip={monitoringDisabledReason ?? '打开当前 Flink 作业监控'} />
+                      {draft.docUrl ? <Tooltip content="查看作业文档"><button type="button" onClick={() => window.open(draft.docUrl, '_blank', 'noopener,noreferrer')} aria-label="查看作业文档" className="flex h-7 w-7 items-center justify-center rounded text-primary transition hover:bg-primary/10"><BookOpen className="h-4 w-4" /></button></Tooltip> : <Tooltip content="暂无作业文档链接，可在右侧配置关联"><span className="flex h-7 w-7 cursor-not-allowed items-center justify-center rounded text-slate-400"><BookOpen className="h-4 w-4" /></span></Tooltip>}
                     </div>
                   </div>
                   {isUdf && (publishPending || saving) ? (
@@ -883,12 +931,18 @@ export function DevelopmentMainContent({
                   runVersionTooltip={runVersionTooltip}
                   cancelDisabled={cancelDisabled}
                   jobDescription={jobDescription || ''}
+                  monitoringDisabled={Boolean(monitoringDisabledReason)}
+                  monitoringTooltip={monitoringDisabledReason ?? '打开当前 Flink 作业监控'}
+                  onOpenMonitoring={openSelectedJobMonitoring}
                   docUrl={draft.docUrl}
                   status={status}
                 />
               ) : (
                 <JarConfigPanel
                   onOpenLineage={openSelectedJobLineage}
+                  monitoringDisabled={Boolean(monitoringDisabledReason)}
+                  monitoringTooltip={monitoringDisabledReason ?? '打开当前 Flink 作业监控'}
+                  onOpenMonitoring={openSelectedJobMonitoring}
                   draft={draft}
                   onChange={onChangeDraft}
                   onSave={onSave}

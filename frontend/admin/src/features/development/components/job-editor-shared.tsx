@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { Gauge } from 'lucide-react';
 import { Badge, Button, Tooltip } from '@/components/ui';
 import type { PublishAttentionTone } from '@/features/development/lib/publish-status';
 
@@ -38,6 +39,15 @@ export function EditorToolButton({
       </Button>
     </Tooltip>
   );
+}
+
+export function EditorMonitoringToolButton({ disabled, onClick, tooltip }: { disabled: boolean; onClick: () => void; tooltip: string }) {
+  return <span title={tooltip} className="inline-flex"><EditorToolButton
+    onClick={onClick}
+    disabled={disabled}
+    className="flex h-7 w-7 items-center justify-center p-0 text-cyan-700 transition-all hover:bg-cyan-50 hover:text-cyan-800 disabled:opacity-30"
+    tooltip={tooltip}
+  ><Gauge className="h-4 w-4" /></EditorToolButton></span>;
 }
 
 export function ActionStatusDot({ tone }: { tone?: PublishAttentionTone }) {

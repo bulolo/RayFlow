@@ -15,9 +15,12 @@ JM 和 TM 使用的 Flink 镜像都需要包含与 Flink 版本匹配的 Prometh
 ```json
 {
   "metrics.reporter.prom.factory.class": "org.apache.flink.metrics.prometheus.PrometheusReporterFactory",
-  "metrics.reporter.prom.port": "9249"
+  "metrics.reporter.prom.port": "9249",
+  "metrics.reporter.prom.filterLabelValueCharacters": "false"
 }
 ```
+
+将这三项加入 Flink 运行时的高级配置。关闭 `filterLabelValueCharacters` 后，Reporter 会保留 `job_name` 中的短横线，监控筛选值即可与 Flink 作业名一致。该配置作用于 Reporter 导出的所有指标标签值，需要重启 Flink 运行时后生效；Kubernetes Application 集群需要重新部署，Session 集群重启会影响该 Session 上的运行作业，请安排维护窗口。
 
 ### 2. 在 Pod Template 声明指标端口
 
@@ -82,3 +85,9 @@ Dashboard 由使用者手动导入 Grafana，不通过 Kubernetes sidecar 自动
 4. 打开 **Flink 作业监控（按命名空间）**，先选命名空间和部署，再按需筛选任务与算子。
 
 默认时间范围为最近 1 小时。Dashboard 只负责展示指标，不会修改 Flink 作业或 Prometheus 抓取配置。
+
+## 在 RayFlow 内查看监控
+
+完成 Reporter 与 PodMonitor 部署后，可在 RayFlow **配置中心 → 插件**中添加“Flink 作业监控”，打开“配置”，填写 RayFlow 后端可访问的 Prometheus HTTP(S) 地址，并添加一个或多个要监控的 Kubernetes 命名空间后测试保存。无需填写 Grafana 地址；内置面板直接查询 Prometheus，展示 JM/TM CPU、堆内存与 TaskManager GC 时间、记录吞吐、Checkpoint 耗时、反压、失败 Checkpoint 和重启次数，默认时间范围为最近 6 小时。
+
+该面板只查询插件配置中启用的命名空间。弹窗按命名空间和 Prometheus Flink 指标的 `job_name` 标签筛选。按上文设置 `metrics.reporter.prom.filterLabelValueCharacters=false` 后，Reporter 会保留作业名中的短横线；若仍使用默认过滤设置，`dim-bpm-companies` 可能显示为 `dim_bpm_companies`。该标签来自 Flink Reporter，与 Pod 名称无关。编辑器工具栏会优先按原名预选，并兼容过滤后的标签值。CPU 与内存图表按当前命名空间汇总；作业筛选作用于作业级指标。若面板无数据，请先在 Prometheus 确认目标为 `UP`，并检查采集结果是否包含 `namespace` 和 `job_name` 标签。数据源认证支持无认证、Basic Auth 和 Bearer Token。

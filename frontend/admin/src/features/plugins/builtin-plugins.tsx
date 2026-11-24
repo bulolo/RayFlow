@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Boxes, DatabaseZap, GitBranch, GitCompare, ListOrdered, Loader2, PlugZap, RefreshCw, Settings2, Trash2 } from 'lucide-react';
+import { Boxes, DatabaseZap, Gauge, GitBranch, GitCompare, ListOrdered, Loader2, PlugZap, RefreshCw, Settings2, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import {
   installBuiltinPlugin,
@@ -29,11 +29,12 @@ import { StreamParkMigrationModal } from './streampark-migration-modal';
 import { RayFlowMigrationModal } from './rayflow-migration-modal';
 import { SqlLineagePluginPanel } from './sql-lineage-plugin-panel';
 import { JobStartupOrderModal } from './job-startup-order-modal';
+import { FlinkMonitoringPluginActions } from './flink-monitoring-plugin';
 
 const PLUGIN_META = {
   'job-difference-comparison': {
     icon: GitCompare,
-    actionLabel: '进入差异对比',
+    actionLabel: '查看差异',
   },
   'rayflow-migration': {
     icon: DatabaseZap,
@@ -46,6 +47,10 @@ const PLUGIN_META = {
   'flink-sql-lineage': {
     icon: GitBranch,
     actionLabel: '表血缘',
+  },
+  'flink-monitoring': {
+    icon: Gauge,
+    actionLabel: '查看监控',
   },
 } as const;
 
@@ -177,61 +182,58 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
     <SectionHeader
       title={scope === 'platform' ? '平台插件市场' : '插件'}
       description={scope === 'platform'
-        ? '统一展示平台提供的内置插件；各工作空间可按需添加。'
-        : '按需添加平台内置插件，并在当前工作空间维护插件配置与使用入口。'}
+        ? '浏览内置插件并添加到工作空间。'
+        : '管理当前工作空间的插件与配置。'}
     />
     {marketLoading ? <div className="flex items-center justify-center rounded-xl border border-border bg-white py-16 text-sm text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />正在读取内置插件…</div> : null}
     {!marketLoading && loadError ? <div className={licenseError ? '' : 'rounded-xl border border-rose-200 bg-rose-50 px-6 py-10 text-center'}>
       {licenseError ? <LicenseFeatureNotice feature="插件市场" description="当前无法读取插件目录，请检查企业版授权。" /> : <p className="text-sm font-semibold text-rose-700">{getErrorMessage(loadError, '读取插件失败')}</p>}
       {!licenseError ? <Button className="mt-4" variant="secondary" onClick={() => void refetchPlugins()}>重新加载</Button> : null}
     </div> : null}
-    {!marketLoading && !loadError ? <div className="grid gap-4 xl:grid-cols-2">
+    {!marketLoading && !loadError ? <div className="overflow-hidden rounded-xl border border-border bg-white divide-y divide-slate-100">
       {plugins.map((plugin) => {
         const meta = PLUGIN_META[plugin.pluginKey as keyof typeof PLUGIN_META];
         const Icon = meta?.icon ?? Boxes;
         const busy = busyKey === plugin.pluginKey;
-        return <article id={plugin.pluginKey} key={plugin.pluginKey} className="rounded-xl border border-border bg-white p-5 shadow-sm">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex min-w-0 gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-bold text-foreground">{plugin.name}</h3>
-                  <span className="text-[11px] text-muted-foreground">v{plugin.version}</span>
-                  {plugin.pluginKey === 'job-difference-comparison' && paidPluginEnabled === false ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">企业版功能</span> : null}
-                  {scope === 'workspace' && plugin.installedVersion && plugin.installedVersion !== plugin.version
-                    ? <span className="text-[11px] font-semibold text-amber-700">已装 v{plugin.installedVersion}</span>
-                    : null}
-                </div>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">{plugin.description}</p>
+        return <article id={plugin.pluginKey} key={plugin.pluginKey} className="grid gap-x-5 gap-y-3 px-4 py-3 transition-colors hover:bg-slate-50/70 lg:grid-cols-[15rem_minmax(0,1fr)_auto] lg:items-center">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600"><Icon className="h-4 w-4" /></span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h3 className="text-sm font-semibold text-slate-800">{plugin.name}</h3>
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${scope === 'platform' ? 'bg-slate-100 text-slate-600' : plugin.installed ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{scope === 'platform' ? '内置' : plugin.installed ? '已添加' : '未添加'}</span>
+                {plugin.pluginKey === 'job-difference-comparison' && paidPluginEnabled === false ? <span className="text-[10px] font-medium text-amber-700">企业版</span> : null}
               </div>
+              {scope === 'workspace' && plugin.installedVersion && plugin.installedVersion !== plugin.version ? <p className="mt-0.5 text-[10px] text-amber-700">已安装 v{plugin.installedVersion}，市场版本 v{plugin.version}</p> : null}
             </div>
-            {scope === 'platform'
-              ? <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">平台内置</span>
-              : <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${plugin.installed ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{plugin.installed ? '已添加' : '未添加'}</span>}
           </div>
-          {scope === 'workspace' && plugin.configurationHint ? <div className="mt-4 rounded-lg border border-border bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">{plugin.configurationHint}</div> : null}
-          {scope === 'workspace' && plugin.installed && plugin.pluginKey === 'flink-sql-lineage' ? <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" disabled={!canRebuildLineage || rebuildLineage.isPending} title={canRebuildLineage ? '重新提取当前工作空间已标记作业的表关系' : '需要 flink-job:update 权限'} onClick={() => void handleRebuildLineage()}>
-              {rebuildLineage.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-              {rebuildLineage.isPending ? '正在生成…' : '生成'}
-            </Button>
-            <Button variant="secondary" onClick={() => setStartupOrderOpen(true)}><ListOrdered className="h-4 w-4" />作业血缘</Button>
-            <Button variant="secondary" onClick={() => setLineageOpen(true)}><GitBranch className="h-4 w-4" />表血缘</Button>
-            <SqlLineagePluginPanel open={lineageOpen} onOpenChange={setLineageOpen} />
-            <JobStartupOrderModal open={startupOrderOpen} onOpenChange={setStartupOrderOpen} />
-          </div> : null}
-          {scope === 'workspace' ? <div className="mt-4 flex justify-end gap-2">
-            {plugin.installed && plugin.pluginKey === 'streampark-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => changePluginConfig('streampark-migration', true)}><Settings2 className="h-4 w-4" />配置</Button> : null}
-            {plugin.installed && plugin.pluginKey === 'streampark-migration' && canReadPlugins ? <Button variant="secondary" onClick={() => setStreamParkOpen(true)}><PlugZap className="h-4 w-4" />{canMigratePlugins ? meta?.actionLabel : '查看来源作业'}</Button> : null}
-            {plugin.installed && plugin.pluginKey === 'rayflow-migration' && canReadJobs ? <Button variant="secondary" onClick={() => setRayFlowOpen(true)}><PlugZap className="h-4 w-4" />{canTransferJobs ? meta?.actionLabel : '查看来源作业'}</Button> : null}
-            {plugin.installed && plugin.pluginKey === 'job-difference-comparison' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => changePluginConfig('job-difference-comparison', true)}><Settings2 className="h-4 w-4" />配置</Button> : null}
-            {plugin.installed && plugin.pluginKey === 'rayflow-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => changePluginConfig('rayflow-migration', true)}><Settings2 className="h-4 w-4" />配置</Button> : null}
-            {plugin.installed && plugin.pluginKey !== 'streampark-migration' && plugin.pluginKey !== 'rayflow-migration' && meta?.actionLabel && plugin.entryPath ? <Button asChild variant="secondary"><Link href={plugin.entryPath}><PlugZap className="h-4 w-4" />{meta.actionLabel}</Link></Button> : null}
-            {!canManageWorkspacePlugins ? <span className="self-center text-xs text-muted-foreground">插件配置与安装由工作空间管理员维护</span> : null}
-            {canManageWorkspacePlugins && plugin.installed ? <Button variant="ghost" className="text-rose-600" disabled={busy} onClick={() => setPendingUninstall(plugin)}><Trash2 className="h-4 w-4" />移除</Button> : null}
-            {canManageWorkspacePlugins && !plugin.installed ? <Button disabled={busy || (plugin.pluginKey === 'job-difference-comparison' && paidPluginEnabled === false)} onClick={() => void install(plugin)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}{plugin.pluginKey === 'job-difference-comparison' && paidPluginEnabled === false ? '需要企业版授权' : '添加到工作空间'}</Button> : null}
-          </div> : null}
+          <div className="min-w-0 lg:py-1">
+            <p className="truncate text-xs leading-5 text-slate-700" title={plugin.description}>{plugin.description}</p>
+            {scope === 'workspace' && plugin.configurationHint ? <p className="mt-0.5 truncate text-[11px] leading-4 text-slate-400" title={plugin.configurationHint}>{plugin.configurationHint}</p> : null}
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {scope === 'workspace' && plugin.installed && plugin.pluginKey === 'flink-sql-lineage' ? <>
+              <Button size="sm" variant="secondary" disabled={!canRebuildLineage || rebuildLineage.isPending} title={canRebuildLineage ? '重新提取当前工作空间已标记作业的表关系' : '需要 flink-job:update 权限'} onClick={() => void handleRebuildLineage()}>
+                {rebuildLineage.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}{rebuildLineage.isPending ? '生成中' : '生成'}
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setStartupOrderOpen(true)}><ListOrdered className="h-4 w-4" />作业血缘</Button>
+              <Button size="sm" variant="secondary" onClick={() => setLineageOpen(true)}><GitBranch className="h-4 w-4" />表血缘</Button>
+              {canManageWorkspacePlugins ? <Button size="sm" variant="ghost" className="text-rose-600" disabled={busy} onClick={() => setPendingUninstall(plugin)}><Trash2 className="h-4 w-4" />移除</Button> : null}
+              <SqlLineagePluginPanel open={lineageOpen} onOpenChange={setLineageOpen} />
+              <JobStartupOrderModal open={startupOrderOpen} onOpenChange={setStartupOrderOpen} />
+            </> : null}
+            {scope === 'workspace' && (plugin.pluginKey !== 'flink-sql-lineage' || !plugin.installed) ? <>
+              {plugin.installed && plugin.pluginKey === 'flink-monitoring' && canReadPlugins ? <FlinkMonitoringPluginActions canManage={canManageWorkspacePlugins} afterView={canManageWorkspacePlugins ? <Button size="sm" variant="ghost" className="text-rose-600" disabled={busy} onClick={() => setPendingUninstall(plugin)}><Trash2 className="h-4 w-4" />移除</Button> : null} /> : null}
+              {plugin.installed && plugin.pluginKey === 'streampark-migration' && canReadPlugins ? <Button size="sm" variant="secondary" onClick={() => setStreamParkOpen(true)}><PlugZap className="h-4 w-4" />{canMigratePlugins ? '迁移' : '查看来源作业'}</Button> : null}
+              {plugin.installed && plugin.pluginKey === 'rayflow-migration' && canReadJobs ? <Button size="sm" variant="secondary" onClick={() => setRayFlowOpen(true)}><PlugZap className="h-4 w-4" />{canTransferJobs ? '迁移' : '查看来源作业'}</Button> : null}
+              {plugin.installed && plugin.pluginKey !== 'streampark-migration' && plugin.pluginKey !== 'rayflow-migration' && meta?.actionLabel && plugin.entryPath ? <Button size="sm" asChild variant="secondary"><Link href={plugin.entryPath}><PlugZap className="h-4 w-4" />{meta.actionLabel}</Link></Button> : null}
+              {plugin.installed && plugin.pluginKey === 'streampark-migration' && canManageWorkspacePlugins ? <Button size="sm" variant="secondary" onClick={() => changePluginConfig('streampark-migration', true)}><Settings2 className="h-4 w-4" />配置</Button> : null}
+              {plugin.installed && plugin.pluginKey === 'job-difference-comparison' && canManageWorkspacePlugins ? <Button size="sm" variant="secondary" onClick={() => changePluginConfig('job-difference-comparison', true)}><Settings2 className="h-4 w-4" />配置</Button> : null}
+              {plugin.installed && plugin.pluginKey === 'rayflow-migration' && canManageWorkspacePlugins ? <Button size="sm" variant="secondary" onClick={() => changePluginConfig('rayflow-migration', true)}><Settings2 className="h-4 w-4" />配置</Button> : null}
+              {canManageWorkspacePlugins && plugin.installed && (plugin.pluginKey !== 'flink-monitoring' || !canReadPlugins) ? <Button size="sm" variant="ghost" className="text-rose-600" disabled={busy} onClick={() => setPendingUninstall(plugin)}><Trash2 className="h-4 w-4" />移除</Button> : null}
+              {canManageWorkspacePlugins && !plugin.installed ? <Button size="sm" disabled={busy || (plugin.pluginKey === 'job-difference-comparison' && paidPluginEnabled === false)} onClick={() => void install(plugin)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}{plugin.pluginKey === 'job-difference-comparison' && paidPluginEnabled === false ? '需企业版' : '添加'}</Button> : null}
+            </> : null}
+          </div>
         </article>;
       })}
     </div> : null}
