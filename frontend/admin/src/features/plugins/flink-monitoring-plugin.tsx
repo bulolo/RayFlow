@@ -22,7 +22,7 @@ type MetricData = Partial<Record<MetricKey, MatrixSeries>>;
 const EMPTY_FORM: ConfigForm = { prometheusUrl: '', namespaces: [], authType: 'NONE', username: '', secret: '' };
 const METRICS: { key: MetricKey; label: string; unit: string; color: string; icon: LucideIcon }[] = [
   { key: 'processMemoryLimitGiB', label: '所选部署内存配额', unit: 'GiB', color: '#1d4ed8', icon: MemoryStick },
-  { key: 'processMemoryUsedGiB', label: '容器内存工作集', unit: 'GiB', color: '#0f766e', icon: MemoryStick },
+  { key: 'processMemoryUsedGiB', label: '容器内存使用量', unit: 'GiB', color: '#0f766e', icon: MemoryStick },
   { key: 'tmCpu', label: 'TaskManager CPU 平均值', unit: '%', color: '#0891b2', icon: Cpu },
   { key: 'tmHeapUsedGiB', label: 'TM JVM 堆已用', unit: 'GiB', color: '#2563eb', icon: MemoryStick },
   { key: 'tmHeapMaxGiB', label: 'TM JVM 堆上限', unit: 'GiB', color: '#94a3b8', icon: MemoryStick },
@@ -206,12 +206,12 @@ function DashboardModal({ open, onOpenChange, initialSelection }: { open: boolea
       </div> : null}
       {configured && appsReady && selectedApp ? <>
       <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-slate-100/50 p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3"><div><div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-100 text-blue-700"><Cpu className="h-4 w-4" /></span><h3 className="text-sm font-bold text-slate-800">部署内存与 JM / TM 资源</h3></div><p className="mt-2 text-xs text-slate-500">配额来自 Kubernetes 容器限制；工作集为当前容器内存用量。下方 JVM 堆是进程内存的一部分。</p></div><span className="rounded-full border border-blue-100 bg-white px-2.5 py-1 text-[10px] font-semibold text-blue-700">CPU / 内存</span></div>
+        <div className="flex items-center justify-between gap-3"><div><div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-100 text-blue-700"><Cpu className="h-4 w-4" /></span><h3 className="text-sm font-bold text-slate-800">部署内存与 JM / TM 资源</h3></div><p className="mt-2 text-xs text-slate-500">内存配额来自 Kubernetes 容器限制；容器内存使用量按 Kubernetes 指标统计。下方 JVM 堆是进程内存的一部分。</p></div><span className="rounded-full border border-blue-100 bg-white px-2.5 py-1 text-[10px] font-semibold text-blue-700">CPU / 内存</span></div>
         <div className="grid gap-3 sm:grid-cols-2">
           {DEPLOYMENT_MEMORY_METRICS.map((metric) => <MetricCard key={metric.key} metric={metric} series={data[metric.key]} loading={loading} />)}
         </div>
         <div className="grid gap-4 xl:grid-cols-2">
-          <div className="xl:col-span-2"><MetricChart title="容器内存工作集与配额" unit="GiB" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '工作集', values: data.processMemoryUsedGiB?.[0]?.values ?? [], color: '#0f766e' }, { name: '配额', values: data.processMemoryLimitGiB?.[0]?.values ?? [], color: '#1d4ed8' }]} loading={loading} /></div>
+          <div className="xl:col-span-2"><MetricChart title="容器内存使用量与配额" unit="GiB" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '使用量', values: data.processMemoryUsedGiB?.[0]?.values ?? [], color: '#0f766e' }, { name: '配额', values: data.processMemoryLimitGiB?.[0]?.values ?? [], color: '#1d4ed8' }]} loading={loading} /></div>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {RESOURCE_METRICS.map((metric) => <MetricCard key={metric.key} metric={metric} series={data[metric.key]} loading={loading} />)}
