@@ -577,7 +577,7 @@ export function DevelopmentMainContent({
         key={selectedJob?.id ?? 'no-selected-job'}
         open={monitoringOpen}
         onOpenChange={setMonitoringOpen}
-        initialSelection={{ namespace: selectedMonitoringNamespace, jobName: selectedJob?.jobName }}
+        initialSelection={{ namespace: selectedMonitoringNamespace, deploymentName: selectedJob?.k8sDeploymentName, jobName: selectedJob?.jobName }}
       />
       {viewMode === 'ops' ? (
         <JobOpsView

@@ -16,19 +16,21 @@ import { getErrorMessage } from '@/lib/error-message';
 
 type ConfigForm = { prometheusUrl: string; namespaces: string[]; authType: 'NONE' | 'BASIC' | 'BEARER'; username: string; secret: string };
 type MatrixSeries = { metric?: Record<string, string>; values?: [number, string][] }[];
-type MetricKey = 'tmCpu' | 'tmHeapUsedGiB' | 'tmHeapMaxGiB' | 'tmHeapUsagePercent' | 'jmCpu' | 'jmHeapUsedGiB' | 'jmHeapMaxGiB' | 'jmHeapUsagePercent' | 'tmGcTimeMsPerSecond' | 'recordsIn' | 'recordsOut' | 'taskBusyPercent' | 'taskIdlePercent' | 'backpressure' | 'checkpointDuration' | 'checkpointAge' | 'failedCheckpoints' | 'restarts';
+type MetricKey = 'processMemoryLimitGiB' | 'processMemoryUsedGiB' | 'tmCpu' | 'tmHeapUsedGiB' | 'tmHeapMaxGiB' | 'tmHeapUsagePercent' | 'jmCpu' | 'jmHeapUsedGiB' | 'jmHeapMaxGiB' | 'jmHeapUsagePercent' | 'tmGcTimeMsPerSecond' | 'recordsIn' | 'recordsOut' | 'taskBusyPercent' | 'taskIdlePercent' | 'backpressure' | 'checkpointDuration' | 'checkpointAge' | 'failedCheckpoints' | 'restarts';
 type MetricData = Partial<Record<MetricKey, MatrixSeries>>;
 
 const EMPTY_FORM: ConfigForm = { prometheusUrl: '', namespaces: [], authType: 'NONE', username: '', secret: '' };
 const METRICS: { key: MetricKey; label: string; unit: string; color: string; icon: LucideIcon }[] = [
+  { key: 'processMemoryLimitGiB', label: '所选部署内存配额', unit: 'GiB', color: '#1d4ed8', icon: MemoryStick },
+  { key: 'processMemoryUsedGiB', label: '容器内存工作集', unit: 'GiB', color: '#0f766e', icon: MemoryStick },
   { key: 'tmCpu', label: 'TaskManager CPU 平均值', unit: '%', color: '#0891b2', icon: Cpu },
-  { key: 'tmHeapUsedGiB', label: 'TM 单实例已用堆内存', unit: 'GiB', color: '#2563eb', icon: MemoryStick },
-  { key: 'tmHeapMaxGiB', label: 'TM 单实例堆内存上限', unit: 'GiB', color: '#94a3b8', icon: MemoryStick },
-  { key: 'tmHeapUsagePercent', label: 'TM 堆内存使用率（最高实例）', unit: '%', color: '#4f46e5', icon: MemoryStick },
+  { key: 'tmHeapUsedGiB', label: 'TM JVM 堆已用', unit: 'GiB', color: '#2563eb', icon: MemoryStick },
+  { key: 'tmHeapMaxGiB', label: 'TM JVM 堆上限', unit: 'GiB', color: '#94a3b8', icon: MemoryStick },
+  { key: 'tmHeapUsagePercent', label: 'TM JVM 堆使用率', unit: '%', color: '#4f46e5', icon: MemoryStick },
   { key: 'jmCpu', label: 'JobManager CPU 平均值', unit: '%', color: '#7c3aed', icon: Cpu },
-  { key: 'jmHeapUsedGiB', label: 'JM 单实例已用堆内存', unit: 'GiB', color: '#db2777', icon: Database },
-  { key: 'jmHeapMaxGiB', label: 'JM 单实例堆内存上限', unit: 'GiB', color: '#94a3b8', icon: Database },
-  { key: 'jmHeapUsagePercent', label: 'JM 堆内存使用率（最高实例）', unit: '%', color: '#c026d3', icon: Database },
+  { key: 'jmHeapUsedGiB', label: 'JM JVM 堆已用', unit: 'GiB', color: '#db2777', icon: Database },
+  { key: 'jmHeapMaxGiB', label: 'JM JVM 堆上限', unit: 'GiB', color: '#94a3b8', icon: Database },
+  { key: 'jmHeapUsagePercent', label: 'JM JVM 堆使用率', unit: '%', color: '#c026d3', icon: Database },
   { key: 'tmGcTimeMsPerSecond', label: 'TM GC 时间平均值', unit: '毫秒/秒', color: '#ea580c', icon: Activity },
   { key: 'recordsIn', label: '输入记录速率', unit: '条/秒', color: '#2563eb', icon: ArrowDown },
   { key: 'recordsOut', label: '输出记录速率', unit: '条/秒', color: '#16a34a', icon: ArrowUp },
@@ -41,6 +43,7 @@ const METRICS: { key: MetricKey; label: string; unit: string; color: string; ico
   { key: 'restarts', label: '作业重启次数', unit: '次', color: '#ea580c', icon: RotateCcw },
 ];
 const RESOURCE_METRICS = METRICS.filter((metric) => ['tmCpu', 'tmHeapUsagePercent', 'jmCpu', 'jmHeapUsagePercent', 'tmGcTimeMsPerSecond'].includes(metric.key));
+const DEPLOYMENT_MEMORY_METRICS = METRICS.filter((metric) => ['processMemoryLimitGiB', 'processMemoryUsedGiB'].includes(metric.key));
 const STABILITY_METRICS = METRICS.filter((metric) => ['checkpointAge', 'failedCheckpoints', 'restarts'].includes(metric.key));
 const AVERAGE_METRICS = new Set<MetricKey>(['tmCpu', 'jmCpu', 'tmGcTimeMsPerSecond']);
 type MonitorSelection = { namespace?: string; jobName?: string };
@@ -203,14 +206,20 @@ function DashboardModal({ open, onOpenChange, initialSelection }: { open: boolea
       </div> : null}
       {configured && appsReady && selectedApp ? <>
       <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-slate-100/50 p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3"><div><div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-100 text-blue-700"><Cpu className="h-4 w-4" /></span><h3 className="text-sm font-bold text-slate-800">JM / TM 资源</h3></div><p className="mt-2 text-xs text-slate-500">堆内存按单个 JVM 实例展示；共享 TM 内存不会按作业拆分</p></div><span className="rounded-full border border-blue-100 bg-white px-2.5 py-1 text-[10px] font-semibold text-blue-700">JVM 监控</span></div>
+        <div className="flex items-center justify-between gap-3"><div><div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-100 text-blue-700"><Cpu className="h-4 w-4" /></span><h3 className="text-sm font-bold text-slate-800">部署内存与 JM / TM 资源</h3></div><p className="mt-2 text-xs text-slate-500">配额来自 Kubernetes 容器限制；工作集为当前容器内存用量。下方 JVM 堆是进程内存的一部分。</p></div><span className="rounded-full border border-blue-100 bg-white px-2.5 py-1 text-[10px] font-semibold text-blue-700">CPU / 内存</span></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {DEPLOYMENT_MEMORY_METRICS.map((metric) => <MetricCard key={metric.key} metric={metric} series={data[metric.key]} loading={loading} />)}
+        </div>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <div className="xl:col-span-2"><MetricChart title="容器内存工作集与配额" unit="GiB" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '工作集', values: data.processMemoryUsedGiB?.[0]?.values ?? [], color: '#0f766e' }, { name: '配额', values: data.processMemoryLimitGiB?.[0]?.values ?? [], color: '#1d4ed8' }]} loading={loading} /></div>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {RESOURCE_METRICS.map((metric) => <MetricCard key={metric.key} metric={metric} series={data[metric.key]} loading={loading} />)}
         </div>
         <div className="grid gap-4 xl:grid-cols-2">
-          <div className="xl:col-span-2"><MetricChart title="CPU 使用率（各实例）" unit="%" hours={Number(hours)} rangeEnd={rangeEnd} series={[...toChartSeries(data.tmCpu, 'TaskManager', ['#0891b2', '#0e7490', '#22d3ee']), ...toChartSeries(data.jmCpu, 'JobManager', ['#7c3aed', '#a855f7', '#c084fc'])]} loading={loading} /></div>
-          <MetricChart title="TaskManager 堆内存（各实例）" unit="GiB" hours={Number(hours)} rangeEnd={rangeEnd} series={[...toChartSeries(data.tmHeapUsedGiB, '已用', ['#2563eb', '#0891b2', '#4f46e5']), ...toChartSeries(data.tmHeapMaxGiB, '上限', ['#94a3b8', '#64748b', '#cbd5e1'])]} loading={loading} />
-          <MetricChart title="JobManager 堆内存（各实例）" unit="GiB" hours={Number(hours)} rangeEnd={rangeEnd} series={[...toChartSeries(data.jmHeapUsedGiB, '已用', ['#db2777', '#be185d', '#ec4899']), ...toChartSeries(data.jmHeapMaxGiB, '上限', ['#94a3b8', '#64748b', '#cbd5e1'])]} loading={loading} />
+          <div className="xl:col-span-2"><MetricChart title="CPU 使用率" unit="%" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: 'TaskManager 平均', values: data.tmCpu?.[0]?.values ?? [], color: '#0891b2' }, { name: 'JobManager 平均', values: data.jmCpu?.[0]?.values ?? [], color: '#7c3aed' }]} loading={loading} /></div>
+          <MetricChart title="TaskManager JVM 堆内存" unit="GiB" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '已用', values: data.tmHeapUsedGiB?.[0]?.values ?? [], color: '#2563eb' }, { name: '上限', values: data.tmHeapMaxGiB?.[0]?.values ?? [], color: '#94a3b8' }]} loading={loading} />
+          <MetricChart title="JobManager JVM 堆内存" unit="GiB" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '已用', values: data.jmHeapUsedGiB?.[0]?.values ?? [], color: '#db2777' }, { name: '上限', values: data.jmHeapMaxGiB?.[0]?.values ?? [], color: '#94a3b8' }]} loading={loading} />
         </div>
       </section>
       <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-slate-100/50 p-4 sm:p-5">
@@ -236,8 +245,8 @@ function MetricCard({ metric, series, loading }: { metric: (typeof METRICS)[numb
     : (latestSeries?.values ?? []).map((point) => Number(point[1])).filter(Number.isFinite);
   const latest = values.at(-1);
   const sourceLabel = average
-    ? `${validSeries.length} 个实例平均`
-    : latestSeries ? `最高实例：${latestSeries.metric?.pod ?? latestSeries.metric?.instance ?? latestSeries.metric?.host ?? '实例'}` : '';
+    ? '所选部署内平均'
+    : '';
   const Icon = metric.icon;
   const max = Math.max(...values, 1);
   const health = ['tmCpu', 'tmHeapUsagePercent', 'jmCpu', 'jmHeapUsagePercent'].includes(metric.key) && latest !== undefined
@@ -273,13 +282,6 @@ function averageSeriesValues(series: MatrixSeries): [number, string][] {
     samples.set(timestamp, sample);
   }));
   return [...samples.entries()].sort(([left], [right]) => left - right).map(([timestamp, sample]): [number, string] => [timestamp, String(sample.total / sample.count)]);
-}
-
-function toChartSeries(series: MatrixSeries | undefined, label: string, colors: string[]) {
-  return (series ?? []).map((item, index) => {
-    const instance = item.metric?.pod ?? item.metric?.instance ?? item.metric?.host ?? `实例 ${index + 1}`;
-    return { name: `${label} · ${instance}`, values: item.values ?? [], color: colors[index % colors.length] };
-  });
 }
 
 function MetricChart({ title, unit, hours, rangeEnd, series, loading }: { title: string; unit: string; hours: number; rangeEnd: number; series: { name: string; values: [number, string][]; color: string }[]; loading: boolean }) {
