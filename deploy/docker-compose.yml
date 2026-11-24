@@ -93,7 +93,7 @@ services:
       context: ../frontend/admin
       dockerfile: Dockerfile.prod
       additional_contexts:
-        monitoring: ./monitoring/downloads
+        monitoring: ./monitoring
     image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-admin:${RAYFLOW_IMAGE_TAG:-1.5.9}
     container_name: rayflow_admin
     environment:

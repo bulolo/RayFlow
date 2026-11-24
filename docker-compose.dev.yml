@@ -124,7 +124,8 @@ services:
     restart: unless-stopped
     volumes:
       - ./frontend/admin:/app
-      - ./deploy/monitoring/downloads:/app/public/downloads:ro
+      - ./deploy/monitoring/flink-job-monitoring.json:/app/public/downloads/flink-job-monitoring.json:ro
+      - ./deploy/monitoring/flink-podmonitor.yaml:/app/public/downloads/flink-podmonitor.yaml:ro
       - /app/node_modules
     environment:
       - CI=true

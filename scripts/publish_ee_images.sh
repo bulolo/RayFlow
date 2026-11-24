@@ -237,7 +237,7 @@ for SERVICE_CONFIG in "${SERVICES[@]}"; do
     -f "${CONTEXT_DIR}/${DOCKERFILE}"
   )
   if [[ "$SERVICE_NAME" == "admin" ]]; then
-    BUILD_CMD+=(--build-context "monitoring=${ROOT_DIR}/deploy/monitoring/downloads")
+    BUILD_CMD+=(--build-context "monitoring=${ROOT_DIR}/deploy/monitoring")
   fi
   BUILD_CMD+=(
     "${CONTEXT_DIR}"

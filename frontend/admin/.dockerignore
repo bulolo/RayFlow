@@ -6,3 +6,4 @@ dist-ssr
 tsconfig.tsbuildinfo
 pnpm-debug.log*
 .DS_Store
+public/downloads/.gitkeep
