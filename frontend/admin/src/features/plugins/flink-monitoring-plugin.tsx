@@ -194,38 +194,38 @@ function DashboardModal({ open, onOpenChange, initialSelection }: { open: boolea
   useEffect(() => { if (open && ready && configured && appsReady && selectedApp && !namespaceUnavailable) void load(); else if (!selectedApp || !appsReady) { queryGeneration.current += 1;
     // Clear results as soon as the exact single-job selection becomes invalid.
     setData({}); setLoading(false); } }, [load, namespaceUnavailable, open, ready, configured, appsReady, selectedApp, refresh]);
-  return <Modal open={open} onOpenChange={onOpenChange} title="Flink 作业监控" size="fullscreen" showFooter={false} bodyClassName="bg-slate-50/80 !p-3 sm:!p-4">
-    <div className="space-y-4">
+  return <Modal open={open} onOpenChange={onOpenChange} title="Flink 作业监控" size="fullscreen" showFooter={false} bodyClassName="bg-slate-50 !p-3 sm:!p-5 lg:!p-6">
+    <div className="mx-auto max-w-[1600px] space-y-5">
       {!configured && ready ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">请先在配置中心的 Flink 作业监控插件中配置 Prometheus 地址和命名空间。</div> : null}
       {namespaceUnavailable && ready ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">当前作业所在命名空间尚未加入监控配置，请先在配置中心 → 插件 → Flink 作业监控中添加该命名空间。</div> : null}
-      {configured ? <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-        <label className="min-w-52 flex-1 space-y-1.5 text-xs font-semibold text-slate-500">命名空间<Select value={namespace} onValueChange={(value) => { queryGeneration.current += 1; setData({}); setNamespace(value); setNamespaceUnavailable(false); setSelectedApp(''); setApps([]); setAppsReady(false); }} options={namespaces.map((value) => ({ value, label: value }))} /></label>
-        <label className="min-w-52 flex-1 space-y-1.5 text-xs font-semibold text-slate-500">Flink 部署<Select value={selectedApp} placeholder={appsReady ? '请选择一个 Flink 部署' : '正在加载部署...'} disabled={!appsReady || !apps.length} onValueChange={(value) => { queryGeneration.current += 1; setData({}); setSelectedApp(value); }} options={apps.map((value) => ({ value, label: value }))} /></label>
-        <label className="w-36 space-y-1.5 text-xs font-semibold text-slate-500">时间范围<Select value={hours} onValueChange={setHours} options={[{ value: '1', label: '最近 1 小时' }, { value: '6', label: '最近 6 小时' }, { value: '24', label: '最近 24 小时' }, { value: '72', label: '最近 3 天' }]} /></label>
-        <div className="flex items-center gap-3"><span className="text-[11px] tabular-nums text-slate-400">{lastUpdated ? `更新于 ${new Date(lastUpdated).toLocaleTimeString('zh-CN')}` : '等待数据'}</span><Button variant="secondary" disabled={loading || !selectedApp} onClick={() => setRefresh((value) => value + 1)}>{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}刷新</Button></div>
+      {configured ? <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1fr)_minmax(16rem,1.4fr)_10rem_auto] xl:items-end">
+        <label className="space-y-1.5 text-xs font-semibold text-slate-500">命名空间<Select value={namespace} onValueChange={(value) => { queryGeneration.current += 1; setData({}); setNamespace(value); setNamespaceUnavailable(false); setSelectedApp(''); setApps([]); setAppsReady(false); }} options={namespaces.map((value) => ({ value, label: value }))} /></label>
+        <label className="space-y-1.5 text-xs font-semibold text-slate-500">Flink 部署<Select value={selectedApp} placeholder={appsReady ? '请选择一个 Flink 部署' : '正在加载部署...'} disabled={!appsReady || !apps.length} onValueChange={(value) => { queryGeneration.current += 1; setData({}); setSelectedApp(value); }} options={apps.map((value) => ({ value, label: value }))} /></label>
+        <label className="space-y-1.5 text-xs font-semibold text-slate-500">时间范围<Select value={hours} onValueChange={setHours} options={[{ value: '1', label: '最近 1 小时' }, { value: '6', label: '最近 6 小时' }, { value: '24', label: '最近 24 小时' }, { value: '72', label: '最近 3 天' }]} /></label>
+        <div className="flex items-center justify-between gap-3 sm:col-span-2 xl:col-span-1 xl:justify-end"><span className="text-[11px] tabular-nums text-slate-400">{lastUpdated ? `更新于 ${new Date(lastUpdated).toLocaleTimeString('zh-CN')}` : '等待数据'}</span><Button variant="secondary" disabled={loading || !selectedApp} onClick={() => setRefresh((value) => value + 1)}>{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}刷新</Button></div>
       </div> : null}
       {configured && appsReady && selectedApp ? <>
-      <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-slate-100/50 p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3"><div><div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-100 text-blue-700"><MemoryStick className="h-4 w-4" /></span><h3 className="text-sm font-bold text-slate-800">部署内存与 JM / TM 资源</h3></div><p className="mt-2 text-xs text-slate-500">配额来自 Kubernetes 容器限制；容器内存占用包含进程、内核和文件缓存。JVM 堆只是其中一部分。</p></div><span className="rounded-full border border-blue-100 bg-white px-2.5 py-1 text-[10px] font-semibold text-blue-700">内存</span></div>
+      <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:p-6">
+        <div className="flex items-start gap-3 border-b border-slate-100 pb-4"><span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><MemoryStick className="h-4 w-4" /></span><div><h3 className="text-sm font-bold text-slate-900">资源概览</h3><p className="mt-1 text-xs leading-5 text-slate-500">所选部署的容器配额、当前占用、CPU 与 JVM 堆。</p></div></div>
         <div className="grid gap-3 sm:grid-cols-2">
           {DEPLOYMENT_MEMORY_METRICS.map((metric) => <MetricCard key={metric.key} metric={metric} series={data[metric.key]} loading={loading} />)}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
           {RESOURCE_METRICS.map((metric) => <MetricCard key={metric.key} metric={metric} series={data[metric.key]} loading={loading} />)}
         </div>
-        <div className="grid gap-4 xl:grid-cols-2">
-          <div className="xl:col-span-2"><MetricChart title="CPU 使用率" unit="%" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: 'TaskManager 平均', values: data.tmCpu?.[0]?.values ?? [], color: '#0891b2' }, { name: 'JobManager 平均', values: data.jmCpu?.[0]?.values ?? [], color: '#7c3aed' }]} loading={loading} /></div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="lg:col-span-2"><MetricChart title="CPU 使用率" unit="%" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: 'TaskManager 平均', values: data.tmCpu?.[0]?.values ?? [], color: '#0891b2' }, { name: 'JobManager 平均', values: data.jmCpu?.[0]?.values ?? [], color: '#7c3aed' }]} loading={loading} /></div>
           <MetricChart title="TaskManager JVM 堆内存" unit="GiB" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '已用', values: data.tmHeapUsedGiB?.[0]?.values ?? [], color: '#2563eb' }, { name: '上限', values: data.tmHeapMaxGiB?.[0]?.values ?? [], color: '#94a3b8' }]} loading={loading} />
           <MetricChart title="JobManager JVM 堆内存" unit="GiB" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '已用', values: data.jmHeapUsedGiB?.[0]?.values ?? [], color: '#db2777' }, { name: '上限', values: data.jmHeapMaxGiB?.[0]?.values ?? [], color: '#94a3b8' }]} loading={loading} />
         </div>
       </section>
-      <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-slate-100/50 p-4 sm:p-5">
-        <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-violet-700"><Activity className="h-4 w-4" /></span><div><h3 className="text-sm font-bold text-slate-800">作业运行指标</h3><p className="mt-1 text-xs text-slate-500">数据吞吐、Checkpoint、反压与稳定性</p></div></div>
-        <div className="grid gap-4 xl:grid-cols-2">
+      <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:p-6">
+        <div className="flex items-start gap-3 border-b border-slate-100 pb-4"><span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><Activity className="h-4 w-4" /></span><div><h3 className="text-sm font-bold text-slate-900">作业运行</h3><p className="mt-1 text-xs leading-5 text-slate-500">数据吞吐、Checkpoint、任务时间分布与稳定性。</p></div></div>
+        <div className="grid gap-4 lg:grid-cols-2">
           <MetricChart title="输入 / 输出记录速率" unit="条/秒" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '输入', values: data.recordsIn?.[0]?.values ?? [], color: '#2563eb' }, { name: '输出', values: data.recordsOut?.[0]?.values ?? [], color: '#16a34a' }]} loading={loading} />
           <MetricChart title="Checkpoint 耗时" unit="秒" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '耗时', values: data.checkpointDuration?.[0]?.values ?? [], color: '#7c3aed' }]} loading={loading} />
-          <div className="xl:col-span-2"><MetricChart title="任务时间分布" unit="%" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '忙碌', values: data.taskBusyPercent?.[0]?.values ?? [], color: '#0891b2' }, { name: '空闲', values: data.taskIdlePercent?.[0]?.values ?? [], color: '#94a3b8' }, { name: '反压', values: data.backpressure?.[0]?.values ?? [], color: '#e11d48' }]} loading={loading} /></div>
-          <div className="xl:col-span-2"><div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Checkpoint 与稳定性</div><div className="grid gap-3 sm:grid-cols-3">{STABILITY_METRICS.map((metric) => <MetricCard key={metric.key} metric={metric} series={data[metric.key]} loading={loading} />)}</div></div>
+          <div className="lg:col-span-2"><MetricChart title="任务时间分布" unit="%" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '忙碌', values: data.taskBusyPercent?.[0]?.values ?? [], color: '#0891b2' }, { name: '空闲', values: data.taskIdlePercent?.[0]?.values ?? [], color: '#94a3b8' }, { name: '反压', values: data.backpressure?.[0]?.values ?? [], color: '#e11d48' }]} loading={loading} /></div>
+          <div className="lg:col-span-2"><div className="mb-3 text-xs font-semibold text-slate-500">Checkpoint 与稳定性</div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{STABILITY_METRICS.map((metric) => <MetricCard key={metric.key} metric={metric} series={data[metric.key]} loading={loading} />)}</div></div>
         </div>
       </section>
       </> : configured && appsReady && !selectedApp ? <div className="rounded-xl border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500">{apps.length ? '请选择一个 Flink 部署查看监控指标。' : '当前命名空间没有运行中的 Flink 部署。'}</div> : configured && !appsReady ? <div className="flex justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div> : null}
@@ -237,6 +237,7 @@ function MetricCard({ metric, series, loading }: { metric: (typeof METRICS)[numb
   const validSeries = (series ?? []).filter((item) => item.values?.length);
   const latestSeries = [...validSeries].sort((left, right) => Number(right.values?.at(-1)?.[1]) - Number(left.values?.at(-1)?.[1]))[0];
   const average = AVERAGE_METRICS.has(metric.key);
+  const configurationMetric = metric.key === 'processMemoryLimitGiB';
   const values = average
     ? averageSeriesValues(validSeries).map((point) => Number(point[1])).filter(Number.isFinite)
     : (latestSeries?.values ?? []).map((point) => Number(point[1])).filter(Number.isFinite);
@@ -264,7 +265,7 @@ function MetricCard({ metric, series, loading }: { metric: (typeof METRICS)[numb
       {health ? <span className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-semibold ${health === 'high' ? 'bg-rose-50 text-rose-700' : health === 'warn' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{health === 'high' ? '高负载' : health === 'warn' ? '需关注' : '正常'}</span> : null}
     </div>
     {sourceLabel ? <Tooltip content={sourceLabel}><div className="mt-1 truncate text-[10px] text-slate-400">{sourceLabel}</div></Tooltip> : null}
-    <div className="mt-2 h-7">{values.length > 1 ? <svg viewBox="0 0 100 20" preserveAspectRatio="none" className="h-full w-full overflow-visible"><polyline points={sparkline} fill="none" stroke={metric.color} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /></svg> : <span className="text-[10px] text-slate-400">Prometheus 指标</span>}</div>
+    <div className="mt-2 h-7">{!configurationMetric && values.length > 1 ? <svg viewBox="0 0 100 20" preserveAspectRatio="none" className="h-full w-full overflow-visible"><polyline points={sparkline} fill="none" stroke={metric.color} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /></svg> : <span className="text-[10px] text-slate-400">{configurationMetric ? 'Kubernetes 资源限制' : 'Prometheus 指标'}</span>}</div>
   </div>;
 }
 
