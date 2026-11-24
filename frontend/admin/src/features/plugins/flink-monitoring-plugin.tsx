@@ -210,9 +210,6 @@ function DashboardModal({ open, onOpenChange, initialSelection }: { open: boolea
         <div className="grid gap-3 sm:grid-cols-2">
           {DEPLOYMENT_MEMORY_METRICS.map((metric) => <MetricCard key={metric.key} metric={metric} series={data[metric.key]} loading={loading} />)}
         </div>
-        <div className="grid gap-4 xl:grid-cols-2">
-          <div className="xl:col-span-2"><MetricChart title="容器内存占用趋势" unit="GiB" hours={Number(hours)} rangeEnd={rangeEnd} series={[{ name: '内存占用', values: data.processMemoryUsedGiB?.[0]?.values ?? [], color: '#0f766e' }]} loading={loading} /></div>
-        </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {RESOURCE_METRICS.map((metric) => <MetricCard key={metric.key} metric={metric} series={data[metric.key]} loading={loading} />)}
         </div>
