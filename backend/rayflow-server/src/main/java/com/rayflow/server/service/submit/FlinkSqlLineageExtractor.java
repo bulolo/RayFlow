@@ -1,9 +1,11 @@
 package com.rayflow.server.service.submit;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -15,6 +17,11 @@ public final class FlinkSqlLineageExtractor {
     private static final String DATABASE_REFERENCE = IDENTIFIER + "(?:\\s*\\.\\s*" + IDENTIFIER + ")?";
     private static final Pattern TARGET = Pattern.compile("(?is)\\bINSERT\\s+(?:(?:OVERWRITE\\s+INTO)|(?:INTO)|(?:OVERWRITE))\\s+(?:TABLE\\s+)?(" + TABLE + ")");
     private static final Pattern CREATE_TABLE_TARGET = Pattern.compile("(?is)\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?(?:TEMPORARY\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(" + TABLE + ")");
+    private static final Pattern CREATE_TEMPORARY_VIEW = Pattern.compile(
+            "(?is)^\\s*CREATE\\s+TEMPORARY\\s+VIEW\\s+(IF\\s+NOT\\s+EXISTS\\s+)?(" + TABLE
+                    + ")(?:\\s*\\([^)]*\\))?\\s+AS\\s+");
+    private static final Pattern DROP_TEMPORARY_VIEW = Pattern.compile(
+            "(?is)^\\s*DROP\\s+TEMPORARY\\s+VIEW\\s+(?:IF\\s+EXISTS\\s+)?(" + TABLE + ")\\s*;?\\s*$");
     private static final Pattern CREATE_CATALOG_TARGET = Pattern.compile("(?is)\\bCREATE\\s+(?:CATALOG|TEMPORARY\\s+CATALOG)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(" + IDENTIFIER + ")");
     private static final Pattern PAIMON_CATALOG_VARIABLE = Pattern.compile("\\$\\{([\\p{L}\\p{N}_$-]*paimon[\\p{L}\\p{N}_$-]*-catalog)}", Pattern.CASE_INSENSITIVE);
     private static final Pattern CONNECTOR_OPTION = Pattern.compile("(?is)['\"](?:connector|type)['\"]\\s*=\\s*['\"]([^'\"]+)['\"]");
@@ -42,9 +49,10 @@ public final class FlinkSqlLineageExtractor {
         List<Edge> edges = new ArrayList<>();
         String currentCatalog = "default_catalog";
         String currentDatabase = "default_database";
-        java.util.Map<String, String> sourceTypesByTable = new java.util.LinkedHashMap<>();
-        java.util.Map<String, String> sourceTypesByCatalog = new java.util.LinkedHashMap<>();
-        java.util.Map<String, String> defaultDatabasesByCatalog = new java.util.LinkedHashMap<>();
+        Map<String, String> sourceTypesByTable = new LinkedHashMap<>();
+        Map<String, String> sourceTypesByCatalog = new LinkedHashMap<>();
+        Map<String, String> defaultDatabasesByCatalog = new LinkedHashMap<>();
+        Map<String, Set<String>> temporaryViewSources = new LinkedHashMap<>();
         Set<String> ephemeralTables = new LinkedHashSet<>();
         for (int i = 0; i < statements.size(); i++) {
             String statement = statements.get(i);
@@ -78,6 +86,21 @@ public final class FlinkSqlLineageExtractor {
                 }
                 continue;
             }
+            Matcher dropView = DROP_TEMPORARY_VIEW.matcher(visibleSql);
+            if (dropView.matches()) {
+                temporaryViewSources.remove(qualify(normalize(dropView.group(1)), currentCatalog, currentDatabase));
+                continue;
+            }
+            Matcher createView = CREATE_TEMPORARY_VIEW.matcher(visibleSql);
+            if (createView.find()) {
+                String view = qualify(normalize(createView.group(2)), currentCatalog, currentDatabase);
+                if (createView.group(1) == null || !temporaryViewSources.containsKey(view)) {
+                    // Resolve unqualified names in the view's own catalog and database.
+                    temporaryViewSources.put(view, resolveSources(visibleSql.substring(createView.end()),
+                            currentCatalog, currentDatabase, temporaryViewSources));
+                }
+                continue;
+            }
             Matcher targetMatcher = TARGET.matcher(visibleSql);
             if (!targetMatcher.find()) {
                 Matcher createTableMatcher = CREATE_TABLE_TARGET.matcher(visibleSql);
@@ -94,51 +117,60 @@ public final class FlinkSqlLineageExtractor {
             }
             String target = qualify(normalize(targetMatcher.group(1)), currentCatalog, currentDatabase);
             if (ephemeralTables.contains(target)) continue;
-            Set<String> ctes = new LinkedHashSet<>();
-            Matcher cteMatcher = CTE.matcher(visibleSql);
-            while (cteMatcher.find()) ctes.add(normalize(cteMatcher.group(1)));
-            List<String> sources = new ArrayList<>();
-            Set<String> aliases = new LinkedHashSet<>();
-            Matcher sourceMatcher = SOURCE.matcher(visibleSql);
-            while (sourceMatcher.find()) {
-                String source = normalize(sourceMatcher.group(1));
-                int nextToken = sourceMatcher.end();
-                while (nextToken < visibleSql.length() && Character.isWhitespace(visibleSql.charAt(nextToken))) nextToken++;
-                if (nextToken < visibleSql.length() && visibleSql.charAt(nextToken) == '(') continue;
-                sources.add(source);
-                String alias = sourceAlias(visibleSql, sourceMatcher.end());
-                if (alias != null) aliases.add(alias);
-            }
-            for (String source : sources) {
-                if (!ctes.contains(source) && !isAliasQualifiedColumn(source, aliases)) {
-                    String qualifiedSource = qualify(source, currentCatalog, currentDatabase);
-                    if (ephemeralTables.contains(qualifiedSource)) continue;
-                    if (qualifiedSource.equals(target)) continue;
-                    String sourceType = sourceTypesByTable.getOrDefault(qualifiedSource, sourceTypesByCatalog.get(currentCatalog));
-                    Edge edge = new Edge(qualifiedSource, target, i + 1, sourceType);
-                    if (!edges.contains(edge)) edges.add(edge);
-                }
-            }
-            if (sources.isEmpty()) {
-                String sourceTable = null;
-                String sourceType = null;
-                if (INLINE_VALUES.matcher(visibleSql).find()) {
-                    sourceTable = "values://inline";
-                    sourceType = "VALUES";
-                } else if (SOURCE_CLAUSE.matcher(visibleSql).find()) {
-                    sourceTable = "unknown://source";
-                    sourceType = "UNKNOWN";
-                } else if (QUERY.matcher(visibleSql).find()) {
-                    sourceTable = "literal://inline";
-                    sourceType = "LITERAL";
-                }
-                if (sourceTable != null) {
-                    Edge literalOrUnresolvedSource = new Edge(sourceTable, target, i + 1, sourceType);
-                    if (!edges.contains(literalOrUnresolvedSource)) edges.add(literalOrUnresolvedSource);
-                }
+            for (String source : resolveSources(visibleSql, currentCatalog, currentDatabase, temporaryViewSources)) {
+                if (ephemeralTables.contains(source) || source.equals(target)) continue;
+                String sourceType = switch (source) {
+                    case "values://inline" -> "VALUES";
+                    case "unknown://source" -> "UNKNOWN";
+                    case "literal://inline" -> "LITERAL";
+                    default -> sourceTypesByTable.getOrDefault(source,
+                            sourceTypesByCatalog.get(source.substring(0, source.indexOf('.'))));
+                };
+                Edge edge = new Edge(source, target, i + 1, sourceType);
+                if (!edges.contains(edge)) edges.add(edge);
             }
         }
         return List.copyOf(edges);
+    }
+
+    private static Set<String> resolveSources(String visibleSql, String catalog, String database,
+                                              Map<String, Set<String>> temporaryViewSources) {
+        Set<String> ctes = new LinkedHashSet<>();
+        Matcher cteMatcher = CTE.matcher(visibleSql);
+        while (cteMatcher.find()) ctes.add(normalize(cteMatcher.group(1)));
+        List<String> sources = new ArrayList<>();
+        Set<String> aliases = new LinkedHashSet<>();
+        Matcher sourceMatcher = SOURCE.matcher(visibleSql);
+        while (sourceMatcher.find()) {
+            String source = normalize(sourceMatcher.group(1));
+            int nextToken = sourceMatcher.end();
+            while (nextToken < visibleSql.length() && Character.isWhitespace(visibleSql.charAt(nextToken))) nextToken++;
+            if (nextToken < visibleSql.length() && visibleSql.charAt(nextToken) == '(') continue;
+            sources.add(source);
+            String alias = sourceAlias(visibleSql, sourceMatcher.end());
+            if (alias != null) aliases.add(alias);
+        }
+        Set<String> resolved = new LinkedHashSet<>();
+        for (String source : sources) {
+            if (ctes.contains(source) || isAliasQualifiedColumn(source, aliases)) continue;
+            String qualifiedSource = qualify(source, catalog, database);
+            Set<String> viewSources = temporaryViewSources.get(qualifiedSource);
+            if (viewSources == null) {
+                resolved.add(qualifiedSource);
+            } else {
+                resolved.addAll(viewSources);
+            }
+        }
+        if (sources.isEmpty()) {
+            if (INLINE_VALUES.matcher(visibleSql).find()) {
+                resolved.add("values://inline");
+            } else if (SOURCE_CLAUSE.matcher(visibleSql).find()) {
+                resolved.add("unknown://source");
+            } else if (QUERY.matcher(visibleSql).find()) {
+                resolved.add("literal://inline");
+            }
+        }
+        return resolved;
     }
 
     private static String expandPaimonCatalogVariables(String sql) {
