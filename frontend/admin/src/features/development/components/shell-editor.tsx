@@ -63,7 +63,6 @@ export function ShellEditor({ cancelDisabled, content, docUrl, jobDescription, j
       <div className="flex min-h-[38px] shrink-0 items-center justify-between border-b border-border bg-slate-50/50 px-3 py-1">
         <div className="flex items-center gap-1.5">
           <EditorToolButton onClick={onSave} disabled={saveDisabled} className="flex h-7 w-7 items-center justify-center p-0 text-slate-500 hover:bg-slate-100 hover:text-slate-900" tooltip={editorShortcutTooltip('保存', 'save')}><Save className="h-4 w-4" /></EditorToolButton>
-          {onOpenLineage ? <EditorToolButton onClick={onOpenLineage} className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 hover:bg-violet-50 hover:text-violet-700" tooltip="打开当前作业的血缘窗口"><GitBranch className="h-4 w-4" /></EditorToolButton> : null}
           <div className="mx-1 h-3 w-px bg-slate-200" />
           <EditorToolButton onClick={onPublish} disabled={publishDisabled} className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 hover:bg-violet-50 hover:text-violet-700" statusDot={publishStatusDot} tooltip={publishTooltip ?? '发布最新版本'} tooltipClassName={ACTION_TOOLTIP_CLASS_NAME}><Rocket className="h-4 w-4" /></EditorToolButton>
           <EditorToolButton onClick={onRunVersion} disabled={runVersionDisabled} className="flex h-7 w-7 items-center justify-center p-0 text-green-600 hover:bg-green-50 hover:text-green-700" tooltip={runVersionTooltip ?? '运行正式版本'}><Play className="h-4 w-4" /></EditorToolButton>
@@ -71,6 +70,7 @@ export function ShellEditor({ cancelDisabled, content, docUrl, jobDescription, j
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <EditorMonitoringToolButton disabled={monitoringDisabled} onClick={onOpenMonitoring} tooltip={monitoringTooltip} />
+          {onOpenLineage ? <EditorToolButton onClick={onOpenLineage} className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 hover:bg-violet-50 hover:text-violet-700" tooltip="打开当前作业的血缘窗口"><GitBranch className="h-4 w-4" /></EditorToolButton> : null}
           {docUrl ? (
             <Tooltip content="查看作业文档">
               <button type="button" onClick={() => window.open(docUrl, '_blank', 'noopener,noreferrer')} aria-label="查看作业文档" className="flex h-7 w-7 items-center justify-center rounded text-primary transition hover:bg-primary/10">
