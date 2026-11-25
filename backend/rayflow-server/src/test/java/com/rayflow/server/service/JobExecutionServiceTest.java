@@ -1,8 +1,12 @@
 package com.rayflow.server.service;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.mapper.JobExecutionMapper;
 import com.rayflow.server.model.entity.JobExecution;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -16,12 +20,33 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class JobExecutionServiceTest {
+
+    @Test
+    void attachingSubmissionPayloadDoesNotWriteTheExecutionStatus() {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), "execution-test"),
+                JobExecution.class);
+        JobExecutionMapper mapper = mock(JobExecutionMapper.class);
+        JobExecutionService service = new JobExecutionService(
+                flinkProperties(), new com.fasterxml.jackson.databind.ObjectMapper());
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+        JobExecution execution = execution(8L, "SUBMITTING");
+
+        service.attachSubmitPayload(execution, "{\"jobType\":\"SQL\"}");
+
+        var update = forClass(LambdaUpdateWrapper.class);
+        verify(mapper).update(isNull(), update.capture());
+        assertTrue(update.getValue().getSqlSet().contains("submit_payload="));
+        assertFalse(update.getValue().getSqlSet().contains("status="));
+        assertEquals("{\"jobType\":\"SQL\"}", execution.getSubmitPayload());
+    }
 
     @Test
     void schedulesDurableCleanupAfterFinishedK8sExecution() {

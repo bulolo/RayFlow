@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
@@ -361,9 +360,8 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
             throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "工作流历史版本不存在或已被清理");
         }
 
-        ParsedWorkflowSnapshot parsedSnapshot = readSnapshot(sourceVersion);
-        SchedulerDefinitionResponse snapshot = parsedSnapshot.definition();
-        SchedulerDefinitionRequest definitionRequest = definitionService.toDefinitionRequest(snapshot);
+        SchedulerWorkflowSnapshot snapshot = readSnapshot(sourceVersion);
+        SchedulerDefinitionRequest definitionRequest = definitionService.toDefinitionRequest(snapshot.definition());
         SchedulerValidationResponse validation = definitionService.validateDefinition(definitionRequest);
         if (!Boolean.TRUE.equals(validation.getValid()) || definitionRequest.getNodes() == null
                 || definitionRequest.getNodes().isEmpty()) {
@@ -374,7 +372,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), String.join("; ", errors));
         }
 
-        applyWorkflowSnapshot(workflow, snapshot.getWorkflow(), parsedSnapshot.workflowNode());
+        applyWorkflowSnapshot(workflow, snapshot);
         validateUniqueName(workflow.getWorkflowName(), workflow.getTenantId(), workflow.getId());
         updateById(workflow);
         SchedulerWorkflowResponse restoredWorkflowResponse = SchedulerWorkflowResponse.from(
@@ -676,40 +674,37 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         return SchedulerVersionResponse.from(version, creatorName(version.getCreatedBy()));
     }
 
-    private ParsedWorkflowSnapshot readSnapshot(SchedulerWorkflowVersion version) {
+    private SchedulerWorkflowSnapshot readSnapshot(SchedulerWorkflowVersion version) {
         if (version == null || !StringUtils.hasText(version.getSnapshotJson())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流历史版本快照为空，不能回滚");
         }
         try {
-            JsonNode root = objectMapper.readTree(version.getSnapshotJson());
-            SchedulerDefinitionResponse definition = objectMapper.treeToValue(root, SchedulerDefinitionResponse.class);
-            return new ParsedWorkflowSnapshot(definition, root.path("workflow"));
+            SchedulerWorkflowSnapshot snapshot = SchedulerWorkflowSnapshot.read(objectMapper, version.getSnapshotJson());
+            if (!snapshot.hasWorkflowSettings()) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流历史版本缺少工作流配置，不能回滚");
+            }
+            return snapshot;
         } catch (JsonProcessingException e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流历史版本快照解析失败");
         }
     }
 
-    private void applyWorkflowSnapshot(
-            SchedulerWorkflow workflow,
-            SchedulerWorkflowResponse snapshot,
-            JsonNode workflowNode) {
-        if (snapshot == null || workflowNode == null || !workflowNode.isObject()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流历史版本缺少工作流配置，不能回滚");
-        }
+    private void applyWorkflowSnapshot(SchedulerWorkflow workflow, SchedulerWorkflowSnapshot versionSnapshot) {
+        SchedulerWorkflowResponse snapshot = versionSnapshot.definition().getWorkflow();
         // Name, schedule, and enable state are immediate workflow settings, not part of rollback.
-        if (workflowNode.has("executionMode")) {
+        if (versionSnapshot.hasWorkflowField("executionMode")) {
             workflow.setExecutionMode(defaultString(snapshot.getExecutionMode(), EXECUTION_MODE_TOPOLOGY));
         }
-        if (workflowNode.has("failureStrategy")) {
+        if (versionSnapshot.hasWorkflowField("failureStrategy")) {
             workflow.setFailureStrategy(defaultString(snapshot.getFailureStrategy(), FAILURE_STRATEGY_BLOCK_ALL));
         }
-        if (workflowNode.has("concurrentPolicy")) {
+        if (versionSnapshot.hasWorkflowField("concurrentPolicy")) {
             workflow.setConcurrentPolicy(defaultString(snapshot.getConcurrentPolicy(), CONCURRENT_POLICY_SERIAL_RUNS));
         }
-        if (workflowNode.has("alertChannelId")) {
+        if (versionSnapshot.hasWorkflowField("alertChannelId")) {
             workflow.setAlertChannelId(snapshot.getAlertChannelId());
         }
-        if (workflowNode.has("alertRule")) {
+        if (versionSnapshot.hasWorkflowField("alertRule")) {
             workflow.setAlertRule(defaultString(snapshot.getAlertRule(), ALERT_RULE_DEFAULT));
         }
         workflow.setNextRunTime(nextRunTime(workflow));
@@ -730,10 +725,4 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     private static String defaultString(String value, String fallback) {
         return StringUtils.hasText(value) ? value.trim() : fallback;
     }
-
-    private record ParsedWorkflowSnapshot(
-            SchedulerDefinitionResponse definition,
-            JsonNode workflowNode) {
-    }
-
 }

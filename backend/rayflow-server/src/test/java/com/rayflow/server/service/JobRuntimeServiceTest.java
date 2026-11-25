@@ -19,6 +19,8 @@ import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -26,14 +28,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class JobRuntimeServiceTest {
@@ -60,10 +65,11 @@ class JobRuntimeServiceTest {
     private final SchedulerStarRocksSqlService schedulerStarRocksSqlService = mock(SchedulerStarRocksSqlService.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final LocalJobRuntimeService localJobRuntimeService = new LocalJobRuntimeService(
-            jobMapper, jobExecutionService, jobRuntimeHistoryPruner, jobAlertService,
+            jobMapper, new JobRuntimeStateStore(jobMapper, jobExecutionService), jobExecutionService, jobRuntimeHistoryPruner, jobAlertService,
             remoteShellExecutionService, schedulerStarRocksSqlService, objectMapper);
     private final JobRuntimeService service = new JobRuntimeService(
             jobMapper,
+            new JobRuntimeStateStore(jobMapper, jobExecutionService),
             flinkClusterService,
             tenantAccessService,
             restFlinkJobSubmitter,
@@ -78,12 +84,88 @@ class JobRuntimeServiceTest {
             jobRuntimeHistoryPruner,
             localJobRuntimeService,
             objectMapper,
+            new PaimonStartupPolicy(objectMapper),
             flinkProperties(),
             mock(FlinkSavepointService.class));
 
     @BeforeEach
     void configureSynchronousShellExecutor() {
         ReflectionTestUtils.setField(localJobRuntimeService, "shellJobExecutor", (Executor) Runnable::run);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SHELL", "STARROCKS_SQL"})
+    void startsOneLocalExecutionAndReturnsItsIdFromTheAsyncEntryPoint(String jobType) {
+        Job job = new Job();
+        job.setId(21L);
+        job.setJobType("SQL");
+        job.setClusterId(99L);
+        job.setStatus(JobStatus.FINISHED.value());
+        job.setPublishStatus("PUBLISHED");
+        Job published = new Job();
+        published.setJobType(jobType);
+        published.setServerConnectionId(9L);
+        published.setStarrocksConnectionId(19L);
+        published.setContent("SELECT 1");
+        JobVersion version = new JobVersion();
+        version.setId(31L);
+        version.setVersionName("V1");
+        JobExecution execution = new JobExecution();
+        execution.setId(41L);
+        when(tenantAccessService.requireCurrentTenantId()).thenReturn(2L);
+        User user = new User();
+        user.setId(7L);
+        when(tenantAccessService.requireCurrentUser()).thenReturn(user);
+        when(jobMapper.selectOne(any())).thenReturn(job);
+        when(jobVersionService.latestVersionRequired(21L, 2L)).thenReturn(version);
+        when(jobVersionService.readSnapshot(version, job)).thenReturn(published);
+        when(runtimeSnapshotBuilder.copyJobForRuntime(published, Map.of())).thenReturn(published);
+        when(jobExecutionService.createSubmitting(21L, 31L, "V1", 2L, 7L, null)).thenReturn(execution);
+
+        assertSame(execution, service.startJobAsync(21L, null));
+
+        assertEquals(41L, job.getCurrentExecutionId());
+        verify(jobExecutionService).createSubmitting(21L, 31L, "V1", 2L, 7L, null);
+        verify(jobExecutionService, never()).createSubmitting(21L, 31L, "V1", 2L, 7L, 99L);
+        verify(jobExecutionService).markLocalRunningIfSubmitting(execution);
+        verifyNoInteractions(flinkClusterService);
+    }
+
+    @Test
+    void queuedFlinkSubmissionDoesNotOverwriteCancellation() {
+        var queuedTask = new AtomicReference<Runnable>();
+        ReflectionTestUtils.setField(service, "jobSubmitExecutor", (Executor) queuedTask::set);
+        Job job = new Job();
+        job.setId(21L);
+        job.setTenantId(2L);
+        job.setJobType("SQL");
+        job.setClusterId(3L);
+        job.setStatus(JobStatus.FINISHED.value());
+        job.setPublishStatus("PUBLISHED");
+        JobVersion version = new JobVersion();
+        version.setId(31L);
+        version.setVersionName("V1");
+        JobExecution execution = new JobExecution();
+        execution.setId(41L);
+        User user = new User();
+        user.setId(7L);
+        when(tenantAccessService.requireCurrentTenantId()).thenReturn(2L);
+        when(tenantAccessService.requireCurrentUser()).thenReturn(user);
+        when(jobMapper.selectOne(any())).thenReturn(job);
+        when(jobVersionService.latestVersionRequired(21L, 2L)).thenReturn(version);
+        when(jobVersionService.readSnapshot(version, job)).thenReturn(job);
+        when(jobVersionService.getVersionRequired(21L, 31L, 2L)).thenReturn(version);
+        when(jobExecutionService.createSubmitting(21L, 31L, "V1", 2L, 7L, 3L)).thenReturn(execution);
+
+        assertSame(execution, service.startJobAsync(21L, null));
+        job.setStatus(JobStatus.CANCELED.value());
+        when(jobExecutionService.isCanceled(41L)).thenReturn(true);
+        queuedTask.get().run();
+
+        assertEquals(JobStatus.CANCELED.value(), job.getStatus());
+        verify(jobMapper).update(isNull(), any());
+        verify(jobExecutionService, never()).attachSubmitPayload(any(), any());
+        verifyNoInteractions(flinkClusterService, sqlGatewayFlinkJobSubmitter, restFlinkJobSubmitter);
     }
 
     @Test

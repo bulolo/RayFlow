@@ -1,4 +1,4 @@
-package com.rayflow.server.service.submit;
+package com.rayflow.server.service.lineage;
 
 import org.junit.jupiter.api.Test;
 

@@ -2,7 +2,6 @@ package com.rayflow.server.service.submit;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class K8sFlinkDeploymentManifestBuilderTest {
@@ -56,37 +55,5 @@ class K8sFlinkDeploymentManifestBuilderTest {
         org.junit.jupiter.api.Assertions.assertEquals("4g", manifest.at("/spec/flinkConfiguration/jobmanager.memory.heap.size").asText());
         job.setJobManagerMemory("4Gi");
         assertThrows(com.rayflow.common.exception.BusinessException.class, () -> builder.build(job, cluster, "test", "job-1", null));
-    }
-
-    @Test
-    void splitArgsRespectsQuotedValues() {
-        assertArrayEquals(
-                new String[] {
-                        "mysql_sync_database",
-                        "--including_tables",
-                        "sap_outstock_receipt",
-                        "--table_conf",
-                        "snapshot.time-retained=6h"
-                },
-                K8sFlinkDeploymentManifestBuilder.splitArgs("""
-                        mysql_sync_database
-                        --including_tables "sap_outstock_receipt"
-                        --table_conf snapshot.time-retained=6h
-                        """)
-        );
-    }
-
-    @Test
-    void splitArgsKeepsWhitespaceInsideQuotes() {
-        assertArrayEquals(
-                new String[] {"--name", "hello world", "--literal", "a b"},
-                K8sFlinkDeploymentManifestBuilder.splitArgs("--name 'hello world' --literal a\\ b")
-        );
-    }
-
-    @Test
-    void splitArgsRejectsUnclosedQuote() {
-        assertThrows(RuntimeException.class,
-                () -> K8sFlinkDeploymentManifestBuilder.splitArgs("--including_tables \"sap_outstock_receipt"));
     }
 }

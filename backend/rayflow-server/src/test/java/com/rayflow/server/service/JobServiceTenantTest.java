@@ -1,13 +1,10 @@
 package com.rayflow.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.rayflow.server.mapper.DebeziumCdcJobMapper;
 import com.rayflow.server.mapper.FlinkCheckpointHistoryMapper;
 import com.rayflow.server.mapper.FlinkSavepointMapper;
 import com.rayflow.server.mapper.JobExecutionMapper;
-import com.rayflow.server.mapper.JobLineageMapper;
 import com.rayflow.server.mapper.JobMapper;
-import com.rayflow.server.mapper.PaimonCatalogMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowMapper;
@@ -17,6 +14,7 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.JobExecution;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PublishStatus;
+import com.rayflow.server.service.lineage.JobLineageService;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -40,8 +38,7 @@ class JobServiceTenantTest {
         com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(
                 new org.apache.ibatis.builder.MapperBuilderAssistant(new com.baomidou.mybatisplus.core.MybatisConfiguration(), "test"), Job.class);
         JobMapper jobMapper = mock(JobMapper.class);
-        PaimonCatalogMapper catalogMapper = mock(PaimonCatalogMapper.class);
-        DebeziumCdcJobMapper debeziumMapper = mock(DebeziumCdcJobMapper.class);
+        JobLineageService lineageService = mock(JobLineageService.class);
         FlinkClusterService clusterService = mock(FlinkClusterService.class);
         TenantAccessService tenantAccessService = mock(TenantAccessService.class);
         JobVersionService versionService = mock(JobVersionService.class);
@@ -52,8 +49,7 @@ class JobServiceTenantTest {
                 mock(K8sOperatorApplicationSubmitter.class),
                 mock(JobExecutionService.class),
                 mock(JobExecutionMapper.class),
-                mock(JobLineageMapper.class),
-                catalogMapper,
+                lineageService,
                 mock(VariableService.class),
                 mock(FlinkSavepointMapper.class),
                 mock(FlinkCheckpointHistoryMapper.class),
@@ -72,9 +68,6 @@ class JobServiceTenantTest {
                 mock(SchedulerNodeExecutionMapper.class),
                 new ObjectMapper());
         ReflectionTestUtils.setField(service, "baseMapper", jobMapper);
-        ReflectionTestUtils.setField(service, "debeziumCdcJobMapper", debeziumMapper);
-        when(catalogMapper.selectList(any())).thenReturn(List.of());
-        when(debeziumMapper.selectList(any())).thenReturn(List.of());
 
         Job existing = definition("SELECT 1");
         existing.setId(7L);
@@ -109,6 +102,7 @@ class JobServiceTenantTest {
             org.assertj.core.api.Assertions.assertThat(replacement.getValue().getParamNameValuePairs().values())
                     .containsNull();
         } else verify(jobMapper).updateById(captor.capture());
+        verify(lineageService).refreshForSavedJob(captor.getValue());
         assertEquals("SELECT 2", captor.getValue().getContent());
         assertEquals("RUNNING", captor.getValue().getStatus());
         assertEquals("runtime-job-id", captor.getValue().getFlinkJobId());
@@ -130,8 +124,7 @@ class JobServiceTenantTest {
                 mock(K8sOperatorApplicationSubmitter.class),
                 executionService,
                 executionMapper,
-                mock(JobLineageMapper.class),
-                mock(PaimonCatalogMapper.class),
+                mock(JobLineageService.class),
                 mock(VariableService.class),
                 mock(FlinkSavepointMapper.class),
                 mock(FlinkCheckpointHistoryMapper.class),

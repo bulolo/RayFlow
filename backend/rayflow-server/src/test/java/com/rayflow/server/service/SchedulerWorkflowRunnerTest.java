@@ -43,6 +43,30 @@ import static org.mockito.Mockito.when;
 
 class SchedulerWorkflowRunnerTest {
 
+    private static SchedulerWorkflowRunner createRunner(
+            JobRuntimeService jobRuntimeService,
+            JobService jobService,
+            JobVersionService jobVersionService,
+            JobStatusSyncService jobStatusSyncService,
+            JobAlertService jobAlertService,
+            SchedulerExecutionMapper executionMapper,
+            SchedulerNodeExecutionMapper nodeExecutionMapper,
+            SchedulerWorkflowVariableMapper workflowVariableMapper,
+            SchedulerExecutionLogService executionLogService,
+            SchedulerWorkflowGraphPolicy graphPolicy,
+            SchedulerWorkflowAlertService workflowAlertService,
+            RemoteShellExecutionService shellService,
+            SchedulerStarRocksSqlService starRocksService,
+            VariableService variableService) {
+        var executionState = new SchedulerExecutionState(executionMapper);
+        var nodeExecutor = new SchedulerNodeExecutor(
+                jobRuntimeService, jobService, jobVersionService, jobStatusSyncService, jobAlertService,
+                executionState, nodeExecutionMapper, executionLogService, shellService, starRocksService, variableService);
+        return new SchedulerWorkflowRunner(
+                executionState, nodeExecutor, nodeExecutionMapper, workflowVariableMapper,
+                executionLogService, graphPolicy, workflowAlertService);
+    }
+
     @Test
     void startsIndependentDagNodesConcurrently() {
         SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
@@ -50,7 +74,7 @@ class SchedulerWorkflowRunnerTest {
         JobService jobService = mock(JobService.class);
         JobVersionService jobVersionService = mock(JobVersionService.class);
         stubLatestPublishedShell(jobService, jobVersionService, 20L, 9L, "echo ok", "/jobs");
-        SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
+        SchedulerWorkflowRunner runner = createRunner(
                 mock(JobRuntimeService.class), jobService, jobVersionService, mock(JobStatusSyncService.class),
                 mock(JobAlertService.class), executionMapper, mock(SchedulerNodeExecutionMapper.class), mock(SchedulerWorkflowVariableMapper.class),
                 mock(SchedulerExecutionLogService.class), new SchedulerWorkflowGraphPolicy(), mock(SchedulerWorkflowAlertService.class), shellService,
@@ -94,7 +118,7 @@ class SchedulerWorkflowRunnerTest {
         JobService jobService = mock(JobService.class);
         JobVersionService jobVersionService = mock(JobVersionService.class);
         stubLatestPublishedShell(jobService, jobVersionService, 20L, 9L, "echo ok", "/jobs");
-        SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
+        SchedulerWorkflowRunner runner = createRunner(
                 jobRuntimeService, jobService, jobVersionService, mock(JobStatusSyncService.class),
                 mock(JobAlertService.class), executionMapper, nodeExecutionMapper, mock(SchedulerWorkflowVariableMapper.class),
                 mock(SchedulerExecutionLogService.class), new SchedulerWorkflowGraphPolicy(), mock(SchedulerWorkflowAlertService.class), shellService,
@@ -221,7 +245,7 @@ class SchedulerWorkflowRunnerTest {
         when(shellService.executeScript(eq("scheduler-node:30"), eq(15L), eq(2L), eq("echo latest"), eq("/published"), any(), eq(0)))
                 .thenReturn(new RemoteShellExecutionService.ShellResult(0, "ok\n", "", false, false));
 
-        SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
+        SchedulerWorkflowRunner runner = createRunner(
                 mock(JobRuntimeService.class), jobService, jobVersionService, mock(JobStatusSyncService.class),
                 mock(JobAlertService.class), executionMapper, nodeExecutionMapper, mock(SchedulerWorkflowVariableMapper.class), mock(SchedulerExecutionLogService.class),
                 new SchedulerWorkflowGraphPolicy(), mock(SchedulerWorkflowAlertService.class), shellService,
@@ -240,7 +264,7 @@ class SchedulerWorkflowRunnerTest {
         SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
         SchedulerNodeExecutionMapper nodeExecutionMapper = mock(SchedulerNodeExecutionMapper.class);
         SchedulerWorkflowVariableMapper workflowVariableMapper = mock(SchedulerWorkflowVariableMapper.class);
-        SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
+        SchedulerWorkflowRunner runner = createRunner(
                 jobRuntimeService,
                 mock(JobService.class),
                 mock(JobVersionService.class),
@@ -296,8 +320,60 @@ class SchedulerWorkflowRunnerTest {
     void zeroNodeTimeoutMeansUnlimitedAndPositiveTimeoutUsesConfiguredMinutes() {
         LocalDateTime startedAt = LocalDateTime.of(2026, 9, 1, 5, 45);
 
-        assertNull(SchedulerWorkflowRunner.resolveNodeDeadline(startedAt, 0));
-        assertEquals(startedAt.plusMinutes(120), SchedulerWorkflowRunner.resolveNodeDeadline(startedAt, 120));
+        assertNull(SchedulerNodeExecutor.resolveNodeDeadline(startedAt, 0));
+        assertEquals(startedAt.plusMinutes(120), SchedulerNodeExecutor.resolveNodeDeadline(startedAt, 120));
+    }
+
+    @Test
+    void starRocksAssertionFailurePersistsTerminalNodeWithoutRetrying() {
+        SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
+        SchedulerNodeExecutionMapper nodeMapper = mock(SchedulerNodeExecutionMapper.class);
+        SchedulerStarRocksSqlService sqlService = mock(SchedulerStarRocksSqlService.class);
+        JobService jobService = mock(JobService.class);
+        JobVersionService versionService = mock(JobVersionService.class);
+        VariableService variables = mock(VariableService.class);
+        SchedulerWorkflowRunner runner = createRunner(
+                mock(JobRuntimeService.class), jobService, versionService, mock(JobStatusSyncService.class),
+                mock(JobAlertService.class), executionMapper, nodeMapper, mock(SchedulerWorkflowVariableMapper.class),
+                mock(SchedulerExecutionLogService.class), new SchedulerWorkflowGraphPolicy(),
+                mock(SchedulerWorkflowAlertService.class), mock(RemoteShellExecutionService.class), sqlService, variables);
+        SchedulerWorkflow workflow = new SchedulerWorkflow();
+        SchedulerExecution execution = new SchedulerExecution();
+        execution.setId(10L);
+        execution.setTenantId(2L);
+        execution.setStatus(EXECUTION_STATUS_PENDING);
+        SchedulerWorkflowNode node = new SchedulerWorkflowNode();
+        node.setNodeKey("validate");
+        node.setJobId(20L);
+        node.setNodeType("STARROCKS_SQL");
+        node.setMaxRetries(2);
+        SchedulerNodeExecution nodeExecution = new SchedulerNodeExecution();
+        nodeExecution.setId(30L);
+        nodeExecution.setStatus(EXECUTION_STATUS_PENDING);
+        Job job = new Job();
+        job.setId(20L);
+        job.setStarrocksConnectionId(9L);
+        job.setContent("SELECT id FROM orders");
+        job.setStarrocksResultAssertions("[{\"target\":\"ROW_COUNT\",\"operator\":\"EQ\",\"expectedValue\":\"0\"}]");
+        JobVersion version = new JobVersion();
+        version.setId(31L);
+        version.setVersionName("V1");
+        when(executionMapper.update(any(), any())).thenReturn(1);
+        when(executionMapper.selectById(10L)).thenReturn(execution);
+        when(jobService.getRequiredForTenant(20L, 2L)).thenReturn(job);
+        when(versionService.latestVersionRequired(20L, 2L)).thenReturn(version);
+        when(versionService.readSnapshot(version, job)).thenReturn(job);
+        when(variables.renderText(job.getContent(), 2L, Map.of(), true)).thenReturn(job.getContent());
+        when(sqlService.execute("scheduler-node:30", 9L, 2L, job.getContent(), "QUERY", 0))
+                .thenReturn(new SchedulerStarRocksSqlService.QuerySummary(1, List.of(), false, null, false, 0));
+
+        runner.execute(workflow, execution, List.of(node), List.of(), Map.of("validate", nodeExecution), Map.of());
+
+        assertEquals(EXECUTION_STATUS_FAILED, nodeExecution.getStatus());
+        assertNotNull(nodeExecution.getFinishedAt());
+        assertTrue(nodeExecution.getMessage().contains("SQL 结果不符合断言"));
+        verify(sqlService).execute("scheduler-node:30", 9L, 2L, job.getContent(), "QUERY", 0);
+        verify(nodeMapper, times(2)).updateById(nodeExecution);
     }
 
     @Test
@@ -320,7 +396,7 @@ class SchedulerWorkflowRunnerTest {
     @Test
     void trackedExecutionHeartbeatRunsIndependentlyOfFlinkPolling() {
         SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
-        SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
+        SchedulerWorkflowRunner runner = createRunner(
                 mock(JobRuntimeService.class),
                 mock(JobService.class),
                 mock(JobVersionService.class),
@@ -353,7 +429,7 @@ class SchedulerWorkflowRunnerTest {
         SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
         SchedulerNodeExecutionMapper nodeExecutionMapper = mock(SchedulerNodeExecutionMapper.class);
         SchedulerWorkflowAlertService workflowAlertService = mock(SchedulerWorkflowAlertService.class);
-        SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
+        SchedulerWorkflowRunner runner = createRunner(
                 jobRuntimeService,
                 mock(JobService.class),
                 mock(JobVersionService.class),
@@ -410,7 +486,7 @@ class SchedulerWorkflowRunnerTest {
         SchedulerWorkflowVariableMapper workflowVariableMapper = mock(SchedulerWorkflowVariableMapper.class);
         SchedulerExecutionLogService executionLogService = mock(SchedulerExecutionLogService.class);
         SchedulerWorkflowAlertService workflowAlertService = mock(SchedulerWorkflowAlertService.class);
-        SchedulerWorkflowRunner runner = new SchedulerWorkflowRunner(
+        SchedulerWorkflowRunner runner = createRunner(
                 jobRuntimeService,
                 mock(JobService.class),
                 mock(JobVersionService.class),

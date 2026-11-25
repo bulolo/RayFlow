@@ -36,6 +36,7 @@ class LocalJobRuntimeServiceTest {
     private final SchedulerStarRocksSqlService starRocksSqlService = mock(SchedulerStarRocksSqlService.class);
     private final LocalJobRuntimeService service = new LocalJobRuntimeService(
             jobMapper,
+            new JobRuntimeStateStore(jobMapper, executionService),
             executionService,
             historyPruner,
             alertService,

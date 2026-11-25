@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
@@ -283,15 +282,16 @@ public class SchedulerWorkflowExecutionService {
         if (version == null) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流尚未发布版本，不能运行发布版本");
         }
-        SchedulerDefinitionResponse snapshot = readSnapshot(version);
-        SchedulerWorkflow executionWorkflow = toWorkflowEntity(workflow, snapshot.getWorkflow(), version);
-        List<SchedulerWorkflowNode> nodes = safeNodes(snapshot).stream()
+        SchedulerWorkflowSnapshot snapshot = readSnapshot(version);
+        SchedulerDefinitionResponse definition = snapshot.definition();
+        SchedulerWorkflow executionWorkflow = resolvePublishedWorkflow(workflow, snapshot);
+        List<SchedulerWorkflowNode> nodes = safeNodes(definition).stream()
                 .map(node -> toNodeEntity(executionWorkflow, node))
                 .toList();
-        List<SchedulerWorkflowEdge> edges = safeEdges(snapshot).stream()
+        List<SchedulerWorkflowEdge> edges = safeEdges(definition).stream()
                 .map(edge -> toEdgeEntity(executionWorkflow, edge))
                 .toList();
-        SchedulerDefinitionRequest validationRequest = definitionService.toDefinitionRequest(snapshot);
+        SchedulerDefinitionRequest validationRequest = definitionService.toDefinitionRequest(definition);
         SchedulerValidationResponse validation = definitionService.validateDefinition(validationRequest, workflow.getTenantId());
         if (!Boolean.TRUE.equals(validation.getValid()) || nodes.isEmpty()) {
             List<String> errors = new java.util.ArrayList<>(validation.getErrors());
@@ -300,12 +300,19 @@ public class SchedulerWorkflowExecutionService {
             }
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), String.join("; ", errors));
         }
-        return new ExecutionDefinition(version, executionWorkflow, nodes, edges, toVariableMap(snapshot));
+        return new ExecutionDefinition(version, executionWorkflow, nodes, edges, toVariableMap(definition));
     }
 
-    private SchedulerDefinitionResponse readSnapshot(SchedulerWorkflowVersion version) {
+    private SchedulerWorkflowSnapshot readSnapshot(SchedulerWorkflowVersion version) {
+        if (!StringUtils.hasText(version.getSnapshotJson())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流发布版本快照解析失败");
+        }
         try {
-            return objectMapper.readValue(version.getSnapshotJson(), SchedulerDefinitionResponse.class);
+            SchedulerWorkflowSnapshot snapshot = SchedulerWorkflowSnapshot.read(objectMapper, version.getSnapshotJson());
+            if (snapshot.definition() == null) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流发布版本快照解析失败");
+            }
+            return snapshot;
         } catch (JsonProcessingException e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流发布版本快照解析失败");
         }
@@ -539,8 +546,7 @@ public class SchedulerWorkflowExecutionService {
         if (version == null) {
             return current;
         }
-        SchedulerDefinitionResponse snapshot = readSnapshot(version);
-        return toWorkflowEntity(current, snapshot.getWorkflow(), version);
+        return resolvePublishedWorkflow(current, readSnapshot(version));
     }
 
     private SchedulerWorkflow publishedWorkflowForAlert(SchedulerWorkflow current) {
@@ -551,8 +557,7 @@ public class SchedulerWorkflowExecutionService {
         if (version == null) {
             return null;
         }
-        SchedulerDefinitionResponse snapshot = readSnapshot(version);
-        return toWorkflowEntity(current, snapshot.getWorkflow(), version);
+        return resolvePublishedWorkflow(current, readSnapshot(version));
     }
 
     private String creatorName(Long userId) {
@@ -704,14 +709,11 @@ public class SchedulerWorkflowExecutionService {
         return edge;
     }
 
-    private SchedulerWorkflow toWorkflowEntity(SchedulerWorkflow fallback, SchedulerWorkflowResponse response, SchedulerWorkflowVersion version) {
-        if (fallback == null) {
-            return null;
-        }
-        if (response == null) {
+    private SchedulerWorkflow resolvePublishedWorkflow(SchedulerWorkflow fallback, SchedulerWorkflowSnapshot snapshot) {
+        if (fallback == null || !snapshot.hasWorkflowSettings()) {
             return fallback;
         }
-        JsonNode workflowNode = workflowSnapshotNode(version);
+        SchedulerWorkflowResponse response = snapshot.definition().getWorkflow();
         SchedulerWorkflow workflow = new SchedulerWorkflow();
         workflow.setId(fallback.getId());
         // Schedule and display metadata are live workflow settings, not versioned runtime config.
@@ -721,11 +723,11 @@ public class SchedulerWorkflowExecutionService {
         workflow.setPeriod(fallback.getPeriod());
         workflow.setTimezone(fallback.getTimezone());
         workflow.setStatus(fallback.getStatus());
-        workflow.setExecutionMode(fieldPresent(workflowNode, "executionMode") ? defaultString(response.getExecutionMode(), fallback.getExecutionMode()) : fallback.getExecutionMode());
-        workflow.setFailureStrategy(fieldPresent(workflowNode, "failureStrategy") ? defaultString(response.getFailureStrategy(), fallback.getFailureStrategy()) : fallback.getFailureStrategy());
-        workflow.setConcurrentPolicy(fieldPresent(workflowNode, "concurrentPolicy") ? defaultString(response.getConcurrentPolicy(), fallback.getConcurrentPolicy()) : fallback.getConcurrentPolicy());
-        workflow.setAlertChannelId(fieldPresent(workflowNode, "alertChannelId") ? response.getAlertChannelId() : fallback.getAlertChannelId());
-        workflow.setAlertRule(fieldPresent(workflowNode, "alertRule") ? response.getAlertRule() : fallback.getAlertRule());
+        workflow.setExecutionMode(snapshot.hasWorkflowField("executionMode") ? defaultString(response.getExecutionMode(), fallback.getExecutionMode()) : fallback.getExecutionMode());
+        workflow.setFailureStrategy(snapshot.hasWorkflowField("failureStrategy") ? defaultString(response.getFailureStrategy(), fallback.getFailureStrategy()) : fallback.getFailureStrategy());
+        workflow.setConcurrentPolicy(snapshot.hasWorkflowField("concurrentPolicy") ? defaultString(response.getConcurrentPolicy(), fallback.getConcurrentPolicy()) : fallback.getConcurrentPolicy());
+        workflow.setAlertChannelId(snapshot.hasWorkflowField("alertChannelId") ? response.getAlertChannelId() : fallback.getAlertChannelId());
+        workflow.setAlertRule(snapshot.hasWorkflowField("alertRule") ? response.getAlertRule() : fallback.getAlertRule());
         workflow.setLastRunTime(fallback.getLastRunTime());
         workflow.setNextRunTime(fallback.getNextRunTime());
         workflow.setTenantId(fallback.getTenantId());
@@ -736,20 +738,6 @@ public class SchedulerWorkflowExecutionService {
         return workflow;
     }
 
-    private JsonNode workflowSnapshotNode(SchedulerWorkflowVersion version) {
-        if (version == null || !StringUtils.hasText(version.getSnapshotJson())) {
-            return null;
-        }
-        try {
-            return objectMapper.readTree(version.getSnapshotJson()).path("workflow");
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private static boolean fieldPresent(JsonNode node, String fieldName) {
-        return node != null && node.has(fieldName);
-    }
 
     private Map<String, String> toVariableMap(SchedulerDefinitionResponse snapshot) {
         Map<String, String> variables = new HashMap<>();

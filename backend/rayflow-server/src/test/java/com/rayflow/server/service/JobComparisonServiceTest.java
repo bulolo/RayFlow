@@ -207,13 +207,13 @@ class JobComparisonServiceTest {
     }
 
     @Test
-    void comparisonDoesNotExposeTypesWithoutReadAndTransferPermission() {
+    void comparisonDoesNotExposeTypesWithTransferPermissionAlone() {
         JobMapper mapper = mock(JobMapper.class);
         TenantAccessService access = mock(TenantAccessService.class);
         Tenant tenant = new Tenant(); tenant.setId(1L);
         when(access.requireCurrentTenant()).thenReturn(tenant);
         WorkspacePermissionService permissions = mock(WorkspacePermissionService.class);
-        when(permissions.jobTypesWithPermission("read")).thenReturn(List.of("SQL", "JAR"));
+        when(permissions.jobTypesWithPermission("read")).thenReturn(List.of());
         when(permissions.jobTypesWithPermission("transfer")).thenReturn(List.of("SHELL", "STARROCKS_SQL"));
         var secret = definition("restricted-shell", "ops", "secret script"); secret.setJobType("SHELL");
         var document = JobExportDocument.builder().kind(JobTransferService.DOCUMENT_KIND)

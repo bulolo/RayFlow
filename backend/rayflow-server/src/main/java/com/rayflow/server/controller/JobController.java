@@ -36,8 +36,10 @@ import com.rayflow.server.model.response.flink.FlinkSavepointResponse;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
+import com.rayflow.server.service.FlinkJobRecoveryService;
 import com.rayflow.server.service.FlinkSavepointService;
 import com.rayflow.server.service.JobService;
+import com.rayflow.server.service.lineage.JobLineageService;
 import com.rayflow.server.service.JobGroupService;
 import com.rayflow.server.service.JobTransferService;
 import com.rayflow.server.service.JobRuntimeService;
@@ -70,9 +72,11 @@ import java.util.List;
 public class JobController {
 
     private final JobService jobService;
+    private final JobLineageService jobLineageService;
     private final JobGroupService jobGroupService;
     private final JobTransferService jobTransferService;
     private final JobRuntimeService jobRuntimeService;
+    private final FlinkJobRecoveryService flinkJobRecoveryService;
     private final JobVersionService jobVersionService;
     private final FlinkSavepointService flinkSavepointService;
     private final WorkspacePermissionService workspacePermissionService;
@@ -177,14 +181,14 @@ public class JobController {
     @GetMapping("/jobs/lineage")
     @RequireWorkspacePermission("flink-job:read")
     public R<List<JobLineageResponse>> lineage() {
-        return R.ok(jobService.listLineageGraph());
+        return R.ok(jobLineageService.listCurrentTenantGraph());
     }
 
     @Operation(summary = "重新生成当前工作空间已标记且受支持的 Flink SQL 和 Paimon CDC 作业血缘", operationId = "rebuildJobLineage")
     @PostMapping("/jobs/lineage:rebuild")
     @RequireWorkspacePermission("flink-job:update")
     public R<JobLineageRebuildResponse> rebuildLineage() {
-        return R.ok(jobService.rebuildCurrentTenantLineage());
+        return R.ok(jobLineageService.rebuildCurrentTenantGraph());
     }
 
     @Operation(summary = "创建作业", operationId = "createJob")
@@ -350,7 +354,7 @@ public class JobController {
     @PostMapping("/jobs/{id}:recoverRuntime")
     public R<JobResponse> recoverRuntime(@PathVariable Long id,
                                          @Valid @RequestBody(required = false) RecoverRuntimeRequest request) {
-        return R.ok(JobResponse.from(jobRuntimeService.recoverRuntimeJob(id,
+        return R.ok(JobResponse.from(flinkJobRecoveryService.recoverRuntimeJob(id,
                 request == null ? null : request.getFlinkJobId())));
     }
 

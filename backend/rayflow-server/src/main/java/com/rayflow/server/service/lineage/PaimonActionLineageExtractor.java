@@ -1,8 +1,9 @@
-package com.rayflow.server.service.submit;
+package com.rayflow.server.service.lineage;
 
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.model.constants.PaimonCdcActions;
+import com.rayflow.server.service.submit.FlinkApplicationArguments;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,15 +34,11 @@ final class PaimonActionLineageExtractor {
                             .contains(PaimonCdcActions.actionName(job.getArgs())));
     }
 
-    static List<FlinkSqlLineageExtractor.Edge> extract(Job job, List<PaimonCatalog> catalogs) {
-        return extract(job, catalogs, Map.of());
-    }
-
     static List<FlinkSqlLineageExtractor.Edge> extract(
             Job job, List<PaimonCatalog> catalogs, Map<String, String> sourceTableNamesByKafkaTopic) {
         if (!supports(job)) return List.of();
         String action = PaimonCdcActions.actionName(job.getArgs());
-        String[] tokens = K8sFlinkDeploymentManifestBuilder.splitArgs(job.getArgs());
+        String[] tokens = FlinkApplicationArguments.tokenize(job.getArgs());
         Map<String, List<String>> options = options(tokens);
         String targetCatalog = targetCatalog(options, catalogs);
         if (action.startsWith("kafka_sync_")) return extractKafkaSync(action, options, targetCatalog, sourceTableNamesByKafkaTopic);

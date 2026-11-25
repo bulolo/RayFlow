@@ -7,7 +7,13 @@
 - `rayflow-flink-sql-runner`: the SQL runner deployed with Flink jobs.
 - `rayflow-server`: HTTP controllers, business services, persistence, and platform orchestration.
 
-Inside the server, controllers handle HTTP contracts; services own authorization, validation, and business orchestration; mappers own persistence. Keep integration-specific policy near its domain, such as `service/dependency` and `service/submit`.
+Inside the server, controllers handle HTTP contracts and workspace permission declarations. Services validate tenant ownership and orchestrate business operations. Mappers own persistence. Keep integration-specific code near its domain, such as `service/dependency`, `service/submit`, and `service/lineage`.
+
+Job lineage owns the graph, extractors, and stored edges. Saving a job and refreshing its edges share a transaction. Scheduler snapshots retain field presence so execution and rollback can distinguish missing legacy settings from explicitly cleared values. Workflow names, schedules, and enable states are live settings.
+
+`JobRuntimeService` coordinates submission and cancellation. `FlinkJobRecoveryService` reattaches existing runtime jobs, and `PaimonStartupPolicy` validates startup overrides before building SQL or runner arguments. Shell and StarRocks asynchronous starts return the execution created by the local runner.
+
+`SchedulerWorkflowRunner` orders DAG nodes and handles workflow outcomes. `SchedulerNodeExecutor` owns node-specific execution, cancellation, and retry rules. `SchedulerExecutionState` owns conditional workflow execution updates.
 
 ## Naming and readability
 
@@ -28,5 +34,7 @@ Inside the server, controllers handle HTTP contracts; services own authorization
 ## Checks
 
 From the repository root, `make check-backend` runs the backend Maven test reactor and migration checks. From `backend`, use `mvn test` for all four modules. Database integration tests may require explicit environment configuration; report skipped tests rather than treating them as verified.
+
+`BackendArchitectureTest` checks Java package names against the source directories and verifies the production import boundaries between the four Maven modules.
 
 For API contract changes, regenerate the frontend SDK with `make gen-sdk` and check its diff. Pure internal refactors should preserve the HTTP contract.

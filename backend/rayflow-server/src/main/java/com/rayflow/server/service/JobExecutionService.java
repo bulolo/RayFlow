@@ -1,6 +1,7 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
@@ -114,11 +115,37 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
     }
 
     public void attachSubmitPayload(JobExecution execution, String submitPayload) {
-        if (execution == null || !StringUtils.hasText(submitPayload)) {
+        if (execution == null || execution.getId() == null || !StringUtils.hasText(submitPayload)) {
             return;
         }
-        execution.setSubmitPayload(SensitiveLogSanitizer.sanitize(submitPayload));
-        this.updateById(execution);
+        String payload = SensitiveLogSanitizer.sanitize(submitPayload);
+        execution.setSubmitPayload(payload);
+        baseMapper.update(null, new LambdaUpdateWrapper<JobExecution>()
+                .eq(JobExecution::getId, execution.getId())
+                .set(JobExecution::getSubmitPayload, payload)
+                .set(JobExecution::getUpdatedAt, LocalDateTime.now()));
+    }
+
+    boolean failIfSubmitting(JobExecution execution, String errorLog) {
+        LocalDateTime endTime = LocalDateTime.now();
+        Long duration = execution.getStartTime() == null ? null
+                : Duration.between(execution.getStartTime(), endTime).toMillis();
+        boolean updated = baseMapper.update(null, new LambdaUpdateWrapper<JobExecution>()
+                .eq(JobExecution::getId, execution.getId())
+                .eq(JobExecution::getTenantId, execution.getTenantId())
+                .eq(JobExecution::getStatus, FlinkExecutionStatus.SUBMITTING.value())
+                .set(JobExecution::getStatus, FlinkExecutionStatus.FAILED.value())
+                .set(JobExecution::getErrorLog, errorLog)
+                .set(JobExecution::getEndTime, endTime)
+                .set(JobExecution::getDuration, duration)
+                .set(JobExecution::getUpdatedAt, endTime)) == 1;
+        if (updated) {
+            execution.setStatus(FlinkExecutionStatus.FAILED.value());
+            execution.setErrorLog(errorLog);
+            execution.setEndTime(endTime);
+            execution.setDuration(duration);
+        }
+        return updated;
     }
 
     public void markFailed(JobExecution execution, String errorLog) {

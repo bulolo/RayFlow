@@ -7,8 +7,6 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.mapper.FlinkCheckpointHistoryMapper;
 import com.rayflow.server.mapper.FlinkSavepointMapper;
 import com.rayflow.server.mapper.JobExecutionMapper;
-import com.rayflow.server.mapper.JobLineageMapper;
-import com.rayflow.server.mapper.PaimonCatalogMapper;
 import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
@@ -16,6 +14,7 @@ import com.rayflow.server.mapper.SchedulerWorkflowMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.JobVersion;
+import com.rayflow.server.service.lineage.JobLineageService;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
@@ -90,8 +89,7 @@ class JobServiceDeletionTest {
                 mock(K8sOperatorApplicationSubmitter.class),
                 mock(JobExecutionService.class),
                 executionMapper,
-                mock(JobLineageMapper.class),
-                mock(PaimonCatalogMapper.class),
+                mock(JobLineageService.class),
                 mock(VariableService.class),
                 savepointMapper,
                 checkpointMapper,

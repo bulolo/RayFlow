@@ -8,41 +8,31 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
-import com.rayflow.server.mapper.DebeziumCdcJobMapper;
 import com.rayflow.server.mapper.FlinkCheckpointHistoryMapper;
 import com.rayflow.server.mapper.FlinkSavepointMapper;
 import com.rayflow.server.mapper.JobExecutionMapper;
 import com.rayflow.server.mapper.JobMapper;
-import com.rayflow.server.mapper.JobLineageMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
-import com.rayflow.server.mapper.PaimonCatalogMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
-import com.rayflow.server.model.entity.DebeziumCdcJob;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.Job;
-import com.rayflow.server.model.entity.JobLineage;
 import com.rayflow.server.model.entity.JobExecution;
 import com.rayflow.server.model.entity.JobVersion;
-import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.JobStatus;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.model.response.job.JobExecutionResponse;
-import com.rayflow.server.model.response.job.JobLineageResponse;
-import com.rayflow.server.model.response.job.JobLineageRebuildResponse;
 import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.model.vo.SortRequestParams;
+import com.rayflow.server.service.lineage.JobLineageService;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
-import com.rayflow.server.service.submit.FlinkJobLineageExtractor;
-import com.rayflow.server.service.submit.FlinkSqlLineageExtractor;
 import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -71,10 +61,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
     private final JobExecutionService jobExecutionService;
     private final JobExecutionMapper jobExecutionMapper;
-    private final JobLineageMapper jobLineageMapper;
-    @Autowired
-    private DebeziumCdcJobMapper debeziumCdcJobMapper;
-    private final PaimonCatalogMapper paimonCatalogMapper;
+    private final JobLineageService jobLineageService;
     private final VariableService variableService;
     private final FlinkSavepointMapper flinkSavepointMapper;
     private final FlinkCheckpointHistoryMapper flinkCheckpointHistoryMapper;
@@ -95,15 +82,8 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
 
     private static final Set<String> JOB_SORT_FIELDS = Set.of("updatedAt", "jobName", "id");
 
-    public IPage<Job> pageJobs(Page<Job> page) {
-        return pageJobs(page, null, null, null, null, null, null, null, null, null);
-    }
-
-    public IPage<Job> pageJobSummaries(Page<Job> page, String keyword) {
-        return pageJobSummaries(page, keyword, null);
-    }
-
     public IPage<Job> pageJobSummaries(Page<Job> page, String keyword, List<String> permittedJobTypes) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
         String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
         IPage<Job> result = lambdaQuery()
                 .select(Job::getId, Job::getJobName, Job::getJobGroup,
@@ -112,47 +92,17 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                         Job::getStarrocksConnectionId, Job::getStatus,
                         Job::getPublishStatus, Job::getFlinkJobId, Job::getDescription,
                         Job::getJobTags, Job::getCreatedBy, Job::getCreatedAt, Job::getUpdatedAt)
-                .eq(Job::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(Job::getTenantId, tenantId)
                 .in(permittedJobTypes != null, Job::getJobType, permittedJobTypes)
                 .and(StringUtils.hasText(trimmedKeyword), wrapper -> applyJobKeywordFilter(wrapper, trimmedKeyword))
                 .orderByAsc(Job::getJobName)
                 .orderByAsc(Job::getId)
                 .page(page);
         enrichActorNames(result.getRecords());
-        enrichLatestVersionSummary(result.getRecords());
-        enrichSchedulerWorkflowReferences(result.getRecords(), tenantAccessService.requireCurrentTenantId());
-        enrichStoredLineage(result.getRecords(), tenantAccessService.requireCurrentTenantId());
+        enrichLatestVersionSummary(result.getRecords(), tenantId);
+        enrichSchedulerWorkflowReferences(result.getRecords(), tenantId);
+        jobLineageService.populateJobSummaryLineage(result.getRecords(), tenantId);
         return result;
-    }
-
-    public IPage<Job> pageJobs(
-            Page<Job> page,
-            String keyword,
-            String jobName,
-            String jobTags,
-            String status,
-            String k8sStatus,
-            String jobType,
-            String runtimeMode,
-            String sort,
-            String order) {
-        return pageJobs(page, keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order, null);
-    }
-
-    public IPage<Job> pageJobs(
-            Page<Job> page,
-            String keyword,
-            String jobName,
-            String jobTags,
-            String status,
-            String k8sStatus,
-            String jobType,
-            String runtimeMode,
-            String sort,
-            String order,
-            List<String> permittedJobTypes) {
-        return pageJobs(page, keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order,
-                null, permittedJobTypes);
     }
 
     public IPage<Job> pageJobs(
@@ -256,147 +206,6 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         jobs.forEach(job -> job.setSchedulerWorkflowNames(workflowNamesByJob.getOrDefault(job.getId(), List.of())));
     }
 
-    private void enrichStoredLineage(List<Job> jobs, Long tenantId) {
-        List<Long> jobIds = jobs.stream().map(Job::getId).filter(Objects::nonNull).toList();
-        if (jobIds.isEmpty()) return;
-        Map<Long, List<JobLineage>> lineageByJob = jobLineageMapper.selectList(
-                        new LambdaQueryWrapper<JobLineage>().eq(JobLineage::getTenantId, tenantId).in(JobLineage::getJobId, jobIds))
-                .stream().collect(Collectors.groupingBy(JobLineage::getJobId));
-        jobs.forEach(job -> {
-            List<JobLineage> edges = lineageByJob.getOrDefault(job.getId(), List.of());
-            job.setLineageSources(edges.stream().map(JobLineage::getSourceTable).distinct().sorted().toList());
-            job.setLineageTargets(edges.stream().map(JobLineage::getTargetTable).distinct().sorted().toList());
-        });
-    }
-
-    public List<JobLineageResponse> listLineageGraph() {
-        Long tenantId = tenantAccessService.requireCurrentTenantId();
-        List<JobLineage> storedEdges = jobLineageMapper.listForTenant(tenantId);
-        Set<Long> jobIds = storedEdges.stream().map(JobLineage::getJobId).collect(Collectors.toSet());
-        Map<Long, Job> lineageJobs = jobIds.isEmpty() ? Map.of() : baseMapper.selectList(new LambdaQueryWrapper<Job>()
-                        .select(Job::getId, Job::getJobName, Job::getStatus, Job::getJobType,
-                                Job::getMainClass, Job::getArgs, Job::getGenerateLineage)
-                        .eq(Job::getTenantId, tenantId).in(Job::getId, jobIds).eq(Job::getGenerateLineage, true))
-                .stream().filter(FlinkJobLineageExtractor::supports)
-                .collect(Collectors.toMap(Job::getId, job -> job));
-        List<JobLineage> edges = storedEdges.stream().filter(edge -> lineageJobs.containsKey(edge.getJobId())).toList();
-        List<JobLineageResponse> response = edges.stream().map(edge -> JobLineageResponse.builder()
-                .jobId(edge.getJobId()).jobName(lineageJobs.get(edge.getJobId()).getJobName())
-                .jobType(lineageJobs.get(edge.getJobId()).getJobType())
-                .runtimeModeSnapshot(edge.getRuntimeModeSnapshot())
-                .status(lineageJobs.get(edge.getJobId()).getStatus())
-                .sourceTable(lineageSourceLabel(edge))
-                .sourceType(edge.getSourceType()).targetTable(edge.getTargetTable())
-                .statementIndex(edge.getStatementIndex()).build()).collect(Collectors.toList());
-        List<DebeziumCdcJob> debeziumJobs = debeziumCdcJobMapper.selectList(new LambdaQueryWrapper<DebeziumCdcJob>()
-                .eq(DebeziumCdcJob::getTenantId, tenantId)
-                .eq(DebeziumCdcJob::getStatus, "ACTIVE")
-                .eq(DebeziumCdcJob::getDeleted, 0));
-        for (DebeziumCdcJob job : debeziumJobs) {
-            for (FlinkSqlLineageExtractor.Edge edge : DebeziumLineageExtractor.extract(job, objectMapper)) {
-                response.add(JobLineageResponse.builder()
-                        // Debezium and Flink jobs use separate ID sequences. Negative IDs keep graph node IDs distinct.
-                        .jobId(-job.getId())
-                        .jobDisplayId(job.getId())
-                        .jobName(job.getJobName())
-                        .jobType("DEBEZIUM")
-                        .runtimeModeSnapshot("STREAMING")
-                        .status(job.getStatus())
-                        .sourceTable(edge.sourceTable())
-                        .sourceType(edge.sourceType())
-                        .targetTable(edge.targetTable())
-                        .statementIndex(edge.statementIndex())
-                        .build());
-            }
-        }
-        return response;
-    }
-
-    private String lineageSourceLabel(JobLineage edge) {
-        if ("VALUES".equalsIgnoreCase(edge.getSourceType())) return "常量值";
-        if ("LITERAL".equalsIgnoreCase(edge.getSourceType())) return "常量表达式";
-        if ("UNKNOWN".equalsIgnoreCase(edge.getSourceType())) return "未识别来源";
-        return edge.getSourceTable();
-    }
-
-    private int rebuildStoredLineage(Job job, List<PaimonCatalog> catalogs, Map<String, String> sourceTableNamesByKafkaTopic) {
-        jobLineageMapper.deleteForJob(job.getId(), job.getTenantId());
-        Job resolvedJob = new Job();
-        resolvedJob.setJobType(job.getJobType());
-        resolvedJob.setMainClass(job.getMainClass());
-        resolvedJob.setTenantId(job.getTenantId());
-        resolvedJob.setContent(variableService.renderText(job.getContent(), job.getTenantId(), Map.of(), false));
-        resolvedJob.setArgs(variableService.renderText(job.getArgs(), job.getTenantId(), Map.of(), false));
-        List<FlinkSqlLineageExtractor.Edge> edges = FlinkJobLineageExtractor.extract(
-                resolvedJob, catalogs, sourceTableNamesByKafkaTopic);
-        for (FlinkSqlLineageExtractor.Edge edge : edges) {
-            JobLineage lineage = new JobLineage();
-            lineage.setTenantId(job.getTenantId());
-            lineage.setJobId(job.getId());
-            lineage.setRuntimeModeSnapshot(job.getRuntimeMode());
-            lineage.setSourceTable(edge.sourceTable());
-            lineage.setSourceType(edge.sourceType());
-            lineage.setTargetTable(edge.targetTable());
-            lineage.setStatementIndex(edge.statementIndex());
-            jobLineageMapper.insert(lineage);
-        }
-        return edges.size();
-    }
-
-    @Transactional
-    public JobLineageRebuildResponse rebuildCurrentTenantLineage() {
-        Long tenantId = tenantAccessService.requireCurrentTenantId();
-        List<Job> candidateJobs = baseMapper.selectList(new LambdaQueryWrapper<Job>()
-                .select(Job::getId, Job::getTenantId, Job::getJobType, Job::getContent,
-                        Job::getMainClass, Job::getArgs, Job::getRuntimeMode)
-                .eq(Job::getTenantId, tenantId)
-                .in(Job::getJobType, "SQL", "JAR")
-                .eq(Job::getGenerateLineage, true)
-                .eq(Job::getDeleted, 0));
-        List<PaimonCatalog> catalogs = paimonCatalogMapper.selectList(
-                new LambdaQueryWrapper<PaimonCatalog>().eq(PaimonCatalog::getTenantId, tenantId));
-        Map<String, String> sourceTableNamesByKafkaTopic = loadDebeziumSourceTableNames(tenantId);
-        int processedJobCount = 0;
-        int relationCount = 0;
-        for (Job job : candidateJobs) {
-            if (!FlinkJobLineageExtractor.supports(job)) {
-                jobLineageMapper.deleteForJob(job.getId(), tenantId);
-                continue;
-            }
-            processedJobCount++;
-            relationCount += rebuildStoredLineage(job, catalogs, sourceTableNamesByKafkaTopic);
-        }
-        return JobLineageRebuildResponse.builder()
-                .processedJobCount(processedJobCount)
-                .relationCount(relationCount)
-                .build();
-    }
-
-    private Map<String, String> loadDebeziumSourceTableNames(Long tenantId) {
-        Map<String, Set<String>> sourceNamesByTopic = new HashMap<>();
-        List<DebeziumCdcJob> debeziumJobs = debeziumCdcJobMapper.selectList(new LambdaQueryWrapper<DebeziumCdcJob>()
-                .eq(DebeziumCdcJob::getTenantId, tenantId)
-                .eq(DebeziumCdcJob::getStatus, "ACTIVE")
-                .eq(DebeziumCdcJob::getDeleted, 0));
-        for (DebeziumCdcJob job : debeziumJobs) {
-            for (FlinkSqlLineageExtractor.Edge edge : DebeziumLineageExtractor.extract(job, objectMapper)) {
-                String target = edge.targetTable();
-                if (!target.startsWith("kafka://")) continue;
-                String source = edge.sourceTable();
-                int lastSeparator = Math.max(source.lastIndexOf('.'), source.lastIndexOf('/'));
-                if (lastSeparator < 0 || lastSeparator == source.length() - 1) continue;
-                String topic = target.substring("kafka://".length()).toLowerCase(Locale.ROOT);
-                sourceNamesByTopic.computeIfAbsent(topic, ignored -> new LinkedHashSet<>())
-                        .add(source.substring(lastSeparator + 1));
-            }
-        }
-        Map<String, String> uniqueNamesByTopic = new HashMap<>();
-        sourceNamesByTopic.forEach((topic, names) -> {
-            if (names.size() == 1) uniqueNamesByTopic.put(topic, names.iterator().next());
-        });
-        return uniqueNamesByTopic;
-    }
-
     private void enrichCurrentRunningVersionSummary(List<Job> jobs, Long tenantId) {
         List<Long> executionIds = jobs.stream()
                 .filter(job -> JobStatus.isActive(job.getStatus()))
@@ -448,10 +257,6 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                         : runner.getUsername());
             }
         });
-    }
-
-    private void enrichLatestVersionSummary(List<Job> jobs) {
-        enrichLatestVersionSummary(jobs, tenantAccessService.requireCurrentTenantId());
     }
 
     private void enrichLatestVersionSummary(List<Job> jobs, Long tenantId) {
@@ -992,14 +797,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         } else {
             updateById(nextJob);
         }
-        if (!Boolean.TRUE.equals(nextJob.getGenerateLineage()) || !FlinkJobLineageExtractor.supports(nextJob)) {
-            jobLineageMapper.deleteForJob(nextJob.getId(), nextJob.getTenantId());
-        } else {
-            List<PaimonCatalog> catalogs = paimonCatalogMapper.selectList(
-                    new LambdaQueryWrapper<PaimonCatalog>().eq(PaimonCatalog::getTenantId, tenantId));
-            Map<String, String> sourceTableNamesByKafkaTopic = loadDebeziumSourceTableNames(tenantId);
-            rebuildStoredLineage(nextJob, catalogs, sourceTableNamesByKafkaTopic);
-        }
+        jobLineageService.refreshForSavedJob(nextJob);
     }
 
     public void validateAndNormalizeDefinition(Job job, FlinkCluster cluster) {

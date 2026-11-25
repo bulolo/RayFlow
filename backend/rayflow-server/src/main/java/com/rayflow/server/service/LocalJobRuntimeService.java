@@ -29,6 +29,7 @@ import java.util.concurrent.RejectedExecutionException;
 public class LocalJobRuntimeService {
 
     private final JobMapper jobMapper;
+    private final JobRuntimeStateStore runtimeState;
     private final JobExecutionService jobExecutionService;
     private final JobRuntimeHistoryPruner historyPruner;
     private final JobAlertService jobAlertService;
@@ -39,7 +40,7 @@ public class LocalJobRuntimeService {
     @Resource(name = "shellJobTaskExecutor")
     private Executor shellJobExecutor;
 
-    Job startShellJob(Job job, Job runtimeJob, Long tenantId, JobVersion version, Long operatorId) {
+    JobExecution startShellJob(Job job, Job runtimeJob, Long tenantId, JobVersion version, Long operatorId) {
         JobDefinitionPolicy.normalize(runtimeJob);
         if (runtimeJob.getServerConnectionId() == null) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Shell 作业未绑定目标服务器");
@@ -57,10 +58,10 @@ public class LocalJobRuntimeService {
 
         Runnable executionTask = () -> executeShellJob(job.getId(), tenantId, execution, runtimeJob);
         dispatchAfterCommit(() -> dispatchShellExecution(job.getId(), execution, executionTask));
-        return job;
+        return execution;
     }
 
-    Job startStarRocksSqlJob(Job job, Job runtimeJob, Long tenantId, JobVersion version, Long operatorId) {
+    JobExecution startStarRocksSqlJob(Job job, Job runtimeJob, Long tenantId, JobVersion version, Long operatorId) {
         JobExecution execution = jobExecutionService.createSubmitting(
                 job.getId(), version == null ? null : version.getId(), version == null ? null : version.getVersionName(),
                 tenantId, operatorId == null ? job.getCreatedBy() : operatorId, null);
@@ -70,7 +71,7 @@ public class LocalJobRuntimeService {
 
         Runnable task = () -> executeStarRocksSqlJob(job.getId(), tenantId, execution, runtimeJob);
         dispatchAfterCommit(() -> dispatchStarRocksSqlExecution(job.getId(), execution, task));
-        return job;
+        return execution;
     }
 
     private void prepareLocalExecution(Job job, JobExecution execution) {
@@ -78,7 +79,7 @@ public class LocalJobRuntimeService {
         job.setFlinkJobId(null);
         job.setK8sDeploymentName(null);
         job.setStatus(JobStatus.SUBMITTING.value());
-        updateJobRuntimeState(job);
+        runtimeState.persistTrackingState(job, true);
     }
 
     private static void dispatchAfterCommit(Runnable dispatch) {
@@ -303,7 +304,7 @@ public class LocalJobRuntimeService {
         String previousStatus = job.getStatus();
         job.setStatus(JobStatus.CANCELED.value());
         jobExecutionService.syncCanceled(job.getCurrentExecutionId(), reason);
-        updateJobRuntimeState(job);
+        runtimeState.persistTrackingState(job, true);
         remoteShellExecutionService.cancelExecution(RemoteShellExecutionService.jobExecutionKey(job.getCurrentExecutionId()));
         jobAlertService.notifyStatusChange(job, previousStatus, JobStatus.CANCELED.value(), null, reason, operatorId);
         log.info("Shell job canceled: id={}, executionId={}", job.getId(), job.getCurrentExecutionId());
@@ -317,7 +318,7 @@ public class LocalJobRuntimeService {
         starRocksSqlService.cancelExecution(starRocksJobExecutionKey(job.getCurrentExecutionId()));
         job.setStatus(JobStatus.CANCELED.value());
         jobExecutionService.syncCanceled(job.getCurrentExecutionId(), reason);
-        updateJobRuntimeState(job);
+        runtimeState.persistTrackingState(job, true);
         jobAlertService.notifyStatusChange(job, previousStatus, JobStatus.CANCELED.value(), null, reason, operatorId);
     }
 
@@ -327,15 +328,6 @@ public class LocalJobRuntimeService {
         } else if (isStarRocksSqlExecution(execution, job)) {
             starRocksSqlService.cancelExecution(starRocksJobExecutionKey(job.getCurrentExecutionId()));
         }
-    }
-
-    private void updateJobRuntimeState(Job job) {
-        jobMapper.update(null, new LambdaUpdateWrapper<Job>()
-                .eq(Job::getId, job.getId())
-                .set(Job::getStatus, job.getStatus())
-                .set(Job::getCurrentExecutionId, job.getCurrentExecutionId())
-                .set(Job::getFlinkJobId, null)
-                .set(Job::getK8sDeploymentName, null));
     }
 
     private static String starRocksJobExecutionKey(Long executionId) {

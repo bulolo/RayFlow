@@ -171,7 +171,7 @@ class SchedulerWorkflowExecutionServiceTest {
     }
 
     @Test
-    void publishedRunUsesWorkflowSettingsFromVersionSnapshot() throws Exception {
+    void publishedRunUsesVersionedRuntimeSettingsAndCurrentWorkflowName() throws Exception {
         SchedulerWorkflowMapper workflowMapper = mock(SchedulerWorkflowMapper.class);
         SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
         SchedulerNodeExecutionMapper nodeExecutionMapper = mock(SchedulerNodeExecutionMapper.class);
@@ -263,7 +263,7 @@ class SchedulerWorkflowExecutionServiceTest {
                 any(Map.class),
                 any(Map.class));
         SchedulerWorkflow runtimeWorkflow = workflowCaptor.getValue();
-        assertEquals("snapshot", runtimeWorkflow.getWorkflowName());
+        assertEquals("current", runtimeWorkflow.getWorkflowName());
         assertEquals(EXECUTION_MODE_SERIAL_QUEUE, runtimeWorkflow.getExecutionMode());
         assertEquals(FAILURE_STRATEGY_CONTINUE_NEXT, runtimeWorkflow.getFailureStrategy());
         assertEquals(CONCURRENT_POLICY_CONCURRENT, runtimeWorkflow.getConcurrentPolicy());
@@ -348,7 +348,7 @@ class SchedulerWorkflowExecutionServiceTest {
                 any(Map.class),
                 any(Map.class));
         SchedulerWorkflow runtimeWorkflow = workflowCaptor.getValue();
-        assertEquals("old-snapshot", runtimeWorkflow.getWorkflowName());
+        assertEquals("current", runtimeWorkflow.getWorkflowName());
         assertEquals(EXECUTION_MODE_TOPOLOGY, runtimeWorkflow.getExecutionMode());
         assertEquals(FAILURE_STRATEGY_BLOCK_ALL, runtimeWorkflow.getFailureStrategy());
         assertEquals(CONCURRENT_POLICY_SERIAL_RUNS, runtimeWorkflow.getConcurrentPolicy());
@@ -416,7 +416,7 @@ class SchedulerWorkflowExecutionServiceTest {
 
         var workflowCaptor = forClass(SchedulerWorkflow.class);
         verify(alertService).notifyTriggerFailure(workflowCaptor.capture(), eq("test failure"));
-        assertEquals("published", workflowCaptor.getValue().getWorkflowName());
+        assertEquals("current", workflowCaptor.getValue().getWorkflowName());
         assertEquals(9L, workflowCaptor.getValue().getAlertChannelId());
         assertEquals("TRIGGER_FAILED", workflowCaptor.getValue().getAlertRule());
     }

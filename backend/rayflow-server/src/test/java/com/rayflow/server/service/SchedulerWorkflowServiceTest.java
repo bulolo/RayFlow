@@ -117,7 +117,7 @@ class SchedulerWorkflowServiceTest {
     }
 
     @Test
-    void rollbackRestoresCompleteSnapshotAndPublishesNewLatestVersion() throws Exception {
+    void rollbackRestoresVersionedDefinitionAndPreservesLiveWorkflowSettings() throws Exception {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "rollback-test");
         TableInfoHelper.initTableInfo(assistant, SchedulerWorkflow.class);
         TableInfoHelper.initTableInfo(assistant, SchedulerWorkflowNode.class);
@@ -153,6 +153,10 @@ class SchedulerWorkflowServiceTest {
         workflow.setTenantId(1L);
         workflow.setCreatedBy(7L);
         workflow.setWorkflowName("current-name");
+        workflow.setDescription("current-description");
+        workflow.setCron("0 0/15 * * * ?");
+        workflow.setPeriod("每 15 分钟");
+        workflow.setTimezone("UTC");
         workflow.setStatus("PAUSED");
         workflow.setExecutionMode("TOPOLOGY");
         workflow.setFailureStrategy("BLOCK_ALL");
@@ -213,9 +217,12 @@ class SchedulerWorkflowServiceTest {
         ArgumentCaptor<SchedulerWorkflow> workflowCaptor = ArgumentCaptor.forClass(SchedulerWorkflow.class);
         verify(workflowMapper).updateById(workflowCaptor.capture());
         SchedulerWorkflow restored = workflowCaptor.getValue();
-        assertEquals("restored-name", restored.getWorkflowName());
-        assertEquals("restored-description", restored.getDescription());
-        assertEquals("0 0/5 * * * ?", restored.getCron());
+        assertEquals("current-name", restored.getWorkflowName());
+        assertEquals("current-description", restored.getDescription());
+        assertEquals("0 0/15 * * * ?", restored.getCron());
+        assertEquals("每 15 分钟", restored.getPeriod());
+        assertEquals("UTC", restored.getTimezone());
+        assertEquals("PAUSED", restored.getStatus());
         assertEquals("SERIAL_QUEUE", restored.getExecutionMode());
         assertEquals("CONTINUE_NEXT", restored.getFailureStrategy());
         assertEquals("CONCURRENT", restored.getConcurrentPolicy());

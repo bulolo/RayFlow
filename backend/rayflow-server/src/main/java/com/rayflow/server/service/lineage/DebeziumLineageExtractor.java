@@ -1,9 +1,8 @@
-package com.rayflow.server.service;
+package com.rayflow.server.service.lineage;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.server.model.entity.DebeziumCdcJob;
-import com.rayflow.server.service.submit.FlinkSqlLineageExtractor;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
