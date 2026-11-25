@@ -42,7 +42,7 @@ export function EditorToolButton({
 }
 
 export function EditorMonitoringToolButton({ disabled, onClick, tooltip }: { disabled: boolean; onClick: () => void; tooltip: string }) {
-  return <span title={tooltip} className="inline-flex"><EditorToolButton
+  return <span className="inline-flex"><EditorToolButton
     onClick={onClick}
     disabled={disabled}
     className="flex h-7 w-7 items-center justify-center p-0 text-cyan-700 transition-all hover:bg-cyan-50 hover:text-cyan-800 disabled:opacity-30"

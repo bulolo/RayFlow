@@ -1,10 +1,10 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '@/shared/api/client';
+import { current as getCurrentWorkspacePermissions } from '@/shared/api';
 import { useTenantStore } from '@/stores/tenant-store';
 
-export type WorkspacePermissions = {
+type WorkspacePermissions = {
   platformAdmin: boolean;
   workspaceAdmin: boolean;
   permissionKeys: string[];
@@ -14,7 +14,14 @@ export function useWorkspacePermissions() {
   const scope = useTenantStore((state) => state.selectedTenantSlug) ?? 'default';
   return useQuery({
     queryKey: ['workspace-permissions', scope],
-    queryFn: () => apiClient<WorkspacePermissions>('/api/workspace/permissions/current'),
+    queryFn: async ({ signal }): Promise<WorkspacePermissions> => {
+      const permissions = await getCurrentWorkspacePermissions({ signal });
+      return {
+        platformAdmin: permissions.platformAdmin === true,
+        workspaceAdmin: permissions.workspaceAdmin === true,
+        permissionKeys: permissions.permissionKeys ?? [],
+      };
+    },
     staleTime: 30_000,
   });
 }

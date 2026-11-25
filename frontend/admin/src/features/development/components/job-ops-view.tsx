@@ -1,12 +1,11 @@
 'use client';
 
+import { useWorkspaceServerConnections, useWorkspaceStarRocksConnections } from '@/shared/api/use-workspace-connections';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, GitCompare, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type JobResponse,
-  useListServerConnections,
-  useListStarRocksConnections,
   useListBuiltinPlugins,
 } from '@/shared/api';
 import { useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
@@ -151,18 +150,11 @@ export function JobOpsView({
       queryKey: ['listBuiltinPlugins', selectedTenantSlug ?? 'default'],
     },
   });
-  const serverConnections = useListServerConnections({
-    query: { enabled: hasToken },
-  });
-  const starrocksConnections = useListStarRocksConnections({ isPager: 0 }, {
-    query: {
-      enabled: hasToken,
-      queryKey: ['listStarRocksConnections', selectedTenantSlug ?? 'default', { isPager: 0 }],
-    },
-  });
+  const serverConnections = useWorkspaceServerConnections(hasToken);
+  const starRocksConnections = useWorkspaceStarRocksConnections(hasToken);
   const serverNameById = useMemo(() => new Map(
-    (serverConnections.data?.list ?? []).map((server) => [server.id, server.connectionName]),
-  ), [serverConnections.data?.list]);
+    (serverConnections.data ?? []).map((server) => [server.id, server.connectionName]),
+  ), [serverConnections.data]);
   const targetFilterOptions = useMemo(() => {
     const options: ColumnFilterOption[] = [{ key: 'all', label: '全部' }];
     clusterNameById.forEach((name, id) => {
@@ -171,7 +163,7 @@ export function JobOpsView({
     serverNameById.forEach((name, id) => {
       if (id !== undefined && name) options.push({ key: `SHELL:${id}`, label: `服务器 · ${name}` });
     });
-    (starrocksConnections.data?.list ?? []).forEach((connection) => {
+    (starRocksConnections.data ?? []).forEach((connection) => {
       if (connection.id) options.push({ key: `STARROCKS:${connection.id}`, label: `StarRocks · ${connection.connectionName ?? `连接 ${connection.id}`}` });
     });
     (targetFilterValue === 'all' ? [] : targetFilterValue.split(',')).forEach((selectedTarget) => {
@@ -180,7 +172,7 @@ export function JobOpsView({
       }
     });
     return options;
-  }, [clusterNameById, serverNameById, starrocksConnections.data?.list, targetFilterValue]);
+  }, [clusterNameById, serverNameById, starRocksConnections.data, targetFilterValue]);
   const comparisonInstalled = plugins.data?.some((plugin) => (
     (plugin.pluginKey === 'job-difference-comparison' || plugin.pluginKey === 'rayflow-migration') && plugin.installed
   )) ?? false;

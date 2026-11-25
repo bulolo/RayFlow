@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
-import { Button, Modal } from '@/components/ui';
+import { Button, Modal, Tooltip } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
 import { getListUsersQueryKey, updateUser } from '@/shared/api';
 import { useWorkspaceRoles, type WorkspaceRole } from '../api/workspace-roles';
@@ -63,10 +63,10 @@ export function MemberRolePreview({
           const canAssignRole = isWorkspaceAdmin || (role.systemKey !== 'ADMIN'
             && role.permissionKeys.every((permission) => actorPermissionKeys.has(permission)));
           const checked = selection.includes(role.id);
-          return <label key={role.id} className={`flex items-start gap-3 rounded-lg border border-border p-3 ${canAssignRole || checked ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
-          <input type="checkbox" className="mt-1 accent-primary" checked={checked} disabled={!canAssignRole && !checked} title={!canAssignRole && !checked ? '不能分配超出自身权限范围的角色' : undefined} onChange={(event) => setSelection((current) => event.target.checked ? [...current, role.id] : current.filter((id) => id !== role.id))} />
+          return <Tooltip asChild key={role.id} content={!canAssignRole && !checked ? '不能分配超出自身权限范围的角色' : undefined}><label className={`flex items-start gap-3 rounded-lg border border-border p-3 ${canAssignRole || checked ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
+          <input type="checkbox" className="mt-1 accent-primary" checked={checked} disabled={!canAssignRole && !checked} onChange={(event) => setSelection((current) => event.target.checked ? [...current, role.id] : current.filter((id) => id !== role.id))} />
           <span><span className="text-sm font-semibold">{role.name}</span><span className="mt-1 block text-xs text-muted-foreground">{role.description || '暂无说明'} · {role.permissionCount} 项权限</span></span>
-        </label>;
+        </label></Tooltip>;
         })}</div>
         {!roles.length && <p className="text-sm text-muted-foreground">当前工作空间没有角色。</p>}
         <p className="rounded-lg bg-slate-50 p-3 text-xs text-muted-foreground">已选 {selection.length} 个角色。清空选择会解除该成员的所有角色分配。</p>

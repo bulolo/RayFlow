@@ -1,13 +1,12 @@
 'use client';
 
-import { Button, ConfirmModal, Textarea, Tooltip } from '@/components/ui';
-import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
+import { Button, ConfirmModal, Tooltip } from '@/components/ui';
+import { SimpleTable } from '@/features/resource-center/components/resource-data-table';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import {
   ApiError,
   type PaimonCatalogResponse,
-  type PaimonTablePreviewResponse,
   useDeletePaimonDatabase,
   useDeletePaimonTable,
   useGetPaimonSnapshotLineage,
@@ -18,7 +17,6 @@ import {
   useListPaimonTableFiles,
   useListPaimonTableSnapshots,
   useListPaimonTables,
-  queryPaimonTableSql,
 } from '@/shared/api';
 import {
   Columns3,
@@ -35,7 +33,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { type MouseEvent as ReactMouseEvent, useEffect, useEffectEvent, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
 import {
   DrilldownPanel,
@@ -45,10 +42,7 @@ import {
   TableDefinitionPanel,
   TableFilesPanel,
 } from './paimon-table-details';
-
-function quoteFlinkIdentifier(value: string) {
-  return `\`${value.replace(/`/g, '``')}\``;
-}
+import { PaimonSqlPreview } from './paimon-sql-preview';
 
 type PendingPaimonDelete =
   | { type: 'database'; databaseName: string }
@@ -74,8 +68,6 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<number | null>(null);
   const [treeWidth, setTreeWidth] = useState(352);
   const [refreshVersion, setRefreshVersion] = useState(0);
-  const [sqlDraft, setSqlDraft] = useState('');
-  const [lastSqlQueryContext, setLastSqlQueryContext] = useState('');
   const refreshParams = refreshVersion > 0 ? { refresh: true } : undefined;
 
   const databases = useListPaimonDatabases(catalogId, refreshParams, {
@@ -97,13 +89,6 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
   const tableRows = tables.data ?? [];
   const selectedTableExists = tableRows.some((table) => table.tableName === selectedTable);
   const resolvedTable = selectedTableExists ? selectedTable : '';
-  const sqlQueryContext = `${catalogId}:${resolvedDatabase}:${resolvedTable}`;
-  const sqlQuery = useMutation<PaimonTablePreviewResponse, Error, string>({
-    mutationFn: (sql) => queryPaimonTableSql(catalogId, resolvedDatabase, resolvedTable, { sql, limit: 100 }),
-    onMutate: () => setLastSqlQueryContext(''),
-    onSuccess: () => setLastSqlQueryContext(sqlQueryContext),
-  });
-
   const schema = useGetPaimonTableSchema(catalogId, resolvedDatabase, resolvedTable, refreshParams, {
     query: {
       enabled: Boolean(catalogId && resolvedDatabase && resolvedTable && activeDetail === 'schema'),
@@ -158,16 +143,6 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
       },
     },
   );
-  useEffect(() => {
-    if (!resolvedDatabase || !resolvedTable) {
-      setSqlDraft('');
-      setLastSqlQueryContext('');
-      return;
-    }
-    const tableRef = `${quoteFlinkIdentifier(catalog?.catalogName ?? '')}.${quoteFlinkIdentifier(resolvedDatabase)}.${quoteFlinkIdentifier(resolvedTable)}`;
-    setSqlDraft(`SELECT * FROM ${tableRef} LIMIT 100;`);
-    setLastSqlQueryContext('');
-  }, [catalog?.catalogName, resolvedDatabase, resolvedTable]);
   const refetchBrowser = useEffectEvent(() => {
     void databases.refetch();
     if (resolvedDatabase) void tables.refetch();
@@ -219,23 +194,14 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
     (activeDetail === 'definition' && definition.isFetching) ||
     (activeDetail === 'schema' && schema.isFetching) ||
     (activeDetail === 'snapshots' && snapshots.isFetching) ||
-    (activeDetail === 'files' && files.isFetching) ||
-    (activeDetail === 'preview' && sqlQuery.isPending);
+    (activeDetail === 'files' && files.isFetching);
   const detailError =
     databases.error ||
     (resolvedDatabase ? tables.error : null) ||
     (resolvedDatabase && resolvedTable && activeDetail === 'definition' ? definition.error : null) ||
     (resolvedDatabase && resolvedTable && activeDetail === 'schema' ? schema.error : null) ||
     (resolvedDatabase && resolvedTable && activeDetail === 'snapshots' ? snapshots.error : null) ||
-    (resolvedDatabase && resolvedTable && activeDetail === 'files' ? files.error : null) ||
-    (resolvedDatabase && resolvedTable && activeDetail === 'preview' ? sqlQuery.error : null);
-  const currentSqlResult = lastSqlQueryContext === sqlQueryContext ? sqlQuery.data : undefined;
-  const currentPreview = currentSqlResult?.databaseName === resolvedDatabase && currentSqlResult?.tableName === resolvedTable
-    ? currentSqlResult
-    : undefined;
-  const previewColumns = currentPreview?.columns ?? [];
-  const previewRows = currentPreview?.data ?? [];
-  const previewQueried = Boolean(currentPreview);
+    (resolvedDatabase && resolvedTable && activeDetail === 'files' ? files.error : null);
   const snapshotRows = (snapshots.data?.rows ?? []) as Array<Record<string, unknown>>;
 
   function refreshBrowser() {
@@ -699,98 +665,17 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
                   onChangePage={setFilesPage}
                   onOpenFile={openFile}
                 />
-              ) : activeDetail === 'preview' ? (
-                <div className="space-y-3">
-                  <div className="rounded-xl border border-border-subtle bg-white p-3 shadow-sm">
-                    <div className="mb-2.5 flex items-center justify-between gap-3">
-                      <div className="text-xs font-bold text-slate-700">常用语句</div>
-                      <div className="text-[10px] font-medium text-slate-400">自动填入当前 Catalog / Database / Table</div>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {[
-                        {
-                          label: '查询前 100 行',
-                          sql: `SELECT * FROM ${quoteFlinkIdentifier(catalog?.catalogName ?? '')}.${quoteFlinkIdentifier(resolvedDatabase)}.${quoteFlinkIdentifier(resolvedTable)} LIMIT 100;`,
-                        },
-                        {
-                          label: '统计行数',
-                          sql: `SELECT COUNT(*) AS row_count FROM ${quoteFlinkIdentifier(catalog?.catalogName ?? '')}.${quoteFlinkIdentifier(resolvedDatabase)}.${quoteFlinkIdentifier(resolvedTable)};`,
-                        },
-                        {
-                          label: '查看表结构',
-                          sql: `DESCRIBE ${quoteFlinkIdentifier(resolvedTable)};`,
-                        },
-                        {
-                          label: '查看建表语句',
-                          sql: `SHOW CREATE TABLE ${quoteFlinkIdentifier(resolvedTable)};`,
-                        },
-                      ].map((template) => (
-                        <Button key={template.label} size="sm" variant="secondary" className="h-8 rounded-md px-2.5 text-[11px]" onClick={() => setSqlDraft(template.sql)}>
-                          {template.label}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="overflow-hidden rounded-xl border border-border-subtle bg-white shadow-sm">
-                    <div className="border-b border-border-subtle bg-slate-50/70 px-3 py-2 text-xs font-bold text-slate-600">Flink SQL</div>
-                    <div className="p-3">
-                      <Textarea
-                        label="SQL 编辑器"
-                        value={sqlDraft}
-                        onChange={(event) => setSqlDraft(event.target.value)}
-                        rows={6}
-                        spellCheck={false}
-                        className="min-h-36 resize-y border-0 bg-slate-950 px-3 py-3 font-mono text-xs leading-5 text-slate-100 focus:ring-2 focus:ring-primary/30"
-                        placeholder="输入只读 Flink SQL 查询"
-                        hint="支持 SELECT、WITH、SHOW、DESCRIBE 和 EXPLAIN；每次最多读取 200 行。"
-                      />
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                        <div className="text-[11px] font-medium text-slate-400">
-                          当前对象：{catalog?.catalogName}.{resolvedDatabase}.{resolvedTable}
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          disabled={sqlQuery.isPending || !sqlDraft.trim()}
-                          onClick={() => void sqlQuery.mutateAsync(sqlDraft).catch(() => undefined)}
-                        >
-                          {sqlQuery.isPending ? '执行中…' : '执行 SQL'}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                  <section className="overflow-hidden rounded-xl border border-border-subtle bg-white shadow-sm">
-                    <div className="flex items-center justify-between gap-3 border-b border-border-subtle bg-slate-50/70 px-3 py-2">
-                      <div className="text-xs font-bold text-slate-700">查询结果</div>
-                      {previewQueried ? (
-                        <div className="text-[11px] font-medium text-slate-400">
-                          {previewRows.length} 行{currentPreview?.truncated ? ' · 已达到结果上限' : ''}
-                        </div>
-                      ) : null}
-                    </div>
-                    <div className="p-3">
-                      {previewRows.length ? (() => {
-                        const onlyColumn = previewColumns[0]?.name;
-                        const typedRows = previewRows as Array<Record<string, unknown>>;
-                        const onlyValue: unknown = onlyColumn ? typedRows[0]?.[onlyColumn] : undefined;
-                        const longSingleCell = previewRows.length === 1 && previewColumns.length === 1 && typeof onlyValue === 'string' && onlyValue.length > 120;
-                        return longSingleCell ? (
-                          <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-slate-950 p-4 font-mono text-xs leading-5 text-slate-100">{onlyValue}</pre>
-                        ) : (
-                          <ObjectTable
-                            columns={previewColumns.map((column) => column.name ?? '-')}
-                            rows={previewRows as Array<Record<string, unknown>>}
-                          />
-                        );
-                      })() : (
-                        <div className="rounded-lg border border-dashed border-slate-200 px-4 py-8 text-center text-sm font-medium text-slate-400">
-                          {previewQueried ? '查询完成，没有返回数据行' : '选择常用语句或输入 SQL 后执行查询'}
-                        </div>
-                      )}
-                    </div>
-                  </section>
-                </div>
               ) : null}
+              {resolvedDatabase && resolvedTable && (
+                <PaimonSqlPreview
+                  key={JSON.stringify([catalogId, catalog.catalogName, resolvedDatabase, resolvedTable])}
+                  catalogId={catalogId}
+                  catalogName={catalog.catalogName ?? ''}
+                  databaseName={resolvedDatabase}
+                  tableName={resolvedTable}
+                  hidden={activeDetail !== 'preview' || Boolean(selectedFilePath || selectedSnapshotId || detailError)}
+                />
+              )}
             </div>
           </div>
         </div>

@@ -54,7 +54,7 @@ function FlinkUdfSettingsPanel({ clusterList, draft, groupOptions, onChange }: S
           <li>点编辑器工具栏的试运行，可直接测试已发布版本；平台会自动加载 JAR。</li>
           <li>在 Flink SQL 作业的作业配置中添加这个 UDF JAR 依赖，再注册并调用函数。</li>
         </ol>
-        <pre className="mt-2 overflow-x-auto rounded-md bg-slate-50 p-2 font-mono text-[11px] leading-4 text-slate-700">CREATE TEMPORARY FUNCTION {functionName} AS '{className}';{'\n'}SELECT {sampleCall};</pre>
+        <pre className="mt-2 overflow-x-auto rounded-md bg-slate-50 p-2 font-mono text-[11px] leading-4 text-slate-700">CREATE TEMPORARY FUNCTION {functionName} AS &apos;{className}&apos;;{'\n'}SELECT {sampleCall};</pre>
       </div>
     </div>
   );

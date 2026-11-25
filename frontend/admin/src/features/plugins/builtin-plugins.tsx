@@ -15,7 +15,7 @@ import {
   type BuiltinPluginResponse,
   type PlatformBuiltinPluginResponse,
 } from '@/shared/api';
-import { Button, ConfirmModal, SectionHeader } from '@/components/ui';
+import { Button, ConfirmModal, SectionHeader, Tooltip } from '@/components/ui';
 import { LicenseFeatureNotice } from '@/components/license-feature-notice';
 import { ApiError } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
@@ -212,8 +212,8 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
             </div>
           </div>
           <div className="min-w-0 lg:py-1">
-            <p className="truncate text-xs leading-5 text-slate-700" title={plugin.description}>{plugin.description}</p>
-            {scope === 'workspace' && plugin.configurationHint ? <p className="mt-0.5 truncate text-[11px] leading-4 text-slate-400" title={plugin.configurationHint}>{plugin.configurationHint}</p> : null}
+            <Tooltip asChild content={plugin.description}><p className="truncate text-xs leading-5 text-slate-700">{plugin.description}</p></Tooltip>
+            {scope === 'workspace' && plugin.configurationHint ? <Tooltip asChild content={plugin.configurationHint}><p className="mt-0.5 truncate text-[11px] leading-4 text-slate-400">{plugin.configurationHint}</p></Tooltip> : null}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-1.5">
             {scope === 'workspace' && plugin.installed && plugin.pluginKey === 'flink-sql-lineage' ? <>

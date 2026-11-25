@@ -1,6 +1,6 @@
 'use client';
 
-import { type LeftPanelTab } from '@/features/development/components/panel-rails';
+import { useWorkspaceFlinkRuntimes } from '@/shared/api/use-workspace-flink-runtimes';
 import { useDevelopmentDraftOutput } from '@/features/development/hooks/use-development-draft-output';
 import { useDevelopmentJobActions } from '@/features/development/hooks/use-development-job-actions';
 import { useDevelopmentJobGroups } from '@/features/development/hooks/use-development-job-groups';
@@ -31,7 +31,7 @@ import {
 } from '@/features/development/lib/ops-filters';
 import { extractSqlPlaceholders } from '@/features/development/lib/variables';
 import { jobNameError } from '@/features/development/lib/job-name';
-import type { DevelopmentViewMode } from '@/features/development/lib/view-mode';
+import type { DevelopmentLeftPanelTab, DevelopmentViewMode } from '@/features/development/lib/view-mode';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { getErrorMessage } from '@/lib/error-message';
 import {
@@ -43,7 +43,6 @@ import {
   useForceCancelJob,
   useGetJob,
   useGetSystemDefaults,
-  useListFlinkRuntimes,
   useListJobs,
   useMoveJobGroup,
   usePublishJob,
@@ -95,8 +94,8 @@ export function useDevelopmentWorkspaceController({
   viewMode,
   onViewModeChange,
 }: {
-  leftPanelTab?: LeftPanelTab;
-  onLeftPanelTabChange?: (tab: LeftPanelTab) => void;
+  leftPanelTab?: DevelopmentLeftPanelTab;
+  onLeftPanelTabChange?: (tab: DevelopmentLeftPanelTab) => void;
   onSelectedJobChange?: (jobId: number | null) => void;
   onViewModeChange: (mode: DevelopmentViewMode) => void;
   selectedJobId?: number | null;
@@ -109,9 +108,9 @@ export function useDevelopmentWorkspaceController({
     controlledSelectedJobId !== undefined ? controlledSelectedJobId : uncontrolledSelectedJobId;
   const [openJobIds, setOpenJobIds] = useState<number[]>(() => readOpenJobIds(tenantSlug));
   const [pendingCloseJobIds, setPendingCloseJobIds] = useState<number[]>([]);
-  const [uncontrolledLeftPanelTab, setUncontrolledLeftPanelTab] = useState<LeftPanelTab>('jobs');
+  const [uncontrolledLeftPanelTab, setUncontrolledLeftPanelTab] = useState<DevelopmentLeftPanelTab>('jobs');
   const leftPanelTab = controlledLeftPanelTab ?? uncontrolledLeftPanelTab;
-  const setLeftPanelTab = useCallback((tab: LeftPanelTab) => {
+  const setLeftPanelTab = useCallback((tab: DevelopmentLeftPanelTab) => {
     if (controlledLeftPanelTab === undefined) setUncontrolledLeftPanelTab(tab);
     onLeftPanelTabChange?.(tab);
   }, [controlledLeftPanelTab, onLeftPanelTabChange]);
@@ -231,7 +230,7 @@ export function useDevelopmentWorkspaceController({
     return () => window.clearTimeout(timer);
   }, [draft.content]);
 
-  const clusters = useListFlinkRuntimes(undefined, { query: { enabled: hasToken } });
+  const clusters = useWorkspaceFlinkRuntimes(hasToken);
   const jobs = useDevelopmentJobIndex(hasToken && viewMode === 'develop');
   const searchedJobs = useDevelopmentJobIndex(
     hasToken && viewMode === 'develop' && Boolean(debouncedJobSearch.trim()),
@@ -299,7 +298,7 @@ export function useDevelopmentWorkspaceController({
     toggleSidebar,
   } = useDevelopmentLayoutState();
 
-  const clusterList = useMemo(() => clusters.data?.list ?? [], [clusters.data]);
+  const clusterList = useMemo(() => clusters.data ?? [], [clusters.data]);
   const firstClusterId = clusterList.find((cluster) =>
     isRuntimeAvailableForExecutionMode(cluster, 'standalone'),
   )?.id;

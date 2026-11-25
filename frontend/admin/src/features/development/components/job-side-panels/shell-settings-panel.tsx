@@ -1,15 +1,11 @@
 'use client';
 
 import { Field, SelectField } from '@/components/ui';
-import { useQuery } from '@tanstack/react-query';
-import { getListServerConnectionsQueryKey, listServerConnections } from '@/shared/api';
+import { useWorkspaceServerConnections } from '@/shared/api/use-workspace-connections';
 import { JobBasicSettingsFields, SettingsSectionTitle, type SettingsPanelProps } from './settings-panel-shared';
 
 export function ShellSettingsPanel({ draft, groupOptions, onChange }: SettingsPanelProps) {
-  const connections = useQuery({
-    queryKey: getListServerConnectionsQueryKey(),
-    queryFn: listServerConnections,
-  });
+  const connections = useWorkspaceServerConnections();
 
   return (
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
@@ -34,7 +30,7 @@ export function ShellSettingsPanel({ draft, groupOptions, onChange }: SettingsPa
             onValueChange={(value) => onChange({ ...draft, serverConnectionId: Number(value) || undefined })}
             options={[
               { label: '选择服务器连接', value: '' },
-              ...(connections.data?.list ?? []).map((server) => ({
+              ...(connections.data ?? []).map((server) => ({
                 label: `${server.connectionName} (${server.username}@${server.host}:${server.port})`,
                 value: String(server.id),
               })),

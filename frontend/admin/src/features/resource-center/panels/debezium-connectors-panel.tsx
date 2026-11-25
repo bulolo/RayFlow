@@ -6,7 +6,6 @@ import { exportDebeziumJob, importDebeziumJob } from '@/features/resource-center
 import { Tooltip } from '@/components/ui';
 import { collectAllPages } from '@/shared/api/pagination';
 import { useMemo, useState } from 'react';
-import { useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { useGetDebeziumCdcJob } from '@/shared/api';
@@ -97,12 +96,15 @@ export function DebeziumConnectorsPanel() {
   }), [connectorKeyword, connectorPage, connectorPageSize]);
   const connectors = useQuery({
     queryKey: debeziumConnectorQueryKey(connectorListParams),
-    queryFn: () => listDebeziumConnectors(connectorListParams),
+    queryFn: ({ signal }) => listDebeziumConnectors(connectorListParams, { signal }),
     placeholderData: keepPreviousData,
   });
   const connectorOptionsQuery = useQuery({
     queryKey: [...debeziumConnectorQueryKey({}), 'options'],
-    queryFn: () => collectAllPages((page, size) => listDebeziumConnectors({ isPager: 1, page, size }), (row) => row.id),
+    queryFn: ({ signal }) => collectAllPages(
+      (page, size) => listDebeziumConnectors({ isPager: 1, page, size }, { signal }),
+      (connector) => connector.id,
+    ),
   });
   const createConnector = useMutation({ mutationFn: createDebeziumConnector });
   const updateConnector = useMutation({ mutationFn: updateDebeziumConnector });
@@ -148,15 +150,20 @@ export function DebeziumConnectorsPanel() {
   const [connectorForm, setConnectorForm] = useState<DebeziumConnectorFormState>(emptyDebeziumConnectorForm);
   const [jobForm, setJobForm] = useState<DebeziumCdcJobFormState>(emptyDebeziumCdcJobForm);
   const [activeTab, setActiveTab] = useState<'connections' | 'jobs'>('connections');
-  useEffect(() => {
-    const requestedJob = requestedJobQuery.data;
-    if (!requestedJobId || requestedJob?.id !== requestedJobId) return;
+  const requestedJob = requestedJobId > 0 && requestedJobQuery.data?.id === requestedJobId
+    ? requestedJobQuery.data
+    : null;
+  const [appliedJobId, setAppliedJobId] = useState<number | null>(null);
+  if (requestedJob && requestedJobId !== appliedJobId) {
+    setAppliedJobId(requestedJobId);
     setActiveTab('jobs');
     setJobKeyword(requestedJob.jobName ?? '');
     setJobPage(1);
     setJobStatusFilter('all');
     setDeploymentStatusFilter('all');
-  }, [requestedJobId, requestedJobQuery.data]);
+  } else if (!requestedJobId && appliedJobId !== null) {
+    setAppliedJobId(null);
+  }
   const connectorOptionRows = useMemo(() => {
     const byId = new Map<number, DebeziumConnector>();
     for (const connector of connectorOptions) {

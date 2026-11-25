@@ -1,15 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { createRequire } from 'node:module';
-import { collectImportSpecifiers, inspectSourceConventions } from './architecture-imports.mjs';
-
-const require = createRequire(import.meta.url);
-const ts = require('typescript');
+import ts from 'typescript';
+import { getDependencyViolation, inspectSource, isSourceFileNameAllowed } from './architecture-imports.mjs';
 
 const projectRoot = process.cwd();
 const sourceRoot = path.join(projectRoot, 'src');
-const featureRoot = path.join(sourceRoot, 'features');
 const sourceExtensions = ['.ts', '.tsx'];
 const ignoredSegments = new Set(['.next', 'coverage', 'dist', 'node_modules', 'out']);
 
@@ -27,110 +23,57 @@ function walkFiles(directory, files = []) {
 }
 
 const sourceFiles = walkFiles(sourceRoot).sort();
-const sourceFileSet = new Set(sourceFiles.map((file) => path.resolve(file)));
+const knownSourceFiles = new Set(sourceFiles);
+const tsconfigPath = path.join(projectRoot, 'tsconfig.json');
+const { config, error } = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
+const parsedConfig = config && ts.parseJsonConfigFileContent(config, ts.sys, projectRoot, undefined, tsconfigPath);
 
-function resolveSourceImport(fromFile, specifier) {
-  let resolvedBase;
-  if (specifier.startsWith('@/')) {
-    resolvedBase = path.join(sourceRoot, specifier.slice(2));
-  } else if (specifier.startsWith('.')) {
-    resolvedBase = path.resolve(path.dirname(fromFile), specifier);
-  } else {
-    return null;
+if (error || parsedConfig.errors.length) {
+  const diagnostics = error ? [error] : parsedConfig.errors;
+  throw new Error(diagnostics.map(({ messageText }) => ts.flattenDiagnosticMessageText(messageText, '\n')).join('\n'));
+}
+
+const moduleResolutionCache = ts.createModuleResolutionCache(projectRoot, (file) => file, parsedConfig.options);
+
+function resolveSourceImport(file, specifier) {
+  if (!specifier.startsWith('@/') && !specifier.startsWith('.')) return null;
+  const { resolvedModule } = ts.resolveModuleName(specifier, file, parsedConfig.options, ts.sys, moduleResolutionCache);
+  const resolvedFile = resolvedModule && path.normalize(resolvedModule.resolvedFileName);
+  return knownSourceFiles.has(resolvedFile) ? resolvedFile : null;
+}
+
+function sourceRelativePath(file) {
+  return path.relative(sourceRoot, file).split(path.sep).join('/');
+}
+
+const fileNameViolations = [];
+const boundaryViolations = [];
+const unpagedFeatureViolations = [];
+const clientDirectiveViolations = [];
+const nativeTitleViolations = [];
+const dependencyGraph = new Map();
+
+for (const file of sourceFiles) {
+  const fromPath = sourceRelativePath(file);
+  const { imports, nativeTitles, hasClientDirective, usesClientHooks, hasUnboundedQuery } =
+    inspectSource(file, fs.readFileSync(file, 'utf8'));
+
+  if (!fromPath.startsWith('lib/sdk/') && !isSourceFileNameAllowed(path.basename(file))) {
+    fileNameViolations.push(fromPath);
   }
+  if (fromPath.startsWith('features/') && hasUnboundedQuery) unpagedFeatureViolations.push(fromPath);
+  if (usesClientHooks && !hasClientDirective) clientDirectiveViolations.push(fromPath);
+  for (const { tag, line } of nativeTitles) nativeTitleViolations.push(`${fromPath}:${line} <${tag}>`);
 
-  const candidates = [
-    resolvedBase,
-    `${resolvedBase}.ts`,
-    `${resolvedBase}.tsx`,
-    path.join(resolvedBase, 'index.ts'),
-    path.join(resolvedBase, 'index.tsx'),
-  ];
-  return candidates.map((candidate) => path.resolve(candidate)).find((candidate) => sourceFileSet.has(candidate)) ?? null;
-}
-
-const importsByFile = new Map(sourceFiles.map((file) => [
-  file,
-  collectImportSpecifiers(file, fs.readFileSync(file, 'utf8')),
-]));
-
-function importSpecifiers(file) {
-  return importsByFile.get(file) ?? [];
-}
-
-function featureOwner(file) {
-  const relative = path.relative(featureRoot, file);
-  return relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)
-    ? null
-    : relative.split(path.sep)[0];
-}
-
-// These composition screens intentionally embed the plugins public entry point.
-const sharedFeatureEntries = new Map([
-  ['plugins/index.ts', new Set(['platform', 'settings'])],
-]);
-
-function checkFeatureBoundaries() {
-  const violations = [];
-  for (const file of sourceFiles) {
-    const owner = featureOwner(file);
-    if (!owner) continue;
-    for (const specifier of importSpecifiers(file)) {
-      const target = resolveSourceImport(file, specifier);
-      const targetOwner = target ? featureOwner(target) : null;
-      const allowedConsumers = target ? sharedFeatureEntries.get(path.relative(featureRoot, target).split(path.sep).join('/')) : null;
-      if (targetOwner && targetOwner !== owner && !allowedConsumers?.has(owner)) {
-        violations.push(`${path.relative(projectRoot, file)} imports ${specifier}`);
-      }
-    }
+  const dependencies = [];
+  for (const specifier of imports) {
+    const target = resolveSourceImport(file, specifier);
+    if (!target) continue;
+    dependencies.push(target);
+    const violation = getDependencyViolation(fromPath, sourceRelativePath(target));
+    if (violation) boundaryViolations.push(`${fromPath} ${violation}: ${specifier}`);
   }
-  return violations;
-}
-
-function checkLayerBoundaries() {
-  const violations = [];
-  for (const file of sourceFiles) {
-    const relative = path.relative(sourceRoot, file);
-    for (const specifier of importSpecifiers(file)) {
-      const target = resolveSourceImport(file, specifier);
-      if (!target) continue;
-      const targetRelative = path.relative(sourceRoot, target);
-      const targetLayer = targetRelative.split(path.sep)[0];
-      if (relative.startsWith(`shared${path.sep}`) && ['features', 'app'].includes(targetLayer)) {
-        violations.push(`${relative} imports ${specifier}`);
-      }
-      if (relative !== path.join('shared', 'api', 'index.ts')
-        && !relative.startsWith(path.join('lib', 'sdk') + path.sep)
-        && targetRelative.startsWith(path.join('lib', 'sdk') + path.sep)) {
-        violations.push(`${relative} imports generated SDK directly: ${specifier}`);
-      }
-    }
-  }
-  return violations;
-}
-
-function checkUnboundedFeatureQueries() {
-  const violations = [];
-  for (const file of sourceFiles.filter((sourceFile) => sourceFile.startsWith(featureRoot))) {
-    const content = fs.readFileSync(file, 'utf8');
-    if (inspectSourceConventions(file, content).hasUnboundedQuery) {
-      violations.push(path.relative(projectRoot, file));
-    }
-  }
-  return violations;
-}
-
-function buildDependencyGraph() {
-  const graph = new Map();
-  for (const file of sourceFiles) {
-    const dependencies = [];
-    for (const specifier of importSpecifiers(file)) {
-      const resolved = resolveSourceImport(file, specifier);
-      if (resolved) dependencies.push(resolved);
-    }
-    graph.set(path.resolve(file), dependencies);
-  }
-  return graph;
+  dependencyGraph.set(file, dependencies);
 }
 
 function findCycles(graph) {
@@ -166,56 +109,13 @@ function findCycles(graph) {
   return cycles;
 }
 
-function checkClientDirectives() {
-  const violations = [];
-  for (const file of sourceFiles) {
-    const content = fs.readFileSync(file, 'utf8');
-    const { usesClientHooks, hasClientDirective } = inspectSourceConventions(file, content);
-    if (usesClientHooks && !hasClientDirective) violations.push(path.relative(projectRoot, file));
-  }
-
-  return violations;
-}
-
-function checkNativeTitleAttributes() {
-  const violations = [];
-  for (const file of sourceFiles.filter((sourceFile) => sourceFile.endsWith('.tsx'))) {
-    const content = fs.readFileSync(file, 'utf8');
-    const source = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-
-    function visit(node) {
-      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
-        const tagName = node.tagName.getText(source);
-        if (/^[a-z]/.test(tagName)) {
-          const titleAttribute = node.attributes.properties.find(
-            (attribute) => ts.isJsxAttribute(attribute) && attribute.name.getText(source) === 'title',
-          );
-          if (titleAttribute) {
-            const position = source.getLineAndCharacterOfPosition(titleAttribute.getStart(source));
-            violations.push(`${path.relative(projectRoot, file)}:${position.line + 1} <${tagName}>`);
-          }
-        }
-      }
-      ts.forEachChild(node, visit);
-    }
-
-    visit(source);
-  }
-  return violations;
-}
-
-const boundaryViolations = checkFeatureBoundaries();
-const layerBoundaryViolations = checkLayerBoundaries();
-const unpagedFeatureViolations = checkUnboundedFeatureQueries();
-const cycles = findCycles(buildDependencyGraph());
-const clientDirectiveViolations = checkClientDirectives();
-const nativeTitleViolations = checkNativeTitleAttributes();
+const cycles = findCycles(dependencyGraph);
 let failed = false;
 
-if (layerBoundaryViolations.length) {
+if (fileNameViolations.length) {
   failed = true;
-  console.error('Layer dependency violations detected:');
-  for (const violation of layerBoundaryViolations) console.error(`- ${violation}`);
+  console.error('Source filenames must use kebab-case with optional dot-separated suffixes:');
+  for (const violation of fileNameViolations) console.error(`- ${violation}`);
 }
 
 if (unpagedFeatureViolations.length) {
@@ -226,7 +126,7 @@ if (unpagedFeatureViolations.length) {
 
 if (boundaryViolations.length) {
   failed = true;
-  console.error('Cross-feature imports are not allowed from feature internals:');
+  console.error('Source dependency violations detected:');
   for (const violation of boundaryViolations) console.error(`- ${violation}`);
 }
 

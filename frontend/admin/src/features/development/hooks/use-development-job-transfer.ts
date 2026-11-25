@@ -16,14 +16,11 @@ import {
   useImportJobs,
   useValidateJobImport,
 } from '@/shared/api';
+import { useWorkspaceServerConnections, useWorkspaceStarRocksConnections } from '@/shared/api/use-workspace-connections';
 import { downloadBlob } from '@/shared/browser/download';
 import { getErrorMessage } from '@/lib/error-message';
 import { normalizeGroupPath } from '@/features/development/lib/job-groups';
-import {
-  useDevelopmentNotificationChannels,
-  useDevelopmentServerConnections,
-  useDevelopmentStarRocksConnections,
-} from '@/features/development/hooks/use-development-options';
+import { useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
 import { jobNameError } from '@/features/development/lib/job-name';
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
@@ -48,8 +45,8 @@ export function useDevelopmentJobTransfer({
   const [importSourceDocument, setImportSourceDocument] = useState<JobExportDocument | null>(null);
   const notificationChannels = useDevelopmentNotificationChannels(importOpen);
   const needsServerMapping = Boolean(importSourceDocument?.jobs.some((job) => job.jobType === 'SHELL'));
-  const serverConnectionsQuery = useDevelopmentServerConnections(importOpen && needsServerMapping);
-  const starRocksConnectionsQuery = useDevelopmentStarRocksConnections(importOpen);
+  const serverConnectionsQuery = useWorkspaceServerConnections(importOpen && needsServerMapping);
+  const starRocksConnectionsQuery = useWorkspaceStarRocksConnections(importOpen);
   const [importFileName, setImportFileName] = useState('');
   const [importDocument, setImportDocument] = useState<JobExportDocument | null>(null);
   const [importValidation, setImportValidation] = useState<JobImportValidationResponse | null>(null);

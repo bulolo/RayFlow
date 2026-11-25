@@ -362,7 +362,7 @@ function LineageCanvas({ edges, selectedTable, pathFilterTables, onSelectTable, 
                   {typeVisual ? <Tooltip asChild content={typeVisual.label} side="top"><Image src={typeVisual.src} alt={typeVisual.label} width={15} height={15} className="mt-0.5 h-[15px] w-[15px] shrink-0" /></Tooltip> : <Layers3 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />}
                   <span className="line-clamp-2 break-all text-[11px] font-bold leading-4 text-indigo-950">{node.label}</span>
                 </div>
-                <div className="mt-1 flex min-w-0 items-center gap-1 text-[9px] leading-3 text-slate-500"><span className="shrink-0">ID：{node.displayId ?? node.jobId ?? '未知'}</span><LineageModeIcon mode={node.runtimeModeSnapshot} className="h-3 w-3" /><span className="min-w-0 truncate" title={`来源：${sourceLabel}`}>· 来源 {sourceLabel}</span></div>
+                <div className="mt-1 flex min-w-0 items-center gap-1 text-[9px] leading-3 text-slate-500"><span className="shrink-0">ID：{node.displayId ?? node.jobId ?? '未知'}</span><LineageModeIcon mode={node.runtimeModeSnapshot} className="h-3 w-3" /><Tooltip asChild content={`来源：${sourceLabel}`}><span className="min-w-0 truncate">· 来源 {sourceLabel}</span></Tooltip></div>
               </div>
               <div className="space-y-1 border-t border-slate-100 pt-1.5">
                 <Tooltip asChild side="top" content={<div className="max-w-[70vw] break-all text-[10px] leading-4">{sourceTables.length ? sourceTables.join('\n') : '无读表记录'}</div>}>
@@ -572,7 +572,7 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
             </label>
             <div className="mt-3 flex flex-wrap gap-1.5" aria-label="按作业模式筛选">
               {([['ALL', '全部'], ['STREAMING', '流'], ['BATCH', '批'], ['UNKNOWN', '未知']] as const).map(([value, label]) => (
-                <button key={value} type="button" onClick={() => setRuntimeModeFilter(value)} aria-label={value === 'STREAMING' ? '按流处理筛选' : value === 'BATCH' ? '按批处理筛选' : value === 'UNKNOWN' ? '按模式未知筛选' : '显示全部模式'} title={value === 'STREAMING' ? '流处理' : value === 'BATCH' ? '批处理' : undefined} aria-pressed={runtimeModeFilter === value} className={`inline-flex items-center justify-center rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${runtimeModeFilter === value ? 'border-violet-300 bg-violet-50 text-violet-800' : 'border-border-subtle bg-white text-slate-500 hover:bg-slate-50'}`}>{value === 'STREAMING' ? <Activity className="h-3 w-3" aria-hidden="true" /> : value === 'BATCH' ? <Layers3 className="h-3 w-3" aria-hidden="true" /> : label}</button>
+                <Tooltip asChild key={value} content={value === 'STREAMING' ? '流处理' : value === 'BATCH' ? '批处理' : undefined}><button type="button" onClick={() => setRuntimeModeFilter(value)} aria-label={value === 'STREAMING' ? '按流处理筛选' : value === 'BATCH' ? '按批处理筛选' : value === 'UNKNOWN' ? '按模式未知筛选' : '显示全部模式'} aria-pressed={runtimeModeFilter === value} className={`inline-flex items-center justify-center rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${runtimeModeFilter === value ? 'border-violet-300 bg-violet-50 text-violet-800' : 'border-border-subtle bg-white text-slate-500 hover:bg-slate-50'}`}>{value === 'STREAMING' ? <Activity className="h-3 w-3" aria-hidden="true" /> : value === 'BATCH' ? <Layers3 className="h-3 w-3" aria-hidden="true" /> : label}</button></Tooltip>
               ))}
             </div>
           </div>
@@ -610,14 +610,14 @@ export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; o
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="shrink-0 text-[10px] font-semibold text-slate-400">当前表</span>
-                <h3 title={activeTable} className="truncate font-mono text-xs font-bold leading-5 text-slate-900 sm:text-[13px]">{activeTable}</h3>
+                <Tooltip asChild content={activeTable}><h3 className="truncate font-mono text-xs font-bold leading-5 text-slate-900 sm:text-[13px]">{activeTable}</h3></Tooltip>
                 {query.isFetching ? <Loader2 className="h-3 w-3 shrink-0 animate-spin text-slate-400" aria-label="正在刷新" /> : null}
               </div>
               <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
-                <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} aria-label="刷新血缘" title="刷新" className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-border-subtle text-slate-500 hover:bg-slate-50 disabled:opacity-50"><RefreshCw className={`h-3 w-3 ${query.isFetching ? 'animate-spin' : ''}`} /></button>
+                <Tooltip asChild content="刷新"><span className="inline-flex"><button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} aria-label="刷新血缘" className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-border-subtle text-slate-500 hover:bg-slate-50 disabled:opacity-50"><RefreshCw className={`h-3 w-3 ${query.isFetching ? 'animate-spin' : ''}`} /></button></span></Tooltip>
                 <span className="inline-flex h-6 items-center gap-1 rounded-md bg-sky-50 px-2 text-sky-700"><ArrowUp className="h-3 w-3" />{upstream.length}</span>
                 <span className="inline-flex h-6 items-center gap-1 rounded-md bg-emerald-50 px-2 text-emerald-700"><ArrowDown className="h-3 w-3" />{downstream.length}</span>
-                <span className="inline-flex h-6 items-center rounded-md bg-violet-50 px-2 text-violet-700" title="关联路径数量">路径 {pathEdges.length}</span>
+                <Tooltip asChild content="关联路径数量"><span className="inline-flex h-6 items-center rounded-md bg-violet-50 px-2 text-violet-700">路径 {pathEdges.length}</span></Tooltip>
               </div>
             </div>
           </div>

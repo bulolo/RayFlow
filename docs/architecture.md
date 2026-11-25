@@ -5,7 +5,6 @@ RayFlow is organized into the following modules:
 - `backend`: Spring Boot API service and Flink integration modules.
 - `frontend/admin`: Next.js management console.
 - `frontend/docs`: VitePress documentation site.
-- `frontend/website`: Next.js public website.
 - `deploy`: Docker, Nginx, and production deployment templates.
 
 Core domains:

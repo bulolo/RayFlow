@@ -1,3 +1,5 @@
+export type DevelopmentLeftPanelTab = 'jobs' | 'variables';
+
 export const DEVELOPMENT_VIEW_MODE_KEY = 'rayflow_development_view_mode';
 
 export type DevelopmentViewMode = 'develop' | 'ops';

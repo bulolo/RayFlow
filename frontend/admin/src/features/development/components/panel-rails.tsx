@@ -16,15 +16,13 @@ import {
   TerminalSquare,
 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
-import type { DevelopmentViewMode } from '@/features/development/lib/view-mode';
+import type { DevelopmentLeftPanelTab, DevelopmentViewMode } from '../lib/view-mode';
 
 export type RightPanelTab = 'config' | 'alerts' | 'command' | 'versions' | 'savepoints' | 'history' | 'info' | 'references';
-export type LeftPanelTab = 'jobs' | 'variables';
-export type { DevelopmentViewMode };
 type LeftPanelTabsProps = {
-  activeTab: LeftPanelTab;
+  activeTab: DevelopmentLeftPanelTab;
   collapsed: boolean;
-  onChange: (tab: LeftPanelTab) => void;
+  onChange: (tab: DevelopmentLeftPanelTab) => void;
   onOpsSelectionModeChange: (enabled: boolean) => void;
   onModeChange: (mode: DevelopmentViewMode) => void;
   onCreateJob: () => void;
@@ -56,7 +54,7 @@ export function LeftPanelTabs({
   refreshing,
   viewMode,
 }: LeftPanelTabsProps) {
-  const tabs: Array<{ key: LeftPanelTab; label: string; icon: typeof FileCode2 }> = [
+  const tabs: Array<{ key: DevelopmentLeftPanelTab; label: string; icon: typeof FileCode2 }> = [
     { key: 'jobs', label: '作业', icon: FileCode2 },
     { key: 'variables', label: '变量', icon: Braces },
   ];

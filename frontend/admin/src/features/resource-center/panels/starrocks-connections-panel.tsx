@@ -11,7 +11,6 @@ import {
   useCheckStarRocksConnection,
   useCreateStarRocksConnection,
   useDeleteStarRocksConnection,
-  useListStarRocksConnections,
   useUpdateStarRocksConnection,
 } from '@/shared/api';
 import { Button, ConfirmModal, Field, Modal } from '@/components/ui';
@@ -25,6 +24,7 @@ import {
   emptyStarRocksForm,
   normalizeStarRocksForm,
 } from '@/features/resource-center/lib/resource-center-forms';
+import { useWorkspaceStarRocksConnections } from '@/shared/api/use-workspace-connections';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
@@ -37,12 +37,12 @@ export function StarRocksConnectionsPanel() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<'connections' | 'jobs'>('connections');
-  const starrocks = useListStarRocksConnections();
+  const starrocks = useWorkspaceStarRocksConnections();
   const createConnection = useCreateStarRocksConnection();
   const updateConnection = useUpdateStarRocksConnection();
   const deleteConnection = useDeleteStarRocksConnection();
   const checkConnection = useCheckStarRocksConnection();
-  const rows = useMemo(() => starrocks.data?.list ?? [], [starrocks.data?.list]);
+  const rows = useMemo(() => starrocks.data ?? [], [starrocks.data]);
   const requestedConnectionId = searchParams.get('connectionId');
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);

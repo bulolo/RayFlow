@@ -1,5 +1,5 @@
 import { AppLayout } from '@/components/layout/app-layout';
-import { Platform } from '@/features/platform/components/platform';
+import { Platform } from '@/features/platform';
 
 export default function DashboardLayout({
   children,

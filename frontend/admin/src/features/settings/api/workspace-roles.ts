@@ -1,7 +1,14 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '@/shared/api/client';
+import {
+  createWorkspaceRole,
+  deleteWorkspaceRole,
+  getWorkspacePermissionCatalog,
+  listWorkspaceRoles,
+  updateWorkspaceRole,
+  type WorkspaceRoleRequest,
+} from '@/shared/api';
 import { useTenantStore } from '@/stores/tenant-store';
 
 export type WorkspaceRole = {
@@ -14,19 +21,6 @@ export type WorkspaceRole = {
   assignedMemberCount: number;
 };
 
-export type WorkspacePermissionModule = {
-  key: string;
-  label: string;
-  section: string;
-  actions: { key: string; label: string }[];
-};
-
-export type WorkspaceRoleRequest = {
-  name: string;
-  description: string;
-  permissionKeys: string[];
-};
-
 function useWorkspaceScope() {
   return useTenantStore((state) => state.selectedTenantSlug) ?? 'default';
 }
@@ -35,7 +29,21 @@ export function useWorkspaceRoles() {
   const scope = useWorkspaceScope();
   return useQuery({
     queryKey: ['workspace-roles', scope],
-    queryFn: () => apiClient<WorkspaceRole[]>('/api/workspace/roles'),
+    queryFn: async ({ signal }): Promise<WorkspaceRole[]> => {
+      const roles = await listWorkspaceRoles({ signal });
+      return roles.flatMap((role) => {
+        const { id, name, permissionKeys } = role;
+        if (id == null || name == null || !permissionKeys) return [];
+        return [{
+          ...role,
+          id,
+          name,
+          permissionKeys,
+          permissionCount: role.permissionCount ?? permissionKeys.length,
+          assignedMemberCount: role.assignedMemberCount ?? 0,
+        }];
+      });
+    },
     staleTime: 30_000,
   });
 }
@@ -44,7 +52,20 @@ export function useWorkspacePermissionCatalog() {
   const scope = useWorkspaceScope();
   return useQuery({
     queryKey: ['workspace-permission-catalog', scope],
-    queryFn: () => apiClient<WorkspacePermissionModule[]>('/api/workspace/roles/permission-catalog'),
+    queryFn: async ({ signal }) => {
+      const modules = await getWorkspacePermissionCatalog({ signal });
+      return modules.flatMap(({ key, label, section, actions }) => {
+        if (!key || !label || !section) return [];
+        return [{
+          key,
+          label,
+          section,
+          actions: (actions ?? []).flatMap((action) =>
+            action.key && action.label ? [{ key: action.key, label: action.label }] : [],
+          ),
+        }];
+      });
+    },
     staleTime: 5 * 60_000,
   });
 }
@@ -54,11 +75,7 @@ export function useSaveWorkspaceRole() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, data }: { id?: number; data: WorkspaceRoleRequest }) =>
-      apiClient<WorkspaceRole>(id ? `/api/workspace/roles/${id}` : '/api/workspace/roles', {
-        method: id ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      }),
+      id ? updateWorkspaceRole(id, data) : createWorkspaceRole(data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workspace-roles', scope] }),
   });
 }
@@ -67,7 +84,7 @@ export function useDeleteWorkspaceRole() {
   const scope = useWorkspaceScope();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => apiClient<void>(`/api/workspace/roles/${id}`, { method: 'DELETE' }),
+    mutationFn: (id: number) => deleteWorkspaceRole(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workspace-roles', scope] }),
   });
 }

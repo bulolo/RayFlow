@@ -147,12 +147,8 @@ K8s Application 会在运行时的 checkpoint/savepoint 根目录后追加 `<规
 | `RAYFLOW_API_PROXY_TARGET` | `http://127.0.0.1:3000` | 仅 Next 服务端使用的同源代理目标。Docker Compose 环境应设为 `http://backend:3000`。 |
 | `RAYFLOW_IMAGE_REGISTRY` | RayFlow 默认镜像仓库 | Compose 拉取应用、静态站点和 BuildKit 镜像使用的 Registry Namespace。 |
 | `RAYFLOW_NGINX_PORT` | `8080` | 统一控制台入口的宿主机端口。 |
-| `RAYFLOW_STATIC_IMAGE_TAG` | Compose 当前默认版本 | 静态站点 Compose 使用的 Docs/Website 镜像标签，由 `make set-version` 同步默认值。 |
+| `RAYFLOW_STATIC_IMAGE_TAG` | Compose 当前默认版本 | 静态站点 Compose 使用的 Docs 镜像标签，由 `make set-version` 同步默认值。 |
 | `RAYFLOW_DOCS_PORT` | `8003` | 静态 Docs 站点宿主机端口。 |
-| `RAYFLOW_WEBSITE_PORT` | `8004` | 静态 Website 站点宿主机端口。 |
-| `RAYFLOW_WEBSITE_ADMIN_URL` | `http://localhost:8080` | Website 构建时注入的 Admin 控制台访问地址。 |
-| `RAYFLOW_WEBSITE_DOCS_URL` | `http://localhost:8003` | Website 构建时注入的 Docs 访问地址。 |
-| `RAYFLOW_WEBSITE_REPOSITORY_URL` | `https://github.com/bulolo/RayFlow` | Website 构建时注入的源码仓库地址。 |
 
 ## SDK 生成
 

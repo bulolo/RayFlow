@@ -20,7 +20,7 @@ RayFlow 是以 **Apache Flink + Apache Paimon + Apache Fluss + Flink Kubernetes 
 
 [English](./README_EN.md) | 简体中文
 
-[官网](https://rayflow.bulolo.cn) | [控制台](http://localhost:8080) | [文档中心](http://localhost:8003)
+[控制台](http://localhost:8080) | [文档中心](http://localhost:8003)
 
 <p>
   <a href="https://github.com/bulolo/RayFlow">
@@ -207,7 +207,6 @@ RayFlow 当前围绕 **Apache Flink + Apache Paimon + StarRocks + Apache Fluss +
 | 后端 | Java 17, Spring Boot 3.3.6, MyBatis-Plus, Flyway, Maven |
 | 前端 Admin | Next.js 16.1.6, React 19.2, TypeScript 5.9, React Query, Orval SDK, Tailwind CSS, CodeMirror |
 | 文档站 | VitePress 2.0 alpha |
-| 官网 | Next.js 16.1.6 |
 | 数据服务 | PostgreSQL 16, Redis 7, RustFS |
 | 计算与湖仓 | Flink 2.2.1, Paimon 1.4.2, Flink CDC 3.6.0-2.2, Kafka SQL Connector 5.0.0-2.2 |
 | 开发入口 | Nginx `http://localhost:8080` |
@@ -316,12 +315,6 @@ make dev-up
 | --- | --- | --- |
 | 超级管理员 | `superadmin@rayflow.cn` | `superadmin123` |
 | 默认租户管理员 | `admin@rayflow.cn` | `admin123` |
-
-Website 官网默认不随 `make dev-up` 启动，如需启动：
-
-```bash
-docker compose --env-file backend/.env -f docker-compose.dev.yml --profile website up website
-```
 
 ### 5. 初始化本地开发数据
 
@@ -476,7 +469,6 @@ RayFlow/
   frontend/
     admin/                      Next.js 管理控制台
     docs/                       VitePress 文档站
-    website/                    官网展示项目
   deploy/
     docker/flink/               S3 依赖安装与启动脚本
     nginx/                      Nginx 配置
@@ -526,10 +518,6 @@ http://localhost:8081
 ```bash
 make check-backend BACKEND_JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 ```
-
-### Website 为什么没有随开发环境启动
-
-Website 是独立前台项目，开发环境默认只启动 Admin 和 Docs。需要时用 Compose profile 单独启动，避免主开发链路过重。
 
 ---
 

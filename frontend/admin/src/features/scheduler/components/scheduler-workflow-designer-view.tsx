@@ -14,7 +14,7 @@ import { SchedulerJobModeBadge } from './scheduler-job-mode-badge';
 import { SchedulerWorkflowSqlValidationTool } from './scheduler-workflow-sql-validation-tool';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import { jobTypeLabel } from '@/shared/domain/job-labels';
-import { JobStartupOrderModal } from '@/features/plugins/job-startup-order-modal';
+import { JobStartupOrderModal } from '@/features/plugins';
 
 const workflowNodeWidth = 256;
 const workflowNodeHeight = 164;
@@ -541,9 +541,9 @@ export function WorkflowDesignerView({
                   一键整理
                 </Button>
               </Tooltip>
-              <div className="flex items-center gap-1 rounded-md border border-border bg-white px-1" title="快捷键：+ 放大，- 缩小，0 适配视图；鼠标位于画布时滚轮缩放">
+              <div className="flex items-center gap-1 rounded-md border border-border bg-white px-1">
                 <Tooltip asChild content="缩小画布"><Button type="button" variant="ghost" size="sm" onClick={() => changeCanvasZoom(canvasView.scale - 0.1)} className="h-7 w-7 p-0" aria-label="缩小画布"><Minus className="h-3.5 w-3.5" /></Button></Tooltip>
-                <span className="w-10 text-center text-[10px] tabular-nums text-muted-foreground">{Math.round(canvasView.scale * 100)}%</span>
+                <Tooltip asChild content="快捷键：+ 放大，- 缩小，0 适配视图；鼠标位于画布时滚轮缩放"><span className="w-10 text-center text-[10px] tabular-nums text-muted-foreground">{Math.round(canvasView.scale * 100)}%</span></Tooltip>
                 <Tooltip asChild content="放大画布"><Button type="button" variant="ghost" size="sm" onClick={() => changeCanvasZoom(canvasView.scale + 0.1)} className="h-7 w-7 p-0" aria-label="放大画布"><Plus className="h-3.5 w-3.5" /></Button></Tooltip>
                 <Tooltip asChild content="适配视图"><Button type="button" variant="ghost" size="sm" onClick={fitCanvas} className="h-7 w-7 p-0" aria-label="适配视图"><Maximize2 className="h-3.5 w-3.5" /></Button></Tooltip>
               </div>

@@ -5,6 +5,7 @@ import { ArrowLeft, DatabaseZap, FolderTree, Info } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Button, Modal } from '@/components/ui';
+import { useTenantStore } from '@/stores/tenant-store';
 import type { ConnectionTab } from '@/features/resource-center/lib/resource-center-forms';
 import { ResourceConnectionTabs, resourceTabs } from '@/features/resource-center/components/resource-connection-tabs';
 import { FlinkMetricsGuide } from '@/features/resource-center/components/flink-metrics-guide';
@@ -67,6 +68,7 @@ export function ResourceCenterPage() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const tenantSlug = useTenantStore((state) => state.selectedTenantSlug);
   const [versionSupportOpen, setVersionSupportOpen] = useState(() => searchParams.get(TAB_PARAM) === 'version-support');
   const fileViewActive = searchParams.get(TAB_PARAM) === FILES_TAB;
   const metricsGuideActive = searchParams.get('view') === 'flink-metrics-guide';
@@ -76,6 +78,8 @@ export function ResourceCenterPage() {
     const nextParams = new URLSearchParams(searchParams.toString());
     nextParams.set(TAB_PARAM, tab);
     nextParams.delete('view');
+    if (tab !== 'debezium') nextParams.delete('jobId');
+    if (tab !== 'starrocks') nextParams.delete('connectionId');
 
     const nextQuery = nextParams.toString();
     router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
@@ -91,6 +95,8 @@ export function ResourceCenterPage() {
   function openWorkspaceFiles() {
     const nextParams = new URLSearchParams(searchParams.toString());
     nextParams.set(TAB_PARAM, FILES_TAB);
+    nextParams.delete('jobId');
+    nextParams.delete('connectionId');
     router.replace(`${pathname}?${nextParams.toString()}`, { scroll: false });
   }
 
@@ -129,11 +135,11 @@ export function ResourceCenterPage() {
       </div>
 
       {fileViewActive ? (
-        <div className="flex-1">
+        <div key={tenantSlug} className="flex-1">
           <WorkspaceObjectStoragePanel />
         </div>
       ) : (
-        <ResourceConnectionTabs activeTab={activeConnectionTab} onTabChange={setActiveConnectionTab}>
+        <ResourceConnectionTabs key={tenantSlug} activeTab={activeConnectionTab} onTabChange={setActiveConnectionTab}>
           {activeConnectionTab === 'paimon' ? (
             <PaimonConnectionsPanel />
           ) : null}

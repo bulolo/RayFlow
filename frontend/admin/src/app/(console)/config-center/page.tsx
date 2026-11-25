@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { SettingsPage } from '@/features/settings/settings-page';
+import { SettingsPage } from '@/features/settings';
 
 export default function ConfigCenterPage() {
   return (

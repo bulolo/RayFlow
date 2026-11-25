@@ -3,7 +3,7 @@
 RayFlow 采用“前端控制台 + 后端控制面 + 外部计算/存储系统”的架构。
 
 ```text
-Admin / Docs / Website
+Admin / Docs
         |
         | OpenAPI SDK + Nginx /api
         v
@@ -27,7 +27,6 @@ rayflow-server
 | --- | --- |
 | `frontend/admin` | Next.js Admin 控制台。 |
 | `frontend/docs` | VitePress 文档站。 |
-| `frontend/website` | 官网站点，开发环境默认不启动。 |
 
 Admin 的接口层由 OpenAPI 生成 SDK，业务代码优先调用生成的方法和类型，减少手写接口路径。
 

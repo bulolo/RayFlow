@@ -1,68 +1,42 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { listFlinkJarResources, listJobTemplates, listNotificationChannels, listServerConnections, listStarRocksConnections } from '@/shared/api';
+import { listFlinkJarResources, listJobTemplates, listNotificationChannels } from '@/shared/api';
 import { collectAllPages } from '@/shared/api/pagination';
-import { getStoredTenantSlug } from '@/shared/tenant/storage';
-
-const OPTIONS_PAGE_SIZE = 200;
+import { useTenantStore } from '@/stores/tenant-store';
 
 export function useDevelopmentNotificationChannels(enabled: boolean) {
-  const tenantSlug = getStoredTenantSlug();
+  const tenantSlug = useTenantStore((state) => state.selectedTenantSlug);
   return useQuery({
     queryKey: ['development-notification-channels', tenantSlug],
     enabled,
-    queryFn: () => collectAllPages(
-      (page, size) => listNotificationChannels({ isPager: 1, page, size }),
+    queryFn: ({ signal }) => collectAllPages(
+      (page, size) => listNotificationChannels({ isPager: 1, page, size }, { signal }),
       (channel) => channel.id,
-      OPTIONS_PAGE_SIZE,
     ),
   });
 }
 
 export function useDevelopmentJobTemplates(enabled: boolean, jobType = 'SQL') {
+  const tenantSlug = useTenantStore((state) => state.selectedTenantSlug);
   return useQuery({
-    queryKey: ['development-job-templates', jobType],
+    queryKey: ['development-job-templates', tenantSlug, jobType],
     enabled: enabled && (jobType === 'SQL' || jobType === 'STARROCKS_SQL' || jobType === 'SHELL' || jobType === 'FLINK_UDF'),
-    queryFn: () => collectAllPages(
-      (page, size) => listJobTemplates({ isPager: 1, page, size, activeOnly: true, jobType }),
+    queryFn: ({ signal }) => collectAllPages(
+      (page, size) => listJobTemplates({ isPager: 1, page, size, activeOnly: true, jobType }, { signal }),
       (template) => template.id,
-      OPTIONS_PAGE_SIZE,
     ),
   });
 }
 
 export function useDevelopmentJarResources(enabled: boolean) {
-  const tenantSlug = getStoredTenantSlug();
+  const tenantSlug = useTenantStore((state) => state.selectedTenantSlug);
   return useQuery({
     queryKey: ['development-jar-resources', tenantSlug],
     enabled,
-    queryFn: () => collectAllPages(
-      (page, size) => listFlinkJarResources({ isPager: 1, page, size }),
+    queryFn: ({ signal }) => collectAllPages(
+      (page, size) => listFlinkJarResources({ isPager: 1, page, size }, { signal }),
       (resource) => resource.id,
-      OPTIONS_PAGE_SIZE,
     ),
-  });
-}
-
-export function useDevelopmentStarRocksConnections(enabled: boolean) {
-  const tenantSlug = getStoredTenantSlug();
-  return useQuery({
-    queryKey: ['development-starrocks-connections', tenantSlug],
-    enabled,
-    queryFn: () => collectAllPages(
-      (page, size) => listStarRocksConnections({ isPager: 1, page, size }),
-      (connection) => connection.id,
-      OPTIONS_PAGE_SIZE,
-    ),
-  });
-}
-
-export function useDevelopmentServerConnections(enabled: boolean) {
-  const tenantSlug = getStoredTenantSlug();
-  return useQuery({
-    queryKey: ['development-server-connections', tenantSlug],
-    enabled,
-    queryFn: async () => (await listServerConnections()).list ?? [],
   });
 }

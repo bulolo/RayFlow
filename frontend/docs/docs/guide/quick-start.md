@@ -84,14 +84,14 @@ make setup-dev
 
 | 命令 | 说明 |
 | --- | --- |
-| `make dev-up` | 启动开发环境，不启动官网 website。 |
+| `make dev-up` | 启动开发环境。 |
 | `make dev-down` | 停止开发环境，保留数据卷。 |
 | `make dev-clean` | 停止并清理数据卷。 |
 | `make setup-default` | 初始化默认工作空间的 K8s 运行时和镜像仓库。 |
 | `make setup-dev` | 一键初始化本地测试工作空间、外部资源、测试任务和 StreamPark 迁移插件。 |
 | `make gen-sdk` | 从 OpenAPI 生成 Admin TypeScript SDK。 |
-| `make format` | 自动修复 Admin 与 Website 可格式化的 ESLint 问题。 |
-| `make check-all` | 执行后端、Worker、Admin、Website、Docs、维护脚本和 Git 空白检查。 |
+| `make format` | 自动修复 Admin 的可自动修复 ESLint 问题。 |
+| `make check-all` | 执行后端、Worker、Admin、Docs、维护脚本和 Git 空白检查。 |
 | `make migration-verify` | 校验 Flyway 迁移规范。 |
 
 ## 本地单独运行文档站

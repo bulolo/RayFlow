@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkspaceFlinkRuntimes } from '@/shared/api/use-workspace-flink-runtimes';
 import { Loader2, Play, RefreshCw, Settings2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -8,7 +9,6 @@ import {
   compareConfiguredFlinkJobSource,
   getFlinkJobComparisonSource,
   importFlinkJobSource,
-  useListFlinkRuntimes,
   type JobSourceNamesRequest,
 } from '@/shared/api';
 import { Button, Modal, Select, Tooltip } from '@/components/ui';
@@ -50,18 +50,18 @@ export function RayFlowMigrationModal({
   const loading = comparison.isFetching;
   const sourceReady = comparison.data?.sourceReady ?? false;
   const data = comparison.data?.data;
-  const runtimes = useListFlinkRuntimes(undefined, { query: { enabled: open } });
+  const runtimes = useWorkspaceFlinkRuntimes(open);
   const runtimeOptions = useMemo(
     () => [
       { label: '请选择目标运行时', value: '' },
-      ...(runtimes.data?.list ?? [])
+      ...(runtimes.data ?? [])
         .filter((runtime) => runtime.id)
         .map((runtime) => ({
           label: `${runtime.clusterName ?? `运行时 ${runtime.id}`} · ${runtime.clusterType === 'kubernetes' ? 'K8s' : 'Standalone'}`,
           value: String(runtime.id),
         })),
     ],
-    [runtimes.data?.list],
+    [runtimes.data],
   );
   async function refreshSourceJobs() {
     setSelected(new Set());

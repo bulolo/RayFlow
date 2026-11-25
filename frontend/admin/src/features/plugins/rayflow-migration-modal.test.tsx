@@ -8,11 +8,13 @@ import { RayFlowMigrationModal } from './rayflow-migration-modal';
 const mocks = vi.hoisted(() => ({ importJobs: vi.fn(), compare: vi.fn() }));
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/stores/tenant-store', () => ({ useTenantStore: () => 'test' }));
+vi.mock('@/shared/api/use-workspace-flink-runtimes', () => ({
+  useWorkspaceFlinkRuntimes: () => ({ data: [{ id: 17, clusterName: 'prod', clusterType: 'standalone' }] }),
+}));
 vi.mock('@/shared/api', () => ({
   getFlinkJobComparisonSource: async () => ({ sourceName: 'source' }),
   compareConfiguredFlinkJobSource: mocks.compare,
   importFlinkJobSource: mocks.importJobs,
-  useListFlinkRuntimes: () => ({ data: { list: [{ id: 17, clusterName: 'prod', clusterType: 'standalone' }] } }),
 }));
 vi.mock('@/components/ui', () => ({
   Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,

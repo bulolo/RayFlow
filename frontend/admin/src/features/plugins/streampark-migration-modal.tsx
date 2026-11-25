@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkspaceFlinkRuntimes } from '@/shared/api/use-workspace-flink-runtimes';
 import { Loader2, Play, RefreshCw, Search, Unplug } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from '@/lib/toast';
@@ -7,7 +8,6 @@ import {
   getStreamParkMigrationSource,
   listStreamParkSourceJobs,
   migrateStreamParkJobs,
-  useListFlinkRuntimes,
   type StreamParkSourceJobResponse,
 } from '@/shared/api';
 import { Button, ConfirmModal, Modal, Select } from '@/components/ui';
@@ -34,14 +34,14 @@ export function StreamParkMigrationModal({
   const [loadFailed, setLoadFailed] = useState(false);
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [selectedClusterId, setSelectedClusterId] = useState('');
-  const runtimes = useListFlinkRuntimes(undefined, { query: { enabled: open && configured } });
+  const runtimes = useWorkspaceFlinkRuntimes(open && configured);
   const runtimeOptions = useMemo(() => [
     { label: '自动选择（按作业类型）', value: '' },
-    ...(runtimes.data?.list ?? []).filter((runtime) => runtime.id).map((runtime) => ({
+    ...(runtimes.data ?? []).filter((runtime) => runtime.id).map((runtime) => ({
       label: `${runtime.clusterName ?? `运行时 ${runtime.id}`} · ${runtime.clusterType === 'kubernetes' ? 'K8s' : 'Standalone'}`,
       value: String(runtime.id),
     })),
-  ], [runtimes.data?.list]);
+  ], [runtimes.data]);
 
   useEffect(() => {
     if (!open) return undefined;

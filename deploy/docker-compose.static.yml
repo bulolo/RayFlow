@@ -31,32 +31,3 @@ services:
           cpus: '0.05'
           memory: 64M
     logging: *default-logging
-
-  # 官网服务
-  website:
-    build:
-      context: ../frontend/website
-      dockerfile: Dockerfile.prod
-      args:
-        - NEXT_PUBLIC_DOCS_URL=${RAYFLOW_WEBSITE_DOCS_URL:-http://localhost:8003}
-        - NEXT_PUBLIC_ADMIN_BASE_URL=${RAYFLOW_WEBSITE_ADMIN_URL:-http://localhost:8080}
-        - NEXT_PUBLIC_REPOSITORY_URL=${RAYFLOW_WEBSITE_REPOSITORY_URL:-https://github.com/bulolo/RayFlow}
-    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-website:${RAYFLOW_STATIC_IMAGE_TAG:-1.6.1}
-    container_name: rayflow_website
-    restart: unless-stopped
-    ports:
-      - "${RAYFLOW_WEBSITE_PORT:-8004}:80"
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-    deploy:
-      resources:
-        limits:
-          cpus: '0.2'
-          memory: 128M
-        reservations:
-          cpus: '0.05'
-          memory: 64M
-    logging: *default-logging

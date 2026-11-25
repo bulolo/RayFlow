@@ -89,20 +89,23 @@ export function WorkflowSettingsMenu({
           <CalendarClock className="h-3.5 w-3.5" />
           调度设置
         </button>
-        <button
-          type="button"
-          role="menuitem"
-          disabled={runtimeDisabled}
-          title={runtimeDisabled ? '工作流运行中，暂不可修改运行配置' : undefined}
-          className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-45"
-          onClick={() => {
-            setOpen(false);
-            void onRuntimeOpen(workflow);
-          }}
-        >
-          <Sliders className="h-3.5 w-3.5" />
-          运行配置
-        </button>
+        <Tooltip asChild content={runtimeDisabled ? '工作流运行中，暂不可修改运行配置' : undefined}>
+          <span className="block">
+            <button
+              type="button"
+              role="menuitem"
+              disabled={runtimeDisabled}
+              className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-45"
+              onClick={() => {
+                setOpen(false);
+                void onRuntimeOpen(workflow);
+              }}
+            >
+              <Sliders className="h-3.5 w-3.5" />
+              运行配置
+            </button>
+          </span>
+        </Tooltip>
       </FloatingMenu>
     </div>
   );
@@ -478,7 +481,7 @@ export function WorkflowListView({
                         ) : (
                           <div className="group/workflow-tags mt-1 flex min-h-6 min-w-0 flex-wrap items-start gap-1">
                             {workflowTags.map((tag) => (
-                              <span key={tag} className="max-w-32 truncate rounded bg-primary/5 px-1.5 py-0.5 text-[10px] font-semibold text-primary" title={tag}>{tag}</span>
+                              <Tooltip asChild key={tag} content={tag}><span className="max-w-32 truncate rounded bg-primary/5 px-1.5 py-0.5 text-[10px] font-semibold text-primary">{tag}</span></Tooltip>
                             ))}
                             <Tooltip content={workflowTags.length ? '编辑标签' : '添加标签'}>
                               <button

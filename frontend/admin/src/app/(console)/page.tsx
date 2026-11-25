@@ -1,7 +1,7 @@
 'use client';
 
 import { Gauge, Lock } from 'lucide-react';
-import { OverviewDashboard } from '@/features/overview/components/overview-dashboard';
+import { OverviewDashboard } from '@/features/overview';
 import { Badge } from '@/components/ui';
 import { useTenantStore } from '@/stores/tenant-store';
 

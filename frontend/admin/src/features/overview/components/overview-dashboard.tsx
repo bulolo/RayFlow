@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkspaceFlinkRuntimes } from '@/shared/api/use-workspace-flink-runtimes';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -16,7 +17,6 @@ import {
   type FlinkRuntimeResponse,
   type JobSummaryResponse,
   listJobSummaries,
-  useListFlinkRuntimes,
 } from '@/shared/api';
 import { collectAllPages } from '@/shared/api/pagination';
 import { Badge, Button, Card } from '@/components/ui';
@@ -24,7 +24,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { getErrorMessage } from '@/lib/error-message';
 import { jobStatusLabel, jobTypeLabel, submitTypeLabel } from '@/shared/domain/job-labels';
 import { statusTone } from '@/shared/ui/status-tone';
-import { getStoredTenantSlug } from '@/shared/tenant/storage';
+import { useTenantStore } from '@/stores/tenant-store';
 
 type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 const overviewMetricSkeletons = Array.from({ length: 4 });
@@ -57,20 +57,20 @@ function gatewayStatusLabel(status?: string) {
 
 export function OverviewDashboard() {
   const authenticated = useAuthStore((state) => state.authenticated);
-  const tenantSlug = getStoredTenantSlug();
+  const tenantSlug = useTenantStore((state) => state.selectedTenantSlug);
 
-  const clusters = useListFlinkRuntimes(undefined, { query: { enabled: authenticated } });
+  const clusters = useWorkspaceFlinkRuntimes(authenticated);
   const jobs = useQuery({
     queryKey: ['overview-job-summaries', tenantSlug],
     enabled: authenticated,
-    queryFn: () => collectAllPages(
-      (page, size) => listJobSummaries({ page, size }),
+    queryFn: ({ signal }) => collectAllPages(
+      (page, size) => listJobSummaries({ page, size }, { signal }),
       (job) => job.id,
     ),
   });
 
   const jobRows = authenticated ? jobs.data ?? [] : [];
-  const clusterRows = clusters.data?.list ?? [];
+  const clusterRows = clusters.data ?? [];
   const currentJobs = jobRows;
 
   const isLoading = authenticated && (clusters.isLoading || jobs.isLoading);

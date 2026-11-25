@@ -10,9 +10,9 @@
 	check-prod-env prod-init prod-up prod-upgrade prod-up-build prod-down prod-rebuild prod-restart prod-logs prod-clean \
 	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
 	mirror-flink-base-image \
-	build-backend build-admin build-docs build-website \
-	run-backend run-admin run-docs run-website \
-	format check-admin check-website check-docs check-backend check-worker check-scripts check-all \
+	build-backend build-admin build-docs \
+	run-backend run-admin run-docs \
+	format check-admin check-docs check-backend check-worker check-scripts check-all \
 	gen-swagger gen-sdk setup-default setup-dev \
 	migration-new migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
@@ -104,32 +104,29 @@ help:
 	@echo "  make prod-clean          清理生产环境 (含数据卷，危险)"
 	@echo ""
 	@echo " 🌐 [静态站点]"
-	@echo "  make prod-static-up       启动 Docs 文档站 + Website 官网 (拉取远端镜像)"
-	@echo "  make prod-static-up-build 本地构建并启动 Docs 文档站 + Website 官网"
-	@echo "  make prod-static-down     停止 Docs 文档站 + Website 官网"
-	@echo "  make prod-static-logs     查看 Docs 文档站 + Website 官网日志"
+	@echo "  make prod-static-up       启动 Docs 文档站 (拉取远端镜像)"
+	@echo "  make prod-static-up-build 本地构建并启动 Docs 文档站"
+	@echo "  make prod-static-down     停止 Docs 文档站"
+	@echo "  make prod-static-logs     查看 Docs 文档站日志"
 	@echo ""
 	@echo " 🔨 [本地构建]"
 	@echo "  make build-backend       编译后端 (Maven)"
 	@echo "  make build-admin         构建前端 Admin"
 	@echo "  make build-docs          构建 Docs 文档站"
-	@echo "  make build-website       构建前端 Website"
 	@echo ""
 	@echo " [代码质量]"
-	@echo "  make format              自动修复可格式化代码 (Admin/Website ESLint --fix)"
-	@echo "  make check-admin         检查 Admin 前端 (lint + typecheck)"
-	@echo "  make check-website       检查 Website 前端 (lint + typecheck)"
+	@echo "  make format              自动修复可格式化代码 (Admin ESLint --fix)"
+	@echo "  make check-admin         检查 Admin 前端 (架构检查、lint、类型检查、测试和构建)"
 	@echo "  make check-docs          检查 Docs 文档站构建"
 	@echo "  make check-backend       检查后端编译与迁移规范"
 	@echo "  make check-scripts       检查项目维护脚本"
 	@echo "  make check-worker        检查 Worker 格式与测试"
-	@echo "  make check-all           全量检查 (后端 + Worker + Admin + Website + Docs + 脚本 + diff 空白)"
+	@echo "  make check-all           全量检查 (后端 + Worker + Admin + Docs + 脚本 + diff 空白)"
 	@echo ""
 	@echo " 🚀 [本地运行]"
 	@echo "  make run-backend         本地启动后端"
 	@echo "  make run-admin           本地启动 Admin 前端"
 	@echo "  make run-docs            本地启动 Docs 文档站"
-	@echo "  make run-website         本地启动 Website"
 	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
 	@echo "  make setup-default      初始化默认工作空间 K8s Application / Session、镜像仓库和 Learning 示例（不启动集群）"
@@ -201,7 +198,6 @@ dev-up: check-dev-env
 	 RUSTFS_CONSOLE_PORT=$$(awk -F= '/^RAYFLOW_RUSTFS_CONSOLE_PORT=/{print $$2}' backend/.env | tail -n 1); \
 	 echo "    - 对象存储 API (S3):   http://localhost:$${RUSTFS_API_PORT:-9000} (监听: $${RUSTFS_API_BIND:-0.0.0.0}，控制台: http://localhost:$${RUSTFS_CONSOLE_PORT:-9001})"
 	@echo "    - 文档站点 (Docs):     http://localhost:8003"
-	@echo "    - 官网门户 (Website):  http://localhost:8004 (需要另开终端执行: make run-website)"
 	@echo "    - 数据库 (Postgres):   0.0.0.0:5433"
 	@echo "    - 缓存数据库 (Redis):  localhost:6379"
 	@$(MAKE) --no-print-directory dev-standalone-runtime-hint
@@ -305,21 +301,21 @@ prod-clean: check-prod-env
 	@echo "✅ 生产环境已清理"
 
 # ------------------------------------------------------------------------------
-# 静态站点 (Docs + Website)
+# 静态站点 (Docs)
 # ------------------------------------------------------------------------------
 prod-static-up: check-prod-env
-	@echo "🌐 [STATIC] 正在启动 RayFlow Docs 文档站 + Website 官网..."
+	@echo "🌐 [STATIC] 正在启动 RayFlow Docs 文档站..."
 	$(STATIC_COMPOSE) pull
 	$(STATIC_COMPOSE) up -d
-	@echo "✅ RayFlow Docs 文档站 + Website 官网已启动"
+	@echo "✅ RayFlow Docs 文档站已启动"
 
 prod-static-up-build: check-prod-env
-	@echo "🌐 [STATIC] 本地构建并启动 RayFlow Docs 文档站 + Website 官网..."
+	@echo "🌐 [STATIC] 本地构建并启动 RayFlow Docs 文档站..."
 	$(STATIC_COMPOSE) up -d --build
-	@echo "✅ RayFlow Docs 文档站 + Website 官网已启动"
+	@echo "✅ RayFlow Docs 文档站已启动"
 
 prod-static-down: check-prod-env
-	@echo "🛑 [STATIC] 正在停止 RayFlow Docs 文档站 + Website 官网..."
+	@echo "🛑 [STATIC] 正在停止 RayFlow Docs 文档站..."
 	$(STATIC_COMPOSE) down
 
 prod-static-logs: check-prod-env
@@ -341,9 +337,6 @@ build-admin:
 build-docs:
 	cd frontend/docs && pnpm install && pnpm build
 
-build-website:
-	cd frontend/website && pnpm install && pnpm build
-
 # ------------------------------------------------------------------------------
 # 代码质量
 # ------------------------------------------------------------------------------
@@ -354,25 +347,11 @@ format:
 	else \
 		echo "[WARN] frontend/admin/node_modules 未安装，跳过 Admin 格式化"; \
 	fi
-	@echo "[Format] Fixing Website frontend issues..."
-	@if [ -d "frontend/website/node_modules" ]; then \
-		cd frontend/website && pnpm format; \
-	else \
-		echo "[WARN] frontend/website/node_modules 未安装，跳过 Website 格式化"; \
-	fi
 	@echo "[Format] Done"
 
 check-admin:
-	@echo "[Admin] Running lint + typecheck + tests + build..."
+	@echo "[Admin] Running architecture checks + lint + typecheck + tests + build..."
 	cd frontend/admin && pnpm check && pnpm build
-
-check-website:
-	@echo "[Website] Running lint + typecheck + build..."
-	@if [ -d "frontend/website" ]; then \
-		cd frontend/website && pnpm check && pnpm build; \
-	else \
-		echo "[Website] Directory frontend/website not found, skipping check-website"; \
-	fi
 
 check-docs:
 	@echo "[Docs] Building docs..."
@@ -420,7 +399,6 @@ check-all:
 	$(MAKE) check-backend
 	$(MAKE) check-worker
 	$(MAKE) check-admin
-	$(MAKE) check-website
 	$(MAKE) check-docs
 	$(MAKE) check-scripts
 	@echo "[Git] Checking diff whitespace..."
@@ -452,9 +430,6 @@ run-admin:
 
 run-docs:
 	cd frontend/docs && pnpm dev --host 0.0.0.0 --port 8003
-
-run-website:
-	cd frontend/website && pnpm dev
 
 # ------------------------------------------------------------------------------
 # 代码生成

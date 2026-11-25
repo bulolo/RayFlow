@@ -1,5 +1,6 @@
 'use client';
 
+import { useWorkspaceFlinkRuntimes } from '@/shared/api/use-workspace-flink-runtimes';
 import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -11,7 +12,6 @@ import { getErrorMessage } from '@/lib/error-message';
 import {
   type FlinkRuntimeResponse,
   useCheckFlinkRuntime,
-  useListFlinkRuntimes,
   getFlinkDependencyTask,
 } from '@/shared/api';
 import { startFlinkDependencyTask, type DependencyTask } from '@/shared/api/flink-dependencies';
@@ -31,7 +31,7 @@ function statusLabel(status?: string) {
 }
 
 export function PlatformRuntimes() {
-  const clusters = useListFlinkRuntimes();
+  const clusters = useWorkspaceFlinkRuntimes();
   const checkCluster = useCheckFlinkRuntime();
   const [restartTarget, setRestartTarget] = useState<FlinkRuntimeResponse | null>(null);
   const [submittedTask, setSubmittedTask] = useState<DependencyTask | null>(null);
@@ -57,7 +57,7 @@ export function PlatformRuntimes() {
   });
 
   const data = useMemo(
-    () => (clusters.data?.list ?? []).filter((item) => item.clusterScope === 'PLATFORM'),
+    () => (clusters.data ?? []).filter((item) => item.clusterScope === 'PLATFORM'),
     [clusters.data],
   );
 

@@ -34,6 +34,13 @@ vi.mock('../api/workspace-roles', () => ({
   useDeleteWorkspaceRole: () => ({ mutateAsync: fixture.remove }),
 }));
 
+vi.mock('@/shared/auth/workspace-permissions', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/shared/auth/workspace-permissions')>(),
+  useWorkspacePermissions: () => ({
+    data: { platformAdmin: false, workspaceAdmin: true, permissionKeys: [] },
+  }),
+}));
+
 let root: Root;
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -68,8 +75,8 @@ it('groups permission modules by navigation section', async () => {
 
 it('loads persisted workspace roles and reflects each role grants', async () => {
   expect(document.querySelector('[aria-label="选择角色 管理员"]')).not.toBeNull();
-  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：运行与调试"]')?.checked).toBe(true);
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：运行与调试（shell-job:run）"]')?.checked).toBe(true);
   await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="选择角色 只读"]')!.click());
-  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：查看"]')?.checked).toBe(true);
-  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：运行与调试"]')?.checked).toBe(false);
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：查看（shell-job:read）"]')?.checked).toBe(true);
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Shell 作业：运行与调试（shell-job:run）"]')?.checked).toBe(false);
 });

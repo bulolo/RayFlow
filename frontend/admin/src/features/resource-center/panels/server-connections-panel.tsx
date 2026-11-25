@@ -3,7 +3,7 @@
 import { ResourceNameCell } from '@/features/resource-center/components/resource-name-cell';
 
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Activity, Pencil, Search, Server, Trash2 } from 'lucide-react';
 import { Button, ConfirmModal, Field, Modal, Select, Textarea } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
@@ -13,12 +13,11 @@ import {
   checkServerConnection,
   createServerConnection,
   deleteServerConnection,
-  listServerConnections,
-  getListServerConnectionsQueryKey,
   type ServerConnectionRequest,
   type ServerConnectionResponse,
   updateServerConnection,
 } from '@/shared/api';
+import { useWorkspaceServerConnections } from '@/shared/api/use-workspace-connections';
 import { getErrorMessage } from '@/lib/error-message';
 import { toast } from '@/lib/toast';
 
@@ -33,14 +32,14 @@ const emptyForm: ServerConnectionForm = {
 };
 
 export function ServerConnectionsPanel() {
-  const query = useQuery({ queryKey: getListServerConnectionsQueryKey(), queryFn: listServerConnections });
+  const query = useWorkspaceServerConnections();
   const createMutation = useMutation({ mutationFn: (data: ServerConnectionRequest) => createServerConnection(data) });
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: ServerConnectionRequest }) => updateServerConnection(id, data),
   });
   const deleteMutation = useMutation({ mutationFn: (id: number) => deleteServerConnection(id) });
   const checkMutation = useMutation({ mutationFn: (id: number) => checkServerConnection(id) });
-  const rows = useMemo(() => query.data?.list ?? [], [query.data?.list]);
+  const rows = useMemo(() => query.data ?? [], [query.data]);
   const [keyword, setKeyword] = useState('');
   const [form, setForm] = useState<ServerConnectionForm>(emptyForm);
   const [creating, setCreating] = useState(false);

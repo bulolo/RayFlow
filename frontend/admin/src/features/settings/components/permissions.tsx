@@ -59,7 +59,7 @@ export function Permissions() {
           permissionKeys: existing?.permissionKeys ?? [],
         },
       });
-      setSelectedId(saved.id);
+      setSelectedId(saved.id ?? null);
       setDraft(null);
       toast.success(draft.id ? '角色已更新' : '角色已创建');
     } catch (error) {

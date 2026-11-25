@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Field, SelectField } from '@/components/ui';
-import { useDevelopmentStarRocksConnections } from '@/features/development/hooks/use-development-options';
+import { useWorkspaceStarRocksConnections } from '@/shared/api/use-workspace-connections';
 import type { JobRequest } from '@/shared/api';
 import { JobBasicSettingsFields, SettingsSectionTitle, type SettingsPanelProps } from './settings-panel-shared';
 
@@ -134,7 +134,7 @@ function AssertionEditor({
 
 export function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: SettingsPanelProps) {
   const assertions = parseAssertions(draft.starrocksResultAssertions);
-  const connections = useDevelopmentStarRocksConnections(true);
+  const connections = useWorkspaceStarRocksConnections();
   const setAssertions = (next: ResultAssertion[]) => updateJob(draft, onChange, {
     starrocksResultAssertions: next.length ? JSON.stringify(next) : undefined,
   });

@@ -626,7 +626,7 @@ function KafkaTopicDetailContent({
                           ) : (
                             <>
                               <button type="button" disabled={Boolean(entry.readOnly) || updatingConfigs} onClick={() => { setEditingConfigName(entry.name ?? ''); setEditingConfigValue(entry.value ?? ''); }} className="font-semibold text-primary disabled:cursor-not-allowed disabled:text-slate-300">修改</button>
-                              {entry.source === 'DYNAMIC_TOPIC_CONFIG' ? <button type="button" title="删除 Topic 单独设置的值，恢复 Kafka 当前生效的继承值；如果集群设置了覆盖，则恢复为集群值。" disabled={updatingConfigs} onClick={() => void applyConfigChanges(entry.name ?? '')} className="text-amber-700 disabled:opacity-50">恢复默认值</button> : null}
+                              {entry.source === 'DYNAMIC_TOPIC_CONFIG' ? <Tooltip asChild content="删除 Topic 单独设置的值，恢复 Kafka 当前生效的继承值；如果集群设置了覆盖，则恢复为集群值。"><span className="inline-flex"><button type="button" disabled={updatingConfigs} onClick={() => void applyConfigChanges(entry.name ?? '')} className="text-amber-700 disabled:opacity-50">恢复默认值</button></span></Tooltip> : null}
                             </>
                           )}
                         </span>

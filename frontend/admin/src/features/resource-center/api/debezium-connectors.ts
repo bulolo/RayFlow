@@ -51,8 +51,11 @@ export type DebeziumJobListParams = Omit<ListDebeziumCdcJobsParams, 'sort' | 'or
 export const debeziumConnectorQueryKey = (params: ListDebeziumConnectorsParams) => getListDebeziumConnectorsQueryKey(params);
 export const debeziumJobQueryKey = (params: DebeziumJobListParams) => getListDebeziumCdcJobsQueryKey(params);
 
-export async function listDebeziumConnectors(params: ListDebeziumConnectorsParams): Promise<DebeziumListResponse<DebeziumConnector>> {
-  const response = await listDebeziumConnectorsSdk(params);
+export async function listDebeziumConnectors(
+  params: ListDebeziumConnectorsParams,
+  options?: RequestInit,
+): Promise<DebeziumListResponse<DebeziumConnector>> {
+  const response = await listDebeziumConnectorsSdk(params, options);
   return { ...response, list: response.list as DebeziumConnector[] | undefined };
 }
 

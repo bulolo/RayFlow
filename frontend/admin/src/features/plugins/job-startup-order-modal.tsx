@@ -1,155 +1,27 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useListDebeziumCdcJobs, useListJobLineage, type JobLineageResponse } from '@/shared/api';
+import { useQuery } from '@tanstack/react-query';
+import { collectAllPages } from '@/shared/api/pagination';
+import { useTenantStore } from '@/stores/tenant-store';
+import { listDebeziumCdcJobs, useListJobLineage } from '@/shared/api';
 import { Activity, AlertTriangle, ArrowRight, Check, Copy, ExternalLink, FileCode2, Layers3, ListOrdered, Loader2, Maximize, Minus, Plus, Search } from 'lucide-react';
 import { Modal, Tooltip } from '@/components/ui';
 import { toast } from '@/lib/toast';
 import { LineageModeIcon, LineageRealtimeIndicator } from './lineage-job-indicators';
 import { lineageJobSourceLabel } from './lineage-source-label';
+import {
+  assignVisibleJobLevels,
+  deriveJobStartupTopology,
+  lineageEdgeKey,
+  lineagePathEdgeKeys,
+  type LineageDirection,
+  type LineageEdge,
+  type LineageJob,
+} from './lib/job-startup-topology';
 import { clampLineageZoom, LINEAGE_FIT_ZOOM_MAX, LINEAGE_PAN_SPEED, LINEAGE_ZOOM_MAX, LINEAGE_ZOOM_MIN, LINEAGE_ZOOM_STEP, lineageWheelZoom, useLineageCanvasSpacePan } from './use-lineage-canvas-space-pan';
 import { jobStatusLabel } from '@/shared/domain/job-labels';
 import Image from 'next/image';
-
-type LineageEdge = JobLineageResponse & { sourceTable: string; targetTable: string };
-type LineageJob = { id: number; displayId: number; name: string; jobType?: string; status?: string; runtimeModeSnapshot?: string; sourceTables: string[]; sourceTypes: string[]; targetTables: string[]; level: number; row: number; blocked: boolean };
-type Dependency = { source: number; target: number; tables: string[] };
-type LineageDirection = 'both' | 'upstream' | 'downstream';
-
-function lineageEdgeKey(edge: LineageEdge) {
-  return `${edge.jobId ?? 'unknown'}:${edge.statementIndex ?? ''}:${edge.sourceTable}:${edge.targetTable}`;
-}
-
-function isDebeziumLineageEdge(edge: LineageEdge) {
-  return edge.jobType?.toUpperCase() === 'DEBEZIUM' || (edge.jobId != null && edge.jobId < 0);
-}
-
-function createLineageTableKeyResolver(edges: LineageEdge[]) {
-  const qualifiedTablesByLeaf = new Map<string, Set<string>>();
-  edges.flatMap((edge) => [edge.sourceTable, edge.targetTable]).forEach((table) => {
-    const normalized = table.trim().toLowerCase();
-    if (!normalized.includes('.')) return;
-    const leaf = normalized.split('.').at(-1) ?? normalized;
-    const candidates = qualifiedTablesByLeaf.get(leaf) ?? new Set<string>();
-    candidates.add(normalized);
-    qualifiedTablesByLeaf.set(leaf, candidates);
-  });
-  return (table: string) => {
-    const normalized = table.trim().toLowerCase();
-    const leaf = normalized.split('.').at(-1) ?? normalized;
-    const candidates = qualifiedTablesByLeaf.get(leaf);
-    return candidates?.size === 1 ? [...candidates][0] : normalized;
-  };
-}
-
-function lineagePathEdgeKeys(selectedJobId: number, edges: LineageEdge[], direction: LineageDirection) {
-  const seeds = edges.filter((edge) => edge.jobId === selectedJobId);
-  const included = new Set(seeds.map(lineageEdgeKey));
-  if (!seeds.length) return included;
-
-  const tableKey = createLineageTableKeyResolver(edges);
-  const producersByTable = new Map<string, LineageEdge[]>();
-  const consumersByTable = new Map<string, LineageEdge[]>();
-  edges.forEach((edge) => {
-    if (edge.jobId == null) return;
-    const outputKey = tableKey(edge.targetTable);
-    const producers = producersByTable.get(outputKey) ?? [];
-    producers.push(edge);
-    producersByTable.set(outputKey, producers);
-    if (!isDebeziumLineageEdge(edge)) {
-      const inputKey = tableKey(edge.sourceTable);
-      const consumers = consumersByTable.get(inputKey) ?? [];
-      consumers.push(edge);
-      consumersByTable.set(inputKey, consumers);
-    }
-  });
-  const walk = (startTables: string[], adjacency: Map<string, LineageEdge[]>, nextTable: (edge: LineageEdge) => string, canContinue: (edge: LineageEdge) => boolean = () => true) => {
-    const visitedTables = new Set(startTables.map(tableKey));
-    const queue = [...startTables];
-    for (let cursor = 0; cursor < queue.length; cursor += 1) {
-      const currentKey = tableKey(queue[cursor]);
-      for (const edge of adjacency.get(currentKey) ?? []) {
-        included.add(lineageEdgeKey(edge));
-        const next = nextTable(edge);
-        if (!canContinue(edge)) continue;
-        const nextKey = tableKey(next);
-        if (visitedTables.has(nextKey)) continue;
-        visitedTables.add(nextKey);
-        queue.push(next);
-      }
-    }
-  };
-  if (direction !== 'downstream') walk(seeds.map((edge) => edge.sourceTable), producersByTable, (edge) => edge.sourceTable, (edge) => !isDebeziumLineageEdge(edge));
-  if (direction !== 'upstream') walk(seeds.map((edge) => edge.targetTable), consumersByTable, (edge) => edge.targetTable);
-  return included;
-}
-
-function jobSort(a: { id: number; name: string }, b: { id: number; name: string }) {
-  return a.name.localeCompare(b.name) || a.id - b.id;
-}
-
-function orderJobsByDependencies(nodes: LineageJob[], dependencies: Dependency[]) {
-  const nodeById = new Map(nodes.map((node) => [node.id, node]));
-  const layers = new Map<number, number[]>();
-  nodes.forEach((node) => {
-    const layer = layers.get(node.level) ?? [];
-    layer.push(node.id);
-    layers.set(node.level, layer);
-  });
-  layers.forEach((ids) => ids.sort((a, b) => jobSort(nodeById.get(a)!, nodeById.get(b)!)));
-
-  const incoming = new Map(nodes.map((node) => [node.id, [] as number[]]));
-  const outgoing = new Map(nodes.map((node) => [node.id, [] as number[]]));
-  dependencies.forEach(({ source, target }) => {
-    incoming.get(target)?.push(source);
-    outgoing.get(source)?.push(target);
-  });
-  const ranks = new Map<number, number>();
-  const updateRanks = (level: number) => layers.get(level)?.forEach((id, row) => ranks.set(id, row));
-  layers.forEach((_, level) => updateRanks(level));
-  const sortLayer = (level: number, neighbors: Map<number, number[]>, isRelevant: (neighbor: LineageJob) => boolean) => {
-    const ids = layers.get(level);
-    if (!ids) return;
-    const oldOrder = new Map(ids.map((id, row) => [id, row]));
-    const averageRank = (id: number) => {
-      const neighborRanks = (neighbors.get(id) ?? [])
-        .map((neighborId) => nodeById.get(neighborId))
-        .filter((neighbor): neighbor is LineageJob => Boolean(neighbor && isRelevant(neighbor)))
-        .map((neighbor) => ranks.get(neighbor.id))
-        .filter((rank): rank is number => rank != null);
-      return neighborRanks.length
-        ? neighborRanks.reduce((sum, rank) => sum + rank, 0) / neighborRanks.length
-        : null;
-    };
-    ids.sort((a, b) => {
-      const aRank = averageRank(a);
-      const bRank = averageRank(b);
-      if (aRank != null && bRank != null && aRank !== bRank) return aRank - bRank;
-      if (aRank != null && bRank == null) return -1;
-      if (aRank == null && bRank != null) return 1;
-      return oldOrder.get(a)! - oldOrder.get(b)!;
-    });
-    updateRanks(level);
-  };
-
-  const maxLevel = Math.max(0, ...layers.keys());
-  for (let pass = 0; pass < 4; pass += 1) {
-    for (let level = 1; level <= maxLevel; level += 1) {
-      sortLayer(level, incoming, (neighbor) => neighbor.level < level);
-    }
-    for (let level = maxLevel - 1; level >= 0; level -= 1) {
-      sortLayer(level, outgoing, (neighbor) => neighbor.level > level);
-    }
-  }
-
-  const rowsByLevel = new Map<number, number>();
-  return [...layers.values()].flatMap((ids) => ids.map((id) => {
-    const node = nodeById.get(id)!;
-    const row = rowsByLevel.get(node.level) ?? 0;
-    rowsByLevel.set(node.level, row + 1);
-    return { ...node, row };
-  }));
-}
 
 function jobSourceLabel(job: Pick<LineageJob, 'id' | 'sourceTypes' | 'sourceTables'>) {
   return lineageJobSourceLabel(job.sourceTypes, job.id);
@@ -176,172 +48,6 @@ function TableListTooltip({ label, tables }: { label: string; tables: string[] }
       {table.split('.').map((part, index, parts) => <Fragment key={`${index}-${part}`}>{part}{index < parts.length - 1 ? <><span>.</span><wbr /></> : null}</Fragment>)}
     </div>)}</div> : <div className="text-slate-300">无</div>}
   </div>;
-}
-
-function deriveTopology(lineage: LineageEdge[], standaloneDebeziumJobs: Array<{ id: number; displayId: number; name: string; status?: string }> = []) {
-  const jobsById = new Map<number, { id: number; displayId: number; name: string; jobType?: string; status?: string; runtimeModeSnapshot?: string; sourceTables: Set<string>; sourceTypes: Set<string>; targetTables: Set<string> }>();
-  const sourcesByTable = new Map<string, Set<number>>();
-  const targetsByTable = new Map<string, Set<number>>();
-  standaloneDebeziumJobs.forEach((job) => {
-    const id = -job.id;
-    jobsById.set(id, {
-      id,
-      displayId: job.displayId,
-      name: job.name,
-      jobType: 'DEBEZIUM',
-      status: job.status,
-      runtimeModeSnapshot: 'STREAMING',
-      sourceTables: new Set(),
-      sourceTypes: new Set(),
-      targetTables: new Set(),
-    });
-  });
-  lineage.forEach((edge) => {
-    if (edge.jobId == null) return;
-    const existing = jobsById.get(edge.jobId);
-    const job = existing ?? {
-      id: edge.jobId,
-      displayId: edge.jobDisplayId ?? edge.jobId,
-      name: edge.jobName || `作业 #${edge.jobId}`,
-      jobType: edge.jobType,
-      status: edge.status,
-      runtimeModeSnapshot: edge.runtimeModeSnapshot,
-      sourceTables: new Set<string>(),
-      sourceTypes: new Set<string>(),
-      targetTables: new Set<string>(),
-    };
-    job.jobType = edge.jobType ?? job.jobType;
-    job.status = edge.status ?? job.status;
-    job.runtimeModeSnapshot = edge.runtimeModeSnapshot ?? job.runtimeModeSnapshot;
-    job.sourceTables.add(edge.sourceTable);
-    if (edge.sourceType) job.sourceTypes.add(edge.sourceType);
-    job.targetTables.add(edge.targetTable);
-    jobsById.set(edge.jobId, job);
-    const isDebeziumSource = isDebeziumLineageEdge(edge);
-    // Debezium captures external source tables and writes Kafka topics. Its
-    // captured source table must not be treated as a downstream job input:
-    // doing so can create reverse links back into the Debezium source node.
-    if (!isDebeziumSource) {
-      const sourceIds = sourcesByTable.get(edge.sourceTable) ?? new Set<number>();
-      sourceIds.add(edge.jobId);
-      sourcesByTable.set(edge.sourceTable, sourceIds);
-    }
-    const targetIds = targetsByTable.get(edge.targetTable) ?? new Set<number>();
-    targetIds.add(edge.jobId);
-    targetsByTable.set(edge.targetTable, targetIds);
-  });
-
-  const jobs = [...jobsById.values()].sort(jobSort);
-  const outgoing = new Map<number, Set<number>>(jobs.map((job) => [job.id, new Set()]));
-  const incomingCount = new Map<number, number>(jobs.map((job) => [job.id, 0]));
-  const dependencyTables = new Map<string, Set<string>>();
-  const canonicalTable = createLineageTableKeyResolver(lineage);
-  const writersByCanonicalTable = new Map<string, Set<number>>();
-  const readersByCanonicalTable = new Map<string, Set<number>>();
-  targetsByTable.forEach((jobIds, table) => {
-    const key = canonicalTable(table);
-    const writers = writersByCanonicalTable.get(key) ?? new Set<number>();
-    jobIds.forEach((id) => writers.add(id));
-    writersByCanonicalTable.set(key, writers);
-  });
-  sourcesByTable.forEach((jobIds, table) => {
-    const key = canonicalTable(table);
-    const readers = readersByCanonicalTable.get(key) ?? new Set<number>();
-    jobIds.forEach((id) => readers.add(id));
-    readersByCanonicalTable.set(key, readers);
-  });
-  writersByCanonicalTable.forEach((writerIds, table) => {
-    const readerIds = readersByCanonicalTable.get(table) ?? new Set<number>();
-    writerIds.forEach((writerId) => readerIds.forEach((readerId) => {
-      if (writerId === readerId || outgoing.get(writerId)?.has(readerId)) {
-        if (writerId !== readerId) dependencyTables.get(`${writerId}:${readerId}`)?.add(table);
-        return;
-      }
-      outgoing.get(writerId)?.add(readerId);
-      incomingCount.set(readerId, (incomingCount.get(readerId) ?? 0) + 1);
-      dependencyTables.set(`${writerId}:${readerId}`, new Set([table]));
-    }));
-  });
-
-  const ready = jobs.filter((job) => incomingCount.get(job.id) === 0);
-  const ordered: number[] = [];
-  const levels = new Map<number, number>(jobs.map((job) => [job.id, 0]));
-  while (ready.length) {
-    ready.sort(jobSort);
-    const job = ready.shift()!;
-    ordered.push(job.id);
-    outgoing.get(job.id)?.forEach((nextId) => {
-      levels.set(nextId, Math.max(levels.get(nextId) ?? 0, (levels.get(job.id) ?? 0) + 1));
-      const remaining = (incomingCount.get(nextId) ?? 0) - 1;
-      incomingCount.set(nextId, remaining);
-      if (remaining === 0) ready.push(jobsById.get(nextId)!);
-    });
-  }
-
-  const blockedIds = new Set(jobs.filter((job) => (incomingCount.get(job.id) ?? 0) > 0).map((job) => job.id));
-  const lastLevel = ordered.length ? Math.max(...ordered.map((id) => levels.get(id) ?? 0)) : -1;
-  blockedIds.forEach((id) => levels.set(id, lastLevel + 1));
-  const nodes: LineageJob[] = jobs.map((job) => {
-    const level = levels.get(job.id) ?? 0;
-    return {
-      id: job.id,
-      displayId: job.displayId,
-      name: job.name,
-      jobType: job.jobType,
-      status: job.status,
-      runtimeModeSnapshot: job.runtimeModeSnapshot,
-      sourceTables: [...job.sourceTables].sort(),
-      sourceTypes: [...job.sourceTypes].sort(),
-      targetTables: [...job.targetTables].sort(),
-      level,
-      row: 0,
-      blocked: blockedIds.has(job.id),
-    };
-  });
-  const dependencies: Dependency[] = [...dependencyTables.entries()].map(([key, tables]) => {
-    const [source, target] = key.split(':').map(Number);
-    return { source, target, tables: [...tables].sort() };
-  });
-
-  const orderedNodes = orderJobsByDependencies(nodes, dependencies);
-  return { nodes: orderedNodes, dependencies, tableKey: canonicalTable, blockedCount: blockedIds.size, levelCount: Math.max(1, ...nodes.map((node) => node.level + 1)) };
-}
-
-function assignVisibleLevels(nodes: LineageJob[], dependencies: Dependency[]) {
-  const outgoing = new Map(nodes.map((node) => [node.id, [] as number[]]));
-  const incoming = new Map(nodes.map((node) => [node.id, 0]));
-  dependencies.forEach(({ source, target }) => {
-    if (!outgoing.has(source) || !incoming.has(target)) return;
-    outgoing.get(source)!.push(target);
-    incoming.set(target, (incoming.get(target) ?? 0) + 1);
-  });
-  const levels = new Map(nodes.map((node) => [node.id, 0]));
-  const queue = nodes.filter((node) => incoming.get(node.id) === 0).map((node) => node.id);
-  const visited = new Set<number>();
-  while (queue.length) {
-    const source = queue.shift()!;
-    visited.add(source);
-    outgoing.get(source)?.forEach((target) => {
-      levels.set(target, Math.max(levels.get(target) ?? 0, (levels.get(source) ?? 0) + 1));
-      incoming.set(target, (incoming.get(target) ?? 0) - 1);
-      if (incoming.get(target) === 0) queue.push(target);
-    });
-  }
-  const lastLevel = Math.max(0, ...levels.values());
-  nodes.forEach((node) => {
-    if (!visited.has(node.id)) levels.set(node.id, lastLevel + 1);
-  });
-  // Cycles can leave the initially assigned level 0 empty (for example, when
-  // every visible job belongs to a cycle). Reindex only levels that contain
-  // visible jobs so the canvas never renders blank startup columns.
-  const compactLevels = new Map(
-    [...new Set(levels.values())].sort((a, b) => a - b).map((level, index) => [level, index]),
-  );
-  const leveledNodes = nodes.map((node) => {
-    const level = compactLevels.get(levels.get(node.id) ?? 0) ?? 0;
-    return { ...node, level, row: 0 };
-  });
-  return orderJobsByDependencies(leveledNodes, dependencies);
 }
 
 const NODE_WIDTH = 288;
@@ -379,15 +85,24 @@ export function JobStartupOrderModal({
   const [runtimeModeFilter, setRuntimeModeFilter] = useState<'all' | 'STREAMING' | 'BATCH' | 'UNKNOWN'>('all');
   const [lineageDirection, setLineageDirection] = useState<LineageDirection>('both');
   const lineageQuery = useListJobLineage({ query: { enabled: open, refetchInterval: 5000 } });
-  const debeziumJobsQuery = useListDebeziumCdcJobs({ isPager: 0, status: 'ACTIVE' }, { query: { enabled: open, refetchInterval: 5000 } });
+  const tenantSlug = useTenantStore((state) => state.selectedTenantSlug);
+  const debeziumJobsQuery = useQuery({
+    queryKey: ['job-lineage-active-debezium-jobs', tenantSlug],
+    enabled: open,
+    refetchInterval: 5000,
+    queryFn: ({ signal }) => collectAllPages(
+      (page, size) => listDebeziumCdcJobs({ isPager: 1, page, size, status: 'ACTIVE' }, { signal }),
+      (job) => job.id,
+    ),
+  });
   const edges = useMemo(
     () => (lineageQuery.data ?? []).filter((edge): edge is LineageEdge => Boolean(edge.sourceTable && edge.targetTable)),
     [lineageQuery.data],
   );
-  const standaloneDebeziumJobs = useMemo(() => (debeziumJobsQuery.data?.list ?? [])
+  const standaloneDebeziumJobs = useMemo(() => (debeziumJobsQuery.data ?? [])
     .filter((job) => job.id != null && job.id > 0 && job.jobName)
     .map((job) => ({ id: job.id!, displayId: job.id!, name: job.jobName!, status: job.status })), [debeziumJobsQuery.data]);
-  const fullTopology = useMemo(() => deriveTopology(edges, standaloneDebeziumJobs), [edges, standaloneDebeziumJobs]);
+  const fullTopology = useMemo(() => deriveJobStartupTopology(edges, standaloneDebeziumJobs), [edges, standaloneDebeziumJobs]);
   const sourceOptions = useMemo(() => [...new Set(fullTopology.nodes.map(jobSourceLabel))].sort(), [fullTopology.nodes]);
   const focusedPathEdgeKeys = useMemo(() => {
     if (selectedJobIds.size === 0) return null;
@@ -450,7 +165,7 @@ export function JobStartupOrderModal({
       && visibleIds.has(edge.target)
       && (focusedTableKeys == null || edge.tables.some((table) => focusedTableKeys.has(table))),
     );
-    const visibleNodes = assignVisibleLevels(nodes, dependencies);
+    const visibleNodes = assignVisibleJobLevels(nodes, dependencies);
     return {
       nodes: visibleNodes,
       dependencies,
@@ -603,15 +318,13 @@ export function JobStartupOrderModal({
           <span className="inline-flex h-7 items-center gap-1 rounded-md bg-slate-50 px-2 font-medium text-slate-600"><strong className="tabular-nums text-slate-900">{topology.dependencies.length}</strong>依赖</span>
           <span className="inline-flex h-7 items-center gap-1 rounded-md bg-violet-50 px-2 font-medium text-violet-700"><strong className="tabular-nums">{topology.levelCount}</strong>层级</span>
           <div className="flex h-7 items-center rounded-md border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="按作业流批模式过滤">
-            {([['all', '全部'], ['STREAMING', '流'], ['BATCH', '批'], ['UNKNOWN', '未知']] as const).map(([mode, label]) => <button
-              key={mode}
+            {([['all', '全部'], ['STREAMING', '流'], ['BATCH', '批'], ['UNKNOWN', '未知']] as const).map(([mode, label]) => <Tooltip asChild key={mode} content={mode === 'STREAMING' ? '流处理' : mode === 'BATCH' ? '批处理' : label}><button
               type="button"
               aria-pressed={runtimeModeFilter === mode}
               onClick={() => setRuntimeModeFilter(mode)}
               aria-label={mode === 'STREAMING' ? '只看流处理作业' : mode === 'BATCH' ? '只看批处理作业' : `作业模式筛选：${label}`}
-              title={mode === 'STREAMING' ? '流处理' : mode === 'BATCH' ? '批处理' : label}
               className={`h-6 rounded px-2 text-[10px] font-semibold transition-colors ${runtimeModeFilter === mode ? 'bg-white text-violet-800 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:text-slate-700'}`}
-            >{mode === 'STREAMING' ? <Activity className="h-3.5 w-3.5" aria-hidden="true" /> : mode === 'BATCH' ? <Layers3 className="h-3.5 w-3.5" aria-hidden="true" /> : label}</button>)}
+            >{mode === 'STREAMING' ? <Activity className="h-3.5 w-3.5" aria-hidden="true" /> : mode === 'BATCH' ? <Layers3 className="h-3.5 w-3.5" aria-hidden="true" /> : label}</button></Tooltip>)}
           </div>
           <label className="flex h-7 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 text-slate-400 transition focus-within:border-violet-300 focus-within:ring-2 focus-within:ring-violet-100">
             <Search className="h-3 w-3 shrink-0" />
@@ -653,7 +366,7 @@ export function JobStartupOrderModal({
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 text-[10px] text-slate-400">
           {selectedJobIds.size ? <>
             <span className="text-violet-700">聚焦 {selectedJobIds.size} 个作业</span>
-            {selectedJobNames.map(({ id, name }) => <button key={id} type="button" title={name} className="max-w-36 truncate rounded-full bg-violet-50 px-2 py-1 font-medium text-violet-700 hover:bg-violet-100" aria-label={`移除「${name}」筛选`} onClick={() => { const next = new Set(selectedJobIds); next.delete(id); setSelectedJobIds(next); setFocusJobId([...next].at(-1) ?? null); }}>{name} ×</button>)}
+            {selectedJobNames.map(({ id, name }) => <Tooltip asChild key={id} content={name}><button type="button" className="max-w-36 truncate rounded-full bg-violet-50 px-2 py-1 font-medium text-violet-700 hover:bg-violet-100" aria-label={`移除「${name}」筛选`} onClick={() => { const next = new Set(selectedJobIds); next.delete(id); setSelectedJobIds(next); setFocusJobId([...next].at(-1) ?? null); }}>{name} ×</button></Tooltip>)}
             <button type="button" className="rounded px-2 py-1 font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800" onClick={() => { setSelectedJobIds(new Set()); setFocusJobId(null); setSearchTerm(''); setSourceFilter('all'); }}>清除</button>
           </> : <span className="inline-flex items-center gap-1"><ArrowRight className="h-3 w-3 text-violet-500" />箭头表示启动先后 · 空格拖动 · Ctrl/⌘滚轮缩放</span>}
         </div>
@@ -890,7 +603,7 @@ export function JobStartupOrderModal({
           <button type="button" onClick={() => zoomCanvas(canvasZoom - LINEAGE_ZOOM_STEP)} disabled={canvasZoom <= LINEAGE_ZOOM_MIN} aria-label="缩小作业血缘画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Minus className="h-4 w-4" /></button>
           <span className="min-w-12 text-center text-xs font-semibold tabular-nums text-slate-600">{Math.round(canvasZoom * 100)}%</span>
           <button type="button" onClick={() => zoomCanvas(canvasZoom + LINEAGE_ZOOM_STEP)} disabled={canvasZoom >= LINEAGE_ZOOM_MAX} aria-label="放大作业血缘画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4" /></button>
-          <button type="button" onClick={fitCanvas} aria-label="适应并居中作业血缘画布" title="适应画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-violet-700 hover:bg-violet-50"><Maximize className="h-3.5 w-3.5" /></button>
+          <Tooltip asChild content="适应画布"><button type="button" onClick={fitCanvas} aria-label="适应并居中作业血缘画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-violet-700 hover:bg-violet-50"><Maximize className="h-3.5 w-3.5" /></button></Tooltip>
         </div>
         </div>
       )}

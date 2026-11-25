@@ -7,10 +7,12 @@ import { PlatformRuntimes } from './platform-runtimes';
 
 const mocks = vi.hoisted(() => ({ start: vi.fn(), fetchTask: vi.fn(), info: vi.fn(), success: vi.fn(), error: vi.fn(), refetch: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { info: mocks.info, success: mocks.success, error: mocks.error } }));
+vi.mock('@/shared/api/use-workspace-flink-runtimes', () => ({
+  useWorkspaceFlinkRuntimes: () => ({ data: [{ id: 1, clusterName: '内置测试', clusterScope: 'PLATFORM', jarBaseline: 'RUNTIME_MANAGED', description: '内置运行时', flinkVersion: '2.2.1', status: 'RUNNING' }], refetch: mocks.refetch }),
+}));
 vi.mock('@/shared/api', () => ({
   ApiError: class extends Error {},
   getFlinkDependencyTask: mocks.fetchTask,
-  useListFlinkRuntimes: () => ({ data: { list: [{ id: 1, clusterName: '内置测试', clusterScope: 'PLATFORM', jarBaseline: 'RUNTIME_MANAGED', description: '内置运行时', flinkVersion: '2.2.1', status: 'RUNNING' }] }, refetch: mocks.refetch }),
   useCheckFlinkRuntime: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }));
 vi.mock('@/shared/api/flink-dependencies', () => ({ startFlinkDependencyTask: mocks.start }));

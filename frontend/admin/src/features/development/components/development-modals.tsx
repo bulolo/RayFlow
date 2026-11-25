@@ -1,9 +1,9 @@
 'use client';
 
+import { useWorkspaceServerConnections, useWorkspaceStarRocksConnections } from '@/shared/api/use-workspace-connections';
 import { JobAlertRecipientsField } from './job-alert-recipients-field';
 import { Copy } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
 import {
   type FlinkRuntimeResponse,
@@ -11,10 +11,8 @@ import {
   type JobRequest,
   type FlinkSavepointRecordResponse,
   type JobTemplateResponse,
-  listServerConnections,
-  getListServerConnectionsQueryKey,
 } from '@/shared/api';
-import { useDevelopmentJobTemplates, useDevelopmentNotificationChannels, useDevelopmentStarRocksConnections } from '@/features/development/hooks/use-development-options';
+import { useDevelopmentJobTemplates, useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
 import { applyTemplateContent, templateMatchesJobType } from '@/features/development/lib/job-templates';
 import { ConfirmModal, Field, Modal, SelectField, Textarea } from '@/components/ui';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
@@ -158,12 +156,8 @@ export function DevelopmentModals({
   const runPaimonBatch = runJob?.runtimeMode === 'BATCH';
   const channels = useDevelopmentNotificationChannels(hasToken);
   const templates = useDevelopmentJobTemplates(hasToken && createOpen, newJob.jobType ?? 'SQL');
-  const serverConnections = useQuery({
-    queryKey: getListServerConnectionsQueryKey(),
-    queryFn: listServerConnections,
-    enabled: hasToken && createOpen,
-  });
-  const starRocksConnections = useDevelopmentStarRocksConnections(hasToken && createOpen);
+  const serverConnections = useWorkspaceServerConnections(hasToken && createOpen);
+  const starRocksConnections = useWorkspaceStarRocksConnections(hasToken && createOpen);
   const channelOptions = useMemo(
     () => [
       { label: '不启用告警渠道', value: '' },
@@ -412,7 +406,7 @@ export function DevelopmentModals({
               onValueChange={(value) => onNewJobChange({ ...newJob, serverConnectionId: Number(value) || undefined })}
               options={[
                 { label: '选择服务器连接', value: '' },
-                ...(serverConnections.data?.list ?? []).map((server) => ({
+                ...(serverConnections.data ?? []).map((server) => ({
                   label: `${server.connectionName} (${server.username}@${server.host}:${server.port})`,
                   value: String(server.id),
                 })),

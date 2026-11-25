@@ -2,9 +2,13 @@
 
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { DevelopmentWorkspace } from '@/features/development';
-import type { LeftPanelTab } from '@/features/development/components/panel-rails';
-import { DEVELOPMENT_VIEW_MODE_KEY, normalizeViewMode, type DevelopmentViewMode } from '@/features/development/lib/view-mode';
+import {
+  DEVELOPMENT_VIEW_MODE_KEY,
+  DevelopmentWorkspace,
+  normalizeViewMode,
+  type DevelopmentLeftPanelTab,
+  type DevelopmentViewMode,
+} from '@/features/development';
 import { useTenantStore } from '@/stores/tenant-store';
 
 function isEditableShortcutTarget(target: EventTarget | null) {
@@ -19,7 +23,7 @@ function normalizeJobId(value: string | null) {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-function normalizeLeftPanelTab(value: string | null): LeftPanelTab {
+function normalizeLeftPanelTab(value: string | null): DevelopmentLeftPanelTab {
   return value === 'variables' ? value : 'jobs';
 }
 
@@ -87,7 +91,7 @@ export function DevelopmentPageClient() {
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   }, [pathname, router, searchParams]);
 
-  const updateLeftPanelTabUrl = useCallback((tab: LeftPanelTab) => {
+  const updateLeftPanelTabUrl = useCallback((tab: DevelopmentLeftPanelTab) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('view', 'develop');
     params.set('panel', tab);

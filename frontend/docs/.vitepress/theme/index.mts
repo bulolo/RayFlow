@@ -1,29 +1,38 @@
 import DefaultTheme from 'vitepress/theme'
-import { nextTick, onMounted, watch } from 'vue'
+import type { Zoom } from 'medium-zoom'
+import { onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vitepress'
 import './custom.css'
+
+const zoomableImages = '.vp-doc .screenshot-grid img, .vp-doc p > img:not(.no-zoom)'
+let imageZoom: Zoom | undefined
 
 export default {
   extends: DefaultTheme,
   setup() {
     const route = useRoute()
+    let mounted = false
 
-    const initImageZoom = async () => {
-      const mediumZoom = await import('medium-zoom')
+    function refreshImageZoom() {
+      imageZoom?.detach().attach(zoomableImages)
+    }
 
-      mediumZoom.default('.vp-doc .screenshot-grid img, .vp-doc p > img:not(.no-zoom)', {
+    onMounted(async () => {
+      mounted = true
+      const { default: mediumZoom } = await import('medium-zoom')
+      if (!mounted) return
+      // medium-zoom installs document listeners for the lifetime of each instance.
+      imageZoom ??= mediumZoom({
         background: 'rgba(15, 23, 42, 0.82)',
         margin: 32,
       })
-    }
+      refreshImageZoom()
+    })
 
-    onMounted(() => {
-      void initImageZoom()
-
-      watch(
-        () => route.path,
-        () => nextTick(() => void initImageZoom())
-      )
+    watch(() => route.path, refreshImageZoom, { flush: 'post' })
+    onUnmounted(() => {
+      mounted = false
+      imageZoom?.detach()
     })
   },
 }

@@ -5,7 +5,7 @@ describe('flinkJobSchedulePublishBadge', () => {
   it('keeps the runnable version label neutral while reporting unpublished draft changes', () => {
     expect(flinkJobSchedulePublishBadge('OUTDATED', 'V16')).toMatchObject({
       label: '运行版本 V16',
-      statusLabel: '草稿待发布',
+      statusLabel: '作业草稿待发布',
       tone: 'warning',
     });
   });

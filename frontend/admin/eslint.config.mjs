@@ -11,31 +11,9 @@ export default defineConfig([
       'no-restricted-imports': ['error', {
         paths: [
           {
-            name: '@/lib/sdk',
-            message: 'Import generated SDK through @/shared/api so regeneration stays isolated.',
-          },
-          {
-            name: '@/shared/api/client',
-            message: 'Feature and UI code should use generated SDK exports from @/shared/api instead of customFetch.',
-          },
-          {
             name: '@/shared/api',
             importNames: ['apiClient', 'customFetch'],
             message: 'Feature and UI code should use generated SDK exports from @/shared/api instead of apiClient/customFetch.',
-          },
-        ],
-        patterns: [
-          {
-            group: ['@/lib/sdk/*'],
-            message: 'Import generated SDK through @/shared/api so regeneration stays isolated.',
-          },
-          {
-            group: [
-              '@/features/development/lib/job-labels',
-              '@/features/resource-center/lib/flink-jar-usage',
-              '@/features/resource-center/lib/resource-format',
-            ],
-            message: 'Use shared/domain for cross-feature domain labels and formatters.',
           },
         ],
       }],

@@ -12,7 +12,7 @@ function TableGroup({ title, tables, tone }: { title: string; tables: string[]; 
       <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600"><Database className="h-3.5 w-3.5 text-slate-400" />{title}</div>
       <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${toneClass}`}>{tables.length}</span>
     </div>
-    {tables.length ? <ul className="space-y-1.5">{tables.map((table) => <li key={table} title={table} className={`break-all rounded-lg border px-2.5 py-2 font-mono text-[10px] leading-4 ${toneClass}`}>{table}</li>)}</ul>
+    {tables.length ? <ul className="space-y-1.5">{tables.map((table) => <li key={table} className={`break-all rounded-lg border px-2.5 py-2 font-mono text-[10px] leading-4 ${toneClass}`}>{table}</li>)}</ul>
       : <p className="rounded-lg border border-dashed border-border-subtle px-2.5 py-3 text-center text-[10px] leading-4 text-slate-400">没有识别到{title}</p>}
   </div>;
 }

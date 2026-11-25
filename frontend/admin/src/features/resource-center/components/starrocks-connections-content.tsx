@@ -584,7 +584,7 @@ export function StarRocksBrowserSection({
                         {activeCatalog ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
                         <Layers3 className="h-3.5 w-3.5 shrink-0" />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate" title={catalogName}>{catalogName}</span>
+                            <Tooltip asChild content={catalogName}><span className="block truncate">{catalogName}</span></Tooltip>
                             <span className="mt-0.5 block truncate text-[11px] font-semibold text-slate-400">{catalog.catalogType || 'Catalog'}</span>
                           </span>
                         {activeCatalog ? <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-400">{databaseRows.length} DB</span> : null}
@@ -614,7 +614,7 @@ export function StarRocksBrowserSection({
                                     >
                                       {activeDatabase ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
                                       <Database className="h-3.5 w-3.5 shrink-0" />
-                                      <span className="min-w-0 flex-1 truncate" title={databaseName}>{databaseName}</span>
+                                      <Tooltip asChild content={databaseName}><span className="min-w-0 flex-1 truncate">{databaseName}</span></Tooltip>
                                       {activeDatabase ? <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectRows.length} 对象</span> : null}
                                     </button>
 
@@ -657,13 +657,12 @@ export function StarRocksBrowserSection({
                                                   className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-xs font-semibold"
                                                 >
                                                   <Table2 className="h-3.5 w-3.5 shrink-0" />
-                                                  <span className="min-w-0 flex-1 truncate" title={objectName}>{objectName}</span>
+                                                  <Tooltip asChild content={objectName}><span className="min-w-0 flex-1 truncate">{objectName}</span></Tooltip>
                                                   <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectTypeLabel(object.objectType)}</span>
-                                                  {object.objectType === 'MATERIALIZED_VIEW' ? <span title={mvIsActive === true ? 'ACTIVE（启用）' : mvIsActive === false ? 'INACTIVE（停用）' : '状态未知'} className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black ${mvIsActive === true ? 'bg-emerald-50 text-emerald-700' : mvIsActive === false ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}`}>{mvIsActive === true ? '启用' : mvIsActive === false ? '停用' : '未知'}</span> : null}
+                                                  {object.objectType === 'MATERIALIZED_VIEW' ? <Tooltip asChild content={mvIsActive === true ? 'ACTIVE（启用）' : mvIsActive === false ? 'INACTIVE（停用）' : '状态未知'}><span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black ${mvIsActive === true ? 'bg-emerald-50 text-emerald-700' : mvIsActive === false ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}`}>{mvIsActive === true ? '启用' : mvIsActive === false ? '停用' : '未知'}</span></Tooltip> : null}
                                                 </button>
                                                 <div className="relative shrink-0 pr-1" data-starrocks-object-menu>
-                                                  <button
-                                                    title="更多操作"
+                                                  <Tooltip asChild content="更多操作"><button
                                                     type="button"
                                                     aria-label={`打开 ${objectName} 操作菜单`}
                                                     onClick={(event) => {
@@ -673,7 +672,7 @@ export function StarRocksBrowserSection({
                                                     className={`flex h-6 w-6 items-center justify-center rounded-md ${openObjectMenu === objectName ? 'bg-white text-primary shadow-sm' : 'text-slate-400 hover:bg-white hover:text-slate-700'}`}
                                                   >
                                                     <MoreHorizontal className="h-3.5 w-3.5" />
-                                                  </button>
+                                                  </button></Tooltip>
                                                   {openObjectMenu === objectName ? (
                                                     <div className="absolute right-1 top-7 z-30 w-52 rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl">
                                                       {canRefreshPaimonMetadata ? (

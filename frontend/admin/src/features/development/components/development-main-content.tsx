@@ -36,8 +36,7 @@ import { EditorMonitoringToolButton, EditorToolButton, getJobStatusMeta } from '
 import { CODE_EDITOR_BASIC_SETUP, CODE_EDITOR_VISUAL_EXTENSIONS } from '@/features/development/components/code-editor-config';
 import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
 import { ACTION_TOOLTIP_CLASS_NAME } from '@/features/development/lib/publish-status';
-import { JobStartupOrderModal } from '@/features/plugins/job-startup-order-modal';
-import { FlinkMonitoringDashboardDialog } from '@/features/plugins/flink-monitoring-plugin';
+import { FlinkMonitoringDashboardDialog, JobStartupOrderModal } from '@/features/plugins';
 import { hasWorkspacePermission, useWorkspacePermissions } from '@/shared/auth/workspace-permissions';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';

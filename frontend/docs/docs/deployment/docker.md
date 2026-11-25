@@ -6,7 +6,7 @@ RayFlow 提供开发 Compose 和生产 Compose 两套入口。
 | --- | --- |
 | `docker-compose.dev.yml` | 本地开发环境。默认启动 backend、worker、admin、docs、nginx、postgres、redis、rustfs、flink。 |
 | `deploy/docker-compose.yml` | 生产部署模板。 |
-| `deploy/docker-compose.static.yml` | Docs 与 Website 的独立静态站点部署。 |
+| `deploy/docker-compose.static.yml` | Docs 文档站的独立部署。 |
 
 ## 开发环境
 
@@ -24,12 +24,6 @@ Maven UDF 构建镜像默认使用 `linux/amd64`：Apple Silicon Mac 通过模�
 开发服务均配置 Docker 健康检查和 `unless-stopped` 重启策略。Backend、Flink、
 Redis 等调试端口默认只绑定 `127.0.0.1`；PostgreSQL 为便于本地工具连接默认监听 `0.0.0.0:5433`，应避免在不可信网络直接使用。Nginx 是统一访问入口，
 RustFS API 按 K8s 可访问的内网 IP 绑定。
-
-开发环境默认不启动 website，如需官网单独启动：
-
-```bash
-make run-website
-```
 
 ## 服务拓扑
 

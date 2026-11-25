@@ -35,16 +35,15 @@ import {
   listSchedulerExecutions,
   listSchedulerNodeExecutions,
   useCancelSchedulerExecution,
-  listFlinkRuntimes,
-  listServerConnections,
-  listStarRocksConnections,
   useListJobs,
   useListNotificationChannels,
   useRunSchedulerWorkflow,
   useUpdateSchedulerWorkflowDefinition,
 } from '@/shared/api';
 import { collectAllPages } from '@/shared/api/pagination';
-import { getStoredTenantSlug } from '@/shared/tenant/storage';
+import { useWorkspaceServerConnections, useWorkspaceStarRocksConnections } from '@/shared/api/use-workspace-connections';
+import { useWorkspaceFlinkRuntimes } from '@/shared/api/use-workspace-flink-runtimes';
+import { useTenantStore } from '@/stores/tenant-store';
 import { useUIStore } from '@/stores/ui-store';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -61,44 +60,31 @@ export function useSchedulerWorkspaceController() {
   const setPlatformOpen = useUIStore((state) => state.setPlatformOpen);
   const channelsQuery = useListNotificationChannels();
   const channelsList = channelsQuery.data?.list ?? [];
-  const tenantSlug = getStoredTenantSlug();
+  const tenantSlug = useTenantStore((state) => state.selectedTenantSlug);
   const [jobKeyword, setJobKeyword] = useState('');
   const [nodeJobKeyword, setNodeJobKeyword] = useState('');
   const [debouncedNodeJobKeyword, setDebouncedNodeJobKeyword] = useState('');
   const flinkJobsQuery = useQuery({
     queryKey: ['scheduler-job-summaries', tenantSlug],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       collectAllPages(
-        (page, size) => listJobSummaries({ page, size }),
+        (page, size) => listJobSummaries({ page, size }, { signal }),
         (job) => job.id,
       ),
   });
-  const flinkRuntimesQuery = useQuery({
-    queryKey: ['scheduler-flink-runtimes', tenantSlug],
-    queryFn: () =>
-      collectAllPages(
-        (page, size) => listFlinkRuntimes({ page, size }),
-        (runtime) => runtime.id,
-      ),
-  });
-  const serverConnectionsQuery = useQuery({
-    queryKey: ['scheduler-server-connections', tenantSlug],
-    queryFn: () => listServerConnections(),
-  });
-  const starRocksConnectionsQuery = useQuery({
-    queryKey: ['scheduler-starrocks-connections', tenantSlug],
-    queryFn: () => listStarRocksConnections(),
-  });
+  const flinkRuntimesQuery = useWorkspaceFlinkRuntimes();
+  const serverConnectionsQuery = useWorkspaceServerConnections();
+  const starRocksConnectionsQuery = useWorkspaceStarRocksConnections();
   const runtimeNameById = useMemo(
     () => new Map((flinkRuntimesQuery.data ?? []).map((runtime) => [runtime.id, runtime.clusterName ?? ''])),
     [flinkRuntimesQuery.data],
   );
   const serverConnectionNameById = useMemo(
-    () => new Map((serverConnectionsQuery.data?.list ?? []).map((connection) => [connection.id, connection.connectionName ?? ''])),
+    () => new Map((serverConnectionsQuery.data ?? []).map((connection) => [connection.id, connection.connectionName ?? ''])),
     [serverConnectionsQuery.data],
   );
   const starRocksConnectionNameById = useMemo(
-    () => new Map((starRocksConnectionsQuery.data?.list ?? []).map((connection) => [connection.id, connection.connectionName ?? ''])),
+    () => new Map((starRocksConnectionsQuery.data ?? []).map((connection) => [connection.id, connection.connectionName ?? ''])),
     [starRocksConnectionsQuery.data],
   );
   const atomicJobs = useMemo(

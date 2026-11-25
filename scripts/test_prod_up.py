@@ -7,9 +7,10 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+ADMIN_VERSION = json.loads((ROOT / 'frontend/admin/package.json').read_text(encoding='utf-8'))['version']
 
 class ProdUpTest(unittest.TestCase):
-    def run_update(self, existing=True, stopped='', fail='', tag='1.3.8'):
+    def run_update(self, existing=True, stopped='', fail='', tag=ADMIN_VERSION):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
             fake = path / 'fake compose'
@@ -40,7 +41,7 @@ elif args[:2] == ['ps','--status']:
                          ['up','-d','--no-deps','--force-recreate','--wait','nginx']], updates)
 
     def test_old_image_override_blocks_before_mutations(self):
-        result, calls = self.run_update(tag='1.3.6')
+        result, calls = self.run_update(tag='0.0.0')
         self.assertNotEqual(0, result.returncode)
         self.assertIn('RAYFLOW_IMAGE_TAG', result.stderr)
         self.assertFalse(any(call[0] in ['up','pull'] for call in calls))

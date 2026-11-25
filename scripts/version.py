@@ -78,7 +78,6 @@ def set_version(version):
     for pkg_path in [
         'frontend/admin/package.json',
         'frontend/docs/package.json',
-        'frontend/website/package.json',
     ]:
         if not os.path.exists(pkg_path):
             continue
