@@ -94,7 +94,7 @@ public class JobStatusSyncService {
                 continue;
             }
             try {
-                RuntimeStatus runtimeStatus = readRuntimeStatus(cluster, trackingId);
+                RuntimeStatus runtimeStatus = readRuntimeStatus(cluster, trackingId, execution.getFlinkJobId());
                 if (runtimeStatus == null) {
                     continue;
                 }
@@ -154,7 +154,7 @@ public class JobStatusSyncService {
                 return job;
             }
 
-            RuntimeStatus runtimeStatus = readRuntimeStatus(cluster, trackingId);
+            RuntimeStatus runtimeStatus = readRuntimeStatus(cluster, trackingId, job.getFlinkJobId());
             if (runtimeStatus == null) {
                 return job;
             }
@@ -217,28 +217,29 @@ public class JobStatusSyncService {
         return job;
     }
 
-    private RuntimeStatus readRuntimeStatus(FlinkCluster cluster, String flinkJobId) {
+    private RuntimeStatus readRuntimeStatus(FlinkCluster cluster, String trackingId, String knownFlinkJobId) {
         if (FlinkK8sMode.isApplication(cluster)) {
-            K8sOperatorApplicationSubmitter.OperatorStatus status = k8sOperatorApplicationSubmitter.getStatus(cluster, flinkJobId);
+            K8sOperatorApplicationSubmitter.OperatorStatus status = k8sOperatorApplicationSubmitter.getStatus(cluster, trackingId);
             if (status == null || !StringUtils.hasText(status.status())) {
                 return null;
             }
-            String errorLog = JobStatus.FAILED.is(status.status())
-                    ? flinkJobFailureDiagnosisService.resolveFailureLog(cluster, status.runtimeJobId(), flinkJobId, status.errorLog())
+            String diagnosisJobId = StringUtils.hasText(status.runtimeJobId()) ? status.runtimeJobId() : knownFlinkJobId;
+            String errorLog = JobStatus.FAILED.is(status.status()) || status.restarting()
+                    ? flinkJobFailureDiagnosisService.resolveFailureLog(cluster, diagnosisJobId, trackingId, status.errorLog())
                     : status.errorLog();
             return new RuntimeStatus(status.status(), status.restarting(), errorLog, status.statusSnapshot(), status.runtimeJobId());
         }
         FlinkRestClient restClient = createRestClient(cluster);
         String flinkState;
         try {
-            flinkState = restClient.getJobState(flinkJobId);
+            flinkState = restClient.getJobState(knownFlinkJobId);
         } catch (FlinkRestClient.FlinkJobNotFoundException e) {
             return new RuntimeStatus(
                     JobStatus.FAILED.value(),
                     false,
-                    "Flink 集群中已找不到运行作业: " + flinkJobId,
+                    "Flink 集群中已找不到运行作业: " + knownFlinkJobId,
                     null,
-                    flinkJobId);
+                    knownFlinkJobId);
         }
         if (!StringUtils.hasText(flinkState)) {
             return null;
@@ -246,8 +247,8 @@ public class JobStatusSyncService {
         String mappedState = JobStatus.normalizeRuntimeState(flinkState);
         boolean restarting = JobStatus.isRestartingRuntimeState(flinkState);
         String errorLog = JobStatus.FAILED.is(mappedState) || restarting
-                ? restClient.getJobExceptionLog(flinkJobId) : null;
-        return new RuntimeStatus(mappedState, restarting, errorLog, null, flinkJobId);
+                ? restClient.getJobExceptionLog(knownFlinkJobId) : null;
+        return new RuntimeStatus(mappedState, restarting, errorLog, null, knownFlinkJobId);
     }
 
     private boolean handleRestartEvent(
