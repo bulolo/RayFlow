@@ -120,9 +120,9 @@ export function JobGroupNode({
               selectedJobId={selectedJobId}
             />
           ))}
-          {node.rows.map((job) => (
+          {node.rows.map((job, index) => (
             <JobTreeItem
-              key={job.id ?? job.jobName}
+              key={`${job.id ?? 'new'}:${job.jobType ?? 'unknown'}:${job.jobName ?? ''}:${index}`}
               active={job.id === selectedJobId}
               job={job}
               level={level + 1}

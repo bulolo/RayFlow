@@ -282,6 +282,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         List<JobLineage> edges = storedEdges.stream().filter(edge -> lineageJobs.containsKey(edge.getJobId())).toList();
         List<JobLineageResponse> response = edges.stream().map(edge -> JobLineageResponse.builder()
                 .jobId(edge.getJobId()).jobName(lineageJobs.get(edge.getJobId()).getJobName())
+                .jobType(lineageJobs.get(edge.getJobId()).getJobType())
                 .runtimeModeSnapshot(edge.getRuntimeModeSnapshot())
                 .status(lineageJobs.get(edge.getJobId()).getStatus())
                 .sourceTable(lineageSourceLabel(edge))
@@ -298,6 +299,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                         .jobId(-job.getId())
                         .jobDisplayId(job.getId())
                         .jobName(job.getJobName())
+                        .jobType("DEBEZIUM")
                         .runtimeModeSnapshot("STREAMING")
                         .status(job.getStatus())
                         .sourceTable(edge.sourceTable())

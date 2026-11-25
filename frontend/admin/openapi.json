@@ -29590,6 +29590,9 @@
           "jobName": {
             "type": "string"
           },
+          "jobType": {
+            "type": "string"
+          },
           "runtimeModeSnapshot": {
             "type": "string"
           },

@@ -396,7 +396,7 @@ export function JobOpsView({
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle bg-white">
-              {jobs.map((job) => {
+              {jobs.map((job, index) => {
                 const jobId = job.id;
                 const isRunningJob = job.status === 'RUNNING';
                 const isSubmittingJob = job.status === 'SUBMITTING';
@@ -435,7 +435,7 @@ export function JobOpsView({
                         : '当前正在处理其他操作';
                 const publishStatusDot = publishAttentionTone(job);
                 return (
-                  <tr key={jobId ?? job.jobName} className={isSelected ? 'bg-primary/5' : 'transition-colors hover:bg-slate-50/50'}>
+                  <tr key={`${jobId ?? 'new'}:${job.jobType ?? 'unknown'}:${job.jobName ?? ''}:${index}`} className={isSelected ? 'bg-primary/5' : 'transition-colors hover:bg-slate-50/50'}>
                     {selectionMode ? (
                       <td className="px-5 py-2">
                         {jobId ? (

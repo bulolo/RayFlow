@@ -9,6 +9,7 @@ public class JobLineageResponse {
     private Long jobId;
     private Long jobDisplayId;
     private String jobName;
+    private String jobType;
     private String runtimeModeSnapshot;
     private String status;
     private String sourceTable;

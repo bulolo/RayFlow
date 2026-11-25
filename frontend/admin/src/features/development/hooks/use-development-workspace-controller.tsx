@@ -78,7 +78,9 @@ function readOpenJobIds(tenantSlug: string | null) {
   try {
     const stored = JSON.parse(window.localStorage.getItem(`${OPEN_JOB_TABS_STORAGE_PREFIX}${tenantSlug || 'default'}`) || '[]');
     return Array.isArray(stored)
-      ? stored.filter((value): value is number => Number.isSafeInteger(value) && value > 0)
+      ? Array.from(new Set(
+          stored.filter((value): value is number => Number.isSafeInteger(value) && value > 0),
+        ))
       : [];
   } catch {
     return [];
@@ -345,7 +347,7 @@ export function useDevelopmentWorkspaceController({
     [currentJobs],
   );
   const effectiveOpenJobIds = useMemo(() => {
-    const validIds = openJobIds.filter((jobId) => currentJobIds.has(jobId));
+    const validIds = Array.from(new Set(openJobIds.filter((jobId) => currentJobIds.has(jobId))));
     const selectedDevelopJobId = viewMode === 'develop' ? selectedJobSummary?.id : undefined;
     if (!selectedDevelopJobId || validIds.includes(selectedDevelopJobId)) {
       return validIds;

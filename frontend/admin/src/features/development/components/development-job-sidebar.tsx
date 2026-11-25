@@ -177,9 +177,9 @@ export function DevelopmentJobSidebar({
             </div>
             {ungroupedJobs.length > 0 ? (
               <div className="mb-3 space-y-0.5">
-                {ungroupedJobs.map((job) => (
+                {ungroupedJobs.map((job, index) => (
                   <JobTreeItem
-                    key={job.id ?? job.jobName}
+                    key={`${job.id ?? 'new'}:${job.jobType ?? 'unknown'}:${job.jobName ?? ''}:${index}`}
                     active={job.id === selectedJobId}
                     job={job}
                     level={0}

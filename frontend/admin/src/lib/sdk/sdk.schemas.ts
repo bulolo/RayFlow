@@ -2963,6 +2963,7 @@ export interface JobLineageResponse {
   jobId?: number;
   jobDisplayId?: number;
   jobName?: string;
+  jobType?: string;
   runtimeModeSnapshot?: string;
   status?: string;
   sourceTable?: string;

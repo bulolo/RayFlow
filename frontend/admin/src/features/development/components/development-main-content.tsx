@@ -36,7 +36,7 @@ import { EditorMonitoringToolButton, EditorToolButton, getJobStatusMeta } from '
 import { CODE_EDITOR_BASIC_SETUP, CODE_EDITOR_VISUAL_EXTENSIONS } from '@/features/development/components/code-editor-config';
 import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
 import { ACTION_TOOLTIP_CLASS_NAME } from '@/features/development/lib/publish-status';
-import { JobStartupOrderModal } from '@/features/plugins/job-startup-order-modal';
+import { DataLineageModal } from '@/features/plugins/data-lineage-modal';
 import { FlinkMonitoringDashboardDialog } from '@/features/plugins/flink-monitoring-plugin';
 import { hasWorkspacePermission, useWorkspacePermissions } from '@/shared/auth/workspace-permissions';
 import { useAuthStore } from '@/stores/auth-store';
@@ -566,7 +566,8 @@ export function DevelopmentMainContent({
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <JobStartupOrderModal
+      <DataLineageModal
+        key={`lineage:${lineageJobId ?? 'closed'}`}
         open={lineageJobId !== null}
         initialJobId={lineageJobId}
         onOpenChange={(open) => {
@@ -574,7 +575,7 @@ export function DevelopmentMainContent({
         }}
       />
       <FlinkMonitoringDashboardDialog
-        key={selectedJob?.id ?? 'no-selected-job'}
+        key={`monitoring:${selectedJob?.id ?? 'no-selected-job'}`}
         open={monitoringOpen}
         onOpenChange={setMonitoringOpen}
         initialSelection={{ namespace: selectedMonitoringNamespace, deploymentName: selectedJob?.k8sDeploymentName, jobName: selectedJob?.jobName }}
@@ -674,7 +675,7 @@ export function DevelopmentMainContent({
                   const dirty = dirtyJobIds.has(jobId);
                   return (
                     <div
-                      key={jobId}
+                      key={`${jobId}:${job.jobType ?? 'unknown'}:${job.jobName ?? ''}`}
                       ref={(element) => {
                         if (element) {
                           jobTabRefs.current.set(jobId, element);

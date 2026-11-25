@@ -25,6 +25,9 @@ interface SelectProps {
   loadingText?: string;
   onSearchChange?: (value: string) => void;
   onValueChange: (value: string) => void;
+  stopPointerPropagation?: boolean;
+  triggerClassName?: string;
+  iconClassName?: string;
   options: SelectOption[];
   placeholder?: string;
   searchPlaceholder?: string;
@@ -56,6 +59,9 @@ export function Select({
   loadingText = '正在搜索...',
   onSearchChange,
   onValueChange,
+  stopPointerPropagation = false,
+  triggerClassName,
+  iconClassName,
   options,
   placeholder = '请选择',
   searchPlaceholder = '搜索',
@@ -82,16 +88,18 @@ export function Select({
         aria-haspopup="listbox"
         aria-controls={open ? listboxId : undefined}
         onClick={() => !disabled && setOpen((prev) => !prev)}
+        onPointerDown={stopPointerPropagation ? (event) => event.stopPropagation() : undefined}
         className={cn(
           'flex h-9 w-full items-center justify-between rounded-lg border border-border bg-white px-3 text-left text-sm outline-none transition duration-200',
           'focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:cursor-not-allowed disabled:opacity-50',
           open && 'border-primary ring-4 ring-primary/10',
+          triggerClassName,
         )}
       >
         <span className={cn('truncate', selectedOption ? 'text-slate-900' : 'text-slate-400')}>
           {selectedOption?.label ?? placeholder}
         </span>
-        <ChevronDown className={cn('h-4 w-4 shrink-0 text-slate-400 transition', open && 'rotate-180')} />
+        <ChevronDown className={cn('h-4 w-4 shrink-0 text-slate-400 transition', open && 'rotate-180', iconClassName)} />
       </button>
 
       <FloatingMenu
@@ -137,6 +145,7 @@ export function Select({
                 type="button"
                 role="option"
                 aria-selected={active}
+                onPointerDown={stopPointerPropagation ? (event) => event.stopPropagation() : undefined}
                 onClick={() => {
                   onValueChange(option.value);
                   setOpen(false);
