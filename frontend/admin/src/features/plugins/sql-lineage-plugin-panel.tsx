@@ -463,8 +463,7 @@ function LineageCanvas({ edges, focusedEdges, relatedEdges, selectedTable, pathF
   </div>;
 }
 
-function collectPathEdges(selectedTables: string[], edges: Edge[]) {
-  if (!selectedTables.length) return [];
+function createTableKeyResolver(edges: Edge[]) {
   const catalogsByDatabaseTable = new Map<string, Set<string>>();
   edges.flatMap((edge) => [edge.sourceTable, edge.targetTable]).forEach((table) => {
     const parts = table.split('.');
@@ -482,6 +481,12 @@ function collectPathEdges(selectedTables: string[], edges: Edge[]) {
     }
     return table.toLocaleLowerCase();
   };
+  return tableKey;
+}
+
+function collectPathEdges(selectedTables: string[], edges: Edge[]) {
+  if (!selectedTables.length) return [];
+  const tableKey = createTableKeyResolver(edges);
   const upstreamEdges = new Map<string, number[]>();
   const downstreamEdges = new Map<string, number[]>();
   edges.forEach((edge, index) => {
@@ -524,6 +529,50 @@ function collectPathEdges(selectedTables: string[], edges: Edge[]) {
     paths[0],
   );
   return edges.filter((_, index) => included.has(index));
+}
+
+function lineageEdgeKey(edge: Edge) {
+  return `${edge.jobId ?? 'unknown'}:${edge.statementIndex ?? ''}:${edge.sourceTable}:${edge.targetTable}`;
+}
+
+function collectJobLineageEdgeKeys(jobId: number, edges: Edge[]) {
+  const seeds = edges.filter((edge) => edge.jobId === jobId);
+  if (!seeds.length) return new Set<string>();
+
+  const tableKey = createTableKeyResolver(edges);
+  const upstreamByTarget = new Map<string, Edge[]>();
+  const downstreamBySource = new Map<string, Edge[]>();
+  edges.forEach((edge) => {
+    const sourceKey = tableKey(edge.sourceTable);
+    const targetKey = tableKey(edge.targetTable);
+    const upstream = upstreamByTarget.get(targetKey) ?? [];
+    upstream.push(edge);
+    upstreamByTarget.set(targetKey, upstream);
+    const downstream = downstreamBySource.get(sourceKey) ?? [];
+    downstream.push(edge);
+    downstreamBySource.set(sourceKey, downstream);
+  });
+
+  const included = new Set(seeds.map(lineageEdgeKey));
+  const walk = (startTables: string[], adjacency: Map<string, Edge[]>, nextTable: (edge: Edge) => string) => {
+    const visitedTables = new Set(startTables.map(tableKey));
+    const queue = [...startTables];
+    for (let cursor = 0; cursor < queue.length; cursor += 1) {
+      const currentTableKey = tableKey(queue[cursor]);
+      for (const edge of adjacency.get(currentTableKey) ?? []) {
+        included.add(lineageEdgeKey(edge));
+        const next = nextTable(edge);
+        const nextKey = tableKey(next);
+        if (visitedTables.has(nextKey)) continue;
+        visitedTables.add(nextKey);
+        queue.push(next);
+      }
+    }
+  };
+
+  walk(seeds.map((edge) => edge.sourceTable), upstreamByTarget, (edge) => edge.sourceTable);
+  walk(seeds.map((edge) => edge.targetTable), downstreamBySource, (edge) => edge.targetTable);
+  return included;
 }
 
 export function SqlLineagePluginPanel({ open, onOpenChange, initialTable, initialJobId, title = '数据血缘' }: { open: boolean; onOpenChange: (open: boolean) => void; initialTable?: string; initialJobId?: number | null; title?: string }) {
@@ -638,18 +687,11 @@ export function SqlLineagePluginPanel({ open, onOpenChange, initialTable, initia
 
   const selectedPathKeys = useMemo(() => {
     const paths: Set<string>[] = [];
-    const edgeKey = (edge: Edge) => `${edge.jobId ?? 'unknown'}:${edge.statementIndex ?? ''}:${edge.sourceTable}:${edge.targetTable}`;
     activePathFilterTables.forEach((table) => {
-      paths.push(new Set(collectPathEdges([table], searchEdges).map(edgeKey)));
+      paths.push(new Set(collectPathEdges([table], searchEdges).map(lineageEdgeKey)));
     });
     focusedJobIds.forEach((jobId) => {
-      const seeds = searchEdges.filter((edge) => edge.jobId === jobId);
-      const seedTables = [...new Set(seeds.flatMap((edge) => [edge.sourceTable, edge.targetTable]))];
-      const included = new Set<string>(seeds.map(edgeKey));
-      seedTables.forEach((table) => collectPathEdges([table], searchEdges).forEach((edge) => {
-        included.add(edgeKey(edge));
-      }));
-      paths.push(included);
+      paths.push(collectJobLineageEdgeKeys(jobId, searchEdges));
     });
     if (!paths.length) return null;
     return paths.slice(1).reduce((intersection, path) => new Set([...intersection].filter((key) => path.has(key))), paths[0]);
@@ -657,8 +699,7 @@ export function SqlLineagePluginPanel({ open, onOpenChange, initialTable, initia
   const focusedPathEdges = useMemo(() => {
     if (showAllEdges || (!activePathFilterTables.length && !focusedJobIds.length)) return null;
     if (selectedPathKeys) {
-      const edgeKey = (edge: Edge) => `${edge.jobId ?? 'unknown'}:${edge.statementIndex ?? ''}:${edge.sourceTable}:${edge.targetTable}`;
-      return searchEdges.filter((edge) => selectedPathKeys.has(edgeKey(edge)));
+      return searchEdges.filter((edge) => selectedPathKeys.has(lineageEdgeKey(edge)));
     }
     return selectedTable ? collectPathEdges([selectedTable], searchEdges) : [];
   }, [activePathFilterTables.length, focusedJobIds.length, searchEdges, selectedPathKeys, selectedTable, showAllEdges]);
