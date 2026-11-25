@@ -14,7 +14,7 @@ import { SchedulerJobModeBadge } from './scheduler-job-mode-badge';
 import { SchedulerWorkflowSqlValidationTool } from './scheduler-workflow-sql-validation-tool';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import { jobTypeLabel } from '@/shared/domain/job-labels';
-import { DataLineageModal } from '@/features/plugins/data-lineage-modal';
+import { JobStartupOrderModal } from '@/features/plugins/job-startup-order-modal';
 
 const workflowNodeWidth = 256;
 const workflowNodeHeight = 164;
@@ -956,7 +956,7 @@ export function WorkflowDesignerView({
         </div>
       ) : null}
     </div>
-    <DataLineageModal
+    <JobStartupOrderModal
       key={`lineage:${lineageJobId ?? 'closed'}`}
       open={lineageJobId !== null}
       initialJobId={lineageJobId}

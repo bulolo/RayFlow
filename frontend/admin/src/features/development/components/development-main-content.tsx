@@ -36,7 +36,7 @@ import { EditorMonitoringToolButton, EditorToolButton, getJobStatusMeta } from '
 import { CODE_EDITOR_BASIC_SETUP, CODE_EDITOR_VISUAL_EXTENSIONS } from '@/features/development/components/code-editor-config';
 import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
 import { ACTION_TOOLTIP_CLASS_NAME } from '@/features/development/lib/publish-status';
-import { DataLineageModal } from '@/features/plugins/data-lineage-modal';
+import { JobStartupOrderModal } from '@/features/plugins/job-startup-order-modal';
 import { FlinkMonitoringDashboardDialog } from '@/features/plugins/flink-monitoring-plugin';
 import { hasWorkspacePermission, useWorkspacePermissions } from '@/shared/auth/workspace-permissions';
 import { useAuthStore } from '@/stores/auth-store';
@@ -566,7 +566,7 @@ export function DevelopmentMainContent({
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <DataLineageModal
+      <JobStartupOrderModal
         key={`lineage:${lineageJobId ?? 'closed'}`}
         open={lineageJobId !== null}
         initialJobId={lineageJobId}

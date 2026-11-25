@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Boxes, DatabaseZap, Gauge, GitBranch, GitCompare, Loader2, PlugZap, RefreshCw, Settings2, Trash2 } from 'lucide-react';
+import { Boxes, DatabaseZap, Gauge, GitBranch, GitCompare, ListOrdered, Loader2, PlugZap, RefreshCw, Settings2, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import {
   installBuiltinPlugin,
@@ -27,7 +27,8 @@ import { JobDifferenceComparisonConfigModal } from './job-difference-comparison-
 import { StreamParkMigrationConfigModal } from './streampark-migration-config-modal';
 import { StreamParkMigrationModal } from './streampark-migration-modal';
 import { RayFlowMigrationModal } from './rayflow-migration-modal';
-import { DataLineageModal } from './data-lineage-modal';
+import { SqlLineagePluginPanel } from './sql-lineage-plugin-panel';
+import { JobStartupOrderModal } from './job-startup-order-modal';
 import { FlinkMonitoringPluginActions } from './flink-monitoring-plugin';
 
 const PLUGIN_META = {
@@ -65,6 +66,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
   const [streamParkOpen, setStreamParkOpen] = useState(false);
   const [rayFlowOpen, setRayFlowOpen] = useState(false);
   const [lineageOpen, setLineageOpen] = useState(false);
+  const [startupOrderOpen, setStartupOrderOpen] = useState(false);
   const [configPluginKey, setConfigPluginKey] = useState<ConfigurablePluginKey | null>(null);
   const pathname = usePathname();
   const router = useRouter();
@@ -218,9 +220,11 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
               <Button size="sm" variant="secondary" disabled={!canRebuildLineage || rebuildLineage.isPending} title={canRebuildLineage ? '重新提取当前工作空间已标记作业的表关系' : '需要 flink-job:update 权限'} onClick={() => void handleRebuildLineage()}>
                 {rebuildLineage.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}{rebuildLineage.isPending ? '生成中' : '生成'}
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => setLineageOpen(true)}><GitBranch className="h-4 w-4" />数据血缘</Button>
+              <Button size="sm" variant="secondary" onClick={() => setStartupOrderOpen(true)}><ListOrdered className="h-4 w-4" />作业血缘</Button>
+              <Button size="sm" variant="secondary" onClick={() => setLineageOpen(true)}><GitBranch className="h-4 w-4" />表血缘</Button>
               {canManageWorkspacePlugins ? <Button size="sm" variant="ghost" className="text-rose-600" disabled={busy} onClick={() => setPendingUninstall(plugin)}><Trash2 className="h-4 w-4" />移除</Button> : null}
-              <DataLineageModal key={`${selectedTenantSlug ?? 'platform'}:${lineageOpen}`} open={lineageOpen} onOpenChange={setLineageOpen} />
+              <SqlLineagePluginPanel open={lineageOpen} onOpenChange={setLineageOpen} />
+              <JobStartupOrderModal open={startupOrderOpen} onOpenChange={setStartupOrderOpen} />
             </> : null}
             {scope === 'workspace' && (plugin.pluginKey !== 'flink-sql-lineage' || !plugin.installed) ? <>
               {plugin.installed && plugin.pluginKey === 'flink-monitoring' && canReadPlugins ? <FlinkMonitoringPluginActions canManage={canManageWorkspacePlugins} initialSelection={openRequestedMonitoring ? { namespace: requestedMonitorNamespace, deploymentName: requestedMonitorDeployment || undefined, hours: requestedMonitorHours } : undefined} autoOpen={openRequestedMonitoring} syncUrl afterView={canManageWorkspacePlugins ? <Button size="sm" variant="ghost" className="text-rose-600" disabled={busy} onClick={() => setPendingUninstall(plugin)}><Trash2 className="h-4 w-4" />移除</Button> : null} /> : null}

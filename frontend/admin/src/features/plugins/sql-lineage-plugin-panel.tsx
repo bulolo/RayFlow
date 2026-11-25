@@ -3,16 +3,14 @@
 import { Modal, Tooltip } from '@/components/ui';
 import { useListJobLineage, type JobLineageResponse } from '@/shared/api';
 import { toast } from '@/lib/toast';
-import { Activity, Check, Copy, ExternalLink, FileCode2, GitBranch, Layers3, ListOrdered, Loader2, Maximize, Minus, Plus, RefreshCw, RotateCcw, Search, X } from 'lucide-react';
-import Image from 'next/image';
+import { Activity, ArrowDown, ArrowRight, ArrowUp, Check, Copy, ExternalLink, GitBranch, Layers3, Loader2, Maximize, Minus, Plus, RefreshCw, Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { jobStatusLabel, runtimeModeLabel } from '@/shared/domain/job-labels';
 import { LineageModeIcon, LineageRealtimeIndicator } from './lineage-job-indicators';
+import { clampLineageZoom, LINEAGE_FIT_ZOOM_MAX, LINEAGE_PAN_SPEED, LINEAGE_ZOOM_MAX, LINEAGE_ZOOM_MIN, LINEAGE_ZOOM_STEP, lineageWheelZoom, useLineageCanvasSpacePan } from './use-lineage-canvas-space-pan';
 
 type Edge = JobLineageResponse & { sourceTable: string; targetTable: string };
 type RuntimeModeFilter = 'ALL' | 'STREAMING' | 'BATCH' | 'UNKNOWN';
-type LineageView = 'ALL' | 'JOBS' | 'TABLES';
-type DirectoryJob = { id: number; displayId: number; name: string; status?: string; runtimeModeSnapshot?: string; sourceTables: string[]; targetTables: string[] };
 
 function jobHref(jobId?: number, displayId?: number) {
   const id = displayId ?? jobId;
@@ -22,28 +20,24 @@ function jobHref(jobId?: number, displayId?: number) {
     : `/development?view=develop&jobId=${id}`;
 }
 
+function JobInfoLink({ jobId, displayId, name }: { jobId?: number; displayId?: number; name: string }) {
+  const href = jobHref(jobId, displayId);
+  return href
+    ? <span className="inline-flex items-center gap-1">{name}<a href={href} target="_blank" rel="noopener noreferrer" aria-label={`打开作业：${name}`} className="inline-flex text-indigo-600 hover:text-indigo-900"><ExternalLink className="h-3 w-3" /></a></span>
+    : <span>{name}</span>;
+}
+
 type CanvasNode = {
   key: string;
   kind: 'table' | 'job';
   label: string;
   jobId?: number;
-  jobType?: string;
   displayId?: number;
   runtimeModeSnapshot?: string;
   status?: string;
   level: number;
   row: number;
-  startupLevel?: number;
-  blocked?: boolean;
 };
-
-function lineageJobType(jobType?: string, jobId?: number) {
-  const type = jobType?.toUpperCase() || (jobId != null && jobId < 0 ? 'DEBEZIUM' : '');
-  if (type === 'DEBEZIUM') return { label: 'Debezium CDC', Icon: FileCode2, iconSrc: '/icons/debezium.svg', tone: 'text-teal-700' };
-  if (type === 'SQL') return { label: 'Flink SQL', Icon: FileCode2, iconSrc: '/icons/flink-sql.svg', tone: 'text-blue-700' };
-  if (type === 'JAR') return { label: 'Flink JAR', Icon: FileCode2, iconSrc: '/icons/flink-jar.svg', tone: 'text-violet-700' };
-  return { label: type || '未知类型', Icon: FileCode2, iconSrc: undefined, tone: 'text-slate-600' };
-}
 
 type CanvasLink = {
   key: string;
@@ -51,47 +45,29 @@ type CanvasLink = {
   target: string;
 };
 
-function buildLineageCanvas(edges: Edge[], selectedTable: string, selectedJobIds: number[], view: LineageView) {
+function buildLineageCanvas(edges: Edge[], selectedTable: string) {
   const nodes = new Map<string, Omit<CanvasNode, 'level' | 'row'>>();
   const links = new Map<string, CanvasLink>();
   const addLink = (source: string, target: string) => {
     const key = `${source}->${target}`;
     if (!links.has(key)) links.set(key, { key, source, target });
   };
-  const addJobNode = (edge: Edge) => {
+  edges.forEach((edge) => {
+    const sourceKey = `table:${edge.sourceTable}`;
+    const targetKey = `table:${edge.targetTable}`;
     const jobKey = `job:${edge.jobId ?? edge.jobName ?? 'unknown'}`;
+    nodes.set(sourceKey, { key: sourceKey, kind: 'table', label: edge.sourceTable });
+    nodes.set(targetKey, { key: targetKey, kind: 'table', label: edge.targetTable });
+    const jobName = edge.jobName || `作业 #${edge.jobId}`;
     nodes.set(jobKey, {
       key: jobKey,
       kind: 'job',
-      label: edge.jobName || `作业 #${edge.jobId}`,
+      label: jobName,
       jobId: edge.jobId,
-      jobType: edge.jobType,
       displayId: edge.jobDisplayId ?? edge.jobId,
       runtimeModeSnapshot: edge.runtimeModeSnapshot,
       status: edge.status,
     });
-    return jobKey;
-  };
-  if (view === 'TABLES') {
-    edges.forEach((edge) => {
-      const sourceKey = `table:${edge.sourceTable}`;
-      const targetKey = `table:${edge.targetTable}`;
-      nodes.set(sourceKey, { key: sourceKey, kind: 'table', label: edge.sourceTable });
-      nodes.set(targetKey, { key: targetKey, kind: 'table', label: edge.targetTable });
-      addLink(sourceKey, targetKey);
-    });
-  } else if (view === 'JOBS') {
-    edges.forEach(addJobNode);
-    edges.forEach((upstream) => edges.forEach((downstream) => {
-      if (upstream.jobId == null || downstream.jobId == null || upstream.jobId === downstream.jobId || upstream.targetTable !== downstream.sourceTable) return;
-      addLink(addJobNode(upstream), addJobNode(downstream));
-    }));
-  } else edges.forEach((edge) => {
-    const sourceKey = `table:${edge.sourceTable}`;
-    const targetKey = `table:${edge.targetTable}`;
-    nodes.set(sourceKey, { key: sourceKey, kind: 'table', label: edge.sourceTable });
-    nodes.set(targetKey, { key: targetKey, kind: 'table', label: edge.targetTable });
-    const jobKey = addJobNode(edge);
     addLink(sourceKey, jobKey);
     addLink(jobKey, targetKey);
   });
@@ -115,12 +91,8 @@ function buildLineageCanvas(edges: Edge[], selectedTable: string, selectedJobIds
     });
   }
   const lastLevel = Math.max(0, ...levels.values());
-  const blockedKeys = new Set<string>();
   nodes.forEach((_, key) => {
-    if (!visited.has(key)) {
-      levels.set(key, lastLevel + 1);
-      blockedKeys.add(key);
-    }
+    if (!visited.has(key)) levels.set(key, lastLevel + 1);
   });
 
   const layers = new Map<number, string[]>();
@@ -132,10 +104,7 @@ function buildLineageCanvas(edges: Edge[], selectedTable: string, selectedJobIds
   layers.forEach((keys) => keys.sort((a, b) => {
     const aSelected = nodes.get(a)?.kind === 'table' && nodes.get(a)?.label === selectedTable;
     const bSelected = nodes.get(b)?.kind === 'table' && nodes.get(b)?.label === selectedTable;
-    const aFocused = nodes.get(a)?.kind === 'job' && selectedJobIds.includes(nodes.get(a)?.jobId ?? Number.NaN);
-    const bFocused = nodes.get(b)?.kind === 'job' && selectedJobIds.includes(nodes.get(b)?.jobId ?? Number.NaN);
     if (aSelected !== bSelected) return aSelected ? -1 : 1;
-    if (aFocused !== bFocused) return aFocused ? -1 : 1;
     return nodes.get(a)!.label.localeCompare(nodes.get(b)!.label);
   }));
   const predecessors = new Map([...nodes.keys()].map((key) => [key, [] as string[]]));
@@ -150,10 +119,7 @@ function buildLineageCanvas(edges: Edge[], selectedTable: string, selectedJobIds
     keys.sort((a, b) => {
       const aSelected = nodes.get(a)?.kind === 'table' && nodes.get(a)?.label === selectedTable;
       const bSelected = nodes.get(b)?.kind === 'table' && nodes.get(b)?.label === selectedTable;
-      const aFocused = nodes.get(a)?.kind === 'job' && selectedJobIds.includes(nodes.get(a)?.jobId ?? Number.NaN);
-      const bFocused = nodes.get(b)?.kind === 'job' && selectedJobIds.includes(nodes.get(b)?.jobId ?? Number.NaN);
       if (aSelected !== bSelected) return aSelected ? -1 : 1;
-      if (aFocused !== bFocused) return aFocused ? -1 : 1;
       const averageRank = (key: string) => {
         const values = (neighbors.get(key) ?? []).map((neighbor) => ranks.get(neighbor)).filter((rank): rank is number => rank != null);
         return values.length ? values.reduce((sum, rank) => sum + rank, 0) / values.length : null;
@@ -174,70 +140,33 @@ function buildLineageCanvas(edges: Edge[], selectedTable: string, selectedJobIds
   }
   const positioned: CanvasNode[] = [];
   layers.forEach((keys, level) => {
-    keys.forEach((key, row) => {
-      const node = nodes.get(key)!;
-      positioned.push({
-        ...node,
-        level,
-        row,
-        blocked: blockedKeys.has(key),
-        startupLevel: node.kind === 'job' ? Math.max(1, Math.ceil(level / 2)) : undefined,
-      });
-    });
+    keys.forEach((key, row) => positioned.push({ ...nodes.get(key)!, level, row }));
   });
   return { nodes: positioned, links: [...links.values()] };
 }
 
-function LineageCanvas({ edges, focusedEdges, relatedEdges, selectedTable, pathFilterTables, selectedJobIds, view, onSelectTable, onSelectJob, onTogglePathFilter, onFocusJobs }: {
+function LineageCanvas({ edges, selectedTable, pathFilterTables, onSelectTable, onTogglePathFilter }: {
   edges: Edge[];
-  focusedEdges: Edge[] | null;
-  view: LineageView;
-  relatedEdges: Edge[];
   selectedTable: string;
   pathFilterTables: string[];
-  selectedJobIds: number[];
   onSelectTable: (table: string) => void;
-  onSelectJob: (jobId: number) => void;
   onTogglePathFilter: (table: string) => void;
-  onFocusJobs?: (table: string, jobIds: number[]) => void;
 }) {
-  const canvasContainerRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const canvasStageRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number; pointerId: number; moved: boolean } | null>(null);
   const suppressClickRef = useRef(false);
   const [dragging, setDragging] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [copiedTable, setCopiedTable] = useState<string | null>(null);
   const [hoveredLinkKey, setHoveredLinkKey] = useState<string | null>(null);
-  const graph = useMemo(() => buildLineageCanvas(edges, selectedTable, selectedJobIds, view), [edges, selectedJobIds, selectedTable, view]);
-  const focusedLinkKeys = useMemo(() => {
-    if (!focusedEdges) return null;
-    const keys = new Set<string>();
-    focusedEdges.forEach((edge) => {
-      const jobKey = `job:${edge.jobId ?? edge.jobName ?? 'unknown'}`;
-      keys.add(`table:${edge.sourceTable}->${jobKey}`);
-      keys.add(`${jobKey}->table:${edge.targetTable}`);
-    });
-    return keys;
-  }, [focusedEdges]);
-  const jobIdsByTable = useMemo(() => {
-    const jobsByTable = new Map<string, Set<number>>();
-    relatedEdges.forEach((edge) => {
-      if (edge.jobId == null) return;
-      [edge.sourceTable, edge.targetTable].forEach((table) => {
-        const jobs = jobsByTable.get(table) ?? new Set<number>();
-        jobs.add(edge.jobId!);
-        jobsByTable.set(table, jobs);
-      });
-    });
-    return new Map([...jobsByTable].map(([table, jobIds]) => [table, [...jobIds]]));
-  }, [relatedEdges]);
+  const graph = useMemo(() => buildLineageCanvas(edges, selectedTable), [edges, selectedTable]);
+  const spacePanActive = useLineageCanvasSpacePan();
   const nodeWidth = 220;
   const columnGap = 112;
   const nodeHeight = 128;
   const rowGap = 44;
   const left = 160;
-  const panMargin = 500;
   const byKey = new Map(graph.nodes.map((node) => [node.key, node]));
   const longRouteIndexes = new Map<string, number>();
   graph.links.forEach((link) => {
@@ -263,59 +192,58 @@ function LineageCanvas({ edges, focusedEdges, relatedEdges, selectedTable, pathF
 
   const zoomAround = (nextZoom: number, clientX?: number, clientY?: number) => {
     const viewport = viewportRef.current;
-    if (!viewport) return;
-    const boundedZoom = Math.max(0.1, Math.min(2, Math.round(nextZoom * 100) / 100));
+    const stage = canvasStageRef.current;
+    if (!viewport || !stage) return;
+    const boundedZoom = clampLineageZoom(nextZoom);
     if (boundedZoom === zoom) return;
     const rect = viewport.getBoundingClientRect();
-    const offsetX = (clientX ?? rect.left + rect.width / 2) - rect.left;
-    const offsetY = (clientY ?? rect.top + rect.height / 2) - rect.top;
-    const graphX = (viewport.scrollLeft + offsetX) / zoom - panMargin;
-    const graphY = (viewport.scrollTop + offsetY) / zoom - panMargin;
+    const stageRect = stage.getBoundingClientRect();
+    const anchorX = clientX ?? rect.left + rect.width / 2;
+    const anchorY = clientY ?? rect.top + rect.height / 2;
+    const graphX = (anchorX - stageRect.left) / zoom;
+    const graphY = (anchorY - stageRect.top) / zoom;
     setZoom(boundedZoom);
     window.requestAnimationFrame(() => {
-      viewport.scrollLeft = (graphX + panMargin) * boundedZoom - offsetX;
-      viewport.scrollTop = (graphY + panMargin) * boundedZoom - offsetY;
+      const updatedStageRect = stage.getBoundingClientRect();
+      viewport.scrollLeft += updatedStageRect.left + graphX * boundedZoom - anchorX;
+      viewport.scrollTop += updatedStageRect.top + graphY * boundedZoom - anchorY;
     });
   };
 
   const fitCanvas = useCallback(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
-    const availableWidth = Math.max(1, viewport.clientWidth - 24);
-    const availableHeight = Math.max(1, viewport.clientHeight - 24);
-    const fittedZoom = Math.max(0.1, Math.min(1, availableWidth / width, availableHeight / height));
-    setZoom(fittedZoom);
+    const availableWidth = Math.max(1, viewport.clientWidth - 48);
+    const availableHeight = Math.max(1, viewport.clientHeight - 48);
+    const nextZoom = Math.max(LINEAGE_ZOOM_MIN, Math.min(LINEAGE_FIT_ZOOM_MAX, availableWidth / width, availableHeight / height));
+    setZoom(nextZoom);
     window.requestAnimationFrame(() => {
-      viewport.scrollTo({
-        left: Math.max(0, panMargin * fittedZoom - (viewport.clientWidth - width * fittedZoom) / 2),
-        top: Math.max(0, panMargin * fittedZoom - (viewport.clientHeight - height * fittedZoom) / 2),
-        behavior: 'smooth',
-      });
+      const stage = canvasStageRef.current;
+      if (!stage) return;
+      const rect = stage.getBoundingClientRect();
+      const viewportRect = viewport.getBoundingClientRect();
+      viewport.scrollLeft += rect.left + rect.width / 2 - (viewportRect.left + viewportRect.width / 2);
+      viewport.scrollTop += rect.top + rect.height / 2 - (viewportRect.top + viewportRect.height / 2);
     });
-  }, [height, panMargin, width]);
+  }, [height, width]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(fitCanvas);
-    const container = canvasContainerRef.current;
-    if (!container || typeof ResizeObserver === 'undefined') return () => window.cancelAnimationFrame(frame);
-    const resizeObserver = new ResizeObserver(() => fitCanvas());
-    resizeObserver.observe(container);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      resizeObserver.disconnect();
-    };
-  }, [edges, fitCanvas, selectedTable]);
+    return () => window.cancelAnimationFrame(frame);
+  }, [fitCanvas, selectedTable]);
 
-  return <div ref={canvasContainerRef} className="relative h-full min-h-0 w-full overflow-hidden rounded-xl border border-border-subtle bg-slate-50/70">
+  return <div className="relative h-[min(72vh,840px)] min-h-[560px] overflow-hidden bg-white">
     <div
     ref={viewportRef}
-    className={`scrollbar-hide absolute inset-0 overflow-auto ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+    data-lineage-canvas
+    className={`absolute inset-0 overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${dragging ? 'cursor-grabbing' : spacePanActive ? 'cursor-grab' : 'cursor-default'}`}
     style={{ touchAction: 'none' }}
-    onPointerDown={(event) => {
-      if (event.button !== 0 || (event.target instanceof Element && event.target.closest('button, a, [data-canvas-controls]'))) return;
+    onPointerDownCapture={(event) => {
+      const shouldPan = (event.button === 0 && spacePanActive) || event.button === 1;
+      if (!shouldPan || (event.target instanceof Element && event.target.closest('[data-canvas-controls]'))) return;
       const viewport = viewportRef.current;
       if (!viewport) return;
-      suppressClickRef.current = false;
+      event.preventDefault();
       dragRef.current = {
         x: event.clientX,
         y: event.clientY,
@@ -337,8 +265,8 @@ function LineageCanvas({ edges, focusedEdges, relatedEdges, selectedTable, pathF
         drag.moved = true;
         setDragging(true);
       }
-      viewport.scrollLeft = drag.scrollLeft - deltaX;
-      viewport.scrollTop = drag.scrollTop - deltaY;
+      viewport.scrollLeft = drag.scrollLeft - deltaX * LINEAGE_PAN_SPEED;
+      viewport.scrollTop = drag.scrollTop - deltaY * LINEAGE_PAN_SPEED;
       event.preventDefault();
     }}
     onPointerUp={(event) => {
@@ -347,14 +275,11 @@ function LineageCanvas({ edges, focusedEdges, relatedEdges, selectedTable, pathF
       setDragging(false);
       if (didMove) {
         suppressClickRef.current = true;
+        window.setTimeout(() => { suppressClickRef.current = false; }, 0);
       }
       if (viewportRef.current?.hasPointerCapture(event.pointerId)) viewportRef.current.releasePointerCapture(event.pointerId);
     }}
-    onPointerCancel={(event) => {
-      dragRef.current = null;
-      setDragging(false);
-      if (viewportRef.current?.hasPointerCapture(event.pointerId)) viewportRef.current.releasePointerCapture(event.pointerId);
-    }}
+    onPointerCancel={() => { dragRef.current = null; setDragging(false); }}
     onClickCapture={(event) => {
       if (!suppressClickRef.current) return;
       suppressClickRef.current = false;
@@ -362,19 +287,17 @@ function LineageCanvas({ edges, focusedEdges, relatedEdges, selectedTable, pathF
       event.stopPropagation();
     }}
     onWheel={(event) => {
-      if (event.ctrlKey || event.metaKey) {
+      if (!event.ctrlKey && !event.metaKey) {
         event.preventDefault();
-        zoomAround(zoom + (event.deltaY < 0 ? 0.1 : -0.1), event.clientX, event.clientY);
         return;
       }
-      if (!event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-      if (!viewportRef.current) return;
-      viewportRef.current.scrollLeft += event.deltaY;
       event.preventDefault();
+      zoomAround(lineageWheelZoom(zoom, event.deltaY), event.clientX, event.clientY);
     }}
   >
-    <div className="relative" style={{ width: (width + panMargin * 2) * zoom, height: (height + panMargin * 2) * zoom, minWidth: '100%', minHeight: '100%' }}>
-      <div className="absolute left-0 top-0 origin-top-left" style={{ left: `max(${panMargin * zoom}px, calc((100% - ${width * zoom}px) / 2))`, top: `max(${panMargin * zoom}px, calc((100% - ${height * zoom}px) / 2))`, width, height, transform: `scale(${zoom})` }}>
+    <div className="grid min-h-full min-w-full place-items-center" style={{ width: width * zoom, height: height * zoom }}>
+      <div className="relative" style={{ width: width * zoom, height: height * zoom }}>
+      <div ref={canvasStageRef} className="absolute left-0 top-0 origin-top-left" style={{ width, height, transform: `scale(${zoom})` }}>
       <svg className="pointer-events-none absolute inset-0" width={width} height={height} aria-hidden="true">
         <defs><marker id="lineage-canvas-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M1,1 L7,4 L1,7" fill="none" stroke="#928bd0" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></marker></defs>
         {renderedLinks.map(({ link }) => {
@@ -398,36 +321,32 @@ function LineageCanvas({ edges, focusedEdges, relatedEdges, selectedTable, pathF
               return `M ${startX} ${startY} C ${startX + 24} ${startY}, ${startX + 24} ${laneY}, ${startX + 48} ${laneY} L ${endX - 48} ${laneY} C ${endX - 24} ${laneY}, ${endX - 24} ${endY}, ${endX} ${endY}`;
             })();
           const hovered = link.key === hoveredLinkKey;
-          const focused = focusedLinkKeys?.has(link.key) ?? true;
           return <g key={link.key}>
-            <path d={path} fill="none" stroke={hovered ? '#5b21b6' : focused ? '#928bd0' : '#cbd5e1'} strokeWidth={hovered ? 3 : focused ? 1.5 : 1} strokeOpacity={hovered ? 1 : focused ? 0.88 : 0.42} strokeLinecap="round" markerEnd="url(#lineage-canvas-arrow)" pointerEvents="stroke" className="cursor-pointer" onPointerEnter={() => setHoveredLinkKey(link.key)} onPointerLeave={() => setHoveredLinkKey((current) => current === link.key ? null : current)} aria-label={`血缘连线：${from.label} → ${to.label}`}><title>{`${from.label} → ${to.label}`}</title></path>
+            <path d={path} fill="none" stroke={hovered ? '#5b21b6' : '#928bd0'} strokeWidth={hovered ? 3 : 1.35} strokeOpacity={hovered ? 1 : 0.82} strokeLinecap="round" markerEnd="url(#lineage-canvas-arrow)" pointerEvents="stroke" className="cursor-pointer" onPointerEnter={() => setHoveredLinkKey(link.key)} onPointerLeave={() => setHoveredLinkKey((current) => current === link.key ? null : current)} aria-label={`血缘连线：${from.label} → ${to.label}`}><title>{`${from.label} → ${to.label}`}</title></path>
           </g>;
         })}
       </svg>
       {graph.nodes.map((node) => {
         const { x, y } = position(node);
         const pathSelected = node.kind === 'table' && pathFilterTables.includes(node.label);
-        const currentSelected = node.kind === 'table' && node.label === selectedTable;
+        const currentSelected = node.kind === 'table' && !pathFilterTables.length && node.label === selectedTable;
         if (node.kind === 'job') {
           const href = jobHref(node.jobId, node.displayId);
-          const focused = node.jobId != null && selectedJobIds.includes(node.jobId);
-          const typeMark = lineageJobType(node.jobType, node.jobId);
-          return <div key={node.key} className={`absolute rounded-xl border shadow-sm transition hover:shadow-md ${node.blocked ? 'border-rose-300 bg-rose-50' : focused ? 'border-violet-500 bg-violet-100 ring-2 ring-violet-300 shadow-md' : 'border-slate-200 bg-slate-50'}`} style={{ left: x, top: y, width: nodeWidth, height: nodeHeight }}>
-            <button type="button" onClick={() => node.jobId != null && onSelectJob(node.jobId)} aria-pressed={focused} className={`flex h-full w-full flex-col justify-center rounded-xl px-3 py-3 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${focused ? 'hover:bg-violet-200' : 'hover:bg-slate-100'}`} aria-label={`${typeMark.label}：${node.label}，启动层级 ${node.startupLevel ?? '未知'}，${runtimeModeLabel(node.runtimeModeSnapshot, 'long')}，${jobStatusLabel(node.status)}${node.blocked ? '，循环依赖或受阻' : ''}；点击可多选聚焦`}>
-              <span className={`mb-1 inline-flex items-center justify-center gap-1 text-[9px] font-bold uppercase tracking-wide ${node.blocked ? 'text-rose-600' : focused ? 'text-violet-800' : 'text-slate-500'}`}><span className={`inline-flex items-center ${typeMark.tone}`}>{typeMark.iconSrc ? <Image src={typeMark.iconSrc} width={16} height={16} alt="" aria-hidden="true" draggable={false} unoptimized className="h-4 w-4 object-contain" /> : <typeMark.Icon className="h-4 w-4" aria-hidden="true" />}</span> · 启动层级 {node.startupLevel ?? '—'}</span>
-              <span className={`line-clamp-2 break-all text-[11px] font-bold leading-4 ${focused ? 'text-violet-950' : 'text-slate-800'}`}>{node.label}</span>
-              <span className={`mt-2 flex flex-wrap items-center justify-center gap-2 text-[10px] font-semibold ${focused ? 'text-violet-800' : 'text-slate-600'}`}><LineageModeIcon mode={node.runtimeModeSnapshot} className="h-4 w-4" /><span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 ${node.blocked ? 'bg-rose-100 text-rose-700' : focused ? 'bg-white text-violet-800' : 'bg-white text-slate-600'}`}>{node.blocked ? '循环/受阻' : jobStatusLabel(node.status)}<LineageRealtimeIndicator refreshSeconds={30} /></span></span>
-            </button>
-            {href ? <a href={href} target="_blank" rel="noopener noreferrer" onPointerDown={(event) => event.stopPropagation()} aria-label={`打开作业：${node.label}`} className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-md bg-white/90 text-indigo-600 shadow-sm hover:bg-indigo-100 hover:text-indigo-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"><ExternalLink className="h-3.5 w-3.5" /></a> : null}
+          return <div key={node.key} className="absolute rounded-2xl border border-indigo-200 bg-white shadow-md shadow-indigo-100/70 transition hover:-translate-y-0.5 hover:shadow-lg" style={{ left: x, top: y, width: nodeWidth, height: nodeHeight }}>
+            <a href={href ?? undefined} target={href ? '_blank' : undefined} rel={href ? 'noopener noreferrer' : undefined} onPointerDown={(event) => event.stopPropagation()} className="flex h-full flex-col justify-center rounded-xl px-3 py-3 text-center hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400" aria-label={`作业节点：${node.label}，${runtimeModeLabel(node.runtimeModeSnapshot, 'long')}，${jobStatusLabel(node.status)}`}>
+              <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-indigo-600"><Layers3 className="h-3 w-3" />作业节点</span>
+              <span className="line-clamp-2 break-all text-xs font-bold leading-5 text-indigo-950">{node.label}</span>
+              <span className="mt-3 flex flex-wrap items-center justify-center gap-2 text-[10px] font-semibold text-indigo-700"><LineageModeIcon mode={node.runtimeModeSnapshot} className="h-4 w-4" /><span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2 py-1">{jobStatusLabel(node.status)}<LineageRealtimeIndicator refreshSeconds={30} /></span></span>
+            </a>
           </div>;
         }
-        return <div key={node.key} className={`absolute rounded-xl border shadow-sm transition hover:shadow-md ${pathSelected ? 'border-amber-400 bg-amber-50 ring-2 ring-amber-200' : currentSelected ? 'border-violet-400 bg-violet-50 ring-2 ring-violet-200' : 'border-slate-200 bg-white'}`} style={{ left: x, top: y, width: nodeWidth, height: nodeHeight }}>
+        return <div key={node.key} className={`absolute rounded-2xl border shadow-md shadow-slate-200/60 transition hover:-translate-y-0.5 hover:shadow-lg ${pathSelected ? 'border-amber-400 bg-amber-50 ring-2 ring-amber-200' : currentSelected ? 'border-violet-400 bg-violet-50 ring-2 ring-violet-200' : 'border-slate-200 bg-white'}`} style={{ left: x, top: y, width: nodeWidth, height: nodeHeight }}>
           <button type="button" onClick={(event) => {
             if (event.shiftKey || event.ctrlKey || event.metaKey) onTogglePathFilter(node.label);
             else onSelectTable(node.label);
-          }} aria-label={`${pathSelected ? '取消聚焦' : '聚焦'} ${node.label} 的血缘；点击其他节点可多选`} aria-pressed={pathSelected} className="flex h-full w-full cursor-grab flex-col justify-center rounded-xl px-3 py-2.5 pr-10 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
-          <span className={`mb-1 text-[9px] font-bold uppercase tracking-wide ${pathSelected || currentSelected ? 'text-violet-700' : 'text-slate-400'}`}>{pathSelected || currentSelected ? '已选 · 表' : '表'}</span>
-          <span className={`break-all font-mono text-[11px] font-semibold leading-4 ${pathSelected || currentSelected ? 'text-violet-950' : 'text-slate-700'}`}>{node.label}</span>
+          }} aria-label={`${pathSelected ? '取消筛选' : '查看'} ${node.label} 的血缘；按住 Shift、Ctrl 或 Command 多选筛选`} aria-pressed={pathSelected} className="flex h-full w-full cursor-grab flex-col justify-center rounded-xl px-3 py-2.5 pr-10 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
+          <span className="mb-2 inline-flex w-fit items-center gap-1 rounded-full bg-violet-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-violet-600"><Layers3 className="h-3 w-3" />表</span>
+          <span className="break-all font-mono text-[11px] font-semibold leading-4 text-slate-800">{node.label}</span>
           </button>
           <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => {
             event.stopPropagation();
@@ -438,32 +357,24 @@ function LineageCanvas({ edges, focusedEdges, relatedEdges, selectedTable, pathF
           }} aria-label={`复制表名：${node.label}`} className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-md bg-white/90 text-slate-500 shadow-sm hover:bg-violet-100 hover:text-violet-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
             {copiedTable === node.key ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
           </button>
-          {onFocusJobs ? <Tooltip asChild content="聚焦读写该表的作业" side="top">
-            <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => {
-              event.stopPropagation();
-              const jobIds = jobIdsByTable.get(node.label) ?? [];
-              onFocusJobs(node.label, jobIds);
-            }} aria-label={`聚焦读写 ${node.label} 的作业`} className="absolute right-9 top-2 inline-flex h-6 w-6 items-center justify-center rounded-md bg-white/90 text-violet-600 shadow-sm hover:bg-violet-100 hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
-              <ListOrdered className="h-3.5 w-3.5" />
-            </button>
-          </Tooltip> : null}
         </div>;
       })}
+      </div>
       </div>
     </div>
     </div>
     <div data-canvas-controls className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-white/95 p-1 shadow-md">
-      <span className="hidden px-2 text-[10px] text-slate-400 sm:inline">⌘/Ctrl + 滚轮</span>
-      <button type="button" onClick={() => zoomAround(zoom - 0.1)} disabled={zoom <= 0.1} aria-label="缩小画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Minus className="h-4 w-4" /></button>
+      <span className="px-2 text-[10px] text-slate-400">空格拖动 · Ctrl/⌘滚轮</span>
+      <button type="button" onClick={() => zoomAround(zoom - LINEAGE_ZOOM_STEP)} disabled={zoom <= LINEAGE_ZOOM_MIN} aria-label="缩小画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Minus className="h-4 w-4" /></button>
       <span className="min-w-12 text-center text-xs font-semibold tabular-nums text-slate-600">{Math.round(zoom * 100)}%</span>
-      <button type="button" onClick={() => zoomAround(zoom + 0.1)} disabled={zoom >= 2} aria-label="放大画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4" /></button>
+      <button type="button" onClick={() => zoomAround(zoom + LINEAGE_ZOOM_STEP)} disabled={zoom >= LINEAGE_ZOOM_MAX} aria-label="放大画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4" /></button>
       <button type="button" onClick={fitCanvas} aria-label="适应完整血缘画布" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-violet-100 hover:text-violet-800"><Maximize className="h-3.5 w-3.5" /></button>
-      <button type="button" onClick={() => zoomAround(1)} disabled={zoom === 1} aria-label="重置画布缩放" className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><RotateCcw className="h-3.5 w-3.5" /></button>
     </div>
   </div>;
 }
 
-function createTableKeyResolver(edges: Edge[]) {
+function collectPathEdges(selectedTables: string[], edges: Edge[]) {
+  if (!selectedTables.length) return [];
   const catalogsByDatabaseTable = new Map<string, Set<string>>();
   edges.flatMap((edge) => [edge.sourceTable, edge.targetTable]).forEach((table) => {
     const parts = table.split('.');
@@ -481,12 +392,6 @@ function createTableKeyResolver(edges: Edge[]) {
     }
     return table.toLocaleLowerCase();
   };
-  return tableKey;
-}
-
-function collectPathEdges(selectedTables: string[], edges: Edge[]) {
-  if (!selectedTables.length) return [];
-  const tableKey = createTableKeyResolver(edges);
   const upstreamEdges = new Map<string, number[]>();
   const downstreamEdges = new Map<string, number[]>();
   edges.forEach((edge, index) => {
@@ -531,59 +436,12 @@ function collectPathEdges(selectedTables: string[], edges: Edge[]) {
   return edges.filter((_, index) => included.has(index));
 }
 
-function lineageEdgeKey(edge: Edge) {
-  return `${edge.jobId ?? 'unknown'}:${edge.statementIndex ?? ''}:${edge.sourceTable}:${edge.targetTable}`;
-}
-
-function collectJobLineageEdgeKeys(jobId: number, edges: Edge[]) {
-  const seeds = edges.filter((edge) => edge.jobId === jobId);
-  if (!seeds.length) return new Set<string>();
-
-  const tableKey = createTableKeyResolver(edges);
-  const upstreamByTarget = new Map<string, Edge[]>();
-  const downstreamBySource = new Map<string, Edge[]>();
-  edges.forEach((edge) => {
-    const sourceKey = tableKey(edge.sourceTable);
-    const targetKey = tableKey(edge.targetTable);
-    const upstream = upstreamByTarget.get(targetKey) ?? [];
-    upstream.push(edge);
-    upstreamByTarget.set(targetKey, upstream);
-    const downstream = downstreamBySource.get(sourceKey) ?? [];
-    downstream.push(edge);
-    downstreamBySource.set(sourceKey, downstream);
-  });
-
-  const included = new Set(seeds.map(lineageEdgeKey));
-  const walk = (startTables: string[], adjacency: Map<string, Edge[]>, nextTable: (edge: Edge) => string) => {
-    const visitedTables = new Set(startTables.map(tableKey));
-    const queue = [...startTables];
-    for (let cursor = 0; cursor < queue.length; cursor += 1) {
-      const currentTableKey = tableKey(queue[cursor]);
-      for (const edge of adjacency.get(currentTableKey) ?? []) {
-        included.add(lineageEdgeKey(edge));
-        const next = nextTable(edge);
-        const nextKey = tableKey(next);
-        if (visitedTables.has(nextKey)) continue;
-        visitedTables.add(nextKey);
-        queue.push(next);
-      }
-    }
-  };
-
-  walk(seeds.map((edge) => edge.sourceTable), upstreamByTarget, (edge) => edge.sourceTable);
-  walk(seeds.map((edge) => edge.targetTable), downstreamBySource, (edge) => edge.targetTable);
-  return included;
-}
-
-export function SqlLineagePluginPanel({ open, onOpenChange, initialTable, initialJobId, title = '数据血缘' }: { open: boolean; onOpenChange: (open: boolean) => void; initialTable?: string; initialJobId?: number | null; title?: string }) {
+export function SqlLineagePluginPanel({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const query = useListJobLineage({ query: { enabled: open, refetchInterval: open ? 30_000 : false, staleTime: 0 } });
-  const [selectedTableState, setSelectedTable] = useState(initialTable ?? '');
-  const [focusedJobIds, setFocusedJobIds] = useState<number[]>(() => initialJobId == null ? [] : [initialJobId]);
+  const [selectedTable, setSelectedTable] = useState('');
   const [pathFilterTables, setPathFilterTables] = useState<string[]>([]);
-  const [showAllEdges, setShowAllEdges] = useState(initialJobId == null && !initialTable);
   const [searchText, setSearchText] = useState('');
   const [runtimeModeFilter, setRuntimeModeFilter] = useState<RuntimeModeFilter>('ALL');
-  const [lineageView, setLineageView] = useState<LineageView>('JOBS');
   const edges = useMemo(() => {
     const validEdges = (query.data ?? []).filter(
       (edge): edge is Edge => Boolean(edge.sourceTable && edge.targetTable),
@@ -605,118 +463,91 @@ export function SqlLineagePluginPanel({ open, onOpenChange, initialTable, initia
     return edge.runtimeModeSnapshot === runtimeModeFilter;
   }), [edges, runtimeModeFilter]);
   const tables = useMemo(() => [...new Set(filteredEdges.flatMap((edge) => [edge.sourceTable, edge.targetTable]))].sort(), [filteredEdges]);
-  const jobs = useMemo(() => {
-    const jobsById = new Map<number, DirectoryJob>();
+  const jobsByTable = useMemo(() => {
+    const names = new Map<string, Set<string>>();
     filteredEdges.forEach((edge) => {
-      if (edge.jobId == null) return;
-      const job = jobsById.get(edge.jobId) ?? {
-        id: edge.jobId,
-        displayId: edge.jobDisplayId ?? edge.jobId,
-        name: edge.jobName || `作业 #${edge.jobId}`,
-        status: edge.status,
-        runtimeModeSnapshot: edge.runtimeModeSnapshot,
-        sourceTables: [],
-        targetTables: [],
-      };
-      if (!job.sourceTables.includes(edge.sourceTable)) job.sourceTables.push(edge.sourceTable);
-      if (!job.targetTables.includes(edge.targetTable)) job.targetTables.push(edge.targetTable);
-      job.status = edge.status ?? job.status;
-      job.runtimeModeSnapshot = edge.runtimeModeSnapshot ?? job.runtimeModeSnapshot;
-      jobsById.set(edge.jobId, job);
+      const name = edge.jobName || `作业 #${edge.jobId}`;
+      [edge.sourceTable, edge.targetTable].forEach((table) => {
+        const tableJobs = names.get(table) ?? new Set<string>();
+        tableJobs.add(name);
+        names.set(table, tableJobs);
+      });
     });
-    return [...jobsById.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+    return new Map([...names].map(([table, values]) => [table, [...values].sort()]));
   }, [filteredEdges]);
-  const searchEdges = useMemo(() => {
+  const visibleTables = useMemo(() => {
     const keyword = searchText.trim().toLocaleLowerCase();
-    if (!keyword) return filteredEdges;
-    const matchingTables = tables.filter((table) => table.toLocaleLowerCase().includes(keyword));
-    const matchingJobs = jobs.filter((job) => job.name.toLocaleLowerCase().includes(keyword) || String(job.displayId).includes(keyword));
-    const results = new Map<string, Edge>();
-    const add = (items: Edge[]) => items.forEach((edge) => results.set(`${edge.jobId ?? 'unknown'}:${edge.statementIndex ?? ''}:${edge.sourceTable}:${edge.targetTable}`, edge));
-    matchingTables.forEach((table) => add(collectPathEdges([table], filteredEdges)));
-    matchingJobs.forEach((job) => {
-      const seeds = filteredEdges.filter((edge) => edge.jobId === job.id);
-      add(seeds);
-      [...new Set(seeds.flatMap((edge) => [edge.sourceTable, edge.targetTable]))].forEach((table) => add(collectPathEdges([table], filteredEdges)));
-    });
-    return [...results.values()];
-  }, [filteredEdges, jobs, searchText, tables]);
-
-  const focusedJobTable = focusedJobIds.length
-    ? filteredEdges.find((edge) => edge.jobId != null && focusedJobIds.includes(edge.jobId))?.targetTable
-      ?? filteredEdges.find((edge) => edge.jobId != null && focusedJobIds.includes(edge.jobId))?.sourceTable
-    : undefined;
-  const selectedTable = tables.includes(selectedTableState)
-    ? selectedTableState
-    : focusedJobTable && tables.includes(focusedJobTable) ? focusedJobTable
-      : initialTable && tables.includes(initialTable) ? initialTable : tables[0] ?? '';
-
-  const activePathFilterTables = useMemo(() => pathFilterTables.filter((table) => tables.includes(table)), [pathFilterTables, tables]);
+    return keyword ? tables.filter((table) => table.toLocaleLowerCase().includes(keyword)) : tables;
+  }, [searchText, tables]);
+  const activeTable = tables.includes(selectedTable) ? selectedTable : tables[0] ?? '';
+  const activePathFilterTables = pathFilterTables.filter((table) => tables.includes(table));
 
   const selectTable = (table: string) => {
     setSelectedTable(table);
-    const next = activePathFilterTables.includes(table)
-      ? activePathFilterTables.filter((selected) => selected !== table)
-      : [...activePathFilterTables, table];
-    setPathFilterTables(next);
-    setShowAllEdges(next.length === 0 && focusedJobIds.length === 0);
-  };
-  const selectJob = (jobId: number) => {
-    const next = focusedJobIds.includes(jobId)
-      ? focusedJobIds.filter((selected) => selected !== jobId)
-      : [...focusedJobIds, jobId];
-    setFocusedJobIds(next);
-    const jobEdge = filteredEdges.find((edge) => edge.jobId === jobId);
-    if (jobEdge) setSelectedTable(jobEdge.targetTable || jobEdge.sourceTable);
-    setShowAllEdges(next.length === 0 && activePathFilterTables.length === 0);
-  };
-  const focusJobsForTable = (table: string, jobIds: number[]) => {
-    setSelectedTable(table);
-    setFocusedJobIds([...new Set(jobIds)]);
     setPathFilterTables([]);
-    setShowAllEdges(false);
   };
   const togglePathFilterTable = (table: string) => {
-    selectTable(table);
-  };
-  const showAllBloodline = () => {
-    setFocusedJobIds([]);
-    setPathFilterTables([]);
-    setShowAllEdges(true);
+    if (pathFilterTables.includes(table)) {
+      const next = pathFilterTables.filter((selected) => selected !== table);
+      setPathFilterTables(next);
+      if (activeTable === table && next.length) setSelectedTable(next[next.length - 1]);
+      return;
+    }
+    setSelectedTable(table);
+    setPathFilterTables([...pathFilterTables, table]);
   };
 
-  const selectedPathKeys = useMemo(() => {
-    const paths: Set<string>[] = [];
-    activePathFilterTables.forEach((table) => {
-      paths.push(new Set(collectPathEdges([table], searchEdges).map(lineageEdgeKey)));
-    });
-    focusedJobIds.forEach((jobId) => {
-      paths.push(collectJobLineageEdgeKeys(jobId, searchEdges));
-    });
-    if (!paths.length) return null;
-    return paths.slice(1).reduce((intersection, path) => new Set([...intersection].filter((key) => path.has(key))), paths[0]);
-  }, [activePathFilterTables, searchEdges, focusedJobIds]);
-  const focusedPathEdges = useMemo(() => {
-    if (showAllEdges || (!activePathFilterTables.length && !focusedJobIds.length)) return null;
-    if (selectedPathKeys) {
-      return searchEdges.filter((edge) => selectedPathKeys.has(lineageEdgeKey(edge)));
-    }
-    return selectedTable ? collectPathEdges([selectedTable], searchEdges) : [];
-  }, [activePathFilterTables.length, focusedJobIds.length, searchEdges, selectedPathKeys, selectedTable, showAllEdges]);
-  const focusedPathCount = focusedPathEdges?.length ?? searchEdges.length;
-  const canvasKey = [lineageView, searchText, runtimeModeFilter, showAllEdges ? 'all' : 'focused', activePathFilterTables.join(','), focusedJobIds.join(',')].join(':');
+  const upstream = filteredEdges.filter((edge) => edge.targetTable === activeTable);
+  const downstream = filteredEdges.filter((edge) => edge.sourceTable === activeTable);
+  const pathEdges = activeTable ? collectPathEdges(activePathFilterTables.length ? activePathFilterTables : [activeTable], filteredEdges) : [];
 
   return <Modal
     open={open}
     onOpenChange={onOpenChange}
-    title={title}
-    description="表与作业合并展示；启动层级根据已保存 SQL 血缘推导。"
+    title="表血缘"
+    titleExtra={<span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-semibold text-sky-700"><GitBranch className="h-3.5 w-3.5" />表关系图谱</span>}
+    description="展示基于各作业当前已保存草稿 SQL 生成的上下游关系；草稿与已发布版本可能不同，实际运行请以发布版本为准。"
     size="fullscreen"
     showFooter={false}
+    headerClassName="border-b-slate-200 bg-gradient-to-r from-sky-50/70 via-white to-white px-5 py-3.5 sm:px-7"
     bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden p-0"
-    className="h-[98vh] max-h-[98vh] max-w-[99vw]"
+    className="h-[96vh] max-h-[96vh] max-w-[99vw] rounded-2xl"
   >
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <aside className="flex min-h-0 shrink-0 flex-col border-b border-slate-200 bg-slate-50/80 lg:w-[260px] lg:border-b-0 lg:border-r">
+          <div className="border-b border-border-subtle p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-800"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-100 text-sky-700"><GitBranch className="h-3.5 w-3.5" /></span>表目录</div>
+              <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold tabular-nums text-slate-600">{tables.length} 张表</span>
+            </div>
+            <label className="relative block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="搜索表名" className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-violet-300 focus:ring-2 focus:ring-violet-100" />
+            </label>
+            <div className="mt-3 flex flex-wrap gap-1.5" aria-label="按作业模式筛选">
+              {([['ALL', '全部'], ['STREAMING', '流'], ['BATCH', '批'], ['UNKNOWN', '未知']] as const).map(([value, label]) => (
+                <button key={value} type="button" onClick={() => setRuntimeModeFilter(value)} aria-label={value === 'STREAMING' ? '按流处理筛选' : value === 'BATCH' ? '按批处理筛选' : value === 'UNKNOWN' ? '按模式未知筛选' : '显示全部模式'} title={value === 'STREAMING' ? '流处理' : value === 'BATCH' ? '批处理' : undefined} aria-pressed={runtimeModeFilter === value} className={`inline-flex items-center justify-center rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${runtimeModeFilter === value ? 'border-violet-300 bg-violet-50 text-violet-800' : 'border-border-subtle bg-white text-slate-500 hover:bg-slate-50'}`}>{value === 'STREAMING' ? <Activity className="h-3 w-3" aria-hidden="true" /> : value === 'BATCH' ? <Layers3 className="h-3 w-3" aria-hidden="true" /> : label}</button>
+              ))}
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto p-2">
+            {visibleTables.map((table) => {
+              const inputCount = edges.filter((edge) => edge.targetTable === table).length;
+              const outputCount = edges.filter((edge) => edge.sourceTable === table).length;
+              const tableJobs = jobsByTable.get(table) ?? [];
+              const active = table === activeTable;
+              return <button key={table} type="button" onClick={() => selectTable(table)} aria-pressed={active} className={`mb-1.5 w-full rounded-xl border px-3 py-3 text-left transition ${active ? 'border-violet-200 bg-white shadow-sm ring-1 ring-violet-100' : 'border-transparent hover:border-slate-200 hover:bg-white hover:shadow-sm'}`}>
+                <div className={`break-all font-mono text-[11px] leading-5 ${active ? 'font-bold text-violet-900' : 'font-medium text-slate-700'}`}>{table}</div>
+                <div className="mt-2 flex gap-2 text-[10px] font-semibold"><span className="rounded-md bg-sky-50 px-2 py-1 text-sky-700">上游 {inputCount}</span><span className="rounded-md bg-emerald-50 px-2 py-1 text-emerald-700">下游 {outputCount}</span></div>
+                <Tooltip content={<div className="max-w-72 whitespace-pre-line break-all text-xs leading-5">{tableJobs.length ? tableJobs.join('\n') : '未知'}</div>}>
+                  <div className="mt-1 truncate text-[10px] leading-4 text-slate-500">作业：{tableJobs.slice(0, 2).join('、') || '未知'}{tableJobs.length > 2 ? ` +${tableJobs.length - 2}` : ''}</div>
+                </Tooltip>
+              </button>;
+            })}
+            {!visibleTables.length ? <p className="px-3 py-8 text-center text-xs text-slate-400">没有匹配的表</p> : null}
+          </div>
+        </aside>
+
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white">
           {query.isLoading ? <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />正在读取已保存的血缘关系…</div>
             : query.error ? <div className="m-6 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">读取表血缘失败，请稍后重试。</div>
@@ -729,50 +560,67 @@ export function SqlLineagePluginPanel({ open, onOpenChange, initialTable, initia
             <p className="mt-3 text-sm font-semibold text-slate-600">还没有可展示的表关系</p>
             <p className="mt-1 max-w-lg text-xs leading-5 text-slate-400">请在 Flink 作业配置中勾选“生成血缘关系”，再点击插件卡片的“生成”。已启用且配置了明确表清单的 Debezium 作业会自动显示源表到 Kafka Topic 的关系。</p>
           </div> : <>
-          <div className="flex min-h-0 flex-1 flex-col p-1.5 sm:p-2">
-              <section className="flex min-h-0 flex-1 flex-col">
-                <div className="mb-1 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-border-subtle pb-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-violet-900"><GitBranch className="h-3.5 w-3.5" />完整数据血缘 <span className="font-normal text-slate-400">{searchText.trim() ? `搜索结果 ${focusedPathCount}` : `关系 ${focusedPathCount}`}</span></div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-0.5 rounded-md border border-border-subtle bg-white p-0.5" role="group" aria-label="血缘视图">
-                      {([['ALL', '全部'], ['JOBS', '作业'], ['TABLES', '表']] as const).map(([value, label]) => <button key={value} type="button" onClick={() => setLineageView(value)} aria-pressed={lineageView === value} className={`h-7 rounded px-2 text-[10px] font-semibold transition ${lineageView === value ? 'bg-violet-100 text-violet-800' : 'text-slate-500 hover:bg-slate-50'}`}>{label}</button>)}
-                    </div>
-                    <div className="relative block w-48 max-w-[42vw]">
-                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                      <input value={searchText} onChange={(event) => { setSearchText(event.target.value); setFocusedJobIds([]); setPathFilterTables([]); setShowAllEdges(true); }} placeholder="搜索表或作业，画布内筛选" aria-label="搜索表或作业并过滤血缘画布" className="h-8 w-full rounded-md border border-border bg-white pl-8 pr-8 text-xs outline-none focus:border-violet-300 focus:ring-2 focus:ring-violet-100" />
-                      {searchText ? <Tooltip asChild content="清空搜索" side="top"><button type="button" onClick={() => { setSearchText(''); setFocusedJobIds([]); setPathFilterTables([]); setShowAllEdges(true); }} aria-label="清空搜索" className="absolute right-1 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"><X className="h-3.5 w-3.5" aria-hidden="true" /></button></Tooltip> : null}
-                    </div>
-                    <div className="flex items-center gap-1 rounded-md border border-border-subtle bg-white p-0.5" aria-label="按作业模式筛选">
-                      {([['ALL', '全部'], ['STREAMING', '流'], ['BATCH', '批'], ['UNKNOWN', '未知']] as const).map(([value, label]) => (
-                        <Tooltip key={value} asChild content={value === 'STREAMING' ? '流处理作业' : value === 'BATCH' ? '批处理作业' : value === 'UNKNOWN' ? '模式未知的作业' : '显示全部作业'} side="top"><button type="button" onClick={() => setRuntimeModeFilter(value)} aria-label={value === 'STREAMING' ? '按流处理筛选' : value === 'BATCH' ? '按批处理筛选' : value === 'UNKNOWN' ? '按模式未知筛选' : '显示全部模式'} aria-pressed={runtimeModeFilter === value} className={`inline-flex h-7 items-center justify-center rounded px-2 text-[10px] font-semibold transition ${runtimeModeFilter === value ? 'bg-violet-100 text-violet-800' : 'text-slate-500 hover:bg-slate-50'}`}>{value === 'STREAMING' ? <Activity className="h-3 w-3" aria-hidden="true" /> : value === 'BATCH' ? <Layers3 className="h-3 w-3" aria-hidden="true" /> : label}</button></Tooltip>
-                      ))}
-                    </div>
-                    <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} aria-label="刷新血缘" className="inline-flex h-7 w-7 items-center justify-center rounded border border-border-subtle bg-white text-slate-500 hover:bg-slate-50 disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${query.isFetching ? 'animate-spin' : ''}`} /></button>
-                    <button type="button" onClick={showAllBloodline} disabled={showAllEdges && !activePathFilterTables.length && !focusedJobIds.length} className="rounded border border-violet-200 bg-white px-2 py-1 text-[10px] font-semibold text-violet-700 hover:bg-violet-50 disabled:text-slate-400">全部血缘</button>
+          <div className="shrink-0 border-b border-slate-200 bg-white px-5 py-2.5 sm:px-7">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400"><span className="h-1.5 w-1.5 rounded-full bg-violet-500" />当前选中表</div>
+                <h3 className="mt-1.5 break-all font-mono text-sm font-bold leading-6 text-slate-900 sm:text-base">{activeTable}</h3>
+                {query.isFetching ? <div className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-400"><Loader2 className="h-3 w-3 animate-spin" />正在刷新状态</div> : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle px-3 py-2 text-slate-600 hover:bg-slate-50 disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${query.isFetching ? 'animate-spin' : ''}`} />刷新</button>
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-100 bg-sky-50 px-2.5 py-1.5 text-sky-800"><ArrowUp className="h-3.5 w-3.5" />上游 {upstream.length}</span>
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-100 bg-emerald-50 px-2.5 py-1.5 text-emerald-800"><ArrowDown className="h-3.5 w-3.5" />下游 {downstream.length}</span>
+                <span className="rounded-lg border border-violet-100 bg-violet-50 px-2.5 py-1.5 text-violet-800">关联路径 {pathEdges.length}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-auto p-2 sm:p-3">
+            <div className="flex flex-col gap-2">
+              <section className="order-1 sticky top-0 z-20 max-h-[24vh] overflow-auto rounded-xl border border-slate-200 bg-white p-2.5 shadow-md shadow-slate-200/50 sm:p-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-slate-800">直接流向</div>
+                  <div className="text-[10px] text-slate-400">上游输入 <span className="font-bold text-sky-700">{upstream.length}</span><span className="mx-2">·</span>下游输出 <span className="font-bold text-emerald-700">{downstream.length}</span></div>
+                </div>
+                <div className="grid items-stretch gap-1.5 md:grid-cols-[minmax(0,1fr)_24px_minmax(0,1.1fr)_24px_minmax(0,1fr)]">
+                  <div className="min-w-0 rounded-lg border border-sky-200 bg-white p-2">
+                    <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-sky-800"><ArrowUp className="h-3.5 w-3.5" />上游输入表</div>
+                    {upstream.length ? <ul className="max-h-20 space-y-1 overflow-auto">{upstream.map((edge, index) => <li key={`up-${edge.jobId}-${edge.statementIndex}-${edge.sourceTable}-${index}`} className="rounded-md bg-sky-50 px-2 py-1.5">
+                      <button type="button" onClick={() => selectTable(edge.sourceTable)} aria-label={`查看 ${edge.sourceTable} 的血缘`} className="break-all text-left font-mono text-[11px] font-semibold leading-4 text-sky-950 hover:text-sky-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">{edge.sourceTable}</button>
+                      <div className="mt-1 flex flex-wrap items-center gap-1 break-words text-[10px] text-slate-500">作业：<JobInfoLink jobId={edge.jobId} displayId={edge.jobDisplayId} name={edge.jobName || `#${edge.jobId}`} /><LineageModeIcon mode={edge.runtimeModeSnapshot} focusable /><span>· {jobStatusLabel(edge.status)}</span><LineageRealtimeIndicator refreshSeconds={30} focusable /></div>
+                    </li>)}</ul> : <p className="rounded-lg border border-dashed border-sky-100 px-2 py-5 text-center text-[10px] leading-4 text-slate-400">没有直接上游表</p>}
+                  </div>
+                  <div className="flex items-center justify-center text-violet-400"><ArrowRight className="h-5 w-5 rotate-90 md:rotate-0" /></div>
+                  <div className="flex min-w-0 flex-col justify-center rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-center">
+                    <span className="mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-md bg-white text-violet-700"><GitBranch className="h-3.5 w-3.5" /></span>
+                    <span className="break-all font-mono text-xs font-bold leading-5 text-violet-950">{activeTable}</span>
+                    <span className="mt-1 text-[10px] font-semibold text-violet-600">当前选中表</span>
+                  </div>
+                  <div className="flex items-center justify-center text-violet-400"><ArrowRight className="h-5 w-5 rotate-90 md:rotate-0" /></div>
+                  <div className="min-w-0 rounded-lg border border-emerald-200 bg-white p-2">
+                    <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-emerald-800"><ArrowDown className="h-3.5 w-3.5" />下游输出表</div>
+                    {downstream.length ? <ul className="max-h-20 space-y-1 overflow-auto">{downstream.map((edge, index) => <li key={`down-${edge.jobId}-${edge.statementIndex}-${edge.targetTable}-${index}`} className="rounded-md bg-emerald-50 px-2 py-1.5">
+                      <button type="button" onClick={() => selectTable(edge.targetTable)} aria-label={`查看 ${edge.targetTable} 的血缘`} className="break-all text-left font-mono text-[11px] font-semibold leading-4 text-emerald-950 hover:text-emerald-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">{edge.targetTable}</button>
+                      <div className="mt-1 flex flex-wrap items-center gap-1 break-words text-[10px] text-slate-500">作业：<JobInfoLink jobId={edge.jobId} displayId={edge.jobDisplayId} name={edge.jobName || `#${edge.jobId}`} /><LineageModeIcon mode={edge.runtimeModeSnapshot} focusable /><span>· {jobStatusLabel(edge.status)}</span><LineageRealtimeIndicator refreshSeconds={30} focusable /></div>
+                    </li>)}</ul> : <p className="rounded-lg border border-dashed border-emerald-100 px-2 py-5 text-center text-[10px] leading-4 text-slate-400">没有直接下游表</p>}
                   </div>
                 </div>
-                {focusedJobIds.length ? <div className="mb-1 flex flex-wrap items-center gap-1 text-[10px] text-violet-800">
-                  <span className="shrink-0">聚焦作业 · {focusedJobIds.length}</span>
-                  {[...new Set(focusedJobIds)].map((jobId) => {
-                    const job = filteredEdges.find((edge) => edge.jobId === jobId);
-                    return <span key={`${jobId}:${job?.jobType ?? 'unknown'}:${job?.jobName ?? ''}`} className="max-w-56 truncate rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5" title={job?.jobName || `作业 #${jobId}`}>{job?.jobName || `作业 #${jobId}`}</span>;
-                  })}
-                  <button type="button" onClick={() => { setFocusedJobIds([]); setShowAllEdges(activePathFilterTables.length === 0); }} className="rounded px-1 py-0.5 font-semibold text-slate-500 underline hover:text-slate-800">清除</button>
-                </div> : null}
-                {activePathFilterTables.length ? <div className="mb-1 flex flex-wrap items-center gap-1 text-[10px] text-amber-800">
+              </section>
+
+              <section className="order-2">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-violet-900"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-100 text-violet-700"><GitBranch className="h-3.5 w-3.5" /></span>涉及的完整血缘路径</div>
+                  <span className="text-[10px] text-slate-400">点击节点查看 · Shift / Ctrl / ⌘ 多选</span>
+                </div>
+                {activePathFilterTables.length ? <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] text-amber-800">
                   <span>已选 {activePathFilterTables.length} 张表，显示共同血缘：</span>
                   {activePathFilterTables.map((table) => <button key={table} type="button" onClick={() => togglePathFilterTable(table)} className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 font-mono hover:bg-amber-100">{table} ×</button>)}
                   <button type="button" onClick={() => setPathFilterTables([])} className="rounded px-2 py-1 font-semibold text-slate-500 underline hover:text-slate-800">清除筛选</button>
                 </div> : null}
-                <div className="relative min-h-0 flex-1">
-                  {focusedPathEdges?.length ? <LineageCanvas key={`${canvasKey}:focused`} edges={focusedPathEdges} focusedEdges={null} relatedEdges={searchEdges} view={lineageView} selectedTable={showAllEdges || !activePathFilterTables.includes(selectedTable) ? '' : selectedTable} selectedJobIds={focusedJobIds} pathFilterTables={activePathFilterTables} onSelectTable={selectTable} onSelectJob={selectJob} onTogglePathFilter={togglePathFilterTable} onFocusJobs={focusJobsForTable} />
-                    : !focusedPathEdges && searchEdges.length ? <LineageCanvas key={`${canvasKey}:all`} edges={searchEdges} focusedEdges={null} relatedEdges={searchEdges} view={lineageView} selectedTable={showAllEdges || !activePathFilterTables.includes(selectedTable) ? '' : selectedTable} selectedJobIds={focusedJobIds} pathFilterTables={activePathFilterTables} onSelectTable={selectTable} onSelectJob={selectJob} onTogglePathFilter={togglePathFilterTable} onFocusJobs={focusJobsForTable} />
-                      : <div className="flex h-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-slate-500">
-                        <span>{focusedPathEdges ? '所选节点之间没有共同的血缘路径。' : searchText.trim() ? '没有匹配的血缘结果' : '该表目前没有已保存的上下游关系'}</span>
-                        {(focusedPathEdges || searchText.trim()) ? <button type="button" onClick={focusedPathEdges ? showAllBloodline : () => setSearchText('')} className="rounded-md border border-violet-200 bg-white px-3 py-1.5 font-semibold text-violet-700 hover:bg-violet-50">{focusedPathEdges ? '显示全部血缘' : '清除搜索'}</button> : null}
-                      </div>}
-                </div>
+                {pathEdges.length ? <LineageCanvas edges={pathEdges} selectedTable={activeTable} pathFilterTables={activePathFilterTables} onSelectTable={selectTable} onTogglePathFilter={togglePathFilterTable} /> : <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-slate-400">{activePathFilterTables.length ? '所选表之间没有共同的血缘路径，请取消部分选择。' : '该表目前没有已保存的上下游关系'}</p>}
               </section>
+            </div>
           </div>
           </>}
         </main>
