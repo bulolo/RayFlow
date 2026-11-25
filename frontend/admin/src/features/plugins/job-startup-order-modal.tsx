@@ -6,6 +6,7 @@ import { Activity, AlertTriangle, ArrowRight, Check, Copy, ExternalLink, FileCod
 import { Modal, Tooltip } from '@/components/ui';
 import { toast } from '@/lib/toast';
 import { LineageModeIcon, LineageRealtimeIndicator } from './lineage-job-indicators';
+import { lineageJobSourceLabel } from './lineage-source-label';
 import { clampLineageZoom, LINEAGE_FIT_ZOOM_MAX, LINEAGE_PAN_SPEED, LINEAGE_ZOOM_MAX, LINEAGE_ZOOM_MIN, LINEAGE_ZOOM_STEP, lineageWheelZoom, useLineageCanvasSpacePan } from './use-lineage-canvas-space-pan';
 import { jobStatusLabel } from '@/shared/domain/job-labels';
 import Image from 'next/image';
@@ -151,8 +152,7 @@ function orderJobsByDependencies(nodes: LineageJob[], dependencies: Dependency[]
 }
 
 function jobSourceLabel(job: Pick<LineageJob, 'id' | 'sourceTypes' | 'sourceTables'>) {
-  const source = job.sourceTypes.map((type) => type === 'SQLSERVER' ? 'SQL Server' : type === 'VALUES' ? '常量值' : type === 'LITERAL' ? '常量表达式' : type === 'UNKNOWN' ? '未识别来源' : type).join('、') || '未识别';
-  return job.id < 0 ? `Debezium（${source}）` : source;
+  return lineageJobSourceLabel(job.sourceTypes, job.id);
 }
 
 function jobTypeIcon(job: Pick<LineageJob, 'id' | 'jobType'>) {
