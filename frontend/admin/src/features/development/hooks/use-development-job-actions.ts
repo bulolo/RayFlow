@@ -4,6 +4,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
 import {
+  ApiError,
   getGetJobQueryKey,
   getListJobVersionsQueryKey,
   getListFlinkSavepointsQueryKey,
@@ -346,24 +347,24 @@ export function useDevelopmentJobActions({
   }
 
   async function handleRun() {
-    if (!selectedJob?.id) return { errorMessage: '请先选择作业', job: null };
+    if (!selectedJob?.id) return { errorMessage: '请先选择作业', executionId: null };
     if (isK8sApplicationJob(draft)) {
       const errorMessage = 'K8s Application 草稿不能调试运行，请发布镜像后运行正式版本';
       toast.error(errorMessage);
-      return { errorMessage, job: null };
+      return { errorMessage, executionId: null };
     }
     const saved = await handleSave();
-    if (!saved) return { errorMessage: '保存作业失败', job: null };
+    if (!saved) return { errorMessage: '保存作业失败', executionId: null };
     try {
       const runningJob = await debugJob.mutateAsync({ id: selectedJob.id });
       await jobsRefetch();
       toast.success(`作业「${draft.jobName}」已开始调试运行草稿`);
-      return { errorMessage: null, job: runningJob };
+      return { errorMessage: null, executionId: runningJob.currentExecutionId ?? null };
     } catch (error) {
       const errorMessage = getErrorMessage(error, '调试运行草稿失败');
       await jobsRefetch();
       toast.error(errorMessage);
-      return { errorMessage, job: null };
+      return { errorMessage, executionId: error instanceof ApiError ? error.executionId ?? null : null };
     }
   }
 
@@ -553,19 +554,19 @@ export function useDevelopmentJobActions({
     }
   }
 
-  async function handleRecoverRuntimeJob(job: JobResponse) {
-    if (!job.id) return;
-    const sessionJob = isK8sSessionJob(job);
-    const flinkJobId = sessionJob ? window.prompt('请输入要重新绑定的 Flink Job ID')?.trim() : undefined;
-    if (sessionJob && !flinkJobId) return;
+  async function handleRecoverRuntimeJob(job: JobResponse, runtimeJobId?: string) {
+    const flinkJobId = runtimeJobId?.trim();
+    if (!job.id || (isK8sSessionJob(job) && !flinkJobId)) return false;
     withOperatingFlag(setOperatingJobIds, [job.id], 'recover');
     try {
       await recoverJobRuntime(job.id, flinkJobId ? { flinkJobId } : undefined);
       await jobsRefetch();
       toast.success(`作业「${job.jobName ?? job.id}」已恢复运行实例`);
+      return true;
     } catch (error) {
       await jobsRefetch();
       toast.error(getErrorMessage(error, '恢复运行实例失败'));
+      return false;
     } finally {
       clearOperatingFlag(setOperatingJobIds, [job.id]);
     }

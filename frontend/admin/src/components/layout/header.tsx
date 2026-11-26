@@ -23,17 +23,11 @@ import {
   X,
 } from 'lucide-react';
 import {
-  getListNotificationRecordsQueryKey,
   type ChangePasswordRequest,
-  type NotificationRecordResponse,
-  type PageResponseNotificationRecordResponse,
   useChangeCurrentUserPassword,
   useGetCurrentUser,
   useListMyTenants,
-  useListNotificationRecords,
   useLogout,
-  useMarkAllNotificationRecordsRead,
-  useMarkNotificationRecordRead,
 } from '@/shared/api';
 import { getPlatformRoleLabel, isPlatformSuperAdmin } from '@/shared/auth/roles';
 import { clearRememberedLoginPassword } from '@/shared/auth/remembered-logins';
@@ -50,6 +44,7 @@ import { PlatformBrandMark } from '@/shared/platform/brand-mark';
 import { usePlatformBranding } from '@/shared/platform/branding-provider';
 import { toast } from '@/lib/toast';
 import { hasWorkspacePermission, useWorkspacePermissions } from '@/shared/auth/workspace-permissions';
+import { useWorkspaceNotifications } from './use-workspace-notifications';
 
 const navItems = [
   { label: '总览', path: '/', icon: Gauge, allowed: (keys: string[]) => keys.includes('overview:read') },
@@ -61,31 +56,9 @@ const navItems = [
 ];
 
 const GITHUB_REPOSITORY_URL = 'https://github.com/bulolo/RayFlow';
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
-const NOTIFICATION_LIST_SIZE = 20;
-const IN_APP_NOTIFICATION_CHANNEL_TYPE = 'inapp';
-const NOTIFICATION_LIST_PARAMS = { isPager: 1, page: 1, size: NOTIFICATION_LIST_SIZE, channelType: IN_APP_NOTIFICATION_CHANNEL_TYPE };
-const NOTIFICATIONS_QUERY_KEY = getListNotificationRecordsQueryKey(NOTIFICATION_LIST_PARAMS);
 
 function HeaderSkeletonBlock({ className }: { className: string }) {
   return <span aria-hidden="true" className={cn('block animate-pulse rounded bg-slate-200/80', className)} />;
-}
-
-function buildNotificationPage(
-  current: PageResponseNotificationRecordResponse | undefined,
-  list: NotificationRecordResponse[],
-): PageResponseNotificationRecordResponse {
-  return {
-    ...current,
-    list,
-    pagination: current?.pagination ?? {
-      isPager: 1,
-      page: 1,
-      size: NOTIFICATION_LIST_SIZE,
-      total: list.length,
-      pages: 1,
-    },
-  };
 }
 
 export function Header() {
@@ -122,56 +95,23 @@ export function Header() {
       && tenantOptions.some((tenant) => tenant.tenantSlug === selectedTenantSlug),
   );
   const {
-    data: notificationsData,
-    isLoading: notificationsLoading,
-    refetch: refetchNotifications,
-  } = useListNotificationRecords(
-    NOTIFICATION_LIST_PARAMS,
-    {
-      query: {
-        enabled: tenantReady && canReadNotifications,
-        refetchInterval: notificationsOpen ? 30000 : false,
-        refetchOnWindowFocus: false,
-      },
-    },
-  );
-  const notifications = notificationsData?.list ?? [];
+    notifications,
+    notificationsLoading,
+    refetchNotifications,
+    markNotificationRead,
+    markAllNotificationsRead,
+    markAllNotificationsPending,
+  } = useWorkspaceNotifications(selectedTenantSlug, tenantReady && canReadNotifications, notificationsOpen);
   const logout = useLogout();
   const changePassword = useChangeCurrentUserPassword();
   const unreadCount = notifications.filter((item) => !item.readAt).length;
   const hasTenantAccess = tenantOptions.length > 0;
   const tenantLoading = authenticated && myTenants.isLoading && !hasTenantAccess;
   const userLoading = authenticated && !user && !currentUser.isError;
-  const markNotificationRead = useMarkNotificationRecordRead({
-    mutation: {
-      onSuccess: (record) => {
-        queryClient.setQueryData<PageResponseNotificationRecordResponse>(NOTIFICATIONS_QUERY_KEY, (current) =>
-          buildNotificationPage(
-            current,
-            (current?.list ?? []).map((item) => item.id === record.id ? { ...item, ...record } : item),
-          ),
-        );
-      },
-    },
-  });
-
-  const markAllNotificationsRead = useMarkAllNotificationRecordsRead({
-    mutation: {
-      onSuccess: () => {
-        const readAt = new Date().toISOString();
-        queryClient.setQueryData<PageResponseNotificationRecordResponse>(NOTIFICATIONS_QUERY_KEY, (current) =>
-          buildNotificationPage(
-            current,
-            (current?.list ?? []).map((item) => ({ ...item, readAt: item.readAt ?? readAt })),
-          ),
-        );
-      },
-    },
-  });
 
   useEffect(() => {
-    hydrateSession();
     hydrateTenantSelection();
+    hydrateSession();
   }, [hydrateSession, hydrateTenantSelection]);
 
   useEffect(() => {
@@ -185,36 +125,6 @@ export function Header() {
       setTenantOptions(myTenants.data.list ?? []);
     }
   }, [myTenants.data, setTenantOptions]);
-
-  useEffect(() => {
-    if (!tenantReady || !selectedTenantSlug || !canReadNotifications) return;
-    const params = new URLSearchParams({ channelType: IN_APP_NOTIFICATION_CHANNEL_TYPE });
-    params.set('tenantSlug', selectedTenantSlug);
-    const query = `?${params.toString()}`;
-    const source = new EventSource(`${API_BASE_URL}/api/notifications/stream${query}`, { withCredentials: true });
-
-    source.addEventListener('notification', (event) => {
-      try {
-        const record = JSON.parse((event as MessageEvent).data) as NotificationRecordResponse;
-        if (record.channelType !== IN_APP_NOTIFICATION_CHANNEL_TYPE) {
-          return;
-        }
-        queryClient.setQueryData<PageResponseNotificationRecordResponse>(
-          NOTIFICATIONS_QUERY_KEY,
-          (current) => buildNotificationPage(
-            current,
-            [record, ...(current?.list ?? []).filter((item) => item.id !== record.id)].slice(0, NOTIFICATION_LIST_SIZE),
-          ),
-        );
-      } catch {
-        void refetchNotifications();
-      }
-    });
-    source.onerror = () => {
-      void refetchNotifications();
-    };
-    return () => source.close();
-  }, [queryClient, refetchNotifications, selectedTenantSlug, tenantReady, canReadNotifications]);
 
   useEffect(() => {
     if (!orgOpen) return;
@@ -377,7 +287,7 @@ export function Header() {
                       }}
                       className={cn(
                         'flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs font-bold transition-colors',
-                        selectedOrg === tenant.tenantName
+                        selectedTenantSlug === tenant.tenantSlug
                           ? 'bg-primary/10 text-primary'
                           : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                       )}
@@ -427,8 +337,8 @@ export function Header() {
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => markAllNotificationsRead.mutate({ params: { channelType: IN_APP_NOTIFICATION_CHANNEL_TYPE } })}
-                          disabled={!unreadCount || markAllNotificationsRead.isPending}
+                          onClick={markAllNotificationsRead}
+                          disabled={!unreadCount || markAllNotificationsPending}
                           className="rounded-md px-2 py-1 text-[11px] font-bold text-slate-500 transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           全部已读
@@ -460,7 +370,7 @@ export function Header() {
                                 type="button"
                                 onClick={() => {
                                   if (record.id && unread) {
-                                    markNotificationRead.mutate({ id: record.id });
+                                    markNotificationRead(record.id);
                                   }
                                 }}
                                 className={cn(
@@ -636,7 +546,7 @@ export function Header() {
                       }}
                       className={cn(
                         'flex h-8 items-center rounded-md px-2 text-left text-xs font-bold transition-colors',
-                        selectedOrg === tenant.tenantName ? 'bg-white text-primary shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900',
+                        selectedTenantSlug === tenant.tenantSlug ? 'bg-white text-primary shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900',
                       )}
                     >
                       {tenant.tenantName}

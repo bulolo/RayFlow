@@ -6,7 +6,7 @@ import { getErrorMessage } from '@/lib/error-message';
 import { toast } from '@/lib/toast';
 import { exportFlinkRuntimeKubeConfig, type FlinkRuntimeResponse } from '@/shared/api';
 import { downloadBlob } from '@/shared/browser/download';
-import { getStoredTenantSlug } from '@/shared/tenant/storage';
+import { useTenantStore } from '@/stores/tenant-store';
 import { exportRuntime } from '../lib/runtime-transfer';
 
 interface FlinkRuntimeExportModalProps {
@@ -34,14 +34,14 @@ export function FlinkRuntimeExportModal({ runtime, canManage, onClose }: FlinkRu
   async function handleExport() {
     if (!canManage || exportInFlight.current) return;
     exportInFlight.current = true;
-    const tenantAtStart = getStoredTenantSlug();
+    const tenantAtStart = useTenantStore.getState().selectedTenantSlug;
     setExporting(true);
     try {
       const credentials =
         includeKubeConfig && canIncludeKubeConfig && runtime.id
           ? await exportFlinkRuntimeKubeConfig(runtime.id)
           : undefined;
-      if (!mounted.current || getStoredTenantSlug() !== tenantAtStart) return;
+      if (!mounted.current || useTenantStore.getState().selectedTenantSlug !== tenantAtStart) return;
       if (includeKubeConfig && !credentials?.kubeConfigRef?.trim()) {
         toast.info('此运行时未保存 Kube Config，导出文件不包含服务器默认凭据');
       }

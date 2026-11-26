@@ -1,15 +1,17 @@
-import { getStoredTenantSlug } from '@/shared/tenant/storage';
+import { useTenantStore } from '@/stores/tenant-store';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
 const CSRF_COOKIE_NAME = 'XSRF-TOKEN';
 const CSRF_HEADER_NAME = 'X-XSRF-TOKEN';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE']);
+export const TENANT_HEADER = 'X-Tenant-Slug';
 
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
     public readonly code?: number,
+    public readonly executionId?: number,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -91,11 +93,11 @@ async function fetchResponse(url: string, init?: RequestInit): Promise<Response>
 
 export async function apiClient<T>(url: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
-  const tenantSlug = getStoredTenantSlug();
+  const activeTenantSlug = useTenantStore.getState().selectedTenantSlug;
   const method = (init?.method ?? 'GET').toUpperCase();
   const managedCsrf = !SAFE_METHODS.has(method) && !headers.has(CSRF_HEADER_NAME);
 
-  if (tenantSlug) headers.set('X-Tenant-Slug', tenantSlug);
+  if (activeTenantSlug && !headers.has(TENANT_HEADER)) headers.set(TENANT_HEADER, activeTenantSlug);
   if (managedCsrf) {
     headers.set(CSRF_HEADER_NAME, await getCsrfToken());
   }
@@ -110,7 +112,7 @@ export async function apiClient<T>(url: string, init?: RequestInit): Promise<T> 
   if (managedCsrf && response.status === 403 && response.headers.get('X-RayFlow-Error') === 'CSRF_INVALID'
       && !(typeof ReadableStream !== 'undefined' && init?.body instanceof ReadableStream)) {
     const token = await getCsrfToken(true);
-    if (getStoredTenantSlug() !== tenantSlug) {
+    if (useTenantStore.getState().selectedTenantSlug !== activeTenantSlug) {
       throw new ApiError(0, '工作空间已切换，请在当前工作空间重新操作');
     }
     headers.set(CSRF_HEADER_NAME, token);
@@ -157,7 +159,9 @@ export async function apiClient<T>(url: string, init?: RequestInit): Promise<T> 
     const message = typeof rawMessage === 'string' && isHtmlText(rawMessage)
       ? httpErrorMessage(response.status, response.statusText)
       : rawMessage || httpErrorMessage(response.status, response.statusText);
-    throw new ApiError(response.status, message, code);
+    const executionId = Number(response.headers.get('X-RayFlow-Execution-Id'));
+    throw new ApiError(response.status, message, code,
+      Number.isSafeInteger(executionId) && executionId > 0 ? executionId : undefined);
   }
 
   if (code !== undefined) {

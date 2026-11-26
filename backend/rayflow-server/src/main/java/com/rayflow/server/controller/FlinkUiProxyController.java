@@ -18,13 +18,13 @@ public class FlinkUiProxyController {
     private final FlinkUiProxyService proxyService;
 
     @GetMapping({"/api/flink/jobs/{jobId}/ui", "/api/flink/jobs/{jobId}/ui/", "/api/flink/jobs/{jobId}/ui/**"})
-    @RequireWorkspacePermission("job")
+    @RequireWorkspacePermission(value = "job", resourceWorkspace = true)
     public ResponseEntity<byte[]> proxy(@PathVariable Long jobId, HttpServletRequest request) {
         return proxyService.proxy(jobId, request);
     }
 
     @GetMapping({"/api/flink/runtimes/{clusterId}/ui", "/api/flink/runtimes/{clusterId}/ui/", "/api/flink/runtimes/{clusterId}/ui/**"})
-    @RequireWorkspacePermission("flink-runtime:read")
+    @RequireWorkspacePermission(value = "flink-runtime:read", resourceWorkspace = true)
     public ResponseEntity<byte[]> proxyCluster(@PathVariable Long clusterId, HttpServletRequest request) {
         return proxyService.proxyCluster(clusterId, request);
     }

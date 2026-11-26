@@ -7,16 +7,20 @@ import com.rayflow.server.security.AuditLogRequestContext;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
@@ -31,7 +35,11 @@ public class GlobalExceptionHandler {
         log.warn("Business exception: {}", e.getMessage());
         HttpStatus status = HttpStatus.valueOf(e.getHttpStatus());
         setAuditFailure(request, e.getMessage());
-        return ResponseEntity.status(status).body(R.fail(e.getCode(), e.getMessage()));
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON);
+        if (e instanceof JobSubmissionException submission && submission.getExecutionId() != null) {
+            response.header(JobSubmissionException.EXECUTION_ID_HEADER, submission.getExecutionId().toString());
+        }
+        return response.body(R.fail(e.getCode(), e.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -62,6 +70,22 @@ public class GlobalExceptionHandler {
                                                            HttpServletRequest request) {
         setAuditFailure(request, "请求参数校验失败");
         return R.fail(ResultCode.BAD_REQUEST.getCode(), "请求参数校验失败");
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public R<Void> handleUnreadableRequestBody(HttpServletRequest request) {
+        String message = "请求体缺失或格式不正确";
+        setAuditFailure(request, message);
+        return R.fail(ResultCode.BAD_REQUEST.getCode(), message);
+    }
+
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, ServletRequestBindingException.class})
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public R<Void> handleRequestBindingFailure(HttpServletRequest request) {
+        String message = "请求参数缺失或格式不正确";
+        setAuditFailure(request, message);
+        return R.fail(ResultCode.BAD_REQUEST.getCode(), message);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

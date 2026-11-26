@@ -10,4 +10,9 @@ import java.util.List;
 public class StreamParkMigrationResultResponse {
     private int migratedCount;
     private List<String> jobNames;
+    private List<StreamParkMigrationTarget> targets;
+    private String legacyWarehouseSource;
+    private String legacyWarehouseTarget;
+
+    public record StreamParkMigrationTarget(String jobName, Long clusterId, String clusterName, boolean overwritesExisting) {}
 }

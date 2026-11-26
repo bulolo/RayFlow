@@ -40,21 +40,25 @@ public class FlinkSqlValidationService {
         if (validationRuntime.error() != null) {
             return invalid(validationRuntime.error(), 1, 1, 0);
         }
+        FlinkSqlValidateResponse response;
         try {
             String renderedSql = variableService.renderSqlForCurrentTenant(request.getSql(), request.getVariables());
             String runtimeSql = JobDefinitionPolicy.applySqlRuntimeMode(
                     renderedSql, request.getRuntimeMode());
             FlinkSqlStatementInspector.SqlAnalysis analysis = FlinkSqlStatementInspector.analyze(runtimeSql);
-            if (analysis.statements().isEmpty()) {
-                return invalid("SQL 内容不能为空", 1, 1, 0);
-            }
-            FlinkSqlValidateResponse response = validateWithGateway(validationRuntime.cluster(), analysis.statements());
-            return appendRuntimeNotice(response, validationRuntime.notice());
+            response = analysis.statements().isEmpty()
+                    ? invalid("SQL 内容不能为空", 1, 1, 0)
+                    : validateWithGateway(validationRuntime.cluster(), analysis.statements());
         } catch (BusinessException e) {
-            return invalid(withRuntimeNotice("SQL 检查失败: " + e.getMessage(), validationRuntime.notice()), 1, 1, 0);
+            response = invalid("SQL 检查失败: " + e.getMessage(), 1, 1, 0);
         } catch (Exception e) {
-            return invalid(withRuntimeNotice("SQL 检查失败: " + FlinkErrorParser.parse(e), validationRuntime.notice()), 1, 1, 0);
+            response = invalid("SQL 检查失败: " + FlinkErrorParser.parse(e), 1, 1, 0);
         }
+        response.setValidationRuntimeId(validationRuntime.cluster().getId());
+        response.setValidationRuntimeName(validationRuntime.cluster().getClusterName());
+        response.setValidationMode(validationRuntime.mode());
+        response.setMessage(withRuntimeNotice(response.getMessage(), validationRuntime.notice()));
+        return response;
     }
 
     private ValidationRuntime resolveValidationRuntime(FlinkCluster requestedCluster) {
@@ -73,19 +77,11 @@ public class FlinkSqlValidationService {
         if (!hasGateway(builtinRuntime)) {
             return ValidationRuntime.error(MISSING_BUILTIN_GATEWAY_ERROR);
         }
-        return ValidationRuntime.readyWithNotice(builtinRuntime, K8S_APPLICATION_FALLBACK_NOTICE);
+        return ValidationRuntime.fallback(builtinRuntime);
     }
 
     private boolean hasGateway(FlinkCluster cluster) {
         return cluster != null && cluster.getGatewayAddress() != null && !cluster.getGatewayAddress().isBlank();
-    }
-
-    private FlinkSqlValidateResponse appendRuntimeNotice(FlinkSqlValidateResponse response, String notice) {
-        if (notice == null || notice.isBlank()) {
-            return response;
-        }
-        response.setMessage(withRuntimeNotice(response.getMessage(), notice));
-        return response;
     }
 
     private String withRuntimeNotice(String message, String notice) {
@@ -362,18 +358,20 @@ public class FlinkSqlValidationService {
     private record IndexedStatement(int index, String statement) {
     }
 
-    private record ValidationRuntime(FlinkCluster cluster, String notice, String error) {
+    private record ValidationRuntime(FlinkCluster cluster, FlinkSqlValidateResponse.ValidationMode mode,
+                                     String notice, String error) {
 
         static ValidationRuntime ready(FlinkCluster cluster) {
-            return new ValidationRuntime(cluster, null, null);
+            return new ValidationRuntime(cluster, FlinkSqlValidateResponse.ValidationMode.REQUESTED_RUNTIME, null, null);
         }
 
-        static ValidationRuntime readyWithNotice(FlinkCluster cluster, String notice) {
-            return new ValidationRuntime(cluster, notice, null);
+        static ValidationRuntime fallback(FlinkCluster cluster) {
+            return new ValidationRuntime(cluster, FlinkSqlValidateResponse.ValidationMode.BUILTIN_FALLBACK,
+                    K8S_APPLICATION_FALLBACK_NOTICE, null);
         }
 
         static ValidationRuntime error(String message) {
-            return new ValidationRuntime(null, null, message);
+            return new ValidationRuntime(null, null, null, message);
         }
     }
 }

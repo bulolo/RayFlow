@@ -8,6 +8,7 @@ import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.Job;
+import com.rayflow.server.service.FlinkJarResourceService;
 import com.rayflow.server.service.JobDependencyValidator;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,6 +34,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
 
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
     private final S3JarResolver s3JarResolver;
+    private final FlinkJarResourceService jarResourceService;
     private final JobDependencyValidator dependencyValidator;
     private final ObjectMapper objectMapper;
     private final RayflowFlinkProperties flinkProperties;
@@ -79,7 +81,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
         if (!jarUri.startsWith("s3://")) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 作业包必须使用 s3:// URI");
         }
-        Path tempFile = s3JarResolver.downloadToTempFile(jarUri);
+        Path tempFile = s3JarResolver.downloadToTempFile(jarResourceService.resolveRestMainJarUri(jarUri, job.getTenantId()));
         return new JarFileRef(tempFile.toFile(), true);
     }
 

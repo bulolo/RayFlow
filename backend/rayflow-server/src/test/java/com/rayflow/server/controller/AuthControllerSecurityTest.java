@@ -77,7 +77,8 @@ class AuthControllerSecurityTest {
                 .andExpect(status().isForbidden())
                 .andExpect(header().string("Access-Control-Allow-Origin", origin))
                 .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
-                .andExpect(header().string("Access-Control-Expose-Headers", "X-RayFlow-Error, Content-Disposition"))
+                .andExpect(header().string("Access-Control-Expose-Headers",
+                        "X-RayFlow-Error, Content-Disposition, X-RayFlow-Execution-Id"))
                 .andExpect(header().string("X-RayFlow-Error", "CSRF_INVALID"));
         verifyNoInteractions(userService);
     }

@@ -21,6 +21,17 @@ public class FlinkSqlValidateResponse {
 
     private List<StatementResult> results;
 
+    private Long validationRuntimeId;
+
+    private String validationRuntimeName;
+
+    private ValidationMode validationMode;
+
+    public enum ValidationMode {
+        REQUESTED_RUNTIME,
+        BUILTIN_FALLBACK
+    }
+
     @Data
     @Builder
     public static class StatementResult {

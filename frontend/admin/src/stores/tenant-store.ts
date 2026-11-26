@@ -1,36 +1,43 @@
 import { create } from 'zustand';
-import type { TenantResponse } from '@/shared/api';
 import {
   getStoredTenantName,
   getStoredTenantSlug,
   persistTenantSelection,
+  type TenantSelection,
 } from '@/shared/tenant/storage';
+
+interface WorkspaceOption extends TenantSelection {
+  id?: number;
+  locked?: boolean;
+}
 
 interface TenantState {
   selectedOrg: string;
   selectedTenantSlug: string | null;
-  tenantOptions: TenantResponse[];
+  selectionHydrated: boolean;
+  tenantOptions: WorkspaceOption[];
   hydrateTenantSelection: () => void;
-  setSelectedTenant: (tenant: TenantResponse) => void;
-  setTenantOptions: (tenants: TenantResponse[]) => void;
+  setSelectedTenant: (tenant: WorkspaceOption) => void;
+  setTenantOptions: (tenants: WorkspaceOption[]) => void;
   clearTenantSelection: () => void;
 }
 
 export const useTenantStore = create<TenantState>((set) => ({
   selectedOrg: '默认',
   selectedTenantSlug: null,
+  selectionHydrated: false,
   tenantOptions: [],
-  hydrateTenantSelection: () => set({
+  hydrateTenantSelection: () => set((state) => state.selectionHydrated ? state : {
     selectedTenantSlug: getStoredTenantSlug(),
     selectedOrg: getStoredTenantName(),
+    selectionHydrated: true,
   }),
   setSelectedTenant: (tenant) => {
     persistTenantSelection(tenant);
     set({ selectedOrg: tenant.tenantName ?? '默认', selectedTenantSlug: tenant.tenantSlug ?? null });
   },
   setTenantOptions: (tenants) => set((state) => {
-    const storedSlug = state.selectedTenantSlug ?? getStoredTenantSlug();
-    const matched = tenants.find((tenant) => tenant.tenantSlug === storedSlug) ?? tenants[0] ?? null;
+    const matched = tenants.find((tenant) => tenant.tenantSlug === state.selectedTenantSlug) ?? tenants[0] ?? null;
     persistTenantSelection(matched);
     return {
       tenantOptions: tenants,

@@ -39,7 +39,10 @@ public class WorkspacePermissionService {
     }
 
     public boolean hasPermission(String permissionKey) {
-        PermissionSnapshot snapshot = snapshot();
+        return hasPermission(snapshot(), permissionKey);
+    }
+
+    private boolean hasPermission(PermissionSnapshot snapshot, String permissionKey) {
         return snapshot.platformAdmin()
                 || snapshot.workspaceAdmin()
                 || snapshot.permissionKeys().contains(permissionKey);
@@ -47,6 +50,12 @@ public class WorkspacePermissionService {
 
     public void requirePermission(String permissionKey) {
         if (!hasPermission(permissionKey)) {
+            throw forbidden("缺少工作空间操作权限：" + permissionKey);
+        }
+    }
+
+    public void requirePermissionForTenant(String permissionKey, Long tenantId) {
+        if (!hasPermission(snapshot(tenantId), permissionKey)) {
             throw forbidden("缺少工作空间操作权限：" + permissionKey);
         }
     }
@@ -69,11 +78,19 @@ public class WorkspacePermissionService {
     }
 
     public void requireJobPermission(String jobType, String action) {
+        requirePermission(jobPermissionKey(jobType, action));
+    }
+
+    public void requireJobPermissionForTenant(String jobType, String action, Long tenantId) {
+        requirePermissionForTenant(jobPermissionKey(jobType, action), tenantId);
+    }
+
+    private String jobPermissionKey(String jobType, String action) {
         String module = JOB_TYPE_MODULES.get(jobType == null ? "" : jobType.trim().toUpperCase());
         if (module == null) {
             throw forbidden("无法识别作业类型，拒绝当前操作");
         }
-        requirePermission(module + ":" + action);
+        return module + ":" + action;
     }
 
     public void requirePermissionForAllJobTypes(String action) {
@@ -90,19 +107,23 @@ public class WorkspacePermissionService {
     }
 
     private PermissionSnapshot snapshot() {
+        return snapshot(null);
+    }
+
+    private PermissionSnapshot snapshot(Long tenantId) {
         User user = tenantAccessService.requireCurrentUser();
         boolean platformAdmin = PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole());
         if (platformAdmin) {
             return new PermissionSnapshot(true, true, WorkspacePermissionCatalog.allKeys());
         }
 
-        Tenant tenant = tenantAccessService.requireCurrentTenant();
-        tenantUserService.getRequiredMembership(tenant.getId(), user.getId());
-        List<String> systemRoleKeys = permissionMapper.selectAssignedSystemRoleKeys(tenant.getId(), user.getId());
+        Long workspaceId = tenantId == null ? tenantAccessService.requireCurrentTenant().getId() : tenantId;
+        tenantUserService.getRequiredMembership(workspaceId, user.getId());
+        List<String> systemRoleKeys = permissionMapper.selectAssignedSystemRoleKeys(workspaceId, user.getId());
         boolean workspaceAdmin = systemRoleKeys.contains(WorkspaceRoleDefaults.ADMIN);
         List<String> permissionKeys = workspaceAdmin
                 ? WorkspacePermissionCatalog.allKeys()
-                : permissionMapper.selectEffectivePermissionKeys(tenant.getId(), user.getId());
+                : permissionMapper.selectEffectivePermissionKeys(workspaceId, user.getId());
         return new PermissionSnapshot(false, workspaceAdmin, permissionKeys);
     }
 

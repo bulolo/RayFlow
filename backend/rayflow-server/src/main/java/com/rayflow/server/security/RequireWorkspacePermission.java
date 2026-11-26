@@ -10,4 +10,10 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface RequireWorkspacePermission {
     String value();
+
+    /** Optional workspace selector for browser transports that cannot set request headers. */
+    String tenantSlugParameter() default "";
+
+    /** The service resolves the resource's workspace and checks permissions before using it. */
+    boolean resourceWorkspace() default false;
 }

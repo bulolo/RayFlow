@@ -20,6 +20,8 @@ interface DevelopmentJobSidebarProps {
   isRefreshing: boolean;
   jobSearch: string;
   loading: boolean;
+  legacyGroupCount: number;
+  onImportLegacyGroups: () => void;
   onCreateGroup: () => void;
   onCreateJob: () => void;
   onDragLeaveGroup: (groupKey: string) => void;
@@ -54,6 +56,8 @@ export function DevelopmentJobSidebar({
   isRefreshing,
   jobSearch,
   loading,
+  legacyGroupCount,
+  onImportLegacyGroups,
   onCreateGroup,
   onCreateJob,
   onDragLeaveGroup,
@@ -133,6 +137,13 @@ export function DevelopmentJobSidebar({
           </Tooltip>
         </div>
       </div>
+      {legacyGroupCount > 0 && (
+        <div className="border-b border-slate-200 px-3 py-2">
+          <Button size="sm" variant="secondary" onClick={onImportLegacyGroups}>
+            导入旧目录（{legacyGroupCount}）
+          </Button>
+        </div>
+      )}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto p-2">
         {loading ? (
           <div className="space-y-2 p-1.5" aria-label="作业列表加载中">

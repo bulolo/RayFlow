@@ -7,7 +7,7 @@ import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.FlinkCluster;
-import com.rayflow.server.model.entity.User;
+import com.rayflow.server.model.request.flink.StreamParkMigrationRequest;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -23,6 +23,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class StreamParkFlinkJobMigrationServiceTest {
@@ -30,6 +31,7 @@ class StreamParkFlinkJobMigrationServiceTest {
     @Test
     void batchMigrationReadsSourceOnceAndSkipsEmptyVariableLookup() {
         JobMapper jobMapper = mock(JobMapper.class);
+        JobService jobs = mock(JobService.class);
         FlinkClusterService clusterService = mock(FlinkClusterService.class);
         TenantAccessService access = mock(TenantAccessService.class);
         StreamParkSourceRepository repository = mock(StreamParkSourceRepository.class);
@@ -37,12 +39,9 @@ class StreamParkFlinkJobMigrationServiceTest {
         StreamParkMigrationSourceService sourceService = mock(StreamParkMigrationSourceService.class);
         StreamParkSourceRepository.ConnectionDetails connection =
                 new StreamParkSourceRepository.ConnectionDetails("mysql", 3306, "streampark", "user", "password");
-        User user = new User();
-        user.setId(7L);
         FlinkCluster cluster = new FlinkCluster();
         cluster.setId(9L);
         when(access.requireCurrentTenantId()).thenReturn(3L);
-        when(access.requireCurrentUser()).thenReturn(user);
         when(sourceService.requiredConnectionDetails()).thenReturn(connection);
         when(clusterService.getRequiredForTenant(9L, 3L)).thenReturn(cluster);
         when(repository.fetchJobsByNames(connection, List.of("job-a", "job-b")))
@@ -50,6 +49,7 @@ class StreamParkFlinkJobMigrationServiceTest {
                         sourceJob("job-b", "stream", "com.example.B")));
         StreamParkFlinkJobMigrationService service = new StreamParkFlinkJobMigrationService(
                 jobMapper,
+                jobs,
                 clusterService,
                 access,
                 mock(VariableService.class),
@@ -59,10 +59,33 @@ class StreamParkFlinkJobMigrationServiceTest {
                 pluginService,
                 sourceService);
 
-        assertEquals(2, service.migrate(List.of("job-a", "job-b"), 9L).getMigratedCount());
-        verify(repository, times(1)).fetchJobsByNames(connection, List.of("job-a", "job-b"));
+        var request = new StreamParkMigrationRequest();
+        request.setJobNames(List.of("job-a", "job-b"));
+        request.setClusterId(9L);
+        var existing = new Job();
+        existing.setId(11L);
+        when(jobMapper.selectOne(any())).thenReturn(existing, (Job) null);
+
+        var preview = service.preview(request);
+        assertEquals(0, preview.getMigratedCount());
+        assertEquals(9L, preview.getTargets().get(0).clusterId());
+        assertTrue(preview.getTargets().get(0).overwritesExisting());
+        verifyNoInteractions(jobs);
+
+        request.setOverwriteJobNames(List.of());
+        when(jobMapper.selectOne(any())).thenReturn(existing);
+        assertThrows(BusinessException.class, () -> service.migrate(request));
+        verifyNoInteractions(jobs);
+
+        request.setOverwriteJobNames(List.of("job-a"));
+        when(jobMapper.selectOne(any())).thenReturn(existing, (Job) null);
+        assertEquals(2, service.migrate(request).getMigratedCount());
+        verify(repository, times(3)).fetchJobsByNames(connection, List.of("job-a", "job-b"));
         verify(repository, never()).fetchVariables(any(), any());
-        verify(jobMapper, times(2)).insert(any(Job.class));
+        verify(jobs).createJob(any(Job.class));
+        verify(jobs).updateJob(org.mockito.ArgumentMatchers.eq(11L), any(Job.class));
+        verify(jobMapper, never()).insert(any(Job.class));
+        verify(jobMapper, never()).updateById(any(Job.class));
     }
 
     @Test
@@ -89,6 +112,11 @@ class StreamParkFlinkJobMigrationServiceTest {
                 StreamParkFlinkJobMigrationService.normalizePaimonActionArgs(
                         "org.apache.paimon.flink.action.FlinkActions",
                         "mysql_sync_database --warehouse s3://lakedata/paimon"));
+        assertEquals(
+                "mysql_sync_database --warehouse s3://lakedata/paimon-backup",
+                StreamParkFlinkJobMigrationService.normalizePaimonActionArgs(
+                        "org.apache.paimon.flink.action.FlinkActions",
+                        "mysql_sync_database --warehouse s3://lakedata/paimon-backup"));
     }
 
     @Test
@@ -228,13 +256,15 @@ class StreamParkFlinkJobMigrationServiceTest {
 
         assertEquals(
                 "CREATE CATALOG `paimon-prod` WITH (\n'warehouse' = 's3://lakedata/rayflow-paimon',\n'type' = 'paimon'\n);\n\nUSE CATALOG `paimon-prod`;",
-                StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("paimon-catalog", value));
+                StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("paimon-catalog", value, true));
         assertEquals(
                 "CREATE CATALOG `paimon-prod` WITH (\n'warehouse' = 's3://lakedata/rayflow-paimon',\n'type' = 'paimon'\n);\n\nUSE CATALOG `paimon-prod`;",
-                StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("paimon-prod-catalog", value));
+                StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("paimon-prod-catalog", value, true));
         assertEquals(
                 value,
-                StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("other-variable", value));
+                StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("other-variable", value, true));
+        assertEquals(value + "\n\nUSE CATALOG `paimon-prod`;",
+                StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("paimon-catalog", value, false));
     }
 
     @Test
@@ -243,12 +273,13 @@ class StreamParkFlinkJobMigrationServiceTest {
 
         assertEquals(
                 value,
-                StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("paimon-catalog", value));
+                StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("paimon-catalog", value, true));
     }
 
     private static StreamParkFlinkJobMigrationService service(FlinkJarResourceService resourceService) {
         return new StreamParkFlinkJobMigrationService(
                 mock(JobMapper.class),
+                mock(JobService.class),
                 mock(FlinkClusterService.class),
                 mock(TenantAccessService.class),
                 mock(VariableService.class),

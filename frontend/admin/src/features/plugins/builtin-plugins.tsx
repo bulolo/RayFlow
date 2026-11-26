@@ -241,7 +241,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
         </article>;
       })}
     </div> : null}
-    {scope === 'workspace' ? <StreamParkMigrationModal open={streamParkOpen} onOpenChange={setStreamParkOpen} workspaceKey={selectedTenantSlug} canMigrate={canMigratePlugins} /> : null}
+    {scope === 'workspace' ? <StreamParkMigrationModal key={selectedTenantSlug} open={streamParkOpen} onOpenChange={setStreamParkOpen} workspaceKey={selectedTenantSlug} canMigrate={canMigratePlugins} /> : null}
     {scope === 'workspace' && rayFlowOpen ? <RayFlowMigrationModal key={selectedTenantSlug ?? 'default'} open={rayFlowOpen} onOpenChange={setRayFlowOpen} canMigrate={canTransferJobs} canConfigure={canManageWorkspacePlugins} onConfigure={() => { setRayFlowOpen(false); changePluginConfig('rayflow-migration', true); }} /> : null}
     {scope === 'workspace' ? <StreamParkMigrationConfigModal open={configPluginKey === 'streampark-migration'} onOpenChange={(nextOpen) => changePluginConfig('streampark-migration', nextOpen)} workspaceKey={selectedTenantSlug} /> : null}
     {scope === 'workspace' ? <JobDifferenceComparisonConfigModal migration={configPluginKey === 'rayflow-migration'} open={configPluginKey === 'job-difference-comparison' || configPluginKey === 'rayflow-migration'} onOpenChange={(nextOpen) => changePluginConfig(configPluginKey === 'rayflow-migration' ? 'rayflow-migration' : 'job-difference-comparison', nextOpen)} workspaceKey={selectedTenantSlug} /> : null}

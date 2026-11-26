@@ -62,6 +62,13 @@ public class StreamParkMigrationController {
     @PostMapping("/jobs:migrate")
     @RequireWorkspacePermission("plugin:migrate")
     public R<StreamParkMigrationResultResponse> migrate(@Valid @RequestBody StreamParkMigrationRequest request) {
-        return R.ok(migrationService.migrate(request.getJobNames(), request.getClusterId()));
+        return R.ok(migrationService.migrate(request));
+    }
+
+    @Operation(summary = "预览 StreamPark 作业迁移", operationId = "previewStreamParkMigration")
+    @PostMapping("/jobs:migrate/preview")
+    @RequireWorkspacePermission("plugin:migrate")
+    public R<StreamParkMigrationResultResponse> preview(@Valid @RequestBody StreamParkMigrationRequest request) {
+        return R.ok(migrationService.preview(request));
     }
 }

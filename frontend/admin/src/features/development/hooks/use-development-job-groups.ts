@@ -17,7 +17,7 @@ import {
 import { getErrorMessage } from '@/lib/error-message';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
 import type { JobResponse } from '@/shared/api';
-import { createJobGroup, deleteJobGroup, listJobGroups } from '@/shared/api';
+import { createJobGroup, deleteJobGroup, listJobGroups, TENANT_HEADER } from '@/shared/api';
 import { useTenantStore } from '@/stores/tenant-store';
 
 type UpdateJobGroupInput = {
@@ -91,11 +91,16 @@ export function useDevelopmentJobGroups({
   const groupsQueryKey = useMemo(() => ['listJobGroups', selectedTenantSlug || 'default'], [selectedTenantSlug]);
   const groupsQuery = useQuery({
     queryKey: groupsQueryKey,
-    queryFn: listJobGroups,
+    queryFn: ({ signal }) => listJobGroups({ signal, headers: { [TENANT_HEADER]: selectedTenantSlug ?? '' } }),
     refetchInterval: 15000,
   });
   const customGroups = groupsQuery.data ?? [];
-  const migratedTenantKey = useRef<string | null>(null);
+  const [importedGroups, setImportedGroups] = useState<{ key: string; remaining: string[] } | null>(null);
+  const legacyGroups = useMemo(() => {
+    if (!selectedTenantSlug) return [];
+    if (importedGroups?.key === customGroupStorageKey) return importedGroups.remaining;
+    return [...new Set(loadStoredCustomGroups(customGroupStorageKey))];
+  }, [customGroupStorageKey, importedGroups, selectedTenantSlug]);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [draggingGroupKey, setDraggingGroupKey] = useState<string | null>(null);
   const [draggingJobId, setDraggingJobId] = useState<number | null>(null);
@@ -110,20 +115,44 @@ export function useDevelopmentJobGroups({
   const [editingGroupPath, setEditingGroupPath] = useState('');
   const [editGroupName, setEditGroupName] = useState('');
   const [editGroupParent, setEditGroupParent] = useState('');
-  useEffect(() => {
-    if (!groupsQuery.isSuccess || migratedTenantKey.current === customGroupStorageKey) return;
-    migratedTenantKey.current = customGroupStorageKey;
-    const legacyGroups = loadStoredCustomGroups(customGroupStorageKey);
-    if (!legacyGroups.length) return;
-    void Promise.all(legacyGroups.map((jobGroup) => createJobGroup({ jobGroup })))
-      .then(async () => {
-        window.localStorage.removeItem(customGroupStorageKey);
-        await queryClient.invalidateQueries({ queryKey: groupsQueryKey });
-      })
-      .catch(() => {
-        migratedTenantKey.current = null;
-      });
-  }, [customGroupStorageKey, groupsQuery.isSuccess, groupsQueryKey, queryClient]);
+  const confirming = useRef(false);
+  function confirmLegacyGroupsImport() {
+    if (!selectedTenantSlug || !legacyGroups.length) return;
+    setConfirmDialog({
+      title: '导入浏览器中的旧作业目录',
+      description: `将这台浏览器保存的 ${legacyGroups.length} 个目录导入当前工作空间。同名目录会合并。`,
+      submitLabel: '导入目录',
+      onConfirm: async () => {
+        const headers = { [TENANT_HEADER]: selectedTenantSlug };
+        const imported = new Set<string>();
+        let firstError: unknown;
+        for (const jobGroup of legacyGroups) {
+          try {
+            await createJobGroup({ jobGroup }, { headers });
+            imported.add(jobGroup);
+          } catch (error) {
+            firstError ??= error;
+          }
+        }
+        const remaining = loadStoredCustomGroups(customGroupStorageKey).filter((group) => !imported.has(group));
+        if (remaining.length) {
+          window.localStorage.setItem(customGroupStorageKey, JSON.stringify(remaining));
+        } else {
+          window.localStorage.removeItem(customGroupStorageKey);
+        }
+        setImportedGroups({ key: customGroupStorageKey, remaining: [...new Set(remaining)] });
+        setConfirmDialog(null);
+        await refreshCustomGroups();
+        if (firstError) {
+          toast.error(`已导入 ${imported.size} 个目录，失败 ${legacyGroups.length - imported.size} 个`, {
+            description: getErrorMessage(firstError, '失败目录已保留，可以重试'),
+          });
+        } else {
+          toast.success(`已导入 ${imported.size} 个旧目录`);
+        }
+      },
+    });
+  }
 
   useEffect(() => {
     if (!jobContextMenu && !groupContextMenu) return;
@@ -598,8 +627,13 @@ export function useDevelopmentJobGroups({
   }
 
   async function handleConfirmSubmit() {
-    if (!confirmDialog) return;
-    await confirmDialog.onConfirm();
+    if (!confirmDialog || confirming.current) return;
+    confirming.current = true;
+    try {
+      await confirmDialog.onConfirm();
+    } finally {
+      confirming.current = false;
+    }
   }
 
   function handleEditGroupOpenChange(open: boolean) {
@@ -615,6 +649,8 @@ export function useDevelopmentJobGroups({
     confirmDialog,
     createGroupOpen,
     customGroups,
+    legacyGroupCount: legacyGroups.length,
+    confirmLegacyGroupsImport,
     dragOverGroupKey,
     dragOverRoot,
     draggingGroupKey,

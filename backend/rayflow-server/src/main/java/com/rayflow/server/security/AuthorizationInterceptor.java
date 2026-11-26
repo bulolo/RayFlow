@@ -1,5 +1,7 @@
 package com.rayflow.server.security;
 
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.service.TenantAccessService;
 import com.rayflow.server.service.EditionService;
 import com.rayflow.server.service.WorkspacePermissionService;
@@ -8,19 +10,18 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.HandlerMapping;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.lang.annotation.Annotation;
+import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Component
 @RequiredArgsConstructor
 public class AuthorizationInterceptor implements HandlerInterceptor {
 
-    private static final Pattern JOB_ID_PATH = Pattern.compile("/api/jobs/(\\d+)(?:/|:|$)");
     private static final Set<String> PATH_OPERATIONS = Set.of(
             "copy", "export", "import", "transfer", "publish", "rollback", "schedule", "debug", "retry",
             "retryimagebuild", "startasync", "recoverruntime", "run", "start", "forcecancel", "cancel", "stop",
@@ -40,6 +41,13 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
         }
         if (!(handler instanceof HandlerMethod handlerMethod)) {
             return true;
+        }
+        RequireWorkspacePermission requirement = handlerMethod.getMethodAnnotation(RequireWorkspacePermission.class);
+        if (requirement == null) {
+            requirement = handlerMethod.getBeanType().getAnnotation(RequireWorkspacePermission.class);
+        }
+        if (requirement != null && !requirement.tenantSlugParameter().isEmpty()) {
+            tenantAccessService.selectCurrentTenant(request, requirement.tenantSlugParameter());
         }
         tenantAccessService.rejectLockedTenantMutation(request);
         boolean platformAdminRequired = hasAnnotation(handlerMethod, RequirePlatformAdmin.class);
@@ -63,12 +71,10 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
             return true;
         }
 
-        RequireWorkspacePermission requirement = handlerMethod.getMethodAnnotation(RequireWorkspacePermission.class);
-        if (requirement == null) {
-            requirement = handlerMethod.getBeanType().getAnnotation(RequireWorkspacePermission.class);
-        }
         if (requirement != null) {
-            if ("job".equals(requirement.value())) {
+            if (requirement.resourceWorkspace()) {
+                return true;
+            } else if ("job".equals(requirement.value())) {
                 authorizeJobEndpoint(request, path);
             } else {
                 workspacePermissionService.requirePermission(resolvePermissionKey(requirement.value(), request));
@@ -85,9 +91,16 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
 
     private void authorizeJobEndpoint(HttpServletRequest request, String path) {
         String action = resolvePermissionKey("flink-job", request).substring("flink-job:".length());
-        Matcher jobIdMatcher = JOB_ID_PATH.matcher(path);
-        if (jobIdMatcher.find()) {
-            var job = jobService.getRequired(Long.parseLong(jobIdMatcher.group(1)));
+        if (path.startsWith("/api/jobs/")
+                && request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) instanceof Map<?, ?> variables
+                && variables.get("id") instanceof String id) {
+            long jobId;
+            try {
+                jobId = Long.parseLong(id);
+            } catch (NumberFormatException e) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请求参数类型不正确：id");
+            }
+            var job = jobService.getRequired(jobId);
             workspacePermissionService.requireJobPermission(job.getJobType(), action);
             return;
         }

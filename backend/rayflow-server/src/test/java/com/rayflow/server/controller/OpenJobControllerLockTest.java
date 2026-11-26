@@ -6,7 +6,6 @@ import com.rayflow.server.service.OpenApiService;
 import com.rayflow.server.service.JobService;
 import com.rayflow.server.service.TenantAccessService;
 import com.rayflow.server.service.TenantService;
-import com.rayflow.server.service.TenantUserService;
 import com.rayflow.server.service.UserService;
 import com.rayflow.server.service.WorkspacePermissionService;
 import org.junit.jupiter.api.Test;
@@ -26,8 +25,7 @@ class OpenJobControllerLockTest {
         OpenApiService openApiService = mock(OpenApiService.class);
         UserService users = mock(UserService.class);
         TenantService tenants = mock(TenantService.class);
-        TenantUserService memberships = mock(TenantUserService.class);
-        TenantAccessService access = new TenantAccessService(users, tenants, memberships);
+        TenantAccessService access = new TenantAccessService(users, tenants);
         var mvc = MockMvcBuilders.standaloneSetup(new OpenJobController(openApiService))
                 .addInterceptors(new AuthorizationInterceptor(access, mock(EditionService.class),
                         mock(WorkspacePermissionService.class), mock(JobService.class)))
@@ -46,6 +44,6 @@ class OpenJobControllerLockTest {
         verify(openApiService).startJob("test-key", 21L);
         verify(openApiService).cancelJob("test-key", 21L);
         verify(openApiService).getJobStatus("test-key", 21L);
-        verifyNoInteractions(users, tenants, memberships);
+        verifyNoInteractions(users, tenants);
     }
 }

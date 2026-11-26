@@ -26,8 +26,7 @@ class TenantAccessServiceTest {
 
     private final UserService userService = mock(UserService.class);
     private final TenantService tenantService = mock(TenantService.class);
-    private final TenantUserService tenantUserService = mock(TenantUserService.class);
-    private final TenantAccessService tenantAccessService = new TenantAccessService(userService, tenantService, tenantUserService);
+    private final TenantAccessService tenantAccessService = new TenantAccessService(userService, tenantService);
 
     @AfterEach
     void tearDown() {
@@ -81,7 +80,7 @@ class TenantAccessServiceTest {
     void openApiAutomationDoesNotRequireBrowserIdentity(String path) {
         tenantAccessService.rejectLockedTenantMutation(request("POST", path));
 
-        verifyNoInteractions(userService, tenantService, tenantUserService);
+        verifyNoInteractions(userService, tenantService);
     }
 
     @Test
@@ -91,7 +90,7 @@ class TenantAccessServiceTest {
 
         tenantAccessService.rejectLockedTenantMutation(request);
 
-        verifyNoInteractions(userService, tenantService, tenantUserService);
+        verifyNoInteractions(userService, tenantService);
     }
 
     @ParameterizedTest

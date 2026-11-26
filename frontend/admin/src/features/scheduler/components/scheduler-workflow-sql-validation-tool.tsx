@@ -45,6 +45,25 @@ function statusTone(status: RowStatus): 'neutral' | 'success' | 'warning' | 'dan
   return 'neutral';
 }
 
+function validationRowResult(
+  prepared: PreparedJob,
+  result: Awaited<ReturnType<typeof validateFlinkSql>>,
+): Omit<ValidationRow, 'nodeId' | 'jobId' | 'jobName'> {
+  const errors = (result.results ?? [])
+    .filter((statement) => statement.error)
+    .map((statement) => `第 ${statement.index ?? '?'} 条：${statement.error}`)
+    .join('\n');
+  const runtimeName = result.validationMode === 'BUILTIN_FALLBACK'
+    ? `RayFlow 全局运行时「${result.validationRuntimeName ?? '内置'}」`
+    : result.validationRuntimeName ?? prepared.runtimeName;
+  return {
+    status: result.valid ? 'PASS' : 'FAIL',
+    versionName: prepared.versionName,
+    runtimeName,
+    message: errors || result.message || (result.valid ? 'SQL 校验通过' : 'SQL 校验失败'),
+  };
+}
+
 export function SchedulerWorkflowSqlValidationTool({
   nodes,
   isRunning,
@@ -176,17 +195,7 @@ export function SchedulerWorkflowSqlValidationTool({
             runtimeMode: prepared.runtimeMode ?? 'STREAMING',
             variables,
           });
-          const errors = (result.results ?? [])
-            .filter((statement) => statement.error)
-            .map((statement) => `第 ${statement.index ?? '?'} 条：${statement.error}`)
-            .join('\n');
-          const fallbackRuntime = result.message?.includes('内置 Flink SQL Gateway') ?? false;
-          rowResult = {
-            status: result.valid ? 'PASS' : 'FAIL',
-            versionName: prepared.versionName,
-            runtimeName: fallbackRuntime ? 'RayFlow 全局运行时「内置」' : prepared.runtimeName,
-            message: errors || result.message || (result.valid ? 'SQL 校验通过' : 'SQL 校验失败'),
-          };
+          rowResult = validationRowResult(prepared, result);
         }
       } catch (error) {
         rowResult = { status: 'FAIL', message: getErrorMessage(error, 'SQL 校验请求失败') };
@@ -216,17 +225,7 @@ export function SchedulerWorkflowSqlValidationTool({
         runtimeMode: prepared.runtimeMode ?? 'STREAMING',
         variables,
       });
-      const errors = (result.results ?? [])
-        .filter((statement) => statement.error)
-        .map((statement) => `第 ${statement.index ?? '?'} 条：${statement.error}`)
-        .join('\n');
-      const fallbackRuntime = result.message?.includes('内置 Flink SQL Gateway') ?? false;
-      updateRow(nodeId, {
-        status: result.valid ? 'PASS' : 'FAIL',
-        versionName: prepared.versionName,
-        runtimeName: fallbackRuntime ? 'RayFlow 全局运行时「内置」' : prepared.runtimeName,
-        message: errors || result.message || (result.valid ? 'SQL 校验通过' : 'SQL 校验失败'),
-      });
+      updateRow(nodeId, validationRowResult(prepared, result));
     } catch (error) {
       updateRow(nodeId, { status: 'FAIL', message: getErrorMessage(error, 'SQL 校验请求失败') });
     } finally {

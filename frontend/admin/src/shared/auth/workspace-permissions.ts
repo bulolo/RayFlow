@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { current as getCurrentWorkspacePermissions } from '@/shared/api';
+import { current as getCurrentWorkspacePermissions, TENANT_HEADER } from '@/shared/api';
 import { useTenantStore } from '@/stores/tenant-store';
 
 type WorkspacePermissions = {
@@ -11,11 +11,13 @@ type WorkspacePermissions = {
 };
 
 export function useWorkspacePermissions() {
-  const scope = useTenantStore((state) => state.selectedTenantSlug) ?? 'default';
+  const scope = useTenantStore((state) => state.selectedTenantSlug);
+  const selectionHydrated = useTenantStore((state) => state.selectionHydrated);
   return useQuery({
     queryKey: ['workspace-permissions', scope],
+    enabled: selectionHydrated,
     queryFn: async ({ signal }): Promise<WorkspacePermissions> => {
-      const permissions = await getCurrentWorkspacePermissions({ signal });
+      const permissions = await getCurrentWorkspacePermissions({ signal, headers: { [TENANT_HEADER]: scope ?? '' } });
       return {
         platformAdmin: permissions.platformAdmin === true,
         workspaceAdmin: permissions.workspaceAdmin === true,

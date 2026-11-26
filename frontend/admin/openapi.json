@@ -10973,6 +10973,97 @@
         }
       }
     },
+    "/api/plugins/streampark-migration/jobs:migrate/preview": {
+      "post": {
+        "tags": [
+          "stream-park-migration-controller"
+        ],
+        "summary": "预览 StreamPark 作业迁移",
+        "operationId": "previewStreamParkMigration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StreamParkMigrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamParkMigrationResultResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录会话缺失或失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足或请求安全校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/platform/tenants": {
       "get": {
         "tags": [
@@ -31465,6 +31556,26 @@
           "clusterId": {
             "type": "integer",
             "format": "int64"
+          },
+          "rewriteLegacyWarehouse": {
+            "type": "boolean"
+          },
+          "overwriteJobNames": {
+            "maxItems": 2000,
+            "minItems": 0,
+            "type": "array",
+            "items": {
+              "maxLength": 255,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          "targetClusterIds": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            }
           }
         }
       },
@@ -31480,6 +31591,36 @@
             "items": {
               "type": "string"
             }
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StreamParkMigrationTarget"
+            }
+          },
+          "legacyWarehouseSource": {
+            "type": "string"
+          },
+          "legacyWarehouseTarget": {
+            "type": "string"
+          }
+        }
+      },
+      "StreamParkMigrationTarget": {
+        "type": "object",
+        "properties": {
+          "jobName": {
+            "type": "string"
+          },
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "clusterName": {
+            "type": "string"
+          },
+          "overwritesExisting": {
+            "type": "boolean"
           }
         }
       },
@@ -32623,6 +32764,20 @@
             "items": {
               "$ref": "#/components/schemas/StatementResult"
             }
+          },
+          "validationRuntimeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "validationRuntimeName": {
+            "type": "string"
+          },
+          "validationMode": {
+            "type": "string",
+            "enum": [
+              "REQUESTED_RUNTIME",
+              "BUILTIN_FALLBACK"
+            ]
           }
         }
       },

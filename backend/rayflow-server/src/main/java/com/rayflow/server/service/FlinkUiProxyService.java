@@ -34,7 +34,7 @@ public class FlinkUiProxyService {
     private final JobService jobService;
     private final JobExecutionService executionService;
     private final FlinkClusterService clusterService;
-    private final TenantAccessService tenantAccessService;
+    private final WorkspacePermissionService workspacePermissions;
     private final K8sOperatorApplicationSubmitter submitter;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -47,7 +47,7 @@ public class FlinkUiProxyService {
         if (job == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
-        tenantAccessService.requireTenantAccess(job.getTenantId());
+        workspacePermissions.requireJobPermissionForTenant(job.getJobType(), "read", job.getTenantId());
 
         JobExecution execution = currentExecution(job);
         Long clusterId = executionService.resolveRuntimeClusterId(execution, job.getClusterId());
@@ -86,9 +86,7 @@ public class FlinkUiProxyService {
         if (cluster == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
-        if (cluster.getTenantId() != null) {
-            tenantAccessService.requireTenantAccess(cluster.getTenantId());
-        }
+        workspacePermissions.requirePermissionForTenant("flink-runtime:read", cluster.getTenantId());
 
         String proxyPrefix = "/api/flink/runtimes/" + clusterId + "/ui";
         String requestUri = request.getRequestURI();

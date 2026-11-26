@@ -3,6 +3,7 @@ package com.rayflow.server.service;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowArtifactProperties;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.response.platform.ObjectStorageContentResponse;
 import com.rayflow.server.model.response.platform.ObjectStorageEntryResponse;
@@ -25,12 +26,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.io.ByteArrayOutputStream;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -38,6 +41,7 @@ public class ResourceObjectStorageService {
 
     private static final int MAX_FILE_ENTRIES = 1000;
     private static final int MAX_FILE_CONTENT_BYTES = 256 * 1024;
+    private static final List<String> WORKSPACE_ROOTS = List.of("flink-jars/", "lakehouse/", "outputs/");
 
     private final RayflowArtifactProperties artifactProperties;
     private final TenantAccessService tenantAccessService;
@@ -206,11 +210,40 @@ public class ResourceObjectStorageService {
 
     private static List<WorkspacePrefix> workspacePrefixes(Tenant tenant) {
         String tenantSlug = sanitizePathPart(tenant.getTenantSlug());
-        return List.of(
-                new WorkspacePrefix("flink-jars/", "flink-jars/" + tenantSlug + "/"),
-                new WorkspacePrefix("lakehouse/", "lakehouse/" + tenantSlug + "/"),
-                new WorkspacePrefix("outputs/", "outputs/" + tenantSlug + "/")
-        );
+        return WORKSPACE_ROOTS.stream()
+                .map(root -> new WorkspacePrefix(root, root + tenantSlug + "/"))
+                .toList();
+    }
+
+    static boolean isWorkspaceArtifactUri(String storageUri, String bucket) {
+        try {
+            URI uri = URI.create(storageUri);
+            String path = uri.getPath();
+            return bucket.equals(uri.getHost()) && path != null
+                    && WORKSPACE_ROOTS.stream().anyMatch(root -> path.startsWith("/" + root));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    static boolean ownsArtifactUri(Tenant tenant, String bucket, String storageUri) {
+        URI uri;
+        try {
+            uri = URI.create(storageUri);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        if (!"s3".equals(uri.getScheme()) || !bucket.equals(uri.getHost())
+                || uri.getRawQuery() != null || uri.getRawFragment() != null) return false;
+        String path = uri.getPath();
+        if (path == null || !path.startsWith("/") || !path.equals(uri.getRawPath())
+                || path.startsWith("/" + BuiltinResourceNames.SYSTEM_JAR_OBJECT_PREFIX)
+                || !path.toLowerCase(Locale.ROOT).endsWith(".jar")
+                || Arrays.stream(path.split("/")).anyMatch(segment -> ".".equals(segment) || "..".equals(segment))) {
+            return false;
+        }
+        return workspacePrefixes(tenant).stream()
+                .anyMatch(prefix -> path.startsWith("/" + prefix.physicalRoot()));
     }
 
     private static String sanitizePathPart(String value) {

@@ -12,10 +12,11 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.Variable;
+import com.rayflow.server.model.request.flink.StreamParkMigrationRequest;
 import com.rayflow.server.model.response.flink.StreamParkMigrationResultResponse;
-import com.rayflow.server.model.enums.JobStatus;
 import com.rayflow.server.model.enums.ResourceStatus;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -40,6 +41,8 @@ public class StreamParkFlinkJobMigrationService {
     private static final Set<String> PAIMON_CATALOG_VARIABLES = Set.of("paimon-catalog", "paimon-prod-catalog");
     private static final String LEGACY_PAIMON_WAREHOUSE = "s3://lakedata/paimon";
     private static final String RAYFLOW_PAIMON_WAREHOUSE = "s3://lakedata/rayflow-paimon";
+    private static final Pattern LEGACY_PAIMON_WAREHOUSE_URI =
+            Pattern.compile(Pattern.quote(LEGACY_PAIMON_WAREHOUSE) + "(?=$|[/\\s'\";,])");
     private static final Pattern CREATE_CATALOG_PATTERN = Pattern.compile("(?is)\\bCREATE\\s+CATALOG\\s+(`([^`]+)`|\"([^\"]+)\"|([A-Za-z_][A-Za-z0-9_-]*))");
     private static final Pattern USE_CATALOG_PATTERN = Pattern.compile("(?is)\\bUSE\\s+CATALOG\\b");
     private static final String CDC_K8S_RUNTIME = "k8s-cdc";
@@ -81,6 +84,7 @@ public class StreamParkFlinkJobMigrationService {
     }
 
     private final JobMapper jobMapper;
+    private final JobService jobService;
     private final FlinkClusterService flinkClusterService;
     private final TenantAccessService tenantAccessService;
     private final VariableService variableService;
@@ -91,12 +95,20 @@ public class StreamParkFlinkJobMigrationService {
     private final StreamParkMigrationSourceService migrationSourceService;
 
     @Transactional
-    public StreamParkMigrationResultResponse migrate(List<String> jobNames, Long clusterId) {
+    public StreamParkMigrationResultResponse migrate(StreamParkMigrationRequest request) {
+        return planMigration(request, false);
+    }
+
+    @Transactional(readOnly = true)
+    public StreamParkMigrationResultResponse preview(StreamParkMigrationRequest request) {
+        return planMigration(request, true);
+    }
+
+    private StreamParkMigrationResultResponse planMigration(StreamParkMigrationRequest request, boolean preview) {
         pluginService.requireInstalled(BuiltinPluginService.STREAMPARK_MIGRATION);
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        Long userId = tenantAccessService.requireCurrentUser().getId();
         StreamParkSourceRepository.ConnectionDetails connection = migrationSourceService.requiredConnectionDetails();
-        List<String> requested = jobNames.stream()
+        List<String> requested = request.getJobNames().stream()
                 .filter(StringUtils::hasText)
                 .map(String::trim)
                 .distinct()
@@ -114,54 +126,70 @@ public class StreamParkFlinkJobMigrationService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                     "在 StreamPark 中未找到作业: " + names + suffix);
         }
-        List<String> migrated = requested.stream()
-                .map(sourceJobs::get)
-                .map(sourceJob -> migrate(sourceJob, clusterId, tenantId, userId).getJobName())
+        boolean rewriteWarehouse = !Boolean.FALSE.equals(request.getRewriteLegacyWarehouse());
+        List<MigrationTarget> targets = requested.stream()
+                .map(jobName -> migrationTarget(sourceJobs.get(jobName), request, tenantId, preview))
                 .toList();
-        Set<String> variableNames = new HashSet<>();
-        sourceJobs.values().forEach(job -> variableNames.addAll(extractVariableNames(job)));
-        migrateVariables(variableNames, tenantId, connection);
+        if (!preview) {
+            Set<String> variableNames = new LinkedHashSet<>();
+            sourceJobs.values().forEach(job -> variableNames.addAll(extractVariableNames(job)));
+            migrateVariables(variableNames, tenantId, connection, rewriteWarehouse);
+            for (MigrationTarget target : targets) {
+                Job job = convert(target, rewriteWarehouse);
+                if (target.existing() == null) {
+                    jobService.createJob(job);
+                } else {
+                    jobService.updateJob(target.existing().getId(), job);
+                }
+            }
+        }
         return StreamParkMigrationResultResponse.builder()
-                .migratedCount(migrated.size())
-                .jobNames(migrated)
+                .migratedCount(preview ? 0 : requested.size())
+                .jobNames(requested)
+                .targets(targets.stream().map(target -> new StreamParkMigrationResultResponse.StreamParkMigrationTarget(
+                        target.source().getJobName(), target.cluster().getId(), target.cluster().getClusterName(),
+                        target.existing() != null)).toList())
+                .legacyWarehouseSource(LEGACY_PAIMON_WAREHOUSE)
+                .legacyWarehouseTarget(RAYFLOW_PAIMON_WAREHOUSE)
                 .build();
     }
 
-    private Job migrate(StreamParkSourceRepository.SourceJob sourceJob, Long clusterId, Long tenantId, Long userId) {
-        Job job = upsertJob(
-                sourceJob,
-                resolveClusterId(sourceJob, clusterId, tenantId),
-                tenantId,
-                userId);
-        return job;
+    private MigrationTarget migrationTarget(StreamParkSourceRepository.SourceJob source, StreamParkMigrationRequest request,
+                                            Long tenantId, boolean preview) {
+        String jobName = source.getJobName();
+        var query = new LambdaQueryWrapper<Job>().eq(Job::getJobName, jobName).eq(Job::getTenantId, tenantId);
+        Job existing = jobMapper.selectOne(query.last(preview ? "LIMIT 1" : "LIMIT 1 FOR UPDATE"));
+        if (!preview && existing != null && request.getOverwriteJobNames() != null
+                && !request.getOverwriteJobNames().contains(jobName)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "同名作业已存在，请预览并确认覆盖：" + jobName);
+        }
+        Long clusterId = request.getTargetClusterIds() == null ? null : request.getTargetClusterIds().get(jobName);
+        if (clusterId == null) clusterId = request.getClusterId();
+        return new MigrationTarget(source, resolveCluster(source, clusterId, tenantId), existing);
     }
 
-    private Job upsertJob(
-            StreamParkSourceRepository.SourceJob sourceJob,
-            Long clusterId,
-            Long tenantId,
-            Long userId) {
-        Job existing = jobMapper.selectOne(new LambdaQueryWrapper<Job>()
-                .eq(Job::getJobName, sourceJob.getJobName())
-                .eq(Job::getTenantId, tenantId)
-                .last("LIMIT 1"));
-
-        Job job = existing != null ? existing : new Job();
+    private Job convert(MigrationTarget target, boolean rewriteWarehouse) {
+        var sourceJob = target.source();
+        var cluster = target.cluster();
+        var existing = target.existing();
+        Job job = new Job();
+        if (existing != null) BeanUtils.copyProperties(existing, job);
         String decodedSql = sourceJob.getDecodedSql();
         boolean sqlJob = StringUtils.hasText(decodedSql);
-        boolean cdcJarJob = isPaimonCdcActionJob(sourceJob);
         boolean cdcRuntimeJob = isCdcRuntimeJob(sourceJob);
-        boolean k8sApplicationRuntime = cdcRuntimeJob && isKubernetesApplicationRuntime(clusterId, tenantId);
+        boolean k8sApplicationRuntime = FlinkK8sMode.isApplication(cluster);
         job.setJobName(sourceJob.getJobName());
         job.setJobGroup(buildJobGroup(sourceJob.getJobName(), sourceJob.getTags()));
         job.setJobType(sqlJob ? "SQL" : "JAR");
         job.setRuntimeMode(cdcRuntimeJob ? "STREAMING" : (isBatchJob(sourceJob) ? "BATCH" : "STREAMING"));
-        job.setClusterId(clusterId);
+        job.setClusterId(cluster.getId());
         job.setContent(decodedSql);
         job.setSubmitType(k8sApplicationRuntime ? "K8S_APPLICATION" : (sqlJob ? "SQL_GATEWAY" : "REST"));
-        job.setExecutionMode(k8sApplicationRuntime ? "k8s-application" : "standalone");
+        job.setExecutionMode(k8sApplicationRuntime ? "k8s-application"
+                : FlinkK8sMode.isSession(cluster) ? "k8s-session" : "standalone");
         job.setMainClass(sqlJob ? "com.rayflow.flink.sqlrunner.RayFlowSqlRunner" : sourceJob.getMainClass());
-        job.setArgs(normalizePaimonActionArgs(sourceJob.getMainClass(), sourceJob.getArgs()));
+        job.setArgs(rewriteWarehouse ? normalizePaimonActionArgs(sourceJob.getMainClass(), sourceJob.getArgs())
+                : sourceJob.getArgs());
         if (!sqlJob && PAIMON_ACTION_MAIN_CLASS.equals(normalizeText(sourceJob.getMainClass()))) {
             job.setJarUri(requirePlatformResource(
                     BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE,
@@ -191,15 +219,6 @@ public class StreamParkFlinkJobMigrationService {
         job.setJobTags(buildJobTags(sourceJob.getTags()));
         job.setAlertChannelId(null);
         job.setAlertRule(null);
-        job.setTenantId(tenantId);
-        job.setCreatedBy(userId);
-
-        if (existing == null) {
-            job.setStatus(JobStatus.CREATED.value());
-            jobMapper.insert(job);
-        } else {
-            jobMapper.updateById(job);
-        }
         return job;
     }
 
@@ -338,72 +357,53 @@ public class StreamParkFlinkJobMigrationService {
         if (!PAIMON_ACTION_MAIN_CLASS.equals(normalizeText(mainClass)) || args == null) {
             return args;
         }
-        return args.replace(LEGACY_PAIMON_WAREHOUSE, RAYFLOW_PAIMON_WAREHOUSE);
+        return LEGACY_PAIMON_WAREHOUSE_URI.matcher(args).replaceAll(RAYFLOW_PAIMON_WAREHOUSE);
     }
 
     private static String normalizeText(String value) {
         return value == null ? "" : value.trim();
     }
 
-    private Long resolveClusterId(StreamParkSourceRepository.SourceJob sourceJob, Long requestedClusterId, Long tenantId) {
+    private FlinkCluster resolveCluster(StreamParkSourceRepository.SourceJob sourceJob, Long requestedClusterId, Long tenantId) {
         if (requestedClusterId != null) {
-            FlinkCluster requested = flinkClusterService.getRequiredForTenant(requestedClusterId, tenantId);
-            return requested.getId();
+            return flinkClusterService.getRequiredForTenant(requestedClusterId, tenantId);
         }
         if (isCdcRuntimeJob(sourceJob)) {
-            Long clusterId = resolveDefaultClusterId(CDC_K8S_RUNTIME, tenantId);
-            if (clusterId != null) {
-                return clusterId;
-            }
-            FlinkCluster cluster = flinkClusterService.lambdaQuery()
+            FlinkCluster named = resolveDefaultCluster(CDC_K8S_RUNTIME, tenantId);
+            if (named != null) return named;
+            FlinkCluster candidate = flinkClusterService.lambdaQuery()
                     .eq(FlinkCluster::getClusterType, "kubernetes")
                     .eq(FlinkCluster::getDeploymentMode, "application")
                     .and(q -> q.eq(FlinkCluster::getTenantId, tenantId).or().eq(FlinkCluster::getClusterScope, "PLATFORM"))
+                    .orderByAsc(FlinkCluster::getId)
                     .last("LIMIT 1")
                     .one();
-            if (cluster != null) {
-                return cluster.getId();
-            }
+            if (candidate != null) return candidate;
         }
         if (isBatchJob(sourceJob)) {
-            Long clusterId = resolveDefaultClusterId("standalone", tenantId);
-            if (clusterId != null) {
-                return clusterId;
-            }
+            FlinkCluster standalone = resolveDefaultCluster("standalone", tenantId);
+            if (standalone != null) return standalone;
         }
-        Long builtinClusterId = resolveDefaultClusterId(BuiltinResourceNames.FLINK_RUNTIME, tenantId);
-        if (builtinClusterId != null) {
-            return builtinClusterId;
-        }
-        List<FlinkCluster> clusters = flinkClusterService.lambdaQuery()
+        FlinkCluster builtin = resolveDefaultCluster(BuiltinResourceNames.FLINK_RUNTIME, tenantId);
+        if (builtin != null) return builtin;
+        FlinkCluster fallback = flinkClusterService.lambdaQuery()
                 .eq(FlinkCluster::getTenantId, tenantId)
+                .orderByAsc(FlinkCluster::getId)
                 .last("LIMIT 1")
-                .list();
-        if (clusters.isEmpty()) {
+                .one();
+        if (fallback == null) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到可用的 Flink 运行时，请先配置 Flink 运行时");
         }
-        return clusters.get(0).getId();
+        return fallback;
     }
 
-    private boolean isKubernetesApplicationRuntime(Long clusterId, Long tenantId) {
-        if (clusterId == null) {
-            return false;
-        }
-        return FlinkClusterRuntimePolicy.isKubernetesApplication(
-                flinkClusterService.getRequiredForTenant(clusterId, tenantId));
-    }
-
-    private Long resolveDefaultClusterId(String clusterName, Long tenantId) {
-        try {
-            FlinkCluster cluster = flinkClusterService.lambdaQuery()
-                    .eq(FlinkCluster::getClusterName, clusterName)
-                    .and(q -> q.eq(FlinkCluster::getTenantId, tenantId).or().eq(FlinkCluster::getClusterScope, "PLATFORM"))
-                    .last("LIMIT 1")
-                    .one();
-            return cluster != null ? cluster.getId() : null;
-        } catch (Exception e) {
-            return null;
-        }
+    private FlinkCluster resolveDefaultCluster(String clusterName, Long tenantId) {
+        return flinkClusterService.lambdaQuery()
+                .eq(FlinkCluster::getClusterName, clusterName)
+                .and(q -> q.eq(FlinkCluster::getTenantId, tenantId).or().eq(FlinkCluster::getClusterScope, "PLATFORM"))
+                .orderByAsc(FlinkCluster::getId)
+                .last("LIMIT 1")
+                .one();
     }
 
     boolean isBatchJob(StreamParkSourceRepository.SourceJob sourceJob) {
@@ -584,7 +584,8 @@ public class StreamParkFlinkJobMigrationService {
     private void migrateVariables(
             Set<String> names,
             Long tenantId,
-            StreamParkSourceRepository.ConnectionDetails connection) {
+            StreamParkSourceRepository.ConnectionDetails connection,
+            boolean rewriteWarehouse) {
         if (names.isEmpty()) {
             return;
         }
@@ -595,7 +596,7 @@ public class StreamParkFlinkJobMigrationService {
                     .last("LIMIT 1")
                     .one();
             String variableValue = normalizeMigratedVariableValue(
-                    variable.getVariableName(), variable.getVariableValue());
+                    variable.getVariableName(), variable.getVariableValue(), rewriteWarehouse);
             if (existing == null) {
                 Variable target = new Variable();
                 target.setVariableName(variable.getVariableName());
@@ -611,11 +612,12 @@ public class StreamParkFlinkJobMigrationService {
         }
     }
 
-    static String normalizeMigratedVariableValue(String variableName, String variableValue) {
+    static String normalizeMigratedVariableValue(String variableName, String variableValue, boolean rewriteWarehouse) {
         if (!PAIMON_CATALOG_VARIABLES.contains(variableName) || variableValue == null) {
             return variableValue;
         }
-        String normalized = variableValue.replace(LEGACY_PAIMON_WAREHOUSE, RAYFLOW_PAIMON_WAREHOUSE);
+        String normalized = rewriteWarehouse
+                ? LEGACY_PAIMON_WAREHOUSE_URI.matcher(variableValue).replaceAll(RAYFLOW_PAIMON_WAREHOUSE) : variableValue;
         if (USE_CATALOG_PATTERN.matcher(normalized).find()) {
             return normalized;
         }
@@ -656,4 +658,5 @@ public class StreamParkFlinkJobMigrationService {
         return names;
     }
 
+    private record MigrationTarget(StreamParkSourceRepository.SourceJob source, FlinkCluster cluster, Job existing) {}
 }

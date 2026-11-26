@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -18,11 +19,11 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 public class TenantAccessService {
 
     public static final String TENANT_HEADER = "X-Tenant-Slug";
+    private static final String SELECTED_TENANT = TenantAccessService.class.getName() + ".selectedTenant";
     private static final String LOCKED_TENANT_MESSAGE = "当前工作空间已锁定，禁止人工写入或变更操作";
 
     private final UserService userService;
     private final TenantService tenantService;
-    private final TenantUserService tenantUserService;
 
     public User requireCurrentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -46,7 +47,18 @@ public class TenantAccessService {
     public Tenant requireCurrentTenant() {
         User user = requireCurrentUser();
         HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+        if (request.getAttribute(SELECTED_TENANT) instanceof Tenant tenant) {
+            return tenant;
+        }
         return tenantService.resolveTenantForUser(user.getId(), request.getHeader(TENANT_HEADER));
+    }
+
+    public void selectCurrentTenant(HttpServletRequest request, String parameterName) {
+        String slug = request.getParameter(parameterName);
+        if (!StringUtils.hasText(slug)) {
+            slug = request.getHeader(TENANT_HEADER);
+        }
+        request.setAttribute(SELECTED_TENANT, tenantService.resolveTenantForUser(requireCurrentUser().getId(), slug));
     }
 
     public Long requireCurrentTenantId() {
@@ -65,19 +77,6 @@ public class TenantAccessService {
         if (Boolean.TRUE.equals(tenant.getLocked())) {
             throw new BusinessException(ResultCode.FORBIDDEN.getCode(), LOCKED_TENANT_MESSAGE);
         }
-    }
-
-    /**
-     * 校验当前登录用户是否可以访问指定工作空间。
-     *
-     * 该方法不依赖 X-Tenant-Slug，适用于浏览器直接打开的新页面或其静态资源请求。
-     */
-    public void requireTenantAccess(Long tenantId) {
-        User user = requireCurrentUser();
-        if (PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole())) {
-            return;
-        }
-        tenantUserService.getRequiredMembership(tenantId, user.getId());
     }
 
     private static boolean isSafeMethod(String method) {

@@ -1,6 +1,9 @@
 'use client';
 
 import { ConfirmModal, Field, Modal, Tooltip } from '@/components/ui';
+import { useState } from 'react';
+import { isK8sSessionJob } from '@/features/development/lib/execution-mode';
+import type { JobResponse } from '@/shared/api';
 import { DevelopmentContextMenus } from '@/features/development/components/development-context-menus';
 import { DevelopmentJobSidebar } from '@/features/development/components/development-job-sidebar';
 import { DevelopmentMainContent } from '@/features/development/components/development-main-content';
@@ -15,6 +18,9 @@ import { toast } from '@/lib/toast';
 import { useDevelopmentWorkspaceController } from '../hooks/use-development-workspace-controller';
 
 export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWorkspaceController>[0]) {
+  const [recoveryJob, setRecoveryJob] = useState<JobResponse | null>(null);
+  const [recoveryJobId, setRecoveryJobId] = useState('');
+  const [recovering, setRecovering] = useState(false);
   const {
     handleSaveCurrentJob,
     sidebarCollapsed,
@@ -41,6 +47,8 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
     draggingGroupKey,
     draggingJobId,
     groupTree,
+    legacyGroupCount,
+    confirmLegacyGroupsImport,
     jobSearch,
     jobsSearchLoading,
     openCreateGroup,
@@ -252,6 +260,16 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
     triggerSavepointPending,
     updatePending,
   } = useDevelopmentWorkspaceController(props);
+
+  async function submitRecovery() {
+    if (!recoveryJob || !recoveryJobId.trim() || recovering) return;
+    setRecovering(true);
+    try {
+      if (await handleRecoverRuntimeJob(recoveryJob, recoveryJobId)) setRecoveryJob(null);
+    } finally {
+      setRecovering(false);
+    }
+  }
   return (
     <>
       <div className="flex min-h-[420px] flex-col items-center justify-center rounded-lg border border-dashed border-border-subtle bg-white px-6 py-12 text-center shadow-card lg:hidden">
@@ -302,6 +320,8 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
               draggingGroupKey={draggingGroupKey}
               draggingJobId={draggingJobId}
               groupTree={groupTree}
+              legacyGroupCount={legacyGroupCount}
+              onImportLegacyGroups={confirmLegacyGroupsImport}
               isRefreshing={developRefreshing}
               jobSearch={jobSearch}
               loading={developInitialLoading || jobsSearchLoading}
@@ -423,7 +443,14 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
             setOpsPageSize(nextSize);
           }}
           onOpsPublish={handlePublishJob}
-          onOpsRecoverRuntime={handleRecoverRuntimeJob}
+          onOpsRecoverRuntime={(job) => {
+            if (isK8sSessionJob(job)) {
+              setRecoveryJobId('');
+              setRecoveryJob(job);
+            } else {
+              void handleRecoverRuntimeJob(job);
+            }
+          }}
           onOpsSavepoint={openJobSavepoint}
           onOpsSortChange={handleOpsSortChange}
           onOpsStatusFilterChange={handleOpsFilterChange}
@@ -685,6 +712,33 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
             />
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={recoveryJob !== null}
+        title="恢复运行实例"
+        description={recoveryJob?.jobName}
+        size="sm"
+        submitLabel="恢复"
+        closeDisabled={recovering}
+        submitLoading={recovering}
+        submitDisabled={!recoveryJobId.trim()}
+        onOpenChange={(open) => { if (!open) setRecoveryJob(null); }}
+        onSubmit={submitRecovery}
+      >
+        <Field
+          autoFocus
+          label="Flink Job ID"
+          hint="输入要重新绑定的运行实例 ID"
+          value={recoveryJobId}
+          onChange={(event) => setRecoveryJobId(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              void submitRecovery();
+            }
+          }}
+        />
       </Modal>
 
       <DevelopmentModals

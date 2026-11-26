@@ -438,6 +438,76 @@ export const useMigrateStreamParkJobs = <TError = ErrorType<RVoid>,
       > => {
       return useMutation(getMigrateStreamParkJobsMutationOptions(options), queryClient);
     }
+    export const getPreviewStreamParkMigrationUrl = () => {
+
+
+
+
+  return `/api/plugins/streampark-migration/jobs:migrate/preview`
+}
+
+/**
+ * @summary 预览 StreamPark 作业迁移
+ */
+export const previewStreamParkMigration = async (streamParkMigrationRequest: StreamParkMigrationRequest, options?: RequestInit): Promise<StreamParkMigrationResultResponse> => {
+
+  return customFetch<StreamParkMigrationResultResponse>(getPreviewStreamParkMigrationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(streamParkMigrationRequest)
+  }
+);}
+
+
+
+
+
+export const getPreviewStreamParkMigrationMutationOptions = <TError = ErrorType<RVoid>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewStreamParkMigration>>, TError,{data: StreamParkMigrationRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewStreamParkMigration>>, TError,{data: StreamParkMigrationRequest}, TContext> => {
+
+const mutationKey = ['previewStreamParkMigration'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewStreamParkMigration>>, {data: StreamParkMigrationRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewStreamParkMigration(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewStreamParkMigrationMutationResult = NonNullable<Awaited<ReturnType<typeof previewStreamParkMigration>>>
+    export type PreviewStreamParkMigrationMutationBody = StreamParkMigrationRequest
+    export type PreviewStreamParkMigrationMutationError = ErrorType<RVoid>
+
+    /**
+ * @summary 预览 StreamPark 作业迁移
+ */
+export const usePreviewStreamParkMigration = <TError = ErrorType<RVoid>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewStreamParkMigration>>, TError,{data: StreamParkMigrationRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewStreamParkMigration>>,
+        TError,
+        {data: StreamParkMigrationRequest},
+        TContext
+      > => {
+      return useMutation(getPreviewStreamParkMigrationMutationOptions(options), queryClient);
+    }
     export const getListStreamParkSourceJobsUrl = () => {
 
 

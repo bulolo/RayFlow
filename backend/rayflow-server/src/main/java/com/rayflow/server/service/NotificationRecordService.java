@@ -9,8 +9,6 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.NotificationRecordMapper;
 import com.rayflow.server.model.entity.NotificationChannel;
 import com.rayflow.server.model.entity.NotificationRecord;
-import com.rayflow.server.model.entity.Tenant;
-import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.response.resource.NotificationRecordResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,7 +34,6 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
     private static final int MAX_LIMIT = 100;
 
     private final TenantAccessService tenantAccessService;
-    private final TenantService tenantService;
 
     private final Map<Long, List<SseSubscription>> tenantEmitters = new ConcurrentHashMap<>();
 
@@ -103,21 +100,20 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
                 .update();
     }
 
-    public SseEmitter subscribe(String tenantSlug, String channelType) {
-        User user = tenantAccessService.requireCurrentUser();
-        Tenant tenant = tenantService.resolveTenantForUser(user.getId(), tenantSlug);
+    public SseEmitter subscribe(String channelType) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
         SseEmitter emitter = new SseEmitter(0L);
         SseSubscription subscription = new SseSubscription(emitter, trimToNull(channelType));
-        tenantEmitters.computeIfAbsent(tenant.getId(), ignored -> new CopyOnWriteArrayList<>()).add(subscription);
-        emitter.onCompletion(() -> removeEmitter(tenant.getId(), subscription));
-        emitter.onTimeout(() -> removeEmitter(tenant.getId(), subscription));
-        emitter.onError(ignored -> removeEmitter(tenant.getId(), subscription));
+        tenantEmitters.computeIfAbsent(tenantId, ignored -> new CopyOnWriteArrayList<>()).add(subscription);
+        emitter.onCompletion(() -> removeEmitter(tenantId, subscription));
+        emitter.onTimeout(() -> removeEmitter(tenantId, subscription));
+        emitter.onError(ignored -> removeEmitter(tenantId, subscription));
         try {
             emitter.send(SseEmitter.event()
                     .name("connected")
-                    .data(Map.of("tenantId", tenant.getId())));
+                    .data(Map.of("tenantId", tenantId)));
         } catch (IOException e) {
-            removeEmitter(tenant.getId(), subscription);
+            removeEmitter(tenantId, subscription);
         }
         return emitter;
     }

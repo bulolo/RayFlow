@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.exception.JobSubmissionException;
 import com.rayflow.flink.client.FlinkErrorParser;
 import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
@@ -384,12 +385,20 @@ public class JobRuntimeService {
                 submissionResult = restFlinkJobSubmitter.submit(runtimeJob, cluster);
             }
         } catch (BusinessException e) {
-            if (existingExecution == null) recordSubmissionFailure(job, execution, e);
+            if (existingExecution == null) {
+                recordSubmissionFailure(job, execution, e);
+                throw new JobSubmissionException(e, execution.getId());
+            }
             throw e;
         } catch (Exception e) {
             log.error("Failed to start job: {}", e.getMessage());
-            if (existingExecution == null) recordSubmissionFailure(job, execution, e);
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "启动作业失败: " + FlinkErrorParser.parse(e), e);
+            BusinessException failure = new BusinessException(
+                    ResultCode.BAD_REQUEST.getCode(), "启动作业失败: " + FlinkErrorParser.parse(e), e);
+            if (existingExecution == null) {
+                recordSubmissionFailure(job, execution, e);
+                throw new JobSubmissionException(failure, execution.getId());
+            }
+            throw failure;
         }
 
         boolean terminal = submissionResult.terminal();

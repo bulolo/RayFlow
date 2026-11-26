@@ -54,6 +54,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     private static final Pattern JAR_VERSION_PATTERN = Pattern.compile("[-_.](v?\\d+(?:\\.\\d+){1,3}(?:[-_.]?(?:SNAPSHOT|RELEASE|FINAL|RC\\d*|BETA\\d*|ALPHA\\d*))?)$", Pattern.CASE_INSENSITIVE);
 
     private final TenantAccessService tenantAccessService;
+    private final TenantService tenantService;
     private final JobMapper jobMapper;
     private final JobVersionMapper jobVersionMapper;
     private final RayflowArtifactProperties artifactProperties;
@@ -250,6 +251,14 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     }
 
     public FlinkJarResource findActiveByStorageUriForTenant(String storageUri, Long tenantId) {
+        FlinkJarResource resource = findRegisteredMainJar(storageUri, tenantId);
+        if (resource == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "主 JAR 资源不存在或未启用");
+        }
+        return resource;
+    }
+
+    private FlinkJarResource findVisibleActiveByStorageUri(String storageUri, Long tenantId) {
         FlinkJarResource resource = lambdaQuery()
                 .eq(FlinkJarResource::getStorageUri, storageUri)
                 .eq(FlinkJarResource::getStatus, ResourceStatus.ACTIVE.value())
@@ -260,10 +269,46 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
                                 .eq(FlinkJarResource::getTenantId, tenantId)))
                 .last("LIMIT 1")
                 .one();
-        if (resource == null) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "主 JAR 资源不存在或未启用");
+        if (resource != null && SCOPE_TENANT.equals(resource.getResourceScope())
+                && ResourceObjectStorageService.isWorkspaceArtifactUri(storageUri, artifactS3().bucket())
+                && !ResourceObjectStorageService.ownsArtifactUri(
+                        tenantService.getRequiredById(tenantId), artifactS3().bucket(), storageUri)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "主 JAR 对象不属于当前工作空间");
         }
         return resource;
+    }
+
+    private FlinkJarResource findRegisteredMainJar(String storageUri, Long tenantId) {
+        FlinkJarResource current = findVisibleActiveByStorageUri(storageUri, tenantId);
+        String legacyRoot = "s3://" + artifactS3().bucket() + "/" + BuiltinResourceNames.SYSTEM_JAR_OBJECT_PREFIX;
+        if (current != null || storageUri == null || !storageUri.startsWith(legacyRoot)) return current;
+
+        String fileName = storageUri.substring(legacyRoot.length());
+        if (!fileName.matches("[A-Za-z0-9._+-]+\\.jar") || isJarUriRegistered(storageUri)) return null;
+        return lambdaQuery()
+                .eq(FlinkJarResource::getResourceScope, SCOPE_PLATFORM)
+                .eq(FlinkJarResource::getStatus, ResourceStatus.ACTIVE.value())
+                .apply("concat(resource_name, '-', resource_version, '.jar') = {0}", fileName)
+                .orderByAsc(FlinkJarResource::getId)
+                .last("LIMIT 1")
+                .one();
+    }
+
+    private boolean isJarUriRegistered(String storageUri) {
+        return lambdaQuery().eq(FlinkJarResource::getStorageUri, storageUri).exists();
+    }
+
+    public String resolveRestMainJarUri(String storageUri, Long tenantId) {
+        FlinkJarResource resource = findRegisteredMainJar(storageUri, tenantId);
+        if (resource != null) {
+            return resource.getStorageUri();
+        }
+        if (!isJarUriRegistered(storageUri) && ResourceObjectStorageService.ownsArtifactUri(
+                tenantService.getRequiredById(tenantId), artifactS3().bucket(), storageUri)) {
+            return storageUri;
+        }
+        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                "主 JAR 资源不存在、未启用或不属于当前工作空间，请在资源中心登记后重试");
     }
 
     public void validateFlinkCompatibility(List<FlinkJarResource> resources, String runtimeVersion) {

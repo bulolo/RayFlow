@@ -1527,6 +1527,8 @@ export interface BuiltinPluginResponse {
   installed?: boolean;
 }
 
+export type StreamParkMigrationRequestTargetClusterIds = {[key: string]: number};
+
 export interface StreamParkMigrationRequest {
   /**
      * @minItems 0
@@ -1536,11 +1538,30 @@ export interface StreamParkMigrationRequest {
      */
   jobNames: string[];
   clusterId?: number;
+  rewriteLegacyWarehouse?: boolean;
+  /**
+     * @minItems 0
+     * @maxItems 2000
+     * @items.minLength 0
+     * @items.maxLength 255
+     */
+  overwriteJobNames?: string[];
+  targetClusterIds?: StreamParkMigrationRequestTargetClusterIds;
+}
+
+export interface StreamParkMigrationTarget {
+  jobName?: string;
+  clusterId?: number;
+  clusterName?: string;
+  overwritesExisting?: boolean;
 }
 
 export interface StreamParkMigrationResultResponse {
   migratedCount?: number;
   jobNames?: string[];
+  targets?: StreamParkMigrationTarget[];
+  legacyWarehouseSource?: string;
+  legacyWarehouseTarget?: string;
 }
 
 export type FlinkDependencyAction = typeof FlinkDependencyAction[keyof typeof FlinkDependencyAction];
@@ -2006,6 +2027,14 @@ export interface FlinkSqlValidateRequest {
   variables?: FlinkSqlValidateRequestVariables;
 }
 
+export type FlinkSqlValidateResponseValidationMode = typeof FlinkSqlValidateResponseValidationMode[keyof typeof FlinkSqlValidateResponseValidationMode];
+
+
+export const FlinkSqlValidateResponseValidationMode = {
+  REQUESTED_RUNTIME: 'REQUESTED_RUNTIME',
+  BUILTIN_FALLBACK: 'BUILTIN_FALLBACK',
+} as const;
+
 export interface StatementResult {
   index?: number;
   type?: string;
@@ -2024,6 +2053,9 @@ export interface FlinkSqlValidateResponse {
   column?: number;
   statementCount?: number;
   results?: StatementResult[];
+  validationRuntimeId?: number;
+  validationRuntimeName?: string;
+  validationMode?: FlinkSqlValidateResponseValidationMode;
 }
 
 export interface FlinkSqlPreviewRequest {

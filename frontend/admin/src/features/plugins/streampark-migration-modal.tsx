@@ -8,6 +8,9 @@ import {
   getStreamParkMigrationSource,
   listStreamParkSourceJobs,
   migrateStreamParkJobs,
+  previewStreamParkMigration,
+  TENANT_HEADER,
+  type StreamParkMigrationResultResponse,
   type StreamParkSourceJobResponse,
 } from '@/shared/api';
 import { Button, ConfirmModal, Modal, Select } from '@/components/ui';
@@ -30,9 +33,11 @@ export function StreamParkMigrationModal({
   const [jobs, setJobs] = useState<StreamParkSourceJobResponse[]>([]);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [keyword, setKeyword] = useState('');
-  const [busy, setBusy] = useState<'load' | 'migrate' | null>(null);
+  const [busy, setBusy] = useState<'load' | 'preview' | 'migrate' | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [confirmationOpen, setConfirmationOpen] = useState(false);
+  const [preview, setPreview] = useState<StreamParkMigrationResultResponse | null>(null);
+  const [overwriteConfirmed, setOverwriteConfirmed] = useState(false);
+  const [rewriteLegacyWarehouse, setRewriteLegacyWarehouse] = useState(true);
   const [selectedClusterId, setSelectedClusterId] = useState('');
   const runtimes = useWorkspaceFlinkRuntimes(open && configured);
   const runtimeOptions = useMemo(() => [
@@ -54,7 +59,7 @@ export function StreamParkMigrationModal({
       setKeyword('');
       setSelectedClusterId('');
       setLoadFailed(false);
-      setConfirmationOpen(false);
+      setPreview(null);
       try {
         const value = await getStreamParkMigrationSource();
         if (!active) return;
@@ -95,16 +100,46 @@ export function StreamParkMigrationModal({
     }
   }
 
+  const requestOptions = workspaceKey ? { headers: { [TENANT_HEADER]: workspaceKey } } : undefined;
+  const conflicts = (preview?.targets ?? []).filter((target) => target.overwritesExisting);
+
+  async function previewSelected() {
+    if (!selected.size) return;
+    setBusy('preview');
+    setOverwriteConfirmed(false);
+    setRewriteLegacyWarehouse(true);
+    try {
+      const result = await previewStreamParkMigration({
+        jobNames: [...selected],
+        clusterId: selectedClusterId ? Number(selectedClusterId) : undefined,
+      }, requestOptions);
+      setPreview(result);
+    } catch (error) {
+      toast.error(getErrorMessage(error, '无法预览 StreamPark 作业迁移'));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function migrateSelected() {
-    const jobNames = [...selected];
-    if (!jobNames.length) return;
+    if (!preview?.targets?.length || (conflicts.length > 0 && !overwriteConfirmed)) return;
+    const jobNames = preview.jobNames ?? [...selected];
+    const targetClusterIds = Object.fromEntries(preview.targets.flatMap((target) =>
+      target.jobName && target.clusterId ? [[target.jobName, target.clusterId] as const] : [],
+    ));
+    if (Object.keys(targetClusterIds).length !== jobNames.length) {
+      toast.error('迁移预览缺少目标运行时，请重新预览');
+      return;
+    }
     setBusy('migrate');
     try {
       const result = await migrateStreamParkJobs({
         jobNames,
-        clusterId: selectedClusterId ? Number(selectedClusterId) : undefined,
-      });
-      setConfirmationOpen(false);
+        targetClusterIds,
+        rewriteLegacyWarehouse,
+        overwriteJobNames: conflicts.flatMap((target) => target.jobName ? [target.jobName] : []),
+      }, requestOptions);
+      setPreview(null);
       toast.success(`迁移完成，共处理 ${result.migratedCount ?? jobNames.length} 个作业`);
     } catch (error) {
       toast.error(getErrorMessage(error, '迁移 StreamPark 作业失败'));
@@ -151,10 +186,11 @@ export function StreamParkMigrationModal({
   return <><Modal
     open={open}
     onOpenChange={(nextOpen) => {
-      if (!nextOpen) setConfirmationOpen(false);
+      if (!nextOpen) setPreview(null);
       onOpenChange(nextOpen);
     }}
     title="StreamPark 作业迁移"
+    closeDisabled={busy === 'preview' || busy === 'migrate'}
     description="读取插件中已配置的 StreamPark 数据库来源，选择作业并迁移到当前工作空间。"
     size="wide"
     showSubmit={false}
@@ -182,7 +218,7 @@ export function StreamParkMigrationModal({
             <input className="h-9 w-full rounded-lg border border-border pl-9 pr-3 text-sm outline-none focus:border-primary" value={keyword} placeholder="搜索作业或标签" onChange={(event) => setKeyword(event.target.value)} />
           </label>
           <Button variant="secondary" disabled={Boolean(busy) || !configured} onClick={() => void refreshJobs()}>{busy === 'load' ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}刷新</Button>
-          {canMigrate ? <Button variant="primary" disabled={Boolean(busy) || selected.size === 0} onClick={() => setConfirmationOpen(true)}>{busy === 'migrate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}迁移选中作业</Button> : null}
+          {canMigrate ? <Button variant="primary" disabled={Boolean(busy) || selected.size === 0} onClick={() => void previewSelected()}>{busy === 'preview' || busy === 'migrate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}迁移选中作业</Button> : null}
         </div>
         {!configured && busy !== 'load' ? <div className="flex flex-col items-center py-12 text-center text-sm text-muted-foreground"><Unplug className="mb-3 h-8 w-8 text-slate-300" />尚未配置数据库来源，请先关闭窗口并在插件中完成配置。</div> : !jobs.length ? <div className="py-12 text-center text-sm text-muted-foreground">{busy === 'load' ? '正在读取来源作业…' : loadFailed ? '来源作业读取失败，请检查插件配置后重试。' : '来源数据库中没有可迁移作业。'}</div> : <div className="max-h-[52vh] overflow-auto">
           <table className="w-full text-left text-sm">
@@ -195,12 +231,37 @@ export function StreamParkMigrationModal({
     </div>
   </Modal>
   <ConfirmModal
-    open={open && confirmationOpen}
-    title="迁移 StreamPark 作业"
+    open={open && preview !== null}
+    title="预览 StreamPark 迁移"
     confirmLabel="确认迁移"
-    description={`确定迁移选中的 ${selected.size} 个作业吗？${selectedClusterId ? '作业将迁移到所选 Flink 运行时。' : '运行时将按作业类型自动选择。'}同名作业将更新为 StreamPark 中的最新定义。`}
+    confirmDisabled={conflicts.length > 0 && !overwriteConfirmed}
+    description={
+      <div className="space-y-3">
+        <ul className="max-h-56 space-y-1 overflow-auto">
+          {(preview?.targets ?? []).map((target) => (
+            <li key={target.jobName} className="flex justify-between gap-3">
+              <span className="min-w-0 break-all">{target.jobName}</span>
+              <span className="shrink-0">{target.clusterName ?? target.clusterId}{target.overwritesExisting ? ' · 覆盖' : ' · 新建'}</span>
+            </li>
+          ))}
+        </ul>
+        {conflicts.length > 0 && (
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={overwriteConfirmed} onChange={(event) => setOverwriteConfirmed(event.target.checked)} />
+            确认覆盖预览中的 {conflicts.length} 个同名作业
+          </label>
+        )}
+        {preview?.legacyWarehouseSource && preview.legacyWarehouseTarget && (
+          <label className="flex items-start gap-2">
+            <input type="checkbox" className="mt-1" checked={rewriteLegacyWarehouse} onChange={(event) => setRewriteLegacyWarehouse(event.target.checked)} />
+            <span>将匹配的 Paimon 仓库地址从 <code>{preview.legacyWarehouseSource}</code> 改为 <code>{preview.legacyWarehouseTarget}</code></span>
+          </label>
+        )}
+      </div>
+    }
+    size="lg"
     loading={busy === 'migrate'}
-    onClose={() => setConfirmationOpen(false)}
+    onClose={() => setPreview(null)}
     onConfirm={migrateSelected}
   />
   </>;

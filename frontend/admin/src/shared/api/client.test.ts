@@ -1,18 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { downloadWorkspaceObjectStorageObject } from '@/shared/api';
 import { apiClient } from '@/shared/api/client';
-import * as tenantStorage from '@/shared/tenant/storage';
+import { TENANT_NAME_KEY, TENANT_SLUG_KEY } from '@/shared/tenant/storage';
+import { useTenantStore } from '@/stores/tenant-store';
 
 const originalDocument = globalThis.document;
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  useTenantStore.setState(useTenantStore.getInitialState());
   Object.defineProperty(globalThis, 'document', { configurable: true, value: originalDocument });
 });
 
 describe('apiClient response contract', () => {
   it.each(['application/octet-stream', 'application/json'])('preserves %s attachments and sends the chosen workspace', async (contentType) => {
-    vi.spyOn(tenantStorage, 'getStoredTenantSlug').mockReturnValue('second-workspace');
+    useTenantStore.setState({ selectedTenantSlug: 'second-workspace' });
     const bytes = Uint8Array.of(0, 255, 128, 65);
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(bytes, {
       headers: { 'Content-Type': contentType, 'Content-Disposition': 'attachment; filename="export.bin"' },
@@ -31,12 +34,40 @@ describe('apiClient response contract', () => {
     await expect(apiClient('/api/jobs')).resolves.toBeNull();
   });
 
+  it('keeps requests in the displayed workspace when another tab changes the stored selection', async () => {
+    const storage = new Map([[TENANT_SLUG_KEY, 'alpha'], [TENANT_NAME_KEY, 'Alpha']]);
+    vi.stubGlobal('window', { localStorage: { getItem: (key: string) => storage.get(key) ?? null } });
+    useTenantStore.getState().hydrateTenantSelection();
+    storage.set(TENANT_SLUG_KEY, 'beta');
+    storage.set(TENANT_NAME_KEY, 'Beta');
+    useTenantStore.getState().hydrateTenantSelection();
+
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'XSRF-TOKEN=token' } });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{"code":0}'));
+    await apiClient('/api/jobs', { method: 'POST', body: '{}' });
+
+    expect(useTenantStore.getState()).toMatchObject({ selectedTenantSlug: 'alpha', selectedOrg: 'Alpha' });
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('X-Tenant-Slug')).toBe('alpha');
+  });
+
   it.each([200, 409])('preserves the business code alongside HTTP status %d', async (status) => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response('{"code":40901,"msg":"版本已变更","data":null}', { status }),
     );
     await expect(apiClient('/api/jobs')).rejects.toMatchObject({
       status, code: 40901, message: '版本已变更',
+    });
+  });
+
+  it('preserves the execution ID of a failed submission', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('{"code":400,"msg":"提交失败"}', {
+        status: 400,
+        headers: { 'X-RayFlow-Execution-Id': '42' },
+      }),
+    );
+    await expect(apiClient('/api/jobs/1:debug')).rejects.toMatchObject({
+      code: 400, status: 400, executionId: 42,
     });
   });
 
@@ -191,11 +222,11 @@ describe('apiClient CSRF protection', () => {
 
   it('does not replay after the workspace changes during refresh', async () => {
     Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'XSRF-TOKEN=token' } });
-    const tenant = vi.spyOn(tenantStorage, 'getStoredTenantSlug').mockReturnValue('first');
+    useTenantStore.setState({ selectedTenantSlug: 'first' });
     const fetchMock = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response('{}', { status: 403, headers: { 'X-RayFlow-Error': 'CSRF_INVALID' } }))
       .mockImplementationOnce(async () => {
-        tenant.mockReturnValue('second');
+        useTenantStore.setState({ selectedTenantSlug: 'second' });
         return new Response('{}');
       });
     await expect(apiClient('/api/jobs/1/versions', { method: 'POST', body: '{}' }))
