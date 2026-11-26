@@ -157,14 +157,17 @@ pathlib.Path(output).write_bytes(source.read_bytes())
         self.assertIn('Reusing 1 verified dependencies', result.stdout)
         self.assertEqual(1, self.curl_log.read_text().splitlines().count(self.key))
 
-    def test_compose_and_helm_share_installer_and_legacy_upgrade_mounts(self):
+    def test_compose_and_helm_share_installer_with_production_upgrade_bridge(self):
         self.assertEqual(SCRIPT.read_text(), (ROOT / 'deploy/helm/rayflow/files/start-rayflow-standalone.sh').read_text())
-        for name in ['docker-compose.dev.yml', 'deploy/docker-compose.yml']:
-            content = (ROOT / name).read_text()
-            self.assertIn('/opt/rayflow/flink-lib', content)
+        development = (ROOT / 'docker-compose.dev.yml').read_text()
+        production = (ROOT / 'deploy/docker-compose.yml').read_text()
+        self.assertNotIn('/opt/rayflow/flink-lib', development)
+        self.assertIn('/opt/rayflow/flink-lib', production)
+        for content in [development, production]:
+            self.assertIn('start-rayflow-standalone.sh:/opt/flink/bin/rayflow-standalone.sh:ro', content)
             backend = content.split('  backend:', 1)[1].split('\n  worker:', 1)[0]
             self.assertNotIn('      flink:', backend)
-        production_backend = (ROOT / 'deploy/docker-compose.yml').read_text().split('  backend:', 1)[1].split('\n  worker:', 1)[0]
+        production_backend = production.split('  backend:', 1)[1].split('\n  worker:', 1)[0]
         self.assertIn('/var/run/docker.sock:/var/run/docker.sock', production_backend)
         self.assertIn('COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker', (ROOT / 'backend/Dockerfile.prod').read_text())
         make = (ROOT / 'Makefile').read_text()

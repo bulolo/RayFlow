@@ -306,8 +306,6 @@ services:
         s3.path.style.access: true
         s3.region: ${RAYFLOW_ARTIFACT_S3_REGION:-us-east-1}
     volumes:
-      # Upgrade bridge for existing local Flink runtime JARs before S3 publication.
-      - ${RAYFLOW_FLINK_LIB_DIR:-./deploy/docker/flink/custom-lib}:/opt/rayflow/flink-lib:ro
       - ./deploy/docker/flink/start-rayflow-standalone.sh:/opt/flink/bin/rayflow-standalone.sh:ro
     deploy:
       resources:
