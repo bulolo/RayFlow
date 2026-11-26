@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.service.TenantAccessService;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.annotation.PreDestroy;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,25 +17,59 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.LongConsumer;
+import java.util.stream.Collectors;
 
 @Service
 public class FlinkDependencyService {
-    public record Request(String profileId, String action, List<String> componentIds, List<Long> artifactIds,
+    @Schema(enumAsRef = true)
+    public enum FlinkDependencyAction {
+        PUBLISH, PREPARE, CHECK, REDOWNLOAD, CLEANUP, PUBLISH_RUNTIME, RESTART_RUNTIME
+    }
+
+    @Schema(name = "FlinkDependencyTaskRequest", requiredProperties = {"profileId", "action"})
+    public record Request(String profileId,
+                          @Schema(implementation = FlinkDependencyAction.class) String action,
+                          List<String> componentIds, List<Long> artifactIds,
                           Map<String, String> componentVersions) {
         public Request(String profileId, String action, List<String> componentIds, List<Long> artifactIds) {
             this(profileId, action, componentIds, artifactIds, Map.of());
         }
     }
+    @Schema(name = "FlinkDependencyProgress", requiredProperties = {"id", "name", "status", "bytes", "message"})
     public record Progress(String id, String name, String status, long bytes, String message) { }
-    // Keep this schema distinct from the existing Debezium remote-connector Task.
-    public record FlinkDependencyTask(String id, String profileId, String action, String status, List<Progress> items) { }
+
+    @Schema(requiredProperties = {"id", "profileId", "action", "status", "items"})
+    public record FlinkDependencyTask(String id, String profileId,
+                                      @Schema(implementation = FlinkDependencyAction.class) String action,
+                                      String status, List<Progress> items) { }
+
+    @Schema(name = "FlinkDependencyStoredArtifact", requiredProperties = {
+            "id", "profileId", "componentId", "version", "storageUri", "checksum", "byteSize", "status", "createdAt"})
     public record Stored(long id, String profileId, String componentId, String version, String storageUri,
                          String checksum, long byteSize, String status, LocalDateTime createdAt) { }
-    public record ExistingResource(long id, String scope, String storageUri, String checksum, String status, long byteSize) { }
-    public record ComponentState(FlinkDependencyCatalog.Artifact component, Stored stored, ExistingResource existing, boolean published, String publishedVersion, String publishedUri, Long resourceId, String resourceUri) { }
+
+    @Schema(name = "FlinkDependencyExistingResource", requiredProperties = {"id", "scope", "storageUri", "status", "byteSize"})
+    public record ExistingResource(long id, String scope, String storageUri, @Schema(nullable = true) String checksum,
+                                   String status, long byteSize) { }
+
+    @Schema(name = "FlinkDependencyComponentState", requiredProperties = {"component", "stored", "published"})
+    public record ComponentState(FlinkDependencyCatalog.Artifact component,
+                                 Stored stored,
+                                 ExistingResource existing,
+                                 boolean published,
+                                 @Schema(nullable = true) String publishedVersion,
+                                 @Schema(nullable = true) String publishedUri,
+                                 @Schema(nullable = true) Long resourceId,
+                                 @Schema(nullable = true) String resourceUri) { }
+
+    @Schema(name = "FlinkDependencyOverview", requiredProperties = {
+            "profiles", "components", "latestTask", "cleanupCandidates", "canManage", "canPublishRuntime", "runtimeStatus"})
     public record Overview(List<FlinkDependencyCatalog.Profile> profiles, List<ComponentState> components,
-                           FlinkDependencyTask latestTask, List<Stored> cleanupCandidates, boolean canManage, boolean canPublishRuntime, String runtimeStatus) { }
-    private static final Set<String> ACTIONS = Set.of("PUBLISH", "PREPARE", "CHECK", "REDOWNLOAD", "CLEANUP", "PUBLISH_RUNTIME", "RESTART_RUNTIME");
+                           FlinkDependencyTask latestTask, List<Stored> cleanupCandidates,
+                           boolean canManage, boolean canPublishRuntime, String runtimeStatus) { }
+
+    private static final Set<String> ACTIONS = Arrays.stream(FlinkDependencyAction.values())
+            .map(Enum::name).collect(Collectors.toUnmodifiableSet());
     private static final String INTERRUPT_TASK_SQL = """
             UPDATE rf_flink_dependency_task SET status='INTERRUPTED',
                 progress_json=(SELECT COALESCE(jsonb_agg(

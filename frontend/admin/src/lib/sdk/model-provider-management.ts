@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,23 +25,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  GetModelProviderConfig400,
-  GetModelProviderConfig404,
-  GetModelProviderConfig405,
-  GetModelProviderConfig500,
   ModelProviderConfigRequest,
   ModelProviderConfigResponse,
-  TestModelProviderConfig400,
-  TestModelProviderConfig404,
-  TestModelProviderConfig405,
-  TestModelProviderConfig500,
-  UpdateModelProviderConfig400,
-  UpdateModelProviderConfig404,
-  UpdateModelProviderConfig405,
-  UpdateModelProviderConfig500
+  RVoid
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -97,7 +87,7 @@ export const getGetModelProviderConfigQueryKey = () => {
     }
 
 
-export const getGetModelProviderConfigQueryOptions = <TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig405 | GetModelProviderConfig500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetModelProviderConfigQueryOptions = <TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -116,10 +106,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetModelProviderConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getModelProviderConfig>>>
-export type GetModelProviderConfigQueryError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig405 | GetModelProviderConfig500
+export type GetModelProviderConfigQueryError = ErrorType<RVoid>
 
 
-export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig405 | GetModelProviderConfig500>(
+export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getModelProviderConfig>>,
@@ -129,7 +119,7 @@ export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getM
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig405 | GetModelProviderConfig500>(
+export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getModelProviderConfig>>,
@@ -139,7 +129,7 @@ export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getM
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig405 | GetModelProviderConfig500>(
+export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -147,7 +137,7 @@ export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getM
  * @summary 获取当前工作空间模型提供商配置
  */
 
-export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig405 | GetModelProviderConfig500>(
+export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -190,7 +180,7 @@ export const updateModelProviderConfig = async (modelProviderConfigRequest: Mode
 
 
 
-export const getUpdateModelProviderConfigMutationOptions = <TError = UpdateModelProviderConfig400 | UpdateModelProviderConfig404 | UpdateModelProviderConfig405 | UpdateModelProviderConfig500,
+export const getUpdateModelProviderConfigMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext> => {
 
@@ -219,12 +209,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateModelProviderConfigMutationResult = NonNullable<Awaited<ReturnType<typeof updateModelProviderConfig>>>
     export type UpdateModelProviderConfigMutationBody = ModelProviderConfigRequest
-    export type UpdateModelProviderConfigMutationError = UpdateModelProviderConfig400 | UpdateModelProviderConfig404 | UpdateModelProviderConfig405 | UpdateModelProviderConfig500
+    export type UpdateModelProviderConfigMutationError = ErrorType<RVoid>
 
     /**
  * @summary 保存当前工作空间模型提供商配置
  */
-export const useUpdateModelProviderConfig = <TError = UpdateModelProviderConfig400 | UpdateModelProviderConfig404 | UpdateModelProviderConfig405 | UpdateModelProviderConfig500,
+export const useUpdateModelProviderConfig = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateModelProviderConfig>>,
@@ -260,7 +250,7 @@ export const testModelProviderConfig = async (modelProviderConfigRequest: ModelP
 
 
 
-export const getTestModelProviderConfigMutationOptions = <TError = TestModelProviderConfig400 | TestModelProviderConfig404 | TestModelProviderConfig405 | TestModelProviderConfig500,
+export const getTestModelProviderConfigMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof testModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext> => {
 
@@ -289,12 +279,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type TestModelProviderConfigMutationResult = NonNullable<Awaited<ReturnType<typeof testModelProviderConfig>>>
     export type TestModelProviderConfigMutationBody = ModelProviderConfigRequest
-    export type TestModelProviderConfigMutationError = TestModelProviderConfig400 | TestModelProviderConfig404 | TestModelProviderConfig405 | TestModelProviderConfig500
+    export type TestModelProviderConfigMutationError = ErrorType<RVoid>
 
     /**
  * @summary 测试模型提供商配置
  */
-export const useTestModelProviderConfig = <TError = TestModelProviderConfig400 | TestModelProviderConfig404 | TestModelProviderConfig405 | TestModelProviderConfig500,
+export const useTestModelProviderConfig = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof testModelProviderConfig>>,

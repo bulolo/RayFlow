@@ -5,15 +5,15 @@ import { useQuery } from '@tanstack/react-query';
 import { BookOpen, Info, Layers, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { Badge, Button } from '@/components/ui';
-import { fetchFlinkVersionSupport } from '@/shared/api';
+import { getFlinkVersionSupport, getGetFlinkVersionSupportQueryKey } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { ResourcePanelSkeleton } from '../components/resource-panel-skeleton';
 
 export function VersionSupportPanel({ embedded = false, onNavigate }: { embedded?: boolean; onNavigate?: () => void } = {}) {
   const [showPlanned, setShowPlanned] = useState(false);
   const query = useQuery({
-    queryKey: ['flink-version-support'],
-    queryFn: ({ signal }) => fetchFlinkVersionSupport(signal),
+    queryKey: getGetFlinkVersionSupportQueryKey(),
+    queryFn: ({ signal }) => getFlinkVersionSupport({ signal }),
     staleTime: 60_000,
   });
   if (query.isPending) return <ResourcePanelSkeleton />;
@@ -70,7 +70,7 @@ export function VersionSupportPanel({ embedded = false, onNavigate }: { embedded
               <th scope="col" className="px-5 py-3 font-medium">组件</th><th scope="col" className="px-5 py-3 font-medium">配套 / 参考版本</th><th scope="col" className="px-5 py-3 font-medium">用途 / 适配范围</th><th scope="col" className="px-5 py-3 font-medium">支持状态</th>
             </tr></thead>
             <tbody className="divide-y divide-border-subtle">
-              {selected.components.map((component) => (
+              {selected.components?.map((component) => (
                 <tr key={component.name} className="hover:bg-slate-50/60">
                   <th scope="row" className="px-5 py-3 font-medium text-slate-800">{component.name}</th>
                   <td className="px-5 py-3 font-mono text-xs text-slate-700">{component.version || '暂无对应配套版本'}</td>

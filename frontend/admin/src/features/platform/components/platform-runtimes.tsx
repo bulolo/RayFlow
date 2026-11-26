@@ -10,11 +10,13 @@ import { DataTable } from '@/components/data-display/data-table';
 import { Button, Badge, ConfirmModal, SectionCard, SectionHeader } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
 import {
+  type FlinkDependencyTask,
+  type FlinkDependencyTaskRequest,
   type FlinkRuntimeResponse,
   useCheckFlinkRuntime,
   getFlinkDependencyTask,
+  startFlinkDependencyTask,
 } from '@/shared/api';
-import { startFlinkDependencyTask, type DependencyTask } from '@/shared/api/flink-dependencies';
 
 function statusTone(status?: string): 'success' | 'danger' | 'warning' | 'neutral' {
   if (status === 'RUNNING') return 'success';
@@ -34,7 +36,7 @@ export function PlatformRuntimes() {
   const clusters = useWorkspaceFlinkRuntimes();
   const checkCluster = useCheckFlinkRuntime();
   const [restartTarget, setRestartTarget] = useState<FlinkRuntimeResponse | null>(null);
-  const [submittedTask, setSubmittedTask] = useState<DependencyTask | null>(null);
+  const [submittedTask, setSubmittedTask] = useState<FlinkDependencyTask | null>(null);
   const [hiddenTaskId, setHiddenTaskId] = useState<string | null>(null);
   const taskQuery = useQuery({
     queryKey: ['builtin-runtime-restart', submittedTask?.id],
@@ -46,7 +48,7 @@ export function PlatformRuntimes() {
   const task = taskQuery.data ?? submittedTask;
   const restarting = Boolean(task && !['SUCCEEDED', 'FAILED', 'INTERRUPTED'].includes(task.status ?? ''));
   const restartRuntime = useMutation({
-    mutationFn: startFlinkDependencyTask,
+    mutationFn: (request: FlinkDependencyTaskRequest) => startFlinkDependencyTask(request),
     onSuccess: (createdTask) => {
       setSubmittedTask(createdTask);
       setHiddenTaskId(null);

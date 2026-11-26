@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,65 +25,17 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CheckDebeziumConnector400,
-  CheckDebeziumConnector404,
-  CheckDebeziumConnector405,
-  CheckDebeziumConnector500,
-  CreateDebeziumConnector200,
-  CreateDebeziumConnector400,
-  CreateDebeziumConnector404,
-  CreateDebeziumConnector405,
-  CreateDebeziumConnector500,
   DebeziumConnectorRequest,
   DebeziumConnectorResponse,
   DebeziumRemoteConnectorResponse,
-  DeleteDebeziumConnector200,
-  DeleteDebeziumConnector400,
-  DeleteDebeziumConnector404,
-  DeleteDebeziumConnector405,
-  DeleteDebeziumConnector500,
-  DeleteDebeziumRemoteConnector400,
-  DeleteDebeziumRemoteConnector404,
-  DeleteDebeziumRemoteConnector405,
-  DeleteDebeziumRemoteConnector500,
-  GetDebeziumConnector400,
-  GetDebeziumConnector404,
-  GetDebeziumConnector405,
-  GetDebeziumConnector500,
-  ListDebeziumConnectors400,
-  ListDebeziumConnectors404,
-  ListDebeziumConnectors405,
-  ListDebeziumConnectors500,
   ListDebeziumConnectorsParams,
-  ListDebeziumRemoteConnectors400,
-  ListDebeziumRemoteConnectors404,
-  ListDebeziumRemoteConnectors405,
-  ListDebeziumRemoteConnectors500,
+  NoResponseData,
   PageResponseDebeziumConnectorResponse,
-  PauseDebeziumRemoteConnector400,
-  PauseDebeziumRemoteConnector404,
-  PauseDebeziumRemoteConnector405,
-  PauseDebeziumRemoteConnector500,
-  RestartDebeziumRemoteConnector400,
-  RestartDebeziumRemoteConnector404,
-  RestartDebeziumRemoteConnector405,
-  RestartDebeziumRemoteConnector500,
-  RestartDebeziumRemoteConnectorTask400,
-  RestartDebeziumRemoteConnectorTask404,
-  RestartDebeziumRemoteConnectorTask405,
-  RestartDebeziumRemoteConnectorTask500,
-  ResumeDebeziumRemoteConnector400,
-  ResumeDebeziumRemoteConnector404,
-  ResumeDebeziumRemoteConnector405,
-  ResumeDebeziumRemoteConnector500,
-  UpdateDebeziumConnector200,
-  UpdateDebeziumConnector400,
-  UpdateDebeziumConnector404,
-  UpdateDebeziumConnector405,
-  UpdateDebeziumConnector500
+  RVoid
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -111,7 +63,7 @@ export const getGetDebeziumConnectorUrl = (id: number,) => {
 
 
 
-  return `/api/debezium/connectors/${id}`
+  return `/api/debezium/connectors/${encodeURIComponent(String(id))}`
 }
 
 /**
@@ -139,7 +91,7 @@ export const getGetDebeziumConnectorQueryKey = (id: number,) => {
     }
 
 
-export const getGetDebeziumConnectorQueryOptions = <TData = Awaited<ReturnType<typeof getDebeziumConnector>>, TError = GetDebeziumConnector400 | GetDebeziumConnector404 | GetDebeziumConnector405 | GetDebeziumConnector500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDebeziumConnector>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetDebeziumConnectorQueryOptions = <TData = Awaited<ReturnType<typeof getDebeziumConnector>>, TError = ErrorType<RVoid>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDebeziumConnector>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -158,10 +110,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetDebeziumConnectorQueryResult = NonNullable<Awaited<ReturnType<typeof getDebeziumConnector>>>
-export type GetDebeziumConnectorQueryError = GetDebeziumConnector400 | GetDebeziumConnector404 | GetDebeziumConnector405 | GetDebeziumConnector500
+export type GetDebeziumConnectorQueryError = ErrorType<RVoid>
 
 
-export function useGetDebeziumConnector<TData = Awaited<ReturnType<typeof getDebeziumConnector>>, TError = GetDebeziumConnector400 | GetDebeziumConnector404 | GetDebeziumConnector405 | GetDebeziumConnector500>(
+export function useGetDebeziumConnector<TData = Awaited<ReturnType<typeof getDebeziumConnector>>, TError = ErrorType<RVoid>>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDebeziumConnector>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDebeziumConnector>>,
@@ -171,7 +123,7 @@ export function useGetDebeziumConnector<TData = Awaited<ReturnType<typeof getDeb
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetDebeziumConnector<TData = Awaited<ReturnType<typeof getDebeziumConnector>>, TError = GetDebeziumConnector400 | GetDebeziumConnector404 | GetDebeziumConnector405 | GetDebeziumConnector500>(
+export function useGetDebeziumConnector<TData = Awaited<ReturnType<typeof getDebeziumConnector>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDebeziumConnector>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDebeziumConnector>>,
@@ -181,7 +133,7 @@ export function useGetDebeziumConnector<TData = Awaited<ReturnType<typeof getDeb
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetDebeziumConnector<TData = Awaited<ReturnType<typeof getDebeziumConnector>>, TError = GetDebeziumConnector400 | GetDebeziumConnector404 | GetDebeziumConnector405 | GetDebeziumConnector500>(
+export function useGetDebeziumConnector<TData = Awaited<ReturnType<typeof getDebeziumConnector>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDebeziumConnector>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -189,7 +141,7 @@ export function useGetDebeziumConnector<TData = Awaited<ReturnType<typeof getDeb
  * @summary 获取 Debezium 连接器详情
  */
 
-export function useGetDebeziumConnector<TData = Awaited<ReturnType<typeof getDebeziumConnector>>, TError = GetDebeziumConnector400 | GetDebeziumConnector404 | GetDebeziumConnector405 | GetDebeziumConnector500>(
+export function useGetDebeziumConnector<TData = Awaited<ReturnType<typeof getDebeziumConnector>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDebeziumConnector>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -211,16 +163,16 @@ export const getUpdateDebeziumConnectorUrl = (id: number,) => {
 
 
 
-  return `/api/debezium/connectors/${id}`
+  return `/api/debezium/connectors/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 更新 Debezium 连接器
  */
 export const updateDebeziumConnector = async (id: number,
-    debeziumConnectorRequest: DebeziumConnectorRequest, options?: RequestInit): Promise<UpdateDebeziumConnector200> => {
+    debeziumConnectorRequest: DebeziumConnectorRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<UpdateDebeziumConnector200>(getUpdateDebeziumConnectorUrl(id),
+  return customFetch<NoResponseData | null>(getUpdateDebeziumConnectorUrl(id),
   {
     ...options,
     method: 'PUT',
@@ -233,7 +185,7 @@ export const updateDebeziumConnector = async (id: number,
 
 
 
-export const getUpdateDebeziumConnectorMutationOptions = <TError = UpdateDebeziumConnector400 | UpdateDebeziumConnector404 | UpdateDebeziumConnector405 | UpdateDebeziumConnector500,
+export const getUpdateDebeziumConnectorMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDebeziumConnector>>, TError,{id: number;data: DebeziumConnectorRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateDebeziumConnector>>, TError,{id: number;data: DebeziumConnectorRequest}, TContext> => {
 
@@ -262,12 +214,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateDebeziumConnectorMutationResult = NonNullable<Awaited<ReturnType<typeof updateDebeziumConnector>>>
     export type UpdateDebeziumConnectorMutationBody = DebeziumConnectorRequest
-    export type UpdateDebeziumConnectorMutationError = UpdateDebeziumConnector400 | UpdateDebeziumConnector404 | UpdateDebeziumConnector405 | UpdateDebeziumConnector500
+    export type UpdateDebeziumConnectorMutationError = ErrorType<RVoid>
 
     /**
  * @summary 更新 Debezium 连接器
  */
-export const useUpdateDebeziumConnector = <TError = UpdateDebeziumConnector400 | UpdateDebeziumConnector404 | UpdateDebeziumConnector405 | UpdateDebeziumConnector500,
+export const useUpdateDebeziumConnector = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDebeziumConnector>>, TError,{id: number;data: DebeziumConnectorRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateDebeziumConnector>>,
@@ -282,15 +234,15 @@ export const useUpdateDebeziumConnector = <TError = UpdateDebeziumConnector400 |
 
 
 
-  return `/api/debezium/connectors/${id}`
+  return `/api/debezium/connectors/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 删除 Debezium 连接器
  */
-export const deleteDebeziumConnector = async (id: number, options?: RequestInit): Promise<DeleteDebeziumConnector200> => {
+export const deleteDebeziumConnector = async (id: number, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeleteDebeziumConnector200>(getDeleteDebeziumConnectorUrl(id),
+  return customFetch<NoResponseData | null>(getDeleteDebeziumConnectorUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -303,7 +255,7 @@ export const deleteDebeziumConnector = async (id: number, options?: RequestInit)
 
 
 
-export const getDeleteDebeziumConnectorMutationOptions = <TError = DeleteDebeziumConnector400 | DeleteDebeziumConnector404 | DeleteDebeziumConnector405 | DeleteDebeziumConnector500,
+export const getDeleteDebeziumConnectorMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDebeziumConnector>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteDebeziumConnector>>, TError,{id: number}, TContext> => {
 
@@ -332,12 +284,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteDebeziumConnectorMutationResult = NonNullable<Awaited<ReturnType<typeof deleteDebeziumConnector>>>
 
-    export type DeleteDebeziumConnectorMutationError = DeleteDebeziumConnector400 | DeleteDebeziumConnector404 | DeleteDebeziumConnector405 | DeleteDebeziumConnector500
+    export type DeleteDebeziumConnectorMutationError = ErrorType<RVoid>
 
     /**
  * @summary 删除 Debezium 连接器
  */
-export const useDeleteDebeziumConnector = <TError = DeleteDebeziumConnector400 | DeleteDebeziumConnector404 | DeleteDebeziumConnector405 | DeleteDebeziumConnector500,
+export const useDeleteDebeziumConnector = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDebeziumConnector>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteDebeziumConnector>>,
@@ -387,7 +339,7 @@ export const getListDebeziumConnectorsQueryKey = (params?: ListDebeziumConnector
     }
 
 
-export const getListDebeziumConnectorsQueryOptions = <TData = Awaited<ReturnType<typeof listDebeziumConnectors>>, TError = ListDebeziumConnectors400 | ListDebeziumConnectors404 | ListDebeziumConnectors405 | ListDebeziumConnectors500>(params?: ListDebeziumConnectorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumConnectors>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListDebeziumConnectorsQueryOptions = <TData = Awaited<ReturnType<typeof listDebeziumConnectors>>, TError = ErrorType<RVoid>>(params?: ListDebeziumConnectorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumConnectors>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -406,10 +358,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListDebeziumConnectorsQueryResult = NonNullable<Awaited<ReturnType<typeof listDebeziumConnectors>>>
-export type ListDebeziumConnectorsQueryError = ListDebeziumConnectors400 | ListDebeziumConnectors404 | ListDebeziumConnectors405 | ListDebeziumConnectors500
+export type ListDebeziumConnectorsQueryError = ErrorType<RVoid>
 
 
-export function useListDebeziumConnectors<TData = Awaited<ReturnType<typeof listDebeziumConnectors>>, TError = ListDebeziumConnectors400 | ListDebeziumConnectors404 | ListDebeziumConnectors405 | ListDebeziumConnectors500>(
+export function useListDebeziumConnectors<TData = Awaited<ReturnType<typeof listDebeziumConnectors>>, TError = ErrorType<RVoid>>(
  params: undefined |  ListDebeziumConnectorsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumConnectors>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listDebeziumConnectors>>,
@@ -419,7 +371,7 @@ export function useListDebeziumConnectors<TData = Awaited<ReturnType<typeof list
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListDebeziumConnectors<TData = Awaited<ReturnType<typeof listDebeziumConnectors>>, TError = ListDebeziumConnectors400 | ListDebeziumConnectors404 | ListDebeziumConnectors405 | ListDebeziumConnectors500>(
+export function useListDebeziumConnectors<TData = Awaited<ReturnType<typeof listDebeziumConnectors>>, TError = ErrorType<RVoid>>(
  params?: ListDebeziumConnectorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumConnectors>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listDebeziumConnectors>>,
@@ -429,7 +381,7 @@ export function useListDebeziumConnectors<TData = Awaited<ReturnType<typeof list
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListDebeziumConnectors<TData = Awaited<ReturnType<typeof listDebeziumConnectors>>, TError = ListDebeziumConnectors400 | ListDebeziumConnectors404 | ListDebeziumConnectors405 | ListDebeziumConnectors500>(
+export function useListDebeziumConnectors<TData = Awaited<ReturnType<typeof listDebeziumConnectors>>, TError = ErrorType<RVoid>>(
  params?: ListDebeziumConnectorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumConnectors>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -437,7 +389,7 @@ export function useListDebeziumConnectors<TData = Awaited<ReturnType<typeof list
  * @summary 获取 Debezium 连接器列表
  */
 
-export function useListDebeziumConnectors<TData = Awaited<ReturnType<typeof listDebeziumConnectors>>, TError = ListDebeziumConnectors400 | ListDebeziumConnectors404 | ListDebeziumConnectors405 | ListDebeziumConnectors500>(
+export function useListDebeziumConnectors<TData = Awaited<ReturnType<typeof listDebeziumConnectors>>, TError = ErrorType<RVoid>>(
  params?: ListDebeziumConnectorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumConnectors>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -465,9 +417,9 @@ export const getCreateDebeziumConnectorUrl = () => {
 /**
  * @summary 创建 Debezium 连接器
  */
-export const createDebeziumConnector = async (debeziumConnectorRequest: DebeziumConnectorRequest, options?: RequestInit): Promise<CreateDebeziumConnector200> => {
+export const createDebeziumConnector = async (debeziumConnectorRequest: DebeziumConnectorRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<CreateDebeziumConnector200>(getCreateDebeziumConnectorUrl(),
+  return customFetch<NoResponseData | null>(getCreateDebeziumConnectorUrl(),
   {
     ...options,
     method: 'POST',
@@ -480,7 +432,7 @@ export const createDebeziumConnector = async (debeziumConnectorRequest: Debezium
 
 
 
-export const getCreateDebeziumConnectorMutationOptions = <TError = CreateDebeziumConnector400 | CreateDebeziumConnector404 | CreateDebeziumConnector405 | CreateDebeziumConnector500,
+export const getCreateDebeziumConnectorMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDebeziumConnector>>, TError,{data: DebeziumConnectorRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createDebeziumConnector>>, TError,{data: DebeziumConnectorRequest}, TContext> => {
 
@@ -509,12 +461,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateDebeziumConnectorMutationResult = NonNullable<Awaited<ReturnType<typeof createDebeziumConnector>>>
     export type CreateDebeziumConnectorMutationBody = DebeziumConnectorRequest
-    export type CreateDebeziumConnectorMutationError = CreateDebeziumConnector400 | CreateDebeziumConnector404 | CreateDebeziumConnector405 | CreateDebeziumConnector500
+    export type CreateDebeziumConnectorMutationError = ErrorType<RVoid>
 
     /**
  * @summary 创建 Debezium 连接器
  */
-export const useCreateDebeziumConnector = <TError = CreateDebeziumConnector400 | CreateDebeziumConnector404 | CreateDebeziumConnector405 | CreateDebeziumConnector500,
+export const useCreateDebeziumConnector = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDebeziumConnector>>, TError,{data: DebeziumConnectorRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createDebeziumConnector>>,
@@ -529,7 +481,7 @@ export const useCreateDebeziumConnector = <TError = CreateDebeziumConnector400 |
 
 
 
-  return `/api/debezium/connectors/${id}:check`
+  return `/api/debezium/connectors/${encodeURIComponent(String(id))}:check`
 }
 
 /**
@@ -550,7 +502,7 @@ export const checkDebeziumConnector = async (id: number, options?: RequestInit):
 
 
 
-export const getCheckDebeziumConnectorMutationOptions = <TError = CheckDebeziumConnector400 | CheckDebeziumConnector404 | CheckDebeziumConnector405 | CheckDebeziumConnector500,
+export const getCheckDebeziumConnectorMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkDebeziumConnector>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof checkDebeziumConnector>>, TError,{id: number}, TContext> => {
 
@@ -579,12 +531,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CheckDebeziumConnectorMutationResult = NonNullable<Awaited<ReturnType<typeof checkDebeziumConnector>>>
 
-    export type CheckDebeziumConnectorMutationError = CheckDebeziumConnector400 | CheckDebeziumConnector404 | CheckDebeziumConnector405 | CheckDebeziumConnector500
+    export type CheckDebeziumConnectorMutationError = ErrorType<RVoid>
 
     /**
  * @summary 检测 Debezium 连接器
  */
-export const useCheckDebeziumConnector = <TError = CheckDebeziumConnector400 | CheckDebeziumConnector404 | CheckDebeziumConnector405 | CheckDebeziumConnector500,
+export const useCheckDebeziumConnector = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkDebeziumConnector>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof checkDebeziumConnector>>,
@@ -600,7 +552,7 @@ export const useCheckDebeziumConnector = <TError = CheckDebeziumConnector400 | C
 
 
 
-  return `/api/debezium/connectors/${id}/remote-connectors/${connectorName}:resume`
+  return `/api/debezium/connectors/${encodeURIComponent(String(id))}/remote-connectors/${encodeURIComponent(String(connectorName))}:resume`
 }
 
 /**
@@ -622,7 +574,7 @@ export const resumeDebeziumRemoteConnector = async (id: number,
 
 
 
-export const getResumeDebeziumRemoteConnectorMutationOptions = <TError = ResumeDebeziumRemoteConnector400 | ResumeDebeziumRemoteConnector404 | ResumeDebeziumRemoteConnector405 | ResumeDebeziumRemoteConnector500,
+export const getResumeDebeziumRemoteConnectorMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeDebeziumRemoteConnector>>, TError,{id: number;connectorName: string}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof resumeDebeziumRemoteConnector>>, TError,{id: number;connectorName: string}, TContext> => {
 
@@ -651,12 +603,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ResumeDebeziumRemoteConnectorMutationResult = NonNullable<Awaited<ReturnType<typeof resumeDebeziumRemoteConnector>>>
 
-    export type ResumeDebeziumRemoteConnectorMutationError = ResumeDebeziumRemoteConnector400 | ResumeDebeziumRemoteConnector404 | ResumeDebeziumRemoteConnector405 | ResumeDebeziumRemoteConnector500
+    export type ResumeDebeziumRemoteConnectorMutationError = ErrorType<RVoid>
 
     /**
  * @summary 恢复 Debezium Connect 远端连接器任务
  */
-export const useResumeDebeziumRemoteConnector = <TError = ResumeDebeziumRemoteConnector400 | ResumeDebeziumRemoteConnector404 | ResumeDebeziumRemoteConnector405 | ResumeDebeziumRemoteConnector500,
+export const useResumeDebeziumRemoteConnector = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeDebeziumRemoteConnector>>, TError,{id: number;connectorName: string}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof resumeDebeziumRemoteConnector>>,
@@ -672,7 +624,7 @@ export const useResumeDebeziumRemoteConnector = <TError = ResumeDebeziumRemoteCo
 
 
 
-  return `/api/debezium/connectors/${id}/remote-connectors/${connectorName}:restart`
+  return `/api/debezium/connectors/${encodeURIComponent(String(id))}/remote-connectors/${encodeURIComponent(String(connectorName))}:restart`
 }
 
 /**
@@ -694,7 +646,7 @@ export const restartDebeziumRemoteConnector = async (id: number,
 
 
 
-export const getRestartDebeziumRemoteConnectorMutationOptions = <TError = RestartDebeziumRemoteConnector400 | RestartDebeziumRemoteConnector404 | RestartDebeziumRemoteConnector405 | RestartDebeziumRemoteConnector500,
+export const getRestartDebeziumRemoteConnectorMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restartDebeziumRemoteConnector>>, TError,{id: number;connectorName: string}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof restartDebeziumRemoteConnector>>, TError,{id: number;connectorName: string}, TContext> => {
 
@@ -723,12 +675,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type RestartDebeziumRemoteConnectorMutationResult = NonNullable<Awaited<ReturnType<typeof restartDebeziumRemoteConnector>>>
 
-    export type RestartDebeziumRemoteConnectorMutationError = RestartDebeziumRemoteConnector400 | RestartDebeziumRemoteConnector404 | RestartDebeziumRemoteConnector405 | RestartDebeziumRemoteConnector500
+    export type RestartDebeziumRemoteConnectorMutationError = ErrorType<RVoid>
 
     /**
  * @summary 重启 Debezium Connect 远端连接器任务
  */
-export const useRestartDebeziumRemoteConnector = <TError = RestartDebeziumRemoteConnector400 | RestartDebeziumRemoteConnector404 | RestartDebeziumRemoteConnector405 | RestartDebeziumRemoteConnector500,
+export const useRestartDebeziumRemoteConnector = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restartDebeziumRemoteConnector>>, TError,{id: number;connectorName: string}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof restartDebeziumRemoteConnector>>,
@@ -744,7 +696,7 @@ export const useRestartDebeziumRemoteConnector = <TError = RestartDebeziumRemote
 
 
 
-  return `/api/debezium/connectors/${id}/remote-connectors/${connectorName}:pause`
+  return `/api/debezium/connectors/${encodeURIComponent(String(id))}/remote-connectors/${encodeURIComponent(String(connectorName))}:pause`
 }
 
 /**
@@ -766,7 +718,7 @@ export const pauseDebeziumRemoteConnector = async (id: number,
 
 
 
-export const getPauseDebeziumRemoteConnectorMutationOptions = <TError = PauseDebeziumRemoteConnector400 | PauseDebeziumRemoteConnector404 | PauseDebeziumRemoteConnector405 | PauseDebeziumRemoteConnector500,
+export const getPauseDebeziumRemoteConnectorMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseDebeziumRemoteConnector>>, TError,{id: number;connectorName: string}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof pauseDebeziumRemoteConnector>>, TError,{id: number;connectorName: string}, TContext> => {
 
@@ -795,12 +747,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PauseDebeziumRemoteConnectorMutationResult = NonNullable<Awaited<ReturnType<typeof pauseDebeziumRemoteConnector>>>
 
-    export type PauseDebeziumRemoteConnectorMutationError = PauseDebeziumRemoteConnector400 | PauseDebeziumRemoteConnector404 | PauseDebeziumRemoteConnector405 | PauseDebeziumRemoteConnector500
+    export type PauseDebeziumRemoteConnectorMutationError = ErrorType<RVoid>
 
     /**
  * @summary 暂停 Debezium Connect 远端连接器任务
  */
-export const usePauseDebeziumRemoteConnector = <TError = PauseDebeziumRemoteConnector400 | PauseDebeziumRemoteConnector404 | PauseDebeziumRemoteConnector405 | PauseDebeziumRemoteConnector500,
+export const usePauseDebeziumRemoteConnector = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseDebeziumRemoteConnector>>, TError,{id: number;connectorName: string}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof pauseDebeziumRemoteConnector>>,
@@ -817,7 +769,7 @@ export const usePauseDebeziumRemoteConnector = <TError = PauseDebeziumRemoteConn
 
 
 
-  return `/api/debezium/connectors/${id}/remote-connectors/${connectorName}/tasks/${taskId}:restart`
+  return `/api/debezium/connectors/${encodeURIComponent(String(id))}/remote-connectors/${encodeURIComponent(String(connectorName))}/tasks/${encodeURIComponent(String(taskId))}:restart`
 }
 
 /**
@@ -840,7 +792,7 @@ export const restartDebeziumRemoteConnectorTask = async (id: number,
 
 
 
-export const getRestartDebeziumRemoteConnectorTaskMutationOptions = <TError = RestartDebeziumRemoteConnectorTask400 | RestartDebeziumRemoteConnectorTask404 | RestartDebeziumRemoteConnectorTask405 | RestartDebeziumRemoteConnectorTask500,
+export const getRestartDebeziumRemoteConnectorTaskMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restartDebeziumRemoteConnectorTask>>, TError,{id: number;connectorName: string;taskId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof restartDebeziumRemoteConnectorTask>>, TError,{id: number;connectorName: string;taskId: number}, TContext> => {
 
@@ -869,12 +821,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type RestartDebeziumRemoteConnectorTaskMutationResult = NonNullable<Awaited<ReturnType<typeof restartDebeziumRemoteConnectorTask>>>
 
-    export type RestartDebeziumRemoteConnectorTaskMutationError = RestartDebeziumRemoteConnectorTask400 | RestartDebeziumRemoteConnectorTask404 | RestartDebeziumRemoteConnectorTask405 | RestartDebeziumRemoteConnectorTask500
+    export type RestartDebeziumRemoteConnectorTaskMutationError = ErrorType<RVoid>
 
     /**
  * @summary 重启 Debezium Connect 远端连接器 Task
  */
-export const useRestartDebeziumRemoteConnectorTask = <TError = RestartDebeziumRemoteConnectorTask400 | RestartDebeziumRemoteConnectorTask404 | RestartDebeziumRemoteConnectorTask405 | RestartDebeziumRemoteConnectorTask500,
+export const useRestartDebeziumRemoteConnectorTask = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restartDebeziumRemoteConnectorTask>>, TError,{id: number;connectorName: string;taskId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof restartDebeziumRemoteConnectorTask>>,
@@ -889,7 +841,7 @@ export const useRestartDebeziumRemoteConnectorTask = <TError = RestartDebeziumRe
 
 
 
-  return `/api/debezium/connectors/${id}/remote-connectors`
+  return `/api/debezium/connectors/${encodeURIComponent(String(id))}/remote-connectors`
 }
 
 /**
@@ -917,7 +869,7 @@ export const getListDebeziumRemoteConnectorsQueryKey = (id: number,) => {
     }
 
 
-export const getListDebeziumRemoteConnectorsQueryOptions = <TData = Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError = ListDebeziumRemoteConnectors400 | ListDebeziumRemoteConnectors404 | ListDebeziumRemoteConnectors405 | ListDebeziumRemoteConnectors500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListDebeziumRemoteConnectorsQueryOptions = <TData = Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError = ErrorType<RVoid>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -936,10 +888,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListDebeziumRemoteConnectorsQueryResult = NonNullable<Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>>
-export type ListDebeziumRemoteConnectorsQueryError = ListDebeziumRemoteConnectors400 | ListDebeziumRemoteConnectors404 | ListDebeziumRemoteConnectors405 | ListDebeziumRemoteConnectors500
+export type ListDebeziumRemoteConnectorsQueryError = ErrorType<RVoid>
 
 
-export function useListDebeziumRemoteConnectors<TData = Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError = ListDebeziumRemoteConnectors400 | ListDebeziumRemoteConnectors404 | ListDebeziumRemoteConnectors405 | ListDebeziumRemoteConnectors500>(
+export function useListDebeziumRemoteConnectors<TData = Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError = ErrorType<RVoid>>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>,
@@ -949,7 +901,7 @@ export function useListDebeziumRemoteConnectors<TData = Awaited<ReturnType<typeo
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListDebeziumRemoteConnectors<TData = Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError = ListDebeziumRemoteConnectors400 | ListDebeziumRemoteConnectors404 | ListDebeziumRemoteConnectors405 | ListDebeziumRemoteConnectors500>(
+export function useListDebeziumRemoteConnectors<TData = Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>,
@@ -959,7 +911,7 @@ export function useListDebeziumRemoteConnectors<TData = Awaited<ReturnType<typeo
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListDebeziumRemoteConnectors<TData = Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError = ListDebeziumRemoteConnectors400 | ListDebeziumRemoteConnectors404 | ListDebeziumRemoteConnectors405 | ListDebeziumRemoteConnectors500>(
+export function useListDebeziumRemoteConnectors<TData = Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -967,7 +919,7 @@ export function useListDebeziumRemoteConnectors<TData = Awaited<ReturnType<typeo
  * @summary 获取 Debezium Connect 已有连接器任务
  */
 
-export function useListDebeziumRemoteConnectors<TData = Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError = ListDebeziumRemoteConnectors400 | ListDebeziumRemoteConnectors404 | ListDebeziumRemoteConnectors405 | ListDebeziumRemoteConnectors500>(
+export function useListDebeziumRemoteConnectors<TData = Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumRemoteConnectors>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -990,7 +942,7 @@ export const getDeleteDebeziumRemoteConnectorUrl = (id: number,
 
 
 
-  return `/api/debezium/connectors/${id}/remote-connectors/${connectorName}`
+  return `/api/debezium/connectors/${encodeURIComponent(String(id))}/remote-connectors/${encodeURIComponent(String(connectorName))}`
 }
 
 /**
@@ -1012,7 +964,7 @@ export const deleteDebeziumRemoteConnector = async (id: number,
 
 
 
-export const getDeleteDebeziumRemoteConnectorMutationOptions = <TError = DeleteDebeziumRemoteConnector400 | DeleteDebeziumRemoteConnector404 | DeleteDebeziumRemoteConnector405 | DeleteDebeziumRemoteConnector500,
+export const getDeleteDebeziumRemoteConnectorMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDebeziumRemoteConnector>>, TError,{id: number;connectorName: string}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteDebeziumRemoteConnector>>, TError,{id: number;connectorName: string}, TContext> => {
 
@@ -1041,12 +993,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteDebeziumRemoteConnectorMutationResult = NonNullable<Awaited<ReturnType<typeof deleteDebeziumRemoteConnector>>>
 
-    export type DeleteDebeziumRemoteConnectorMutationError = DeleteDebeziumRemoteConnector400 | DeleteDebeziumRemoteConnector404 | DeleteDebeziumRemoteConnector405 | DeleteDebeziumRemoteConnector500
+    export type DeleteDebeziumRemoteConnectorMutationError = ErrorType<RVoid>
 
     /**
  * @summary 卸载 Debezium Connect 远端连接器任务
  */
-export const useDeleteDebeziumRemoteConnector = <TError = DeleteDebeziumRemoteConnector400 | DeleteDebeziumRemoteConnector404 | DeleteDebeziumRemoteConnector405 | DeleteDebeziumRemoteConnector500,
+export const useDeleteDebeziumRemoteConnector = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDebeziumRemoteConnector>>, TError,{id: number;connectorName: string}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteDebeziumRemoteConnector>>,

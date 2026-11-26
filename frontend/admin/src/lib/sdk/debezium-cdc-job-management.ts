@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -27,68 +27,20 @@ import type {
 import type {
   BatchOperationResponse,
   CdcCheckResult,
-  CheckAllDebeziumCdcJobSourceTableCdc400,
-  CheckAllDebeziumCdcJobSourceTableCdc404,
-  CheckAllDebeziumCdcJobSourceTableCdc405,
-  CheckAllDebeziumCdcJobSourceTableCdc500,
-  CheckDebeziumCdcJobSourceTableCdc400,
-  CheckDebeziumCdcJobSourceTableCdc404,
-  CheckDebeziumCdcJobSourceTableCdc405,
-  CheckDebeziumCdcJobSourceTableCdc500,
-  CreateDebeziumCdcJob200,
-  CreateDebeziumCdcJob400,
-  CreateDebeziumCdcJob404,
-  CreateDebeziumCdcJob405,
-  CreateDebeziumCdcJob500,
   DebeziumCdcJobRequest,
   DebeziumCdcJobResponse,
-  DeleteDebeziumCdcJob200,
-  DeleteDebeziumCdcJob400,
-  DeleteDebeziumCdcJob404,
-  DeleteDebeziumCdcJob405,
-  DeleteDebeziumCdcJob500,
-  DeployDebeziumCdcJob400,
-  DeployDebeziumCdcJob404,
-  DeployDebeziumCdcJob405,
-  DeployDebeziumCdcJob500,
   DeployDebeziumCdcJobParams,
-  GetDebeziumCdcJob400,
-  GetDebeziumCdcJob404,
-  GetDebeziumCdcJob405,
-  GetDebeziumCdcJob500,
-  ListDebeziumCdcJobs400,
-  ListDebeziumCdcJobs404,
-  ListDebeziumCdcJobs405,
-  ListDebeziumCdcJobs500,
   ListDebeziumCdcJobsParams,
+  NoResponseData,
   PageResponseDebeziumCdcJobResponse,
+  RVoid,
   ResetDebeziumCdcJobDeployment200,
-  ResetDebeziumCdcJobDeployment400,
-  ResetDebeziumCdcJobDeployment404,
-  ResetDebeziumCdcJobDeployment405,
-  ResetDebeziumCdcJobDeployment500,
   ResetDebeziumCdcJobDeploymentParams,
-  SyncAllDebeziumCdcJobDeploymentStatus400,
-  SyncAllDebeziumCdcJobDeploymentStatus404,
-  SyncAllDebeziumCdcJobDeploymentStatus405,
-  SyncAllDebeziumCdcJobDeploymentStatus500,
-  SyncDebeziumCdcJobDeploymentStatus400,
-  SyncDebeziumCdcJobDeploymentStatus404,
-  SyncDebeziumCdcJobDeploymentStatus405,
-  SyncDebeziumCdcJobDeploymentStatus500,
-  UninstallDebeziumCdcJob400,
-  UninstallDebeziumCdcJob404,
-  UninstallDebeziumCdcJob405,
-  UninstallDebeziumCdcJob500,
-  UninstallDebeziumCdcJobParams,
-  UpdateDebeziumCdcJob200,
-  UpdateDebeziumCdcJob400,
-  UpdateDebeziumCdcJob404,
-  UpdateDebeziumCdcJob405,
-  UpdateDebeziumCdcJob500
+  UninstallDebeziumCdcJobParams
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -116,7 +68,7 @@ export const getGetDebeziumCdcJobUrl = (id: number,) => {
 
 
 
-  return `/api/debezium/jobs/${id}`
+  return `/api/debezium/jobs/${encodeURIComponent(String(id))}`
 }
 
 /**
@@ -144,7 +96,7 @@ export const getGetDebeziumCdcJobQueryKey = (id: number,) => {
     }
 
 
-export const getGetDebeziumCdcJobQueryOptions = <TData = Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError = GetDebeziumCdcJob400 | GetDebeziumCdcJob404 | GetDebeziumCdcJob405 | GetDebeziumCdcJob500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetDebeziumCdcJobQueryOptions = <TData = Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError = ErrorType<RVoid>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -163,10 +115,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetDebeziumCdcJobQueryResult = NonNullable<Awaited<ReturnType<typeof getDebeziumCdcJob>>>
-export type GetDebeziumCdcJobQueryError = GetDebeziumCdcJob400 | GetDebeziumCdcJob404 | GetDebeziumCdcJob405 | GetDebeziumCdcJob500
+export type GetDebeziumCdcJobQueryError = ErrorType<RVoid>
 
 
-export function useGetDebeziumCdcJob<TData = Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError = GetDebeziumCdcJob400 | GetDebeziumCdcJob404 | GetDebeziumCdcJob405 | GetDebeziumCdcJob500>(
+export function useGetDebeziumCdcJob<TData = Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError = ErrorType<RVoid>>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDebeziumCdcJob>>,
@@ -176,7 +128,7 @@ export function useGetDebeziumCdcJob<TData = Awaited<ReturnType<typeof getDebezi
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetDebeziumCdcJob<TData = Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError = GetDebeziumCdcJob400 | GetDebeziumCdcJob404 | GetDebeziumCdcJob405 | GetDebeziumCdcJob500>(
+export function useGetDebeziumCdcJob<TData = Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDebeziumCdcJob>>,
@@ -186,7 +138,7 @@ export function useGetDebeziumCdcJob<TData = Awaited<ReturnType<typeof getDebezi
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetDebeziumCdcJob<TData = Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError = GetDebeziumCdcJob400 | GetDebeziumCdcJob404 | GetDebeziumCdcJob405 | GetDebeziumCdcJob500>(
+export function useGetDebeziumCdcJob<TData = Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -194,7 +146,7 @@ export function useGetDebeziumCdcJob<TData = Awaited<ReturnType<typeof getDebezi
  * @summary 获取 Debezium CDC 作业详情
  */
 
-export function useGetDebeziumCdcJob<TData = Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError = GetDebeziumCdcJob400 | GetDebeziumCdcJob404 | GetDebeziumCdcJob405 | GetDebeziumCdcJob500>(
+export function useGetDebeziumCdcJob<TData = Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDebeziumCdcJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -216,16 +168,16 @@ export const getUpdateDebeziumCdcJobUrl = (id: number,) => {
 
 
 
-  return `/api/debezium/jobs/${id}`
+  return `/api/debezium/jobs/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 更新 Debezium CDC 作业
  */
 export const updateDebeziumCdcJob = async (id: number,
-    debeziumCdcJobRequest: DebeziumCdcJobRequest, options?: RequestInit): Promise<UpdateDebeziumCdcJob200> => {
+    debeziumCdcJobRequest: DebeziumCdcJobRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<UpdateDebeziumCdcJob200>(getUpdateDebeziumCdcJobUrl(id),
+  return customFetch<NoResponseData | null>(getUpdateDebeziumCdcJobUrl(id),
   {
     ...options,
     method: 'PUT',
@@ -238,7 +190,7 @@ export const updateDebeziumCdcJob = async (id: number,
 
 
 
-export const getUpdateDebeziumCdcJobMutationOptions = <TError = UpdateDebeziumCdcJob400 | UpdateDebeziumCdcJob404 | UpdateDebeziumCdcJob405 | UpdateDebeziumCdcJob500,
+export const getUpdateDebeziumCdcJobMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDebeziumCdcJob>>, TError,{id: number;data: DebeziumCdcJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateDebeziumCdcJob>>, TError,{id: number;data: DebeziumCdcJobRequest}, TContext> => {
 
@@ -267,12 +219,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateDebeziumCdcJobMutationResult = NonNullable<Awaited<ReturnType<typeof updateDebeziumCdcJob>>>
     export type UpdateDebeziumCdcJobMutationBody = DebeziumCdcJobRequest
-    export type UpdateDebeziumCdcJobMutationError = UpdateDebeziumCdcJob400 | UpdateDebeziumCdcJob404 | UpdateDebeziumCdcJob405 | UpdateDebeziumCdcJob500
+    export type UpdateDebeziumCdcJobMutationError = ErrorType<RVoid>
 
     /**
  * @summary 更新 Debezium CDC 作业
  */
-export const useUpdateDebeziumCdcJob = <TError = UpdateDebeziumCdcJob400 | UpdateDebeziumCdcJob404 | UpdateDebeziumCdcJob405 | UpdateDebeziumCdcJob500,
+export const useUpdateDebeziumCdcJob = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDebeziumCdcJob>>, TError,{id: number;data: DebeziumCdcJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateDebeziumCdcJob>>,
@@ -287,15 +239,15 @@ export const useUpdateDebeziumCdcJob = <TError = UpdateDebeziumCdcJob400 | Updat
 
 
 
-  return `/api/debezium/jobs/${id}`
+  return `/api/debezium/jobs/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 删除 Debezium CDC 作业
  */
-export const deleteDebeziumCdcJob = async (id: number, options?: RequestInit): Promise<DeleteDebeziumCdcJob200> => {
+export const deleteDebeziumCdcJob = async (id: number, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeleteDebeziumCdcJob200>(getDeleteDebeziumCdcJobUrl(id),
+  return customFetch<NoResponseData | null>(getDeleteDebeziumCdcJobUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -308,7 +260,7 @@ export const deleteDebeziumCdcJob = async (id: number, options?: RequestInit): P
 
 
 
-export const getDeleteDebeziumCdcJobMutationOptions = <TError = DeleteDebeziumCdcJob400 | DeleteDebeziumCdcJob404 | DeleteDebeziumCdcJob405 | DeleteDebeziumCdcJob500,
+export const getDeleteDebeziumCdcJobMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDebeziumCdcJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteDebeziumCdcJob>>, TError,{id: number}, TContext> => {
 
@@ -337,12 +289,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteDebeziumCdcJobMutationResult = NonNullable<Awaited<ReturnType<typeof deleteDebeziumCdcJob>>>
 
-    export type DeleteDebeziumCdcJobMutationError = DeleteDebeziumCdcJob400 | DeleteDebeziumCdcJob404 | DeleteDebeziumCdcJob405 | DeleteDebeziumCdcJob500
+    export type DeleteDebeziumCdcJobMutationError = ErrorType<RVoid>
 
     /**
  * @summary 删除 Debezium CDC 作业
  */
-export const useDeleteDebeziumCdcJob = <TError = DeleteDebeziumCdcJob400 | DeleteDebeziumCdcJob404 | DeleteDebeziumCdcJob405 | DeleteDebeziumCdcJob500,
+export const useDeleteDebeziumCdcJob = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDebeziumCdcJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteDebeziumCdcJob>>,
@@ -392,7 +344,7 @@ export const getListDebeziumCdcJobsQueryKey = (params?: ListDebeziumCdcJobsParam
     }
 
 
-export const getListDebeziumCdcJobsQueryOptions = <TData = Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError = ListDebeziumCdcJobs400 | ListDebeziumCdcJobs404 | ListDebeziumCdcJobs405 | ListDebeziumCdcJobs500>(params?: ListDebeziumCdcJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListDebeziumCdcJobsQueryOptions = <TData = Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError = ErrorType<RVoid>>(params?: ListDebeziumCdcJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -411,10 +363,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListDebeziumCdcJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listDebeziumCdcJobs>>>
-export type ListDebeziumCdcJobsQueryError = ListDebeziumCdcJobs400 | ListDebeziumCdcJobs404 | ListDebeziumCdcJobs405 | ListDebeziumCdcJobs500
+export type ListDebeziumCdcJobsQueryError = ErrorType<RVoid>
 
 
-export function useListDebeziumCdcJobs<TData = Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError = ListDebeziumCdcJobs400 | ListDebeziumCdcJobs404 | ListDebeziumCdcJobs405 | ListDebeziumCdcJobs500>(
+export function useListDebeziumCdcJobs<TData = Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError = ErrorType<RVoid>>(
  params: undefined |  ListDebeziumCdcJobsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listDebeziumCdcJobs>>,
@@ -424,7 +376,7 @@ export function useListDebeziumCdcJobs<TData = Awaited<ReturnType<typeof listDeb
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListDebeziumCdcJobs<TData = Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError = ListDebeziumCdcJobs400 | ListDebeziumCdcJobs404 | ListDebeziumCdcJobs405 | ListDebeziumCdcJobs500>(
+export function useListDebeziumCdcJobs<TData = Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError = ErrorType<RVoid>>(
  params?: ListDebeziumCdcJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listDebeziumCdcJobs>>,
@@ -434,7 +386,7 @@ export function useListDebeziumCdcJobs<TData = Awaited<ReturnType<typeof listDeb
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListDebeziumCdcJobs<TData = Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError = ListDebeziumCdcJobs400 | ListDebeziumCdcJobs404 | ListDebeziumCdcJobs405 | ListDebeziumCdcJobs500>(
+export function useListDebeziumCdcJobs<TData = Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError = ErrorType<RVoid>>(
  params?: ListDebeziumCdcJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -442,7 +394,7 @@ export function useListDebeziumCdcJobs<TData = Awaited<ReturnType<typeof listDeb
  * @summary 获取 Debezium CDC 作业列表
  */
 
-export function useListDebeziumCdcJobs<TData = Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError = ListDebeziumCdcJobs400 | ListDebeziumCdcJobs404 | ListDebeziumCdcJobs405 | ListDebeziumCdcJobs500>(
+export function useListDebeziumCdcJobs<TData = Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError = ErrorType<RVoid>>(
  params?: ListDebeziumCdcJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDebeziumCdcJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -470,9 +422,9 @@ export const getCreateDebeziumCdcJobUrl = () => {
 /**
  * @summary 创建 Debezium CDC 作业
  */
-export const createDebeziumCdcJob = async (debeziumCdcJobRequest: DebeziumCdcJobRequest, options?: RequestInit): Promise<CreateDebeziumCdcJob200> => {
+export const createDebeziumCdcJob = async (debeziumCdcJobRequest: DebeziumCdcJobRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<CreateDebeziumCdcJob200>(getCreateDebeziumCdcJobUrl(),
+  return customFetch<NoResponseData | null>(getCreateDebeziumCdcJobUrl(),
   {
     ...options,
     method: 'POST',
@@ -485,7 +437,7 @@ export const createDebeziumCdcJob = async (debeziumCdcJobRequest: DebeziumCdcJob
 
 
 
-export const getCreateDebeziumCdcJobMutationOptions = <TError = CreateDebeziumCdcJob400 | CreateDebeziumCdcJob404 | CreateDebeziumCdcJob405 | CreateDebeziumCdcJob500,
+export const getCreateDebeziumCdcJobMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDebeziumCdcJob>>, TError,{data: DebeziumCdcJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createDebeziumCdcJob>>, TError,{data: DebeziumCdcJobRequest}, TContext> => {
 
@@ -514,12 +466,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateDebeziumCdcJobMutationResult = NonNullable<Awaited<ReturnType<typeof createDebeziumCdcJob>>>
     export type CreateDebeziumCdcJobMutationBody = DebeziumCdcJobRequest
-    export type CreateDebeziumCdcJobMutationError = CreateDebeziumCdcJob400 | CreateDebeziumCdcJob404 | CreateDebeziumCdcJob405 | CreateDebeziumCdcJob500
+    export type CreateDebeziumCdcJobMutationError = ErrorType<RVoid>
 
     /**
  * @summary 创建 Debezium CDC 作业
  */
-export const useCreateDebeziumCdcJob = <TError = CreateDebeziumCdcJob400 | CreateDebeziumCdcJob404 | CreateDebeziumCdcJob405 | CreateDebeziumCdcJob500,
+export const useCreateDebeziumCdcJob = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDebeziumCdcJob>>, TError,{data: DebeziumCdcJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createDebeziumCdcJob>>,
@@ -542,7 +494,7 @@ export const useCreateDebeziumCdcJob = <TError = CreateDebeziumCdcJob400 | Creat
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/debezium/jobs/${id}:uninstall?${stringifiedParams}` : `/api/debezium/jobs/${id}:uninstall`
+  return stringifiedParams.length > 0 ? `/api/debezium/jobs/${encodeURIComponent(String(id))}:uninstall?${stringifiedParams}` : `/api/debezium/jobs/${encodeURIComponent(String(id))}:uninstall`
 }
 
 /**
@@ -564,7 +516,7 @@ export const uninstallDebeziumCdcJob = async (id: number,
 
 
 
-export const getUninstallDebeziumCdcJobMutationOptions = <TError = UninstallDebeziumCdcJob400 | UninstallDebeziumCdcJob404 | UninstallDebeziumCdcJob405 | UninstallDebeziumCdcJob500,
+export const getUninstallDebeziumCdcJobMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uninstallDebeziumCdcJob>>, TError,{id: number;params: UninstallDebeziumCdcJobParams}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof uninstallDebeziumCdcJob>>, TError,{id: number;params: UninstallDebeziumCdcJobParams}, TContext> => {
 
@@ -593,12 +545,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UninstallDebeziumCdcJobMutationResult = NonNullable<Awaited<ReturnType<typeof uninstallDebeziumCdcJob>>>
 
-    export type UninstallDebeziumCdcJobMutationError = UninstallDebeziumCdcJob400 | UninstallDebeziumCdcJob404 | UninstallDebeziumCdcJob405 | UninstallDebeziumCdcJob500
+    export type UninstallDebeziumCdcJobMutationError = ErrorType<RVoid>
 
     /**
  * @summary 卸载 Debezium CDC 作业部署
  */
-export const useUninstallDebeziumCdcJob = <TError = UninstallDebeziumCdcJob400 | UninstallDebeziumCdcJob404 | UninstallDebeziumCdcJob405 | UninstallDebeziumCdcJob500,
+export const useUninstallDebeziumCdcJob = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uninstallDebeziumCdcJob>>, TError,{id: number;params: UninstallDebeziumCdcJobParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof uninstallDebeziumCdcJob>>,
@@ -613,7 +565,7 @@ export const useUninstallDebeziumCdcJob = <TError = UninstallDebeziumCdcJob400 |
 
 
 
-  return `/api/debezium/jobs/${id}:sync-deployment-status`
+  return `/api/debezium/jobs/${encodeURIComponent(String(id))}:sync-deployment-status`
 }
 
 /**
@@ -634,7 +586,7 @@ export const syncDebeziumCdcJobDeploymentStatus = async (id: number, options?: R
 
 
 
-export const getSyncDebeziumCdcJobDeploymentStatusMutationOptions = <TError = SyncDebeziumCdcJobDeploymentStatus400 | SyncDebeziumCdcJobDeploymentStatus404 | SyncDebeziumCdcJobDeploymentStatus405 | SyncDebeziumCdcJobDeploymentStatus500,
+export const getSyncDebeziumCdcJobDeploymentStatusMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncDebeziumCdcJobDeploymentStatus>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof syncDebeziumCdcJobDeploymentStatus>>, TError,{id: number}, TContext> => {
 
@@ -663,12 +615,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SyncDebeziumCdcJobDeploymentStatusMutationResult = NonNullable<Awaited<ReturnType<typeof syncDebeziumCdcJobDeploymentStatus>>>
 
-    export type SyncDebeziumCdcJobDeploymentStatusMutationError = SyncDebeziumCdcJobDeploymentStatus400 | SyncDebeziumCdcJobDeploymentStatus404 | SyncDebeziumCdcJobDeploymentStatus405 | SyncDebeziumCdcJobDeploymentStatus500
+    export type SyncDebeziumCdcJobDeploymentStatusMutationError = ErrorType<RVoid>
 
     /**
  * @summary 同步 Debezium CDC 作业部署状态
  */
-export const useSyncDebeziumCdcJobDeploymentStatus = <TError = SyncDebeziumCdcJobDeploymentStatus400 | SyncDebeziumCdcJobDeploymentStatus404 | SyncDebeziumCdcJobDeploymentStatus405 | SyncDebeziumCdcJobDeploymentStatus500,
+export const useSyncDebeziumCdcJobDeploymentStatus = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncDebeziumCdcJobDeploymentStatus>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof syncDebeziumCdcJobDeploymentStatus>>,
@@ -691,7 +643,7 @@ export const useSyncDebeziumCdcJobDeploymentStatus = <TError = SyncDebeziumCdcJo
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/debezium/jobs/${id}:reset?${stringifiedParams}` : `/api/debezium/jobs/${id}:reset`
+  return stringifiedParams.length > 0 ? `/api/debezium/jobs/${encodeURIComponent(String(id))}:reset?${stringifiedParams}` : `/api/debezium/jobs/${encodeURIComponent(String(id))}:reset`
 }
 
 /**
@@ -713,7 +665,7 @@ export const resetDebeziumCdcJobDeployment = async (id: number,
 
 
 
-export const getResetDebeziumCdcJobDeploymentMutationOptions = <TError = ResetDebeziumCdcJobDeployment400 | ResetDebeziumCdcJobDeployment404 | ResetDebeziumCdcJobDeployment405 | ResetDebeziumCdcJobDeployment500,
+export const getResetDebeziumCdcJobDeploymentMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetDebeziumCdcJobDeployment>>, TError,{id: number;params: ResetDebeziumCdcJobDeploymentParams}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof resetDebeziumCdcJobDeployment>>, TError,{id: number;params: ResetDebeziumCdcJobDeploymentParams}, TContext> => {
 
@@ -742,12 +694,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ResetDebeziumCdcJobDeploymentMutationResult = NonNullable<Awaited<ReturnType<typeof resetDebeziumCdcJobDeployment>>>
 
-    export type ResetDebeziumCdcJobDeploymentMutationError = ResetDebeziumCdcJobDeployment400 | ResetDebeziumCdcJobDeployment404 | ResetDebeziumCdcJobDeployment405 | ResetDebeziumCdcJobDeployment500
+    export type ResetDebeziumCdcJobDeploymentMutationError = ErrorType<RVoid>
 
     /**
  * @summary 重置 Debezium CDC 作业部署 offset 和 schema history
  */
-export const useResetDebeziumCdcJobDeployment = <TError = ResetDebeziumCdcJobDeployment400 | ResetDebeziumCdcJobDeployment404 | ResetDebeziumCdcJobDeployment405 | ResetDebeziumCdcJobDeployment500,
+export const useResetDebeziumCdcJobDeployment = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetDebeziumCdcJobDeployment>>, TError,{id: number;params: ResetDebeziumCdcJobDeploymentParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof resetDebeziumCdcJobDeployment>>,
@@ -770,7 +722,7 @@ export const useResetDebeziumCdcJobDeployment = <TError = ResetDebeziumCdcJobDep
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/debezium/jobs/${id}:deploy?${stringifiedParams}` : `/api/debezium/jobs/${id}:deploy`
+  return stringifiedParams.length > 0 ? `/api/debezium/jobs/${encodeURIComponent(String(id))}:deploy?${stringifiedParams}` : `/api/debezium/jobs/${encodeURIComponent(String(id))}:deploy`
 }
 
 /**
@@ -792,7 +744,7 @@ export const deployDebeziumCdcJob = async (id: number,
 
 
 
-export const getDeployDebeziumCdcJobMutationOptions = <TError = DeployDebeziumCdcJob400 | DeployDebeziumCdcJob404 | DeployDebeziumCdcJob405 | DeployDebeziumCdcJob500,
+export const getDeployDebeziumCdcJobMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deployDebeziumCdcJob>>, TError,{id: number;params: DeployDebeziumCdcJobParams}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deployDebeziumCdcJob>>, TError,{id: number;params: DeployDebeziumCdcJobParams}, TContext> => {
 
@@ -821,12 +773,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeployDebeziumCdcJobMutationResult = NonNullable<Awaited<ReturnType<typeof deployDebeziumCdcJob>>>
 
-    export type DeployDebeziumCdcJobMutationError = DeployDebeziumCdcJob400 | DeployDebeziumCdcJob404 | DeployDebeziumCdcJob405 | DeployDebeziumCdcJob500
+    export type DeployDebeziumCdcJobMutationError = ErrorType<RVoid>
 
     /**
  * @summary 部署 Debezium CDC 作业配置到 Kafka Connect
  */
-export const useDeployDebeziumCdcJob = <TError = DeployDebeziumCdcJob400 | DeployDebeziumCdcJob404 | DeployDebeziumCdcJob405 | DeployDebeziumCdcJob500,
+export const useDeployDebeziumCdcJob = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deployDebeziumCdcJob>>, TError,{id: number;params: DeployDebeziumCdcJobParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deployDebeziumCdcJob>>,
@@ -841,7 +793,7 @@ export const useDeployDebeziumCdcJob = <TError = DeployDebeziumCdcJob400 | Deplo
 
 
 
-  return `/api/debezium/jobs/${id}/cdc-check`
+  return `/api/debezium/jobs/${encodeURIComponent(String(id))}/cdc-check`
 }
 
 /**
@@ -862,7 +814,7 @@ export const checkDebeziumCdcJobSourceTableCdc = async (id: number, options?: Re
 
 
 
-export const getCheckDebeziumCdcJobSourceTableCdcMutationOptions = <TError = CheckDebeziumCdcJobSourceTableCdc400 | CheckDebeziumCdcJobSourceTableCdc404 | CheckDebeziumCdcJobSourceTableCdc405 | CheckDebeziumCdcJobSourceTableCdc500,
+export const getCheckDebeziumCdcJobSourceTableCdcMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkDebeziumCdcJobSourceTableCdc>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof checkDebeziumCdcJobSourceTableCdc>>, TError,{id: number}, TContext> => {
 
@@ -891,12 +843,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CheckDebeziumCdcJobSourceTableCdcMutationResult = NonNullable<Awaited<ReturnType<typeof checkDebeziumCdcJobSourceTableCdc>>>
 
-    export type CheckDebeziumCdcJobSourceTableCdcMutationError = CheckDebeziumCdcJobSourceTableCdc400 | CheckDebeziumCdcJobSourceTableCdc404 | CheckDebeziumCdcJobSourceTableCdc405 | CheckDebeziumCdcJobSourceTableCdc500
+    export type CheckDebeziumCdcJobSourceTableCdcMutationError = ErrorType<RVoid>
 
     /**
  * @summary 检测 Debezium CDC 作业源表 CDC 状态
  */
-export const useCheckDebeziumCdcJobSourceTableCdc = <TError = CheckDebeziumCdcJobSourceTableCdc400 | CheckDebeziumCdcJobSourceTableCdc404 | CheckDebeziumCdcJobSourceTableCdc405 | CheckDebeziumCdcJobSourceTableCdc500,
+export const useCheckDebeziumCdcJobSourceTableCdc = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkDebeziumCdcJobSourceTableCdc>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof checkDebeziumCdcJobSourceTableCdc>>,
@@ -932,7 +884,7 @@ export const syncAllDebeziumCdcJobDeploymentStatus = async ( options?: RequestIn
 
 
 
-export const getSyncAllDebeziumCdcJobDeploymentStatusMutationOptions = <TError = SyncAllDebeziumCdcJobDeploymentStatus400 | SyncAllDebeziumCdcJobDeploymentStatus404 | SyncAllDebeziumCdcJobDeploymentStatus405 | SyncAllDebeziumCdcJobDeploymentStatus500,
+export const getSyncAllDebeziumCdcJobDeploymentStatusMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncAllDebeziumCdcJobDeploymentStatus>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof syncAllDebeziumCdcJobDeploymentStatus>>, TError,void, TContext> => {
 
@@ -961,12 +913,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SyncAllDebeziumCdcJobDeploymentStatusMutationResult = NonNullable<Awaited<ReturnType<typeof syncAllDebeziumCdcJobDeploymentStatus>>>
 
-    export type SyncAllDebeziumCdcJobDeploymentStatusMutationError = SyncAllDebeziumCdcJobDeploymentStatus400 | SyncAllDebeziumCdcJobDeploymentStatus404 | SyncAllDebeziumCdcJobDeploymentStatus405 | SyncAllDebeziumCdcJobDeploymentStatus500
+    export type SyncAllDebeziumCdcJobDeploymentStatusMutationError = ErrorType<RVoid>
 
     /**
  * @summary 同步全部 Debezium CDC 作业部署状态
  */
-export const useSyncAllDebeziumCdcJobDeploymentStatus = <TError = SyncAllDebeziumCdcJobDeploymentStatus400 | SyncAllDebeziumCdcJobDeploymentStatus404 | SyncAllDebeziumCdcJobDeploymentStatus405 | SyncAllDebeziumCdcJobDeploymentStatus500,
+export const useSyncAllDebeziumCdcJobDeploymentStatus = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncAllDebeziumCdcJobDeploymentStatus>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof syncAllDebeziumCdcJobDeploymentStatus>>,
@@ -1002,7 +954,7 @@ export const checkAllDebeziumCdcJobSourceTableCdc = async ( options?: RequestIni
 
 
 
-export const getCheckAllDebeziumCdcJobSourceTableCdcMutationOptions = <TError = CheckAllDebeziumCdcJobSourceTableCdc400 | CheckAllDebeziumCdcJobSourceTableCdc404 | CheckAllDebeziumCdcJobSourceTableCdc405 | CheckAllDebeziumCdcJobSourceTableCdc500,
+export const getCheckAllDebeziumCdcJobSourceTableCdcMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkAllDebeziumCdcJobSourceTableCdc>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof checkAllDebeziumCdcJobSourceTableCdc>>, TError,void, TContext> => {
 
@@ -1031,12 +983,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CheckAllDebeziumCdcJobSourceTableCdcMutationResult = NonNullable<Awaited<ReturnType<typeof checkAllDebeziumCdcJobSourceTableCdc>>>
 
-    export type CheckAllDebeziumCdcJobSourceTableCdcMutationError = CheckAllDebeziumCdcJobSourceTableCdc400 | CheckAllDebeziumCdcJobSourceTableCdc404 | CheckAllDebeziumCdcJobSourceTableCdc405 | CheckAllDebeziumCdcJobSourceTableCdc500
+    export type CheckAllDebeziumCdcJobSourceTableCdcMutationError = ErrorType<RVoid>
 
     /**
  * @summary 批量检测 Debezium CDC 作业源表 CDC 状态
  */
-export const useCheckAllDebeziumCdcJobSourceTableCdc = <TError = CheckAllDebeziumCdcJobSourceTableCdc400 | CheckAllDebeziumCdcJobSourceTableCdc404 | CheckAllDebeziumCdcJobSourceTableCdc405 | CheckAllDebeziumCdcJobSourceTableCdc500,
+export const useCheckAllDebeziumCdcJobSourceTableCdc = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkAllDebeziumCdcJobSourceTableCdc>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof checkAllDebeziumCdcJobSourceTableCdc>>,

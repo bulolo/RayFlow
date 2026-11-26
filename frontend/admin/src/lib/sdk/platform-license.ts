@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation
@@ -16,20 +16,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  DeletePlatformLicense200,
-  DeletePlatformLicense400,
-  DeletePlatformLicense404,
-  DeletePlatformLicense405,
-  DeletePlatformLicense500,
-  UploadPlatformLicense200,
-  UploadPlatformLicense400,
-  UploadPlatformLicense404,
-  UploadPlatformLicense405,
-  UploadPlatformLicense500,
+  NoResponseData,
+  RVoid,
   UploadPlatformLicenseBody
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -48,13 +41,13 @@ export const getUploadPlatformLicenseUrl = () => {
 /**
  * @summary 上传许可证文件
  */
-export const uploadPlatformLicense = async (uploadPlatformLicenseBody?: UploadPlatformLicenseBody, options?: RequestInit): Promise<UploadPlatformLicense200> => {
+export const uploadPlatformLicense = async (uploadPlatformLicenseBody?: UploadPlatformLicenseBody, options?: RequestInit): Promise<NoResponseData | null> => {
     const formData = new FormData();
 if(uploadPlatformLicenseBody?.file !== undefined) {
  formData.append(`file`, uploadPlatformLicenseBody.file);
  }
 
-  return customFetch<UploadPlatformLicense200>(getUploadPlatformLicenseUrl(),
+  return customFetch<NoResponseData | null>(getUploadPlatformLicenseUrl(),
   {
     ...options,
     method: 'POST'
@@ -67,7 +60,7 @@ if(uploadPlatformLicenseBody?.file !== undefined) {
 
 
 
-export const getUploadPlatformLicenseMutationOptions = <TError = UploadPlatformLicense400 | UploadPlatformLicense404 | UploadPlatformLicense405 | UploadPlatformLicense500,
+export const getUploadPlatformLicenseMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadPlatformLicense>>, TError,{data?: UploadPlatformLicenseBody}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof uploadPlatformLicense>>, TError,{data?: UploadPlatformLicenseBody}, TContext> => {
 
@@ -96,12 +89,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UploadPlatformLicenseMutationResult = NonNullable<Awaited<ReturnType<typeof uploadPlatformLicense>>>
     export type UploadPlatformLicenseMutationBody = UploadPlatformLicenseBody | undefined
-    export type UploadPlatformLicenseMutationError = UploadPlatformLicense400 | UploadPlatformLicense404 | UploadPlatformLicense405 | UploadPlatformLicense500
+    export type UploadPlatformLicenseMutationError = ErrorType<RVoid>
 
     /**
  * @summary 上传许可证文件
  */
-export const useUploadPlatformLicense = <TError = UploadPlatformLicense400 | UploadPlatformLicense404 | UploadPlatformLicense405 | UploadPlatformLicense500,
+export const useUploadPlatformLicense = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadPlatformLicense>>, TError,{data?: UploadPlatformLicenseBody}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof uploadPlatformLicense>>,
@@ -122,9 +115,9 @@ export const useUploadPlatformLicense = <TError = UploadPlatformLicense400 | Upl
 /**
  * @summary 删除许可证
  */
-export const deletePlatformLicense = async ( options?: RequestInit): Promise<DeletePlatformLicense200> => {
+export const deletePlatformLicense = async ( options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeletePlatformLicense200>(getDeletePlatformLicenseUrl(),
+  return customFetch<NoResponseData | null>(getDeletePlatformLicenseUrl(),
   {
     ...options,
     method: 'DELETE'
@@ -137,7 +130,7 @@ export const deletePlatformLicense = async ( options?: RequestInit): Promise<Del
 
 
 
-export const getDeletePlatformLicenseMutationOptions = <TError = DeletePlatformLicense400 | DeletePlatformLicense404 | DeletePlatformLicense405 | DeletePlatformLicense500,
+export const getDeletePlatformLicenseMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformLicense>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deletePlatformLicense>>, TError,void, TContext> => {
 
@@ -166,12 +159,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeletePlatformLicenseMutationResult = NonNullable<Awaited<ReturnType<typeof deletePlatformLicense>>>
 
-    export type DeletePlatformLicenseMutationError = DeletePlatformLicense400 | DeletePlatformLicense404 | DeletePlatformLicense405 | DeletePlatformLicense500
+    export type DeletePlatformLicenseMutationError = ErrorType<RVoid>
 
     /**
  * @summary 删除许可证
  */
-export const useDeletePlatformLicense = <TError = DeletePlatformLicense400 | DeletePlatformLicense404 | DeletePlatformLicense405 | DeletePlatformLicense500,
+export const useDeletePlatformLicense = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformLicense>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deletePlatformLicense>>,

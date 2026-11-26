@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,38 +25,17 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CreateUser200,
-  CreateUser400,
-  CreateUser404,
-  CreateUser405,
-  CreateUser500,
-  DeleteUser200,
-  DeleteUser400,
-  DeleteUser404,
-  DeleteUser405,
-  DeleteUser500,
-  ListUsers400,
-  ListUsers404,
-  ListUsers405,
-  ListUsers500,
   ListUsersParams,
+  NoResponseData,
   PageResponseTenantUserResponse,
-  ResetUserPassword200,
-  ResetUserPassword400,
-  ResetUserPassword404,
-  ResetUserPassword405,
-  ResetUserPassword500,
-  UpdateUser200,
-  UpdateUser400,
-  UpdateUser404,
-  UpdateUser405,
-  UpdateUser500,
+  RVoid,
   UserCreateRequest,
   UserPasswordResetRequest,
   UserUpdateRequest
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -84,16 +63,16 @@ export const getUpdateUserUrl = (id: number,) => {
 
 
 
-  return `/api/users/${id}`
+  return `/api/users/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 更新工作空间成员
  */
 export const updateUser = async (id: number,
-    userUpdateRequest: UserUpdateRequest, options?: RequestInit): Promise<UpdateUser200> => {
+    userUpdateRequest: UserUpdateRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<UpdateUser200>(getUpdateUserUrl(id),
+  return customFetch<NoResponseData | null>(getUpdateUserUrl(id),
   {
     ...options,
     method: 'PUT',
@@ -106,7 +85,7 @@ export const updateUser = async (id: number,
 
 
 
-export const getUpdateUserMutationOptions = <TError = UpdateUser400 | UpdateUser404 | UpdateUser405 | UpdateUser500,
+export const getUpdateUserMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,{id: number;data: UserUpdateRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,{id: number;data: UserUpdateRequest}, TContext> => {
 
@@ -135,12 +114,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateUserMutationResult = NonNullable<Awaited<ReturnType<typeof updateUser>>>
     export type UpdateUserMutationBody = UserUpdateRequest
-    export type UpdateUserMutationError = UpdateUser400 | UpdateUser404 | UpdateUser405 | UpdateUser500
+    export type UpdateUserMutationError = ErrorType<RVoid>
 
     /**
  * @summary 更新工作空间成员
  */
-export const useUpdateUser = <TError = UpdateUser400 | UpdateUser404 | UpdateUser405 | UpdateUser500,
+export const useUpdateUser = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,{id: number;data: UserUpdateRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateUser>>,
@@ -155,15 +134,15 @@ export const useUpdateUser = <TError = UpdateUser400 | UpdateUser404 | UpdateUse
 
 
 
-  return `/api/users/${id}`
+  return `/api/users/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 移除工作空间成员
  */
-export const deleteUser = async (id: number, options?: RequestInit): Promise<DeleteUser200> => {
+export const deleteUser = async (id: number, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeleteUser200>(getDeleteUserUrl(id),
+  return customFetch<NoResponseData | null>(getDeleteUserUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -176,7 +155,7 @@ export const deleteUser = async (id: number, options?: RequestInit): Promise<Del
 
 
 
-export const getDeleteUserMutationOptions = <TError = DeleteUser400 | DeleteUser404 | DeleteUser405 | DeleteUser500,
+export const getDeleteUserMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteUser>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteUser>>, TError,{id: number}, TContext> => {
 
@@ -205,12 +184,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteUserMutationResult = NonNullable<Awaited<ReturnType<typeof deleteUser>>>
 
-    export type DeleteUserMutationError = DeleteUser400 | DeleteUser404 | DeleteUser405 | DeleteUser500
+    export type DeleteUserMutationError = ErrorType<RVoid>
 
     /**
  * @summary 移除工作空间成员
  */
-export const useDeleteUser = <TError = DeleteUser400 | DeleteUser404 | DeleteUser405 | DeleteUser500,
+export const useDeleteUser = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteUser>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteUser>>,
@@ -260,7 +239,7 @@ export const getListUsersQueryKey = (params?: ListUsersParams,) => {
     }
 
 
-export const getListUsersQueryOptions = <TData = Awaited<ReturnType<typeof listUsers>>, TError = ListUsers400 | ListUsers404 | ListUsers405 | ListUsers500>(params?: ListUsersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListUsersQueryOptions = <TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<RVoid>>(params?: ListUsersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -279,10 +258,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListUsersQueryResult = NonNullable<Awaited<ReturnType<typeof listUsers>>>
-export type ListUsersQueryError = ListUsers400 | ListUsers404 | ListUsers405 | ListUsers500
+export type ListUsersQueryError = ErrorType<RVoid>
 
 
-export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ListUsers400 | ListUsers404 | ListUsers405 | ListUsers500>(
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<RVoid>>(
  params: undefined |  ListUsersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listUsers>>,
@@ -292,7 +271,7 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ListUsers400 | ListUsers404 | ListUsers405 | ListUsers500>(
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<RVoid>>(
  params?: ListUsersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listUsers>>,
@@ -302,7 +281,7 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ListUsers400 | ListUsers404 | ListUsers405 | ListUsers500>(
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<RVoid>>(
  params?: ListUsersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -310,7 +289,7 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
  * @summary 获取当前工作空间成员列表
  */
 
-export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ListUsers400 | ListUsers404 | ListUsers405 | ListUsers500>(
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<RVoid>>(
  params?: ListUsersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -338,9 +317,9 @@ export const getCreateUserUrl = () => {
 /**
  * @summary 添加工作空间成员
  */
-export const createUser = async (userCreateRequest: UserCreateRequest, options?: RequestInit): Promise<CreateUser200> => {
+export const createUser = async (userCreateRequest: UserCreateRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<CreateUser200>(getCreateUserUrl(),
+  return customFetch<NoResponseData | null>(getCreateUserUrl(),
   {
     ...options,
     method: 'POST',
@@ -353,7 +332,7 @@ export const createUser = async (userCreateRequest: UserCreateRequest, options?:
 
 
 
-export const getCreateUserMutationOptions = <TError = CreateUser400 | CreateUser404 | CreateUser405 | CreateUser500,
+export const getCreateUserMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,{data: UserCreateRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,{data: UserCreateRequest}, TContext> => {
 
@@ -382,12 +361,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateUserMutationResult = NonNullable<Awaited<ReturnType<typeof createUser>>>
     export type CreateUserMutationBody = UserCreateRequest
-    export type CreateUserMutationError = CreateUser400 | CreateUser404 | CreateUser405 | CreateUser500
+    export type CreateUserMutationError = ErrorType<RVoid>
 
     /**
  * @summary 添加工作空间成员
  */
-export const useCreateUser = <TError = CreateUser400 | CreateUser404 | CreateUser405 | CreateUser500,
+export const useCreateUser = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,{data: UserCreateRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createUser>>,
@@ -402,16 +381,16 @@ export const useCreateUser = <TError = CreateUser400 | CreateUser404 | CreateUse
 
 
 
-  return `/api/users/${id}/password`
+  return `/api/users/${encodeURIComponent(String(id))}/password`
 }
 
 /**
  * @summary 重置工作空间成员密码
  */
 export const resetUserPassword = async (id: number,
-    userPasswordResetRequest: UserPasswordResetRequest, options?: RequestInit): Promise<ResetUserPassword200> => {
+    userPasswordResetRequest: UserPasswordResetRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<ResetUserPassword200>(getResetUserPasswordUrl(id),
+  return customFetch<NoResponseData | null>(getResetUserPasswordUrl(id),
   {
     ...options,
     method: 'POST',
@@ -424,7 +403,7 @@ export const resetUserPassword = async (id: number,
 
 
 
-export const getResetUserPasswordMutationOptions = <TError = ResetUserPassword400 | ResetUserPassword404 | ResetUserPassword405 | ResetUserPassword500,
+export const getResetUserPasswordMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetUserPassword>>, TError,{id: number;data: UserPasswordResetRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof resetUserPassword>>, TError,{id: number;data: UserPasswordResetRequest}, TContext> => {
 
@@ -453,12 +432,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ResetUserPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof resetUserPassword>>>
     export type ResetUserPasswordMutationBody = UserPasswordResetRequest
-    export type ResetUserPasswordMutationError = ResetUserPassword400 | ResetUserPassword404 | ResetUserPassword405 | ResetUserPassword500
+    export type ResetUserPasswordMutationError = ErrorType<RVoid>
 
     /**
  * @summary 重置工作空间成员密码
  */
-export const useResetUserPassword = <TError = ResetUserPassword400 | ResetUserPassword404 | ResetUserPassword405 | ResetUserPassword500,
+export const useResetUserPassword = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetUserPassword>>, TError,{id: number;data: UserPasswordResetRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof resetUserPassword>>,

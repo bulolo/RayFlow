@@ -13,9 +13,9 @@ vi.mock('@/shared/api/use-workspace-flink-runtimes', () => ({
 vi.mock('@/shared/api', () => ({
   ApiError: class extends Error {},
   getFlinkDependencyTask: mocks.fetchTask,
+  startFlinkDependencyTask: mocks.start,
   useCheckFlinkRuntime: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }));
-vi.mock('@/shared/api/flink-dependencies', () => ({ startFlinkDependencyTask: mocks.start }));
 
 let root: Root;
 let client: QueryClient;
@@ -49,7 +49,7 @@ async function submit() {
 
 it('shows queued status rather than success and prevents another restart while pending', async () => {
   await submit();
-  expect(mocks.start).toHaveBeenCalledExactlyOnceWith({ profileId: 'flink-2.2.1', action: 'RESTART_RUNTIME' }, expect.anything());
+  expect(mocks.start).toHaveBeenCalledExactlyOnceWith({ profileId: 'flink-2.2.1', action: 'RESTART_RUNTIME' });
   expect(mocks.success).not.toHaveBeenCalled();
   expect(mocks.info).toHaveBeenCalledWith(expect.stringContaining('已提交'));
   expect(document.body.textContent).toContain('排队中');

@@ -2,6 +2,7 @@ package com.rayflow.server.service.dependency;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.model.constants.BuiltinResourceNames;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
@@ -18,12 +19,15 @@ public class FlinkDependencyCatalog {
             .map(artifact -> artifact.groupId() + ":" + artifact.id())
             .collect(Collectors.toUnmodifiableSet());
 
+    @Schema(name = "FlinkDependencyArtifact", requiredProperties = {"id", "name", "groupId", "version", "loadTarget", "purpose"})
     public record Artifact(String id, String name, String groupId, String version, String loadTarget, String purpose) {
         public Artifact withVersion(String version) { return new Artifact(id, name, groupId, version, loadTarget, purpose); }
         public String filename() { return id + "-" + version + ".jar"; }
         public String mavenPath() { return groupId.replace('.', '/') + "/" + id + "/" + version + "/" + filename(); }
         public String sourceUrl() { return MAVEN_REPOSITORY_URL + mavenPath(); }
     }
+    @Schema(name = "FlinkDependencyProfile", requiredProperties = {
+            "id", "flinkVersion", "minimumFlinkVersion", "label", "available", "reason", "components"})
     public record Profile(String id, String flinkVersion, String minimumFlinkVersion, String label, boolean available, String reason,
                           List<Artifact> components) { }
 

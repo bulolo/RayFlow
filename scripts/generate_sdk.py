@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """Generate RayFlow Admin SDK from Springdoc OpenAPI.
 
-This follows OwlApi's SDK workflow:
-1. fetch OpenAPI JSON from the running backend
-2. unwrap RayFlow's {code,msg,data} response envelope at type level
-3. run Orval in frontend/admin
-4. write an SDK barrel export
+Project the backend's HTTP contract into the types exposed by the Admin client.
 """
 
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
+import difflib
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -23,10 +23,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 ADMIN_ROOT = REPO_ROOT / "frontend" / "admin"
 SPEC_OUT = ADMIN_ROOT / "openapi.json"
 SDK_DIR = ADMIN_ROOT / "src" / "lib" / "sdk"
+HTTP_METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 
 
-def fetch_openapi() -> dict[str, Any]:
-    url = os.environ.get("OPENAPI_URL", "http://localhost:3000/v3/api-docs")
+def fetch_openapi(url: str) -> dict[str, Any]:
     print(f"  🔄 拉取 OpenAPI: {url}")
     try:
         with urllib.request.urlopen(url, timeout=20) as response:
@@ -37,71 +37,49 @@ def fetch_openapi() -> dict[str, Any]:
         sys.exit(1)
 
 
-def unwrap_envelopes(spec: dict[str, Any]) -> None:
+def unwrap_success_envelopes(spec: dict[str, Any]) -> None:
     schemas = spec.get("components", {}).get("schemas", {})
     envelope_to_data: dict[str, Any] = {}
 
-    for name, schema in list(schemas.items()):
+    for name, schema in schemas.items():
         props = schema.get("properties") or {}
         if {"code", "msg", "data"}.issubset(props):
-            envelope_to_data[name] = props.get("data") or {"type": "object"}
-
-    def maybe_unwrap_schema(schema: Any) -> Any:
-        if not isinstance(schema, dict):
-            return schema
-
-        ref = schema.get("$ref")
-        if isinstance(ref, str) and ref.startswith("#/components/schemas/"):
-            name = ref.rsplit("/", 1)[-1]
-            if name in envelope_to_data:
-                return json.loads(json.dumps(envelope_to_data[name]))
-
-        props = schema.get("properties") or {}
-        if {"code", "msg", "data"}.issubset(props):
-            return json.loads(json.dumps(props.get("data") or {"type": "object"}))
-
-        for key, value in list(schema.items()):
-            if isinstance(value, dict):
-                schema[key] = maybe_unwrap_schema(value)
-            elif isinstance(value, list):
-                schema[key] = [maybe_unwrap_schema(item) for item in value]
-        return schema
-
+            envelope_to_data[f"#/components/schemas/{name}"] = props["data"]
     for path_item in (spec.get("paths") or {}).values():
         for operation in path_item.values():
             if not isinstance(operation, dict):
                 continue
             responses = operation.get("responses") or {}
-            for response in responses.values():
+            for status, response in responses.items():
+                if not status.startswith("2"):
+                    continue
                 content = (response or {}).get("content") or {}
                 for media in content.values():
-                    if "schema" in media:
-                        media["schema"] = maybe_unwrap_schema(media["schema"])
+                    schema = media.get("schema") or {}
+                    ref = schema.get("$ref")
+                    if ref in envelope_to_data:
+                        media["schema"] = deepcopy(envelope_to_data[ref])
 
-    for name in envelope_to_data:
-        schemas.pop(name, None)
+    # Retain envelopes used by errors or elsewhere in the contract.
+    serialized = json.dumps(spec)
+    for ref in envelope_to_data:
+        if f'"{ref}"' not in serialized:
+            schemas.pop(ref.rsplit("/", 1)[-1])
 
-    if envelope_to_data:
-        print(f"  ✅ RayFlow R envelope 展平完成 ({len(envelope_to_data)} 个)")
 
-
-def fix_duplicate_operation_ids(spec: dict[str, Any]) -> None:
-    seen: set[str] = set()
-    fixed = 0
+def validate_operation_ids(spec: dict[str, Any]) -> None:
+    seen: dict[str, str] = {}
     for path, path_item in (spec.get("paths") or {}).items():
         for method, operation in path_item.items():
-            if not isinstance(operation, dict):
+            if method not in HTTP_METHODS:
                 continue
+            endpoint = f"{method.upper()} {path}"
             operation_id = operation.get("operationId")
             if not operation_id:
-                continue
+                sys.exit(f"  ❌ OpenAPI 缺少 operationId: {endpoint}")
             if operation_id in seen:
-                suffix = "".join(part.capitalize() for part in path.strip("/").split("/")[-2:])
-                operation["operationId"] = f"{operation_id}{method.capitalize()}{suffix}"
-                fixed += 1
-            seen.add(operation["operationId"])
-    if fixed:
-        print(f"  ✅ 重复 operationId 修复完成 ({fixed} 个)")
+                sys.exit(f"  ❌ OpenAPI operationId 重复: {operation_id} ({seen[operation_id]}, {endpoint})")
+            seen[operation_id] = endpoint
 
 
 def stabilize_response_order(spec: dict[str, Any]) -> None:
@@ -119,16 +97,12 @@ def stabilize_response_order(spec: dict[str, Any]) -> None:
             operation["responses"] = ordered
 
 
-def write_openapi(spec: dict[str, Any]) -> None:
-    SPEC_OUT.write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"  ✅ OpenAPI → {SPEC_OUT}")
-
-
-def run_orval() -> None:
+def run_orval(spec_path: Path, sdk_dir: Path) -> None:
     print("  📦 生成 Admin SDK")
     result = subprocess.run(
         ["pnpm", "orval", "--config", "orval.config.ts"],
         cwd=ADMIN_ROOT,
+        env={**os.environ, "RAYFLOW_SDK_SPEC": str(spec_path), "RAYFLOW_SDK_OUTPUT": str(sdk_dir / "sdk.ts")},
         check=False,
     )
     if result.returncode != 0:
@@ -137,14 +111,14 @@ def run_orval() -> None:
     print("  ✅ Orval SDK 生成成功")
 
 
-def write_barrel() -> None:
-    for generated_file in SDK_DIR.glob("*.ts"):
+def write_barrel(sdk_dir: Path) -> None:
+    for generated_file in sdk_dir.glob("*.ts"):
         content = generated_file.read_text(encoding="utf-8").rstrip()
         generated_file.write_text(content + "\n", encoding="utf-8")
 
     tag_files = sorted(
         file.stem
-        for file in SDK_DIR.glob("*.ts")
+        for file in sdk_dir.glob("*.ts")
         if file.stem not in {"index", "sdk.schemas"}
     )
     lines = [
@@ -152,24 +126,75 @@ def write_barrel() -> None:
         "export * from './sdk.schemas';",
     ]
     lines.extend(f"export * from './{name}';" for name in tag_files)
-    (SDK_DIR / "index.ts").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"  ✅ SDK barrel → {SDK_DIR / 'index.ts'}")
+    (sdk_dir / "index.ts").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def compare_sdk(generated: Path) -> bool:
+    committed = {file.name: file.read_bytes() for file in SDK_DIR.glob("*.ts")}
+    regenerated = {file.name: file.read_bytes() for file in generated.glob("*.ts")}
+    changed = sorted(name for name in committed.keys() | regenerated.keys()
+                     if committed.get(name) != regenerated.get(name))
+    if changed:
+        print("  ❌ SDK 与 OpenAPI 快照不一致: " + ", ".join(changed))
+        return False
+    print("  ✅ SDK 与 OpenAPI 快照一致")
+    return True
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--openapi-only", action="store_true")
+    parser.add_argument("--check", action="store_true", help="检查快照与生成产物，不改写文件")
+    parser.add_argument("--spec-file", type=Path, help="使用本地导出的后端 OpenAPI JSON")
     args = parser.parse_args()
 
-    spec = fetch_openapi()
-    unwrap_envelopes(spec)
-    fix_duplicate_operation_ids(spec)
-    stabilize_response_order(spec)
-    write_openapi(spec)
+    url = os.environ.get("OPENAPI_URL")
+    snapshot = json.loads(SPEC_OUT.read_text(encoding="utf-8")) if args.check else None
+    if args.check and not args.spec_file and not url:
+        spec = snapshot
+    else:
+        spec = (json.loads(args.spec_file.read_text(encoding="utf-8")) if args.spec_file
+                else fetch_openapi(url or "http://localhost:3000/v3/api-docs"))
+        unwrap_success_envelopes(spec)
+        stabilize_response_order(spec)
+        servers = spec.get("servers")
+        if servers and all(server.get("description") == "Generated server url" for server in servers):
+            spec.pop("servers")
+
+    validate_operation_ids(spec)
+    version = json.loads((ADMIN_ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+    if spec["info"]["version"] != version:
+        sys.exit(f'  ❌ OpenAPI 版本 {spec["info"]["version"]} 与 Admin 版本 {version} 不一致')
+    spec_content = json.dumps(spec, indent=2, ensure_ascii=False) + "\n"
+    if args.check and spec != snapshot:
+        snapshot_lines = json.dumps(snapshot, indent=2, ensure_ascii=False).splitlines()
+        diff = difflib.unified_diff(snapshot_lines, spec_content.splitlines(),
+                                    fromfile="已提交的 OpenAPI", tofile="后端 OpenAPI", lineterm="")
+        print("\n".join(diff))
+        sys.exit("  ❌ 后端 OpenAPI 与快照不一致，请执行 make gen-sdk")
     if args.openapi_only:
+        if not args.check:
+            SPEC_OUT.write_text(spec_content, encoding="utf-8")
         return
-    run_orval()
-    write_barrel()
+
+    # Keep the same directory depth so Orval emits the same relative mutator imports.
+    with tempfile.TemporaryDirectory(dir=SDK_DIR.parent, prefix=".sdk-") as directory:
+        output = Path(directory)
+        spec_path = output / "openapi.json"
+        spec_path.write_text(spec_content, encoding="utf-8")
+        run_orval(spec_path, output)
+        write_barrel(output)
+        if args.check:
+            if not compare_sdk(output):
+                sys.exit("  请执行 make gen-sdk 更新生成产物")
+        else:
+            SPEC_OUT.write_text(spec_content, encoding="utf-8")
+            SDK_DIR.mkdir(exist_ok=True)
+            for file in SDK_DIR.glob("*.ts"):
+                if not (output / file.name).exists():
+                    file.unlink()
+            for file in output.glob("*.ts"):
+                shutil.copyfile(file, SDK_DIR / file.name)
 
 
 if __name__ == "__main__":

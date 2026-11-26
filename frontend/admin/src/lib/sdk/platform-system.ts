@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useQuery
@@ -21,14 +21,12 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  GetPlatformSystemInfo400,
-  GetPlatformSystemInfo404,
-  GetPlatformSystemInfo405,
-  GetPlatformSystemInfo500,
+  RVoid,
   SystemInfoResponse
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -84,7 +82,7 @@ export const getGetPlatformSystemInfoQueryKey = () => {
     }
 
 
-export const getGetPlatformSystemInfoQueryOptions = <TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo405 | GetPlatformSystemInfo500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetPlatformSystemInfoQueryOptions = <TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -103,10 +101,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetPlatformSystemInfoQueryResult = NonNullable<Awaited<ReturnType<typeof getPlatformSystemInfo>>>
-export type GetPlatformSystemInfoQueryError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo405 | GetPlatformSystemInfo500
+export type GetPlatformSystemInfoQueryError = ErrorType<RVoid>
 
 
-export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo405 | GetPlatformSystemInfo500>(
+export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getPlatformSystemInfo>>,
@@ -116,7 +114,7 @@ export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPl
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo405 | GetPlatformSystemInfo500>(
+export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getPlatformSystemInfo>>,
@@ -126,7 +124,7 @@ export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPl
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo405 | GetPlatformSystemInfo500>(
+export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -134,7 +132,7 @@ export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPl
  * @summary 获取平台系统信息
  */
 
-export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo405 | GetPlatformSystemInfo500>(
+export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

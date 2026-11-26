@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,39 +25,17 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  DeleteStreamParkMigrationSource200,
-  DeleteStreamParkMigrationSource400,
-  DeleteStreamParkMigrationSource404,
-  DeleteStreamParkMigrationSource405,
-  DeleteStreamParkMigrationSource500,
-  GetStreamParkMigrationSource400,
-  GetStreamParkMigrationSource404,
-  GetStreamParkMigrationSource405,
-  GetStreamParkMigrationSource500,
-  ListStreamParkSourceJobs400,
-  ListStreamParkSourceJobs404,
-  ListStreamParkSourceJobs405,
-  ListStreamParkSourceJobs500,
-  MigrateStreamParkJobs400,
-  MigrateStreamParkJobs404,
-  MigrateStreamParkJobs405,
-  MigrateStreamParkJobs500,
-  SaveStreamParkMigrationSource400,
-  SaveStreamParkMigrationSource404,
-  SaveStreamParkMigrationSource405,
-  SaveStreamParkMigrationSource500,
+  NoResponseData,
+  RVoid,
   StreamParkMigrationRequest,
   StreamParkMigrationResultResponse,
   StreamParkMigrationSourceRequest,
   StreamParkMigrationSourceResponse,
-  StreamParkSourceJobResponse,
-  TestStreamParkMigrationSource400,
-  TestStreamParkMigrationSource404,
-  TestStreamParkMigrationSource405,
-  TestStreamParkMigrationSource500
+  StreamParkSourceJobResponse
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -113,7 +91,7 @@ export const getGetStreamParkMigrationSourceQueryKey = () => {
     }
 
 
-export const getGetStreamParkMigrationSourceQueryOptions = <TData = Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError = GetStreamParkMigrationSource400 | GetStreamParkMigrationSource404 | GetStreamParkMigrationSource405 | GetStreamParkMigrationSource500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetStreamParkMigrationSourceQueryOptions = <TData = Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -132,10 +110,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetStreamParkMigrationSourceQueryResult = NonNullable<Awaited<ReturnType<typeof getStreamParkMigrationSource>>>
-export type GetStreamParkMigrationSourceQueryError = GetStreamParkMigrationSource400 | GetStreamParkMigrationSource404 | GetStreamParkMigrationSource405 | GetStreamParkMigrationSource500
+export type GetStreamParkMigrationSourceQueryError = ErrorType<RVoid>
 
 
-export function useGetStreamParkMigrationSource<TData = Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError = GetStreamParkMigrationSource400 | GetStreamParkMigrationSource404 | GetStreamParkMigrationSource405 | GetStreamParkMigrationSource500>(
+export function useGetStreamParkMigrationSource<TData = Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getStreamParkMigrationSource>>,
@@ -145,7 +123,7 @@ export function useGetStreamParkMigrationSource<TData = Awaited<ReturnType<typeo
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStreamParkMigrationSource<TData = Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError = GetStreamParkMigrationSource400 | GetStreamParkMigrationSource404 | GetStreamParkMigrationSource405 | GetStreamParkMigrationSource500>(
+export function useGetStreamParkMigrationSource<TData = Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getStreamParkMigrationSource>>,
@@ -155,7 +133,7 @@ export function useGetStreamParkMigrationSource<TData = Awaited<ReturnType<typeo
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStreamParkMigrationSource<TData = Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError = GetStreamParkMigrationSource400 | GetStreamParkMigrationSource404 | GetStreamParkMigrationSource405 | GetStreamParkMigrationSource500>(
+export function useGetStreamParkMigrationSource<TData = Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -163,7 +141,7 @@ export function useGetStreamParkMigrationSource<TData = Awaited<ReturnType<typeo
  * @summary 获取 StreamPark 迁移来源
  */
 
-export function useGetStreamParkMigrationSource<TData = Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError = GetStreamParkMigrationSource400 | GetStreamParkMigrationSource404 | GetStreamParkMigrationSource405 | GetStreamParkMigrationSource500>(
+export function useGetStreamParkMigrationSource<TData = Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStreamParkMigrationSource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -206,7 +184,7 @@ export const saveStreamParkMigrationSource = async (streamParkMigrationSourceReq
 
 
 
-export const getSaveStreamParkMigrationSourceMutationOptions = <TError = SaveStreamParkMigrationSource400 | SaveStreamParkMigrationSource404 | SaveStreamParkMigrationSource405 | SaveStreamParkMigrationSource500,
+export const getSaveStreamParkMigrationSourceMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveStreamParkMigrationSource>>, TError,{data: StreamParkMigrationSourceRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof saveStreamParkMigrationSource>>, TError,{data: StreamParkMigrationSourceRequest}, TContext> => {
 
@@ -235,12 +213,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SaveStreamParkMigrationSourceMutationResult = NonNullable<Awaited<ReturnType<typeof saveStreamParkMigrationSource>>>
     export type SaveStreamParkMigrationSourceMutationBody = StreamParkMigrationSourceRequest
-    export type SaveStreamParkMigrationSourceMutationError = SaveStreamParkMigrationSource400 | SaveStreamParkMigrationSource404 | SaveStreamParkMigrationSource405 | SaveStreamParkMigrationSource500
+    export type SaveStreamParkMigrationSourceMutationError = ErrorType<RVoid>
 
     /**
  * @summary 保存 StreamPark 迁移来源
  */
-export const useSaveStreamParkMigrationSource = <TError = SaveStreamParkMigrationSource400 | SaveStreamParkMigrationSource404 | SaveStreamParkMigrationSource405 | SaveStreamParkMigrationSource500,
+export const useSaveStreamParkMigrationSource = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveStreamParkMigrationSource>>, TError,{data: StreamParkMigrationSourceRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof saveStreamParkMigrationSource>>,
@@ -261,9 +239,9 @@ export const useSaveStreamParkMigrationSource = <TError = SaveStreamParkMigratio
 /**
  * @summary 清空 StreamPark 迁移来源
  */
-export const deleteStreamParkMigrationSource = async ( options?: RequestInit): Promise<DeleteStreamParkMigrationSource200> => {
+export const deleteStreamParkMigrationSource = async ( options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeleteStreamParkMigrationSource200>(getDeleteStreamParkMigrationSourceUrl(),
+  return customFetch<NoResponseData | null>(getDeleteStreamParkMigrationSourceUrl(),
   {
     ...options,
     method: 'DELETE'
@@ -276,7 +254,7 @@ export const deleteStreamParkMigrationSource = async ( options?: RequestInit): P
 
 
 
-export const getDeleteStreamParkMigrationSourceMutationOptions = <TError = DeleteStreamParkMigrationSource400 | DeleteStreamParkMigrationSource404 | DeleteStreamParkMigrationSource405 | DeleteStreamParkMigrationSource500,
+export const getDeleteStreamParkMigrationSourceMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStreamParkMigrationSource>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteStreamParkMigrationSource>>, TError,void, TContext> => {
 
@@ -305,12 +283,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteStreamParkMigrationSourceMutationResult = NonNullable<Awaited<ReturnType<typeof deleteStreamParkMigrationSource>>>
 
-    export type DeleteStreamParkMigrationSourceMutationError = DeleteStreamParkMigrationSource400 | DeleteStreamParkMigrationSource404 | DeleteStreamParkMigrationSource405 | DeleteStreamParkMigrationSource500
+    export type DeleteStreamParkMigrationSourceMutationError = ErrorType<RVoid>
 
     /**
  * @summary 清空 StreamPark 迁移来源
  */
-export const useDeleteStreamParkMigrationSource = <TError = DeleteStreamParkMigrationSource400 | DeleteStreamParkMigrationSource404 | DeleteStreamParkMigrationSource405 | DeleteStreamParkMigrationSource500,
+export const useDeleteStreamParkMigrationSource = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStreamParkMigrationSource>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteStreamParkMigrationSource>>,
@@ -346,7 +324,7 @@ export const testStreamParkMigrationSource = async ( options?: RequestInit): Pro
 
 
 
-export const getTestStreamParkMigrationSourceMutationOptions = <TError = TestStreamParkMigrationSource400 | TestStreamParkMigrationSource404 | TestStreamParkMigrationSource405 | TestStreamParkMigrationSource500,
+export const getTestStreamParkMigrationSourceMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testStreamParkMigrationSource>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof testStreamParkMigrationSource>>, TError,void, TContext> => {
 
@@ -375,12 +353,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type TestStreamParkMigrationSourceMutationResult = NonNullable<Awaited<ReturnType<typeof testStreamParkMigrationSource>>>
 
-    export type TestStreamParkMigrationSourceMutationError = TestStreamParkMigrationSource400 | TestStreamParkMigrationSource404 | TestStreamParkMigrationSource405 | TestStreamParkMigrationSource500
+    export type TestStreamParkMigrationSourceMutationError = ErrorType<RVoid>
 
     /**
  * @summary 测试 StreamPark 数据库连接
  */
-export const useTestStreamParkMigrationSource = <TError = TestStreamParkMigrationSource400 | TestStreamParkMigrationSource404 | TestStreamParkMigrationSource405 | TestStreamParkMigrationSource500,
+export const useTestStreamParkMigrationSource = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testStreamParkMigrationSource>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof testStreamParkMigrationSource>>,
@@ -416,7 +394,7 @@ export const migrateStreamParkJobs = async (streamParkMigrationRequest: StreamPa
 
 
 
-export const getMigrateStreamParkJobsMutationOptions = <TError = MigrateStreamParkJobs400 | MigrateStreamParkJobs404 | MigrateStreamParkJobs405 | MigrateStreamParkJobs500,
+export const getMigrateStreamParkJobsMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof migrateStreamParkJobs>>, TError,{data: StreamParkMigrationRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof migrateStreamParkJobs>>, TError,{data: StreamParkMigrationRequest}, TContext> => {
 
@@ -445,12 +423,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type MigrateStreamParkJobsMutationResult = NonNullable<Awaited<ReturnType<typeof migrateStreamParkJobs>>>
     export type MigrateStreamParkJobsMutationBody = StreamParkMigrationRequest
-    export type MigrateStreamParkJobsMutationError = MigrateStreamParkJobs400 | MigrateStreamParkJobs404 | MigrateStreamParkJobs405 | MigrateStreamParkJobs500
+    export type MigrateStreamParkJobsMutationError = ErrorType<RVoid>
 
     /**
  * @summary 迁移选中的 StreamPark 作业
  */
-export const useMigrateStreamParkJobs = <TError = MigrateStreamParkJobs400 | MigrateStreamParkJobs404 | MigrateStreamParkJobs405 | MigrateStreamParkJobs500,
+export const useMigrateStreamParkJobs = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof migrateStreamParkJobs>>, TError,{data: StreamParkMigrationRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof migrateStreamParkJobs>>,
@@ -493,7 +471,7 @@ export const getListStreamParkSourceJobsQueryKey = () => {
     }
 
 
-export const getListStreamParkSourceJobsQueryOptions = <TData = Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError = ListStreamParkSourceJobs400 | ListStreamParkSourceJobs404 | ListStreamParkSourceJobs405 | ListStreamParkSourceJobs500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListStreamParkSourceJobsQueryOptions = <TData = Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -512,10 +490,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListStreamParkSourceJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listStreamParkSourceJobs>>>
-export type ListStreamParkSourceJobsQueryError = ListStreamParkSourceJobs400 | ListStreamParkSourceJobs404 | ListStreamParkSourceJobs405 | ListStreamParkSourceJobs500
+export type ListStreamParkSourceJobsQueryError = ErrorType<RVoid>
 
 
-export function useListStreamParkSourceJobs<TData = Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError = ListStreamParkSourceJobs400 | ListStreamParkSourceJobs404 | ListStreamParkSourceJobs405 | ListStreamParkSourceJobs500>(
+export function useListStreamParkSourceJobs<TData = Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listStreamParkSourceJobs>>,
@@ -525,7 +503,7 @@ export function useListStreamParkSourceJobs<TData = Awaited<ReturnType<typeof li
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStreamParkSourceJobs<TData = Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError = ListStreamParkSourceJobs400 | ListStreamParkSourceJobs404 | ListStreamParkSourceJobs405 | ListStreamParkSourceJobs500>(
+export function useListStreamParkSourceJobs<TData = Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listStreamParkSourceJobs>>,
@@ -535,7 +513,7 @@ export function useListStreamParkSourceJobs<TData = Awaited<ReturnType<typeof li
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStreamParkSourceJobs<TData = Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError = ListStreamParkSourceJobs400 | ListStreamParkSourceJobs404 | ListStreamParkSourceJobs405 | ListStreamParkSourceJobs500>(
+export function useListStreamParkSourceJobs<TData = Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -543,7 +521,7 @@ export function useListStreamParkSourceJobs<TData = Awaited<ReturnType<typeof li
  * @summary 获取 StreamPark 来源作业
  */
 
-export function useListStreamParkSourceJobs<TData = Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError = ListStreamParkSourceJobs400 | ListStreamParkSourceJobs404 | ListStreamParkSourceJobs405 | ListStreamParkSourceJobs500>(
+export function useListStreamParkSourceJobs<TData = Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStreamParkSourceJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

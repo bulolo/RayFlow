@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,31 +25,16 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  ChangeCurrentUserPassword200,
-  ChangeCurrentUserPassword400,
-  ChangeCurrentUserPassword404,
-  ChangeCurrentUserPassword405,
-  ChangeCurrentUserPassword500,
   ChangePasswordRequest,
-  GetCurrentUser400,
-  GetCurrentUser404,
-  GetCurrentUser405,
-  GetCurrentUser500,
-  Login400,
-  Login404,
-  Login405,
-  Login500,
   LoginRequest,
   LoginResponse,
-  Logout200,
-  Logout400,
-  Logout404,
-  Logout405,
-  Logout500,
+  NoResponseData,
+  RVoid,
   UserProfile
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -83,9 +68,9 @@ export const getChangeCurrentUserPasswordUrl = () => {
 /**
  * @summary 修改当前用户密码
  */
-export const changeCurrentUserPassword = async (changePasswordRequest: ChangePasswordRequest, options?: RequestInit): Promise<ChangeCurrentUserPassword200> => {
+export const changeCurrentUserPassword = async (changePasswordRequest: ChangePasswordRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<ChangeCurrentUserPassword200>(getChangeCurrentUserPasswordUrl(),
+  return customFetch<NoResponseData | null>(getChangeCurrentUserPasswordUrl(),
   {
     ...options,
     method: 'POST',
@@ -98,7 +83,7 @@ export const changeCurrentUserPassword = async (changePasswordRequest: ChangePas
 
 
 
-export const getChangeCurrentUserPasswordMutationOptions = <TError = ChangeCurrentUserPassword400 | ChangeCurrentUserPassword404 | ChangeCurrentUserPassword405 | ChangeCurrentUserPassword500,
+export const getChangeCurrentUserPasswordMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeCurrentUserPassword>>, TError,{data: ChangePasswordRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof changeCurrentUserPassword>>, TError,{data: ChangePasswordRequest}, TContext> => {
 
@@ -127,12 +112,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ChangeCurrentUserPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof changeCurrentUserPassword>>>
     export type ChangeCurrentUserPasswordMutationBody = ChangePasswordRequest
-    export type ChangeCurrentUserPasswordMutationError = ChangeCurrentUserPassword400 | ChangeCurrentUserPassword404 | ChangeCurrentUserPassword405 | ChangeCurrentUserPassword500
+    export type ChangeCurrentUserPasswordMutationError = ErrorType<RVoid>
 
     /**
  * @summary 修改当前用户密码
  */
-export const useChangeCurrentUserPassword = <TError = ChangeCurrentUserPassword400 | ChangeCurrentUserPassword404 | ChangeCurrentUserPassword405 | ChangeCurrentUserPassword500,
+export const useChangeCurrentUserPassword = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeCurrentUserPassword>>, TError,{data: ChangePasswordRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof changeCurrentUserPassword>>,
@@ -153,9 +138,9 @@ export const useChangeCurrentUserPassword = <TError = ChangeCurrentUserPassword4
 /**
  * @summary 退出登录
  */
-export const logout = async ( options?: RequestInit): Promise<Logout200> => {
+export const logout = async ( options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<Logout200>(getLogoutUrl(),
+  return customFetch<NoResponseData | null>(getLogoutUrl(),
   {
     ...options,
     method: 'POST'
@@ -168,7 +153,7 @@ export const logout = async ( options?: RequestInit): Promise<Logout200> => {
 
 
 
-export const getLogoutMutationOptions = <TError = Logout400 | Logout404 | Logout405 | Logout500,
+export const getLogoutMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,void, TContext> => {
 
@@ -197,12 +182,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type LogoutMutationResult = NonNullable<Awaited<ReturnType<typeof logout>>>
 
-    export type LogoutMutationError = Logout400 | Logout404 | Logout405 | Logout500
+    export type LogoutMutationError = ErrorType<RVoid>
 
     /**
  * @summary 退出登录
  */
-export const useLogout = <TError = Logout400 | Logout404 | Logout405 | Logout500,
+export const useLogout = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof logout>>,
@@ -238,7 +223,7 @@ export const login = async (loginRequest: LoginRequest, options?: RequestInit): 
 
 
 
-export const getLoginMutationOptions = <TError = Login400 | Login404 | Login405 | Login500,
+export const getLoginMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof login>>, TError,{data: LoginRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof login>>, TError,{data: LoginRequest}, TContext> => {
 
@@ -267,12 +252,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type LoginMutationResult = NonNullable<Awaited<ReturnType<typeof login>>>
     export type LoginMutationBody = LoginRequest
-    export type LoginMutationError = Login400 | Login404 | Login405 | Login500
+    export type LoginMutationError = ErrorType<RVoid>
 
     /**
  * @summary 登录
  */
-export const useLogin = <TError = Login400 | Login404 | Login405 | Login500,
+export const useLogin = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof login>>, TError,{data: LoginRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof login>>,
@@ -315,7 +300,7 @@ export const getGetCurrentUserQueryKey = () => {
     }
 
 
-export const getGetCurrentUserQueryOptions = <TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = GetCurrentUser400 | GetCurrentUser404 | GetCurrentUser405 | GetCurrentUser500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetCurrentUserQueryOptions = <TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -334,10 +319,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetCurrentUserQueryResult = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>
-export type GetCurrentUserQueryError = GetCurrentUser400 | GetCurrentUser404 | GetCurrentUser405 | GetCurrentUser500
+export type GetCurrentUserQueryError = ErrorType<RVoid>
 
 
-export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = GetCurrentUser400 | GetCurrentUser404 | GetCurrentUser405 | GetCurrentUser500>(
+export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getCurrentUser>>,
@@ -347,7 +332,7 @@ export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUs
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = GetCurrentUser400 | GetCurrentUser404 | GetCurrentUser405 | GetCurrentUser500>(
+export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getCurrentUser>>,
@@ -357,7 +342,7 @@ export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUs
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = GetCurrentUser400 | GetCurrentUser404 | GetCurrentUser405 | GetCurrentUser500>(
+export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -365,7 +350,7 @@ export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUs
  * @summary 当前用户
  */
 
-export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = GetCurrentUser400 | GetCurrentUser404 | GetCurrentUser405 | GetCurrentUser500>(
+export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

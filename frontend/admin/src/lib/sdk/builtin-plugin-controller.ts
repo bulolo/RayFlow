@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -26,22 +26,12 @@ import type {
 
 import type {
   BuiltinPluginResponse,
-  InstallBuiltinPlugin400,
-  InstallBuiltinPlugin404,
-  InstallBuiltinPlugin405,
-  InstallBuiltinPlugin500,
-  ListBuiltinPlugins400,
-  ListBuiltinPlugins404,
-  ListBuiltinPlugins405,
-  ListBuiltinPlugins500,
-  UninstallBuiltinPlugin200,
-  UninstallBuiltinPlugin400,
-  UninstallBuiltinPlugin404,
-  UninstallBuiltinPlugin405,
-  UninstallBuiltinPlugin500
+  NoResponseData,
+  RVoid
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -69,7 +59,7 @@ export const getInstallBuiltinPluginUrl = (pluginKey: string,) => {
 
 
 
-  return `/api/plugins/${pluginKey}:install`
+  return `/api/plugins/${encodeURIComponent(String(pluginKey))}:install`
 }
 
 /**
@@ -90,7 +80,7 @@ export const installBuiltinPlugin = async (pluginKey: string, options?: RequestI
 
 
 
-export const getInstallBuiltinPluginMutationOptions = <TError = InstallBuiltinPlugin400 | InstallBuiltinPlugin404 | InstallBuiltinPlugin405 | InstallBuiltinPlugin500,
+export const getInstallBuiltinPluginMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof installBuiltinPlugin>>, TError,{pluginKey: string}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof installBuiltinPlugin>>, TError,{pluginKey: string}, TContext> => {
 
@@ -119,12 +109,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type InstallBuiltinPluginMutationResult = NonNullable<Awaited<ReturnType<typeof installBuiltinPlugin>>>
 
-    export type InstallBuiltinPluginMutationError = InstallBuiltinPlugin400 | InstallBuiltinPlugin404 | InstallBuiltinPlugin405 | InstallBuiltinPlugin500
+    export type InstallBuiltinPluginMutationError = ErrorType<RVoid>
 
     /**
  * @summary 添加内置插件到当前工作空间
  */
-export const useInstallBuiltinPlugin = <TError = InstallBuiltinPlugin400 | InstallBuiltinPlugin404 | InstallBuiltinPlugin405 | InstallBuiltinPlugin500,
+export const useInstallBuiltinPlugin = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof installBuiltinPlugin>>, TError,{pluginKey: string}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof installBuiltinPlugin>>,
@@ -167,7 +157,7 @@ export const getListBuiltinPluginsQueryKey = () => {
     }
 
 
-export const getListBuiltinPluginsQueryOptions = <TData = Awaited<ReturnType<typeof listBuiltinPlugins>>, TError = ListBuiltinPlugins400 | ListBuiltinPlugins404 | ListBuiltinPlugins405 | ListBuiltinPlugins500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBuiltinPlugins>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListBuiltinPluginsQueryOptions = <TData = Awaited<ReturnType<typeof listBuiltinPlugins>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBuiltinPlugins>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -186,10 +176,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListBuiltinPluginsQueryResult = NonNullable<Awaited<ReturnType<typeof listBuiltinPlugins>>>
-export type ListBuiltinPluginsQueryError = ListBuiltinPlugins400 | ListBuiltinPlugins404 | ListBuiltinPlugins405 | ListBuiltinPlugins500
+export type ListBuiltinPluginsQueryError = ErrorType<RVoid>
 
 
-export function useListBuiltinPlugins<TData = Awaited<ReturnType<typeof listBuiltinPlugins>>, TError = ListBuiltinPlugins400 | ListBuiltinPlugins404 | ListBuiltinPlugins405 | ListBuiltinPlugins500>(
+export function useListBuiltinPlugins<TData = Awaited<ReturnType<typeof listBuiltinPlugins>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBuiltinPlugins>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listBuiltinPlugins>>,
@@ -199,7 +189,7 @@ export function useListBuiltinPlugins<TData = Awaited<ReturnType<typeof listBuil
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListBuiltinPlugins<TData = Awaited<ReturnType<typeof listBuiltinPlugins>>, TError = ListBuiltinPlugins400 | ListBuiltinPlugins404 | ListBuiltinPlugins405 | ListBuiltinPlugins500>(
+export function useListBuiltinPlugins<TData = Awaited<ReturnType<typeof listBuiltinPlugins>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBuiltinPlugins>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listBuiltinPlugins>>,
@@ -209,7 +199,7 @@ export function useListBuiltinPlugins<TData = Awaited<ReturnType<typeof listBuil
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListBuiltinPlugins<TData = Awaited<ReturnType<typeof listBuiltinPlugins>>, TError = ListBuiltinPlugins400 | ListBuiltinPlugins404 | ListBuiltinPlugins405 | ListBuiltinPlugins500>(
+export function useListBuiltinPlugins<TData = Awaited<ReturnType<typeof listBuiltinPlugins>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBuiltinPlugins>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -217,7 +207,7 @@ export function useListBuiltinPlugins<TData = Awaited<ReturnType<typeof listBuil
  * @summary 查询当前工作空间可添加的内置插件
  */
 
-export function useListBuiltinPlugins<TData = Awaited<ReturnType<typeof listBuiltinPlugins>>, TError = ListBuiltinPlugins400 | ListBuiltinPlugins404 | ListBuiltinPlugins405 | ListBuiltinPlugins500>(
+export function useListBuiltinPlugins<TData = Awaited<ReturnType<typeof listBuiltinPlugins>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBuiltinPlugins>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -239,15 +229,15 @@ export const getUninstallBuiltinPluginUrl = (pluginKey: string,) => {
 
 
 
-  return `/api/plugins/${pluginKey}`
+  return `/api/plugins/${encodeURIComponent(String(pluginKey))}`
 }
 
 /**
  * @summary 从当前工作空间移除内置插件
  */
-export const uninstallBuiltinPlugin = async (pluginKey: string, options?: RequestInit): Promise<UninstallBuiltinPlugin200> => {
+export const uninstallBuiltinPlugin = async (pluginKey: string, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<UninstallBuiltinPlugin200>(getUninstallBuiltinPluginUrl(pluginKey),
+  return customFetch<NoResponseData | null>(getUninstallBuiltinPluginUrl(pluginKey),
   {
     ...options,
     method: 'DELETE'
@@ -260,7 +250,7 @@ export const uninstallBuiltinPlugin = async (pluginKey: string, options?: Reques
 
 
 
-export const getUninstallBuiltinPluginMutationOptions = <TError = UninstallBuiltinPlugin400 | UninstallBuiltinPlugin404 | UninstallBuiltinPlugin405 | UninstallBuiltinPlugin500,
+export const getUninstallBuiltinPluginMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uninstallBuiltinPlugin>>, TError,{pluginKey: string}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof uninstallBuiltinPlugin>>, TError,{pluginKey: string}, TContext> => {
 
@@ -289,12 +279,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UninstallBuiltinPluginMutationResult = NonNullable<Awaited<ReturnType<typeof uninstallBuiltinPlugin>>>
 
-    export type UninstallBuiltinPluginMutationError = UninstallBuiltinPlugin400 | UninstallBuiltinPlugin404 | UninstallBuiltinPlugin405 | UninstallBuiltinPlugin500
+    export type UninstallBuiltinPluginMutationError = ErrorType<RVoid>
 
     /**
  * @summary 从当前工作空间移除内置插件
  */
-export const useUninstallBuiltinPlugin = <TError = UninstallBuiltinPlugin400 | UninstallBuiltinPlugin404 | UninstallBuiltinPlugin405 | UninstallBuiltinPlugin500,
+export const useUninstallBuiltinPlugin = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uninstallBuiltinPlugin>>, TError,{pluginKey: string}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof uninstallBuiltinPlugin>>,

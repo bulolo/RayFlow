@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useQuery
@@ -21,14 +21,12 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  ListPlatformBuiltinPlugins400,
-  ListPlatformBuiltinPlugins404,
-  ListPlatformBuiltinPlugins405,
-  ListPlatformBuiltinPlugins500,
-  PlatformBuiltinPluginResponse
+  PlatformBuiltinPluginResponse,
+  RVoid
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -84,7 +82,7 @@ export const getListPlatformBuiltinPluginsQueryKey = () => {
     }
 
 
-export const getListPlatformBuiltinPluginsQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError = ListPlatformBuiltinPlugins400 | ListPlatformBuiltinPlugins404 | ListPlatformBuiltinPlugins405 | ListPlatformBuiltinPlugins500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListPlatformBuiltinPluginsQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -103,10 +101,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListPlatformBuiltinPluginsQueryResult = NonNullable<Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>>
-export type ListPlatformBuiltinPluginsQueryError = ListPlatformBuiltinPlugins400 | ListPlatformBuiltinPlugins404 | ListPlatformBuiltinPlugins405 | ListPlatformBuiltinPlugins500
+export type ListPlatformBuiltinPluginsQueryError = ErrorType<RVoid>
 
 
-export function useListPlatformBuiltinPlugins<TData = Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError = ListPlatformBuiltinPlugins400 | ListPlatformBuiltinPlugins404 | ListPlatformBuiltinPlugins405 | ListPlatformBuiltinPlugins500>(
+export function useListPlatformBuiltinPlugins<TData = Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>,
@@ -116,7 +114,7 @@ export function useListPlatformBuiltinPlugins<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPlatformBuiltinPlugins<TData = Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError = ListPlatformBuiltinPlugins400 | ListPlatformBuiltinPlugins404 | ListPlatformBuiltinPlugins405 | ListPlatformBuiltinPlugins500>(
+export function useListPlatformBuiltinPlugins<TData = Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>,
@@ -126,7 +124,7 @@ export function useListPlatformBuiltinPlugins<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPlatformBuiltinPlugins<TData = Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError = ListPlatformBuiltinPlugins400 | ListPlatformBuiltinPlugins404 | ListPlatformBuiltinPlugins405 | ListPlatformBuiltinPlugins500>(
+export function useListPlatformBuiltinPlugins<TData = Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -134,7 +132,7 @@ export function useListPlatformBuiltinPlugins<TData = Awaited<ReturnType<typeof 
  * @summary 查询平台内置插件目录
  */
 
-export function useListPlatformBuiltinPlugins<TData = Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError = ListPlatformBuiltinPlugins400 | ListPlatformBuiltinPlugins404 | ListPlatformBuiltinPlugins405 | ListPlatformBuiltinPlugins500>(
+export function useListPlatformBuiltinPlugins<TData = Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformBuiltinPlugins>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

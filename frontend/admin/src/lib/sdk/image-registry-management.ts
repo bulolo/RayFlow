@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,23 +25,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  GetImageRegistryConfig400,
-  GetImageRegistryConfig404,
-  GetImageRegistryConfig405,
-  GetImageRegistryConfig500,
   ImageRegistryConfigRequest,
   ImageRegistryConfigResponse,
-  TestImageRegistryConfig400,
-  TestImageRegistryConfig404,
-  TestImageRegistryConfig405,
-  TestImageRegistryConfig500,
-  UpdateImageRegistryConfig400,
-  UpdateImageRegistryConfig404,
-  UpdateImageRegistryConfig405,
-  UpdateImageRegistryConfig500
+  RVoid
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -97,7 +87,7 @@ export const getGetImageRegistryConfigQueryKey = () => {
     }
 
 
-export const getGetImageRegistryConfigQueryOptions = <TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig405 | GetImageRegistryConfig500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetImageRegistryConfigQueryOptions = <TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -116,10 +106,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetImageRegistryConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getImageRegistryConfig>>>
-export type GetImageRegistryConfigQueryError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig405 | GetImageRegistryConfig500
+export type GetImageRegistryConfigQueryError = ErrorType<RVoid>
 
 
-export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig405 | GetImageRegistryConfig500>(
+export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getImageRegistryConfig>>,
@@ -129,7 +119,7 @@ export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getI
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig405 | GetImageRegistryConfig500>(
+export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getImageRegistryConfig>>,
@@ -139,7 +129,7 @@ export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getI
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig405 | GetImageRegistryConfig500>(
+export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -147,7 +137,7 @@ export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getI
  * @summary 获取当前工作空间镜像仓库配置
  */
 
-export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig405 | GetImageRegistryConfig500>(
+export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -190,7 +180,7 @@ export const updateImageRegistryConfig = async (imageRegistryConfigRequest: Imag
 
 
 
-export const getUpdateImageRegistryConfigMutationOptions = <TError = UpdateImageRegistryConfig400 | UpdateImageRegistryConfig404 | UpdateImageRegistryConfig405 | UpdateImageRegistryConfig500,
+export const getUpdateImageRegistryConfigMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext> => {
 
@@ -219,12 +209,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateImageRegistryConfigMutationResult = NonNullable<Awaited<ReturnType<typeof updateImageRegistryConfig>>>
     export type UpdateImageRegistryConfigMutationBody = ImageRegistryConfigRequest
-    export type UpdateImageRegistryConfigMutationError = UpdateImageRegistryConfig400 | UpdateImageRegistryConfig404 | UpdateImageRegistryConfig405 | UpdateImageRegistryConfig500
+    export type UpdateImageRegistryConfigMutationError = ErrorType<RVoid>
 
     /**
  * @summary 保存当前工作空间镜像仓库配置
  */
-export const useUpdateImageRegistryConfig = <TError = UpdateImageRegistryConfig400 | UpdateImageRegistryConfig404 | UpdateImageRegistryConfig405 | UpdateImageRegistryConfig500,
+export const useUpdateImageRegistryConfig = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateImageRegistryConfig>>,
@@ -260,7 +250,7 @@ export const testImageRegistryConfig = async (imageRegistryConfigRequest: ImageR
 
 
 
-export const getTestImageRegistryConfigMutationOptions = <TError = TestImageRegistryConfig400 | TestImageRegistryConfig404 | TestImageRegistryConfig405 | TestImageRegistryConfig500,
+export const getTestImageRegistryConfigMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof testImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext> => {
 
@@ -289,12 +279,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type TestImageRegistryConfigMutationResult = NonNullable<Awaited<ReturnType<typeof testImageRegistryConfig>>>
     export type TestImageRegistryConfigMutationBody = ImageRegistryConfigRequest
-    export type TestImageRegistryConfigMutationError = TestImageRegistryConfig400 | TestImageRegistryConfig404 | TestImageRegistryConfig405 | TestImageRegistryConfig500
+    export type TestImageRegistryConfigMutationError = ErrorType<RVoid>
 
     /**
  * @summary 测试镜像仓库配置
  */
-export const useTestImageRegistryConfig = <TError = TestImageRegistryConfig400 | TestImageRegistryConfig404 | TestImageRegistryConfig405 | TestImageRegistryConfig500,
+export const useTestImageRegistryConfig = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof testImageRegistryConfig>>,

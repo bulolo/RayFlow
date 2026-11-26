@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,30 +25,16 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CreatePlatformTenant400,
-  CreatePlatformTenant404,
-  CreatePlatformTenant405,
-  CreatePlatformTenant500,
-  DeletePlatformTenant200,
-  DeletePlatformTenant400,
-  DeletePlatformTenant404,
-  DeletePlatformTenant405,
-  DeletePlatformTenant500,
-  ListPlatformTenants400,
-  ListPlatformTenants404,
-  ListPlatformTenants405,
-  ListPlatformTenants500,
   ListPlatformTenantsParams,
+  NoResponseData,
   PageResponseTenantResponse,
+  RVoid,
   TenantRequest,
-  TenantResponse,
-  UpdatePlatformTenant400,
-  UpdatePlatformTenant404,
-  UpdatePlatformTenant405,
-  UpdatePlatformTenant500
+  TenantResponse
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -76,7 +62,7 @@ export const getUpdatePlatformTenantUrl = (id: number,) => {
 
 
 
-  return `/api/platform/tenants/${id}`
+  return `/api/platform/tenants/${encodeURIComponent(String(id))}`
 }
 
 /**
@@ -98,7 +84,7 @@ export const updatePlatformTenant = async (id: number,
 
 
 
-export const getUpdatePlatformTenantMutationOptions = <TError = UpdatePlatformTenant400 | UpdatePlatformTenant404 | UpdatePlatformTenant405 | UpdatePlatformTenant500,
+export const getUpdatePlatformTenantMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformTenant>>, TError,{id: number;data: TenantRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updatePlatformTenant>>, TError,{id: number;data: TenantRequest}, TContext> => {
 
@@ -127,12 +113,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdatePlatformTenantMutationResult = NonNullable<Awaited<ReturnType<typeof updatePlatformTenant>>>
     export type UpdatePlatformTenantMutationBody = TenantRequest
-    export type UpdatePlatformTenantMutationError = UpdatePlatformTenant400 | UpdatePlatformTenant404 | UpdatePlatformTenant405 | UpdatePlatformTenant500
+    export type UpdatePlatformTenantMutationError = ErrorType<RVoid>
 
     /**
  * @summary 更新平台工作空间
  */
-export const useUpdatePlatformTenant = <TError = UpdatePlatformTenant400 | UpdatePlatformTenant404 | UpdatePlatformTenant405 | UpdatePlatformTenant500,
+export const useUpdatePlatformTenant = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformTenant>>, TError,{id: number;data: TenantRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updatePlatformTenant>>,
@@ -147,15 +133,15 @@ export const useUpdatePlatformTenant = <TError = UpdatePlatformTenant400 | Updat
 
 
 
-  return `/api/platform/tenants/${id}`
+  return `/api/platform/tenants/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 删除平台工作空间
  */
-export const deletePlatformTenant = async (id: number, options?: RequestInit): Promise<DeletePlatformTenant200> => {
+export const deletePlatformTenant = async (id: number, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeletePlatformTenant200>(getDeletePlatformTenantUrl(id),
+  return customFetch<NoResponseData | null>(getDeletePlatformTenantUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -168,7 +154,7 @@ export const deletePlatformTenant = async (id: number, options?: RequestInit): P
 
 
 
-export const getDeletePlatformTenantMutationOptions = <TError = DeletePlatformTenant400 | DeletePlatformTenant404 | DeletePlatformTenant405 | DeletePlatformTenant500,
+export const getDeletePlatformTenantMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformTenant>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deletePlatformTenant>>, TError,{id: number}, TContext> => {
 
@@ -197,12 +183,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeletePlatformTenantMutationResult = NonNullable<Awaited<ReturnType<typeof deletePlatformTenant>>>
 
-    export type DeletePlatformTenantMutationError = DeletePlatformTenant400 | DeletePlatformTenant404 | DeletePlatformTenant405 | DeletePlatformTenant500
+    export type DeletePlatformTenantMutationError = ErrorType<RVoid>
 
     /**
  * @summary 删除平台工作空间
  */
-export const useDeletePlatformTenant = <TError = DeletePlatformTenant400 | DeletePlatformTenant404 | DeletePlatformTenant405 | DeletePlatformTenant500,
+export const useDeletePlatformTenant = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformTenant>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deletePlatformTenant>>,
@@ -252,7 +238,7 @@ export const getListPlatformTenantsQueryKey = (params?: ListPlatformTenantsParam
     }
 
 
-export const getListPlatformTenantsQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants404 | ListPlatformTenants405 | ListPlatformTenants500>(params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListPlatformTenantsQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ErrorType<RVoid>>(params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -271,10 +257,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListPlatformTenantsQueryResult = NonNullable<Awaited<ReturnType<typeof listPlatformTenants>>>
-export type ListPlatformTenantsQueryError = ListPlatformTenants400 | ListPlatformTenants404 | ListPlatformTenants405 | ListPlatformTenants500
+export type ListPlatformTenantsQueryError = ErrorType<RVoid>
 
 
-export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants404 | ListPlatformTenants405 | ListPlatformTenants500>(
+export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ErrorType<RVoid>>(
  params: undefined |  ListPlatformTenantsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPlatformTenants>>,
@@ -284,7 +270,7 @@ export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPla
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants404 | ListPlatformTenants405 | ListPlatformTenants500>(
+export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ErrorType<RVoid>>(
  params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPlatformTenants>>,
@@ -294,7 +280,7 @@ export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPla
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants404 | ListPlatformTenants405 | ListPlatformTenants500>(
+export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ErrorType<RVoid>>(
  params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -302,7 +288,7 @@ export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPla
  * @summary 获取平台工作空间列表
  */
 
-export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants404 | ListPlatformTenants405 | ListPlatformTenants500>(
+export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ErrorType<RVoid>>(
  params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -345,7 +331,7 @@ export const createPlatformTenant = async (tenantRequest: TenantRequest, options
 
 
 
-export const getCreatePlatformTenantMutationOptions = <TError = CreatePlatformTenant400 | CreatePlatformTenant404 | CreatePlatformTenant405 | CreatePlatformTenant500,
+export const getCreatePlatformTenantMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlatformTenant>>, TError,{data: TenantRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createPlatformTenant>>, TError,{data: TenantRequest}, TContext> => {
 
@@ -374,12 +360,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreatePlatformTenantMutationResult = NonNullable<Awaited<ReturnType<typeof createPlatformTenant>>>
     export type CreatePlatformTenantMutationBody = TenantRequest
-    export type CreatePlatformTenantMutationError = CreatePlatformTenant400 | CreatePlatformTenant404 | CreatePlatformTenant405 | CreatePlatformTenant500
+    export type CreatePlatformTenantMutationError = ErrorType<RVoid>
 
     /**
  * @summary 开通平台工作空间
  */
-export const useCreatePlatformTenant = <TError = CreatePlatformTenant400 | CreatePlatformTenant404 | CreatePlatformTenant405 | CreatePlatformTenant500,
+export const useCreatePlatformTenant = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlatformTenant>>, TError,{data: TenantRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createPlatformTenant>>,

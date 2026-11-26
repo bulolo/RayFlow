@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useQuery
@@ -21,15 +21,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  ListKafkaBrokers400,
-  ListKafkaBrokers404,
-  ListKafkaBrokers405,
-  ListKafkaBrokers500,
   ListKafkaBrokersParams,
-  PageResponseKafkaBrokerResponse
+  PageResponseKafkaBrokerResponse,
+  RVoid
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -92,7 +90,7 @@ export const getListKafkaBrokersQueryKey = (params?: ListKafkaBrokersParams,) =>
     }
 
 
-export const getListKafkaBrokersQueryOptions = <TData = Awaited<ReturnType<typeof listKafkaBrokers>>, TError = ListKafkaBrokers400 | ListKafkaBrokers404 | ListKafkaBrokers405 | ListKafkaBrokers500>(params: ListKafkaBrokersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaBrokers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListKafkaBrokersQueryOptions = <TData = Awaited<ReturnType<typeof listKafkaBrokers>>, TError = ErrorType<RVoid>>(params: ListKafkaBrokersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaBrokers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -111,10 +109,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListKafkaBrokersQueryResult = NonNullable<Awaited<ReturnType<typeof listKafkaBrokers>>>
-export type ListKafkaBrokersQueryError = ListKafkaBrokers400 | ListKafkaBrokers404 | ListKafkaBrokers405 | ListKafkaBrokers500
+export type ListKafkaBrokersQueryError = ErrorType<RVoid>
 
 
-export function useListKafkaBrokers<TData = Awaited<ReturnType<typeof listKafkaBrokers>>, TError = ListKafkaBrokers400 | ListKafkaBrokers404 | ListKafkaBrokers405 | ListKafkaBrokers500>(
+export function useListKafkaBrokers<TData = Awaited<ReturnType<typeof listKafkaBrokers>>, TError = ErrorType<RVoid>>(
  params: ListKafkaBrokersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaBrokers>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listKafkaBrokers>>,
@@ -124,7 +122,7 @@ export function useListKafkaBrokers<TData = Awaited<ReturnType<typeof listKafkaB
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListKafkaBrokers<TData = Awaited<ReturnType<typeof listKafkaBrokers>>, TError = ListKafkaBrokers400 | ListKafkaBrokers404 | ListKafkaBrokers405 | ListKafkaBrokers500>(
+export function useListKafkaBrokers<TData = Awaited<ReturnType<typeof listKafkaBrokers>>, TError = ErrorType<RVoid>>(
  params: ListKafkaBrokersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaBrokers>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listKafkaBrokers>>,
@@ -134,7 +132,7 @@ export function useListKafkaBrokers<TData = Awaited<ReturnType<typeof listKafkaB
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListKafkaBrokers<TData = Awaited<ReturnType<typeof listKafkaBrokers>>, TError = ListKafkaBrokers400 | ListKafkaBrokers404 | ListKafkaBrokers405 | ListKafkaBrokers500>(
+export function useListKafkaBrokers<TData = Awaited<ReturnType<typeof listKafkaBrokers>>, TError = ErrorType<RVoid>>(
  params: ListKafkaBrokersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaBrokers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -142,7 +140,7 @@ export function useListKafkaBrokers<TData = Awaited<ReturnType<typeof listKafkaB
  * @summary 获取 Kafka Broker 列表
  */
 
-export function useListKafkaBrokers<TData = Awaited<ReturnType<typeof listKafkaBrokers>>, TError = ListKafkaBrokers400 | ListKafkaBrokers404 | ListKafkaBrokers405 | ListKafkaBrokers500>(
+export function useListKafkaBrokers<TData = Awaited<ReturnType<typeof listKafkaBrokers>>, TError = ErrorType<RVoid>>(
  params: ListKafkaBrokersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaBrokers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

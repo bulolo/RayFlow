@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,34 +25,14 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CheckServerConnection400,
-  CheckServerConnection404,
-  CheckServerConnection405,
-  CheckServerConnection500,
-  CreateServerConnection200,
-  CreateServerConnection400,
-  CreateServerConnection404,
-  CreateServerConnection405,
-  CreateServerConnection500,
-  DeleteServerConnection200,
-  DeleteServerConnection400,
-  DeleteServerConnection404,
-  DeleteServerConnection405,
-  DeleteServerConnection500,
-  ListServerConnections400,
-  ListServerConnections404,
-  ListServerConnections405,
-  ListServerConnections500,
+  NoResponseData,
   PageResponseServerConnectionResponse,
-  ServerConnectionRequest,
-  UpdateServerConnection200,
-  UpdateServerConnection400,
-  UpdateServerConnection404,
-  UpdateServerConnection405,
-  UpdateServerConnection500
+  RVoid,
+  ServerConnectionRequest
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -80,16 +60,16 @@ export const getUpdateServerConnectionUrl = (id: number,) => {
 
 
 
-  return `/api/server-connections/${id}`
+  return `/api/server-connections/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 更新服务器连接
  */
 export const updateServerConnection = async (id: number,
-    serverConnectionRequest: ServerConnectionRequest, options?: RequestInit): Promise<UpdateServerConnection200> => {
+    serverConnectionRequest: ServerConnectionRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<UpdateServerConnection200>(getUpdateServerConnectionUrl(id),
+  return customFetch<NoResponseData | null>(getUpdateServerConnectionUrl(id),
   {
     ...options,
     method: 'PUT',
@@ -102,7 +82,7 @@ export const updateServerConnection = async (id: number,
 
 
 
-export const getUpdateServerConnectionMutationOptions = <TError = UpdateServerConnection400 | UpdateServerConnection404 | UpdateServerConnection405 | UpdateServerConnection500,
+export const getUpdateServerConnectionMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateServerConnection>>, TError,{id: number;data: ServerConnectionRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateServerConnection>>, TError,{id: number;data: ServerConnectionRequest}, TContext> => {
 
@@ -131,12 +111,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateServerConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof updateServerConnection>>>
     export type UpdateServerConnectionMutationBody = ServerConnectionRequest
-    export type UpdateServerConnectionMutationError = UpdateServerConnection400 | UpdateServerConnection404 | UpdateServerConnection405 | UpdateServerConnection500
+    export type UpdateServerConnectionMutationError = ErrorType<RVoid>
 
     /**
  * @summary 更新服务器连接
  */
-export const useUpdateServerConnection = <TError = UpdateServerConnection400 | UpdateServerConnection404 | UpdateServerConnection405 | UpdateServerConnection500,
+export const useUpdateServerConnection = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateServerConnection>>, TError,{id: number;data: ServerConnectionRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateServerConnection>>,
@@ -151,15 +131,15 @@ export const useUpdateServerConnection = <TError = UpdateServerConnection400 | U
 
 
 
-  return `/api/server-connections/${id}`
+  return `/api/server-connections/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 删除服务器连接
  */
-export const deleteServerConnection = async (id: number, options?: RequestInit): Promise<DeleteServerConnection200> => {
+export const deleteServerConnection = async (id: number, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeleteServerConnection200>(getDeleteServerConnectionUrl(id),
+  return customFetch<NoResponseData | null>(getDeleteServerConnectionUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -172,7 +152,7 @@ export const deleteServerConnection = async (id: number, options?: RequestInit):
 
 
 
-export const getDeleteServerConnectionMutationOptions = <TError = DeleteServerConnection400 | DeleteServerConnection404 | DeleteServerConnection405 | DeleteServerConnection500,
+export const getDeleteServerConnectionMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteServerConnection>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteServerConnection>>, TError,{id: number}, TContext> => {
 
@@ -201,12 +181,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteServerConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof deleteServerConnection>>>
 
-    export type DeleteServerConnectionMutationError = DeleteServerConnection400 | DeleteServerConnection404 | DeleteServerConnection405 | DeleteServerConnection500
+    export type DeleteServerConnectionMutationError = ErrorType<RVoid>
 
     /**
  * @summary 删除服务器连接
  */
-export const useDeleteServerConnection = <TError = DeleteServerConnection400 | DeleteServerConnection404 | DeleteServerConnection405 | DeleteServerConnection500,
+export const useDeleteServerConnection = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteServerConnection>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteServerConnection>>,
@@ -249,7 +229,7 @@ export const getListServerConnectionsQueryKey = () => {
     }
 
 
-export const getListServerConnectionsQueryOptions = <TData = Awaited<ReturnType<typeof listServerConnections>>, TError = ListServerConnections400 | ListServerConnections404 | ListServerConnections405 | ListServerConnections500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listServerConnections>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListServerConnectionsQueryOptions = <TData = Awaited<ReturnType<typeof listServerConnections>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listServerConnections>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -268,10 +248,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListServerConnectionsQueryResult = NonNullable<Awaited<ReturnType<typeof listServerConnections>>>
-export type ListServerConnectionsQueryError = ListServerConnections400 | ListServerConnections404 | ListServerConnections405 | ListServerConnections500
+export type ListServerConnectionsQueryError = ErrorType<RVoid>
 
 
-export function useListServerConnections<TData = Awaited<ReturnType<typeof listServerConnections>>, TError = ListServerConnections400 | ListServerConnections404 | ListServerConnections405 | ListServerConnections500>(
+export function useListServerConnections<TData = Awaited<ReturnType<typeof listServerConnections>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listServerConnections>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listServerConnections>>,
@@ -281,7 +261,7 @@ export function useListServerConnections<TData = Awaited<ReturnType<typeof listS
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListServerConnections<TData = Awaited<ReturnType<typeof listServerConnections>>, TError = ListServerConnections400 | ListServerConnections404 | ListServerConnections405 | ListServerConnections500>(
+export function useListServerConnections<TData = Awaited<ReturnType<typeof listServerConnections>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listServerConnections>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listServerConnections>>,
@@ -291,7 +271,7 @@ export function useListServerConnections<TData = Awaited<ReturnType<typeof listS
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListServerConnections<TData = Awaited<ReturnType<typeof listServerConnections>>, TError = ListServerConnections400 | ListServerConnections404 | ListServerConnections405 | ListServerConnections500>(
+export function useListServerConnections<TData = Awaited<ReturnType<typeof listServerConnections>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listServerConnections>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -299,7 +279,7 @@ export function useListServerConnections<TData = Awaited<ReturnType<typeof listS
  * @summary 获取服务器连接列表
  */
 
-export function useListServerConnections<TData = Awaited<ReturnType<typeof listServerConnections>>, TError = ListServerConnections400 | ListServerConnections404 | ListServerConnections405 | ListServerConnections500>(
+export function useListServerConnections<TData = Awaited<ReturnType<typeof listServerConnections>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listServerConnections>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -327,9 +307,9 @@ export const getCreateServerConnectionUrl = () => {
 /**
  * @summary 创建服务器连接
  */
-export const createServerConnection = async (serverConnectionRequest: ServerConnectionRequest, options?: RequestInit): Promise<CreateServerConnection200> => {
+export const createServerConnection = async (serverConnectionRequest: ServerConnectionRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<CreateServerConnection200>(getCreateServerConnectionUrl(),
+  return customFetch<NoResponseData | null>(getCreateServerConnectionUrl(),
   {
     ...options,
     method: 'POST',
@@ -342,7 +322,7 @@ export const createServerConnection = async (serverConnectionRequest: ServerConn
 
 
 
-export const getCreateServerConnectionMutationOptions = <TError = CreateServerConnection400 | CreateServerConnection404 | CreateServerConnection405 | CreateServerConnection500,
+export const getCreateServerConnectionMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createServerConnection>>, TError,{data: ServerConnectionRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createServerConnection>>, TError,{data: ServerConnectionRequest}, TContext> => {
 
@@ -371,12 +351,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateServerConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof createServerConnection>>>
     export type CreateServerConnectionMutationBody = ServerConnectionRequest
-    export type CreateServerConnectionMutationError = CreateServerConnection400 | CreateServerConnection404 | CreateServerConnection405 | CreateServerConnection500
+    export type CreateServerConnectionMutationError = ErrorType<RVoid>
 
     /**
  * @summary 创建服务器连接
  */
-export const useCreateServerConnection = <TError = CreateServerConnection400 | CreateServerConnection404 | CreateServerConnection405 | CreateServerConnection500,
+export const useCreateServerConnection = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createServerConnection>>, TError,{data: ServerConnectionRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createServerConnection>>,
@@ -391,7 +371,7 @@ export const useCreateServerConnection = <TError = CreateServerConnection400 | C
 
 
 
-  return `/api/server-connections/${id}:check`
+  return `/api/server-connections/${encodeURIComponent(String(id))}:check`
 }
 
 /**
@@ -412,7 +392,7 @@ export const checkServerConnection = async (id: number, options?: RequestInit): 
 
 
 
-export const getCheckServerConnectionMutationOptions = <TError = CheckServerConnection400 | CheckServerConnection404 | CheckServerConnection405 | CheckServerConnection500,
+export const getCheckServerConnectionMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkServerConnection>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof checkServerConnection>>, TError,{id: number}, TContext> => {
 
@@ -441,12 +421,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CheckServerConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof checkServerConnection>>>
 
-    export type CheckServerConnectionMutationError = CheckServerConnection400 | CheckServerConnection404 | CheckServerConnection405 | CheckServerConnection500
+    export type CheckServerConnectionMutationError = ErrorType<RVoid>
 
     /**
  * @summary 检查服务器 SSH 连接
  */
-export const useCheckServerConnection = <TError = CheckServerConnection400 | CheckServerConnection404 | CheckServerConnection405 | CheckServerConnection500,
+export const useCheckServerConnection = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkServerConnection>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof checkServerConnection>>,

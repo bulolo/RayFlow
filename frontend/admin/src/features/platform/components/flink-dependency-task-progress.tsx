@@ -1,5 +1,5 @@
 import { Badge, Button } from '@/components/ui';
-import type { DependencyTask } from '@/shared/api/flink-dependencies';
+import type { FlinkDependencyTask } from '@/shared/api';
 import { dependencyActionLabels } from './flink-dependency-action-dialog';
 import { dependencyStatusLabels, dependencySizeLabel, isDependencyTaskActive } from '../lib/flink-dependency-display';
 
@@ -12,7 +12,7 @@ export function FlinkDependencyTaskProgress({
   onRetry,
   onOpenRuntimes,
 }: {
-  task: DependencyTask;
+  task: FlinkDependencyTask;
   currentProfileId?: string;
   canManage: boolean;
   busy: boolean;

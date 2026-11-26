@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,39 +25,17 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CreateFlinkDependencyProfile400,
-  CreateFlinkDependencyProfile404,
-  CreateFlinkDependencyProfile405,
-  CreateFlinkDependencyProfile500,
-  DeleteFlinkDependencyProfile200,
-  DeleteFlinkDependencyProfile400,
-  DeleteFlinkDependencyProfile404,
-  DeleteFlinkDependencyProfile405,
-  DeleteFlinkDependencyProfile500,
+  FlinkDependencyOverview,
+  FlinkDependencyProfile,
   FlinkDependencyTask,
-  GetFlinkDependencies400,
-  GetFlinkDependencies404,
-  GetFlinkDependencies405,
-  GetFlinkDependencies500,
+  FlinkDependencyTaskRequest,
   GetFlinkDependenciesParams,
-  GetFlinkDependencyTask400,
-  GetFlinkDependencyTask404,
-  GetFlinkDependencyTask405,
-  GetFlinkDependencyTask500,
-  Overview,
-  Profile,
-  Request,
-  StartFlinkDependencyTask400,
-  StartFlinkDependencyTask404,
-  StartFlinkDependencyTask405,
-  StartFlinkDependencyTask500,
-  UpdateFlinkDependencyProfile400,
-  UpdateFlinkDependencyProfile404,
-  UpdateFlinkDependencyProfile405,
-  UpdateFlinkDependencyProfile500
+  NoResponseData,
+  RVoid
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -85,21 +63,21 @@ export const getUpdateFlinkDependencyProfileUrl = (profileId: string,) => {
 
 
 
-  return `/api/platform/flink/dependencies/profiles/${profileId}`
+  return `/api/platform/flink/dependencies/profiles/${encodeURIComponent(String(profileId))}`
 }
 
 /**
  * @summary 维护 Flink 依赖版本线和组件
  */
 export const updateFlinkDependencyProfile = async (profileId: string,
-    profile: Profile, options?: RequestInit): Promise<Profile> => {
+    flinkDependencyProfile: FlinkDependencyProfile, options?: RequestInit): Promise<FlinkDependencyProfile> => {
 
-  return customFetch<Profile>(getUpdateFlinkDependencyProfileUrl(profileId),
+  return customFetch<FlinkDependencyProfile>(getUpdateFlinkDependencyProfileUrl(profileId),
   {
     ...options,
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(profile)
+    body: JSON.stringify(flinkDependencyProfile)
   }
 );}
 
@@ -107,9 +85,9 @@ export const updateFlinkDependencyProfile = async (profileId: string,
 
 
 
-export const getUpdateFlinkDependencyProfileMutationOptions = <TError = UpdateFlinkDependencyProfile400 | UpdateFlinkDependencyProfile404 | UpdateFlinkDependencyProfile405 | UpdateFlinkDependencyProfile500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkDependencyProfile>>, TError,{profileId: string;data: Profile}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateFlinkDependencyProfile>>, TError,{profileId: string;data: Profile}, TContext> => {
+export const getUpdateFlinkDependencyProfileMutationOptions = <TError = ErrorType<RVoid>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkDependencyProfile>>, TError,{profileId: string;data: FlinkDependencyProfile}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateFlinkDependencyProfile>>, TError,{profileId: string;data: FlinkDependencyProfile}, TContext> => {
 
 const mutationKey = ['updateFlinkDependencyProfile'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -121,7 +99,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFlinkDependencyProfile>>, {profileId: string;data: Profile}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFlinkDependencyProfile>>, {profileId: string;data: FlinkDependencyProfile}> = (props) => {
           const {profileId,data} = props ?? {};
 
           return  updateFlinkDependencyProfile(profileId,data,requestOptions)
@@ -135,18 +113,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type UpdateFlinkDependencyProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateFlinkDependencyProfile>>>
-    export type UpdateFlinkDependencyProfileMutationBody = Profile
-    export type UpdateFlinkDependencyProfileMutationError = UpdateFlinkDependencyProfile400 | UpdateFlinkDependencyProfile404 | UpdateFlinkDependencyProfile405 | UpdateFlinkDependencyProfile500
+    export type UpdateFlinkDependencyProfileMutationBody = FlinkDependencyProfile
+    export type UpdateFlinkDependencyProfileMutationError = ErrorType<RVoid>
 
     /**
  * @summary 维护 Flink 依赖版本线和组件
  */
-export const useUpdateFlinkDependencyProfile = <TError = UpdateFlinkDependencyProfile400 | UpdateFlinkDependencyProfile404 | UpdateFlinkDependencyProfile405 | UpdateFlinkDependencyProfile500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkDependencyProfile>>, TError,{profileId: string;data: Profile}, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useUpdateFlinkDependencyProfile = <TError = ErrorType<RVoid>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkDependencyProfile>>, TError,{profileId: string;data: FlinkDependencyProfile}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateFlinkDependencyProfile>>,
         TError,
-        {profileId: string;data: Profile},
+        {profileId: string;data: FlinkDependencyProfile},
         TContext
       > => {
       return useMutation(getUpdateFlinkDependencyProfileMutationOptions(options), queryClient);
@@ -156,15 +134,15 @@ export const useUpdateFlinkDependencyProfile = <TError = UpdateFlinkDependencyPr
 
 
 
-  return `/api/platform/flink/dependencies/profiles/${profileId}`
+  return `/api/platform/flink/dependencies/profiles/${encodeURIComponent(String(profileId))}`
 }
 
 /**
  * @summary 删除尚未使用的自定义 Flink 依赖版本线
  */
-export const deleteFlinkDependencyProfile = async (profileId: string, options?: RequestInit): Promise<DeleteFlinkDependencyProfile200> => {
+export const deleteFlinkDependencyProfile = async (profileId: string, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeleteFlinkDependencyProfile200>(getDeleteFlinkDependencyProfileUrl(profileId),
+  return customFetch<NoResponseData | null>(getDeleteFlinkDependencyProfileUrl(profileId),
   {
     ...options,
     method: 'DELETE'
@@ -177,7 +155,7 @@ export const deleteFlinkDependencyProfile = async (profileId: string, options?: 
 
 
 
-export const getDeleteFlinkDependencyProfileMutationOptions = <TError = DeleteFlinkDependencyProfile400 | DeleteFlinkDependencyProfile404 | DeleteFlinkDependencyProfile405 | DeleteFlinkDependencyProfile500,
+export const getDeleteFlinkDependencyProfileMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkDependencyProfile>>, TError,{profileId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkDependencyProfile>>, TError,{profileId: string}, TContext> => {
 
@@ -206,12 +184,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteFlinkDependencyProfileMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFlinkDependencyProfile>>>
 
-    export type DeleteFlinkDependencyProfileMutationError = DeleteFlinkDependencyProfile400 | DeleteFlinkDependencyProfile404 | DeleteFlinkDependencyProfile405 | DeleteFlinkDependencyProfile500
+    export type DeleteFlinkDependencyProfileMutationError = ErrorType<RVoid>
 
     /**
  * @summary 删除尚未使用的自定义 Flink 依赖版本线
  */
-export const useDeleteFlinkDependencyProfile = <TError = DeleteFlinkDependencyProfile400 | DeleteFlinkDependencyProfile404 | DeleteFlinkDependencyProfile405 | DeleteFlinkDependencyProfile500,
+export const useDeleteFlinkDependencyProfile = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkDependencyProfile>>, TError,{profileId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteFlinkDependencyProfile>>,
@@ -232,14 +210,14 @@ export const useDeleteFlinkDependencyProfile = <TError = DeleteFlinkDependencyPr
 /**
  * @summary 创建依赖准备、检查、重下、清理、发布或内置运行时重启任务
  */
-export const startFlinkDependencyTask = async (request: Request, options?: RequestInit): Promise<FlinkDependencyTask> => {
+export const startFlinkDependencyTask = async (flinkDependencyTaskRequest: FlinkDependencyTaskRequest, options?: RequestInit): Promise<FlinkDependencyTask> => {
 
   return customFetch<FlinkDependencyTask>(getStartFlinkDependencyTaskUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(request)
+    body: JSON.stringify(flinkDependencyTaskRequest)
   }
 );}
 
@@ -247,9 +225,9 @@ export const startFlinkDependencyTask = async (request: Request, options?: Reque
 
 
 
-export const getStartFlinkDependencyTaskMutationOptions = <TError = StartFlinkDependencyTask400 | StartFlinkDependencyTask404 | StartFlinkDependencyTask405 | StartFlinkDependencyTask500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkDependencyTask>>, TError,{data: Request}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof startFlinkDependencyTask>>, TError,{data: Request}, TContext> => {
+export const getStartFlinkDependencyTaskMutationOptions = <TError = ErrorType<RVoid>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkDependencyTask>>, TError,{data: FlinkDependencyTaskRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startFlinkDependencyTask>>, TError,{data: FlinkDependencyTaskRequest}, TContext> => {
 
 const mutationKey = ['startFlinkDependencyTask'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -261,7 +239,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startFlinkDependencyTask>>, {data: Request}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startFlinkDependencyTask>>, {data: FlinkDependencyTaskRequest}> = (props) => {
           const {data} = props ?? {};
 
           return  startFlinkDependencyTask(data,requestOptions)
@@ -275,18 +253,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type StartFlinkDependencyTaskMutationResult = NonNullable<Awaited<ReturnType<typeof startFlinkDependencyTask>>>
-    export type StartFlinkDependencyTaskMutationBody = Request
-    export type StartFlinkDependencyTaskMutationError = StartFlinkDependencyTask400 | StartFlinkDependencyTask404 | StartFlinkDependencyTask405 | StartFlinkDependencyTask500
+    export type StartFlinkDependencyTaskMutationBody = FlinkDependencyTaskRequest
+    export type StartFlinkDependencyTaskMutationError = ErrorType<RVoid>
 
     /**
  * @summary 创建依赖准备、检查、重下、清理、发布或内置运行时重启任务
  */
-export const useStartFlinkDependencyTask = <TError = StartFlinkDependencyTask400 | StartFlinkDependencyTask404 | StartFlinkDependencyTask405 | StartFlinkDependencyTask500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkDependencyTask>>, TError,{data: Request}, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useStartFlinkDependencyTask = <TError = ErrorType<RVoid>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkDependencyTask>>, TError,{data: FlinkDependencyTaskRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof startFlinkDependencyTask>>,
         TError,
-        {data: Request},
+        {data: FlinkDependencyTaskRequest},
         TContext
       > => {
       return useMutation(getStartFlinkDependencyTaskMutationOptions(options), queryClient);
@@ -302,14 +280,14 @@ export const useStartFlinkDependencyTask = <TError = StartFlinkDependencyTask400
 /**
  * @summary 新增 Flink 依赖版本线
  */
-export const createFlinkDependencyProfile = async (profile: Profile, options?: RequestInit): Promise<Profile> => {
+export const createFlinkDependencyProfile = async (flinkDependencyProfile: FlinkDependencyProfile, options?: RequestInit): Promise<FlinkDependencyProfile> => {
 
-  return customFetch<Profile>(getCreateFlinkDependencyProfileUrl(),
+  return customFetch<FlinkDependencyProfile>(getCreateFlinkDependencyProfileUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(profile)
+    body: JSON.stringify(flinkDependencyProfile)
   }
 );}
 
@@ -317,9 +295,9 @@ export const createFlinkDependencyProfile = async (profile: Profile, options?: R
 
 
 
-export const getCreateFlinkDependencyProfileMutationOptions = <TError = CreateFlinkDependencyProfile400 | CreateFlinkDependencyProfile404 | CreateFlinkDependencyProfile405 | CreateFlinkDependencyProfile500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkDependencyProfile>>, TError,{data: Profile}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof createFlinkDependencyProfile>>, TError,{data: Profile}, TContext> => {
+export const getCreateFlinkDependencyProfileMutationOptions = <TError = ErrorType<RVoid>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkDependencyProfile>>, TError,{data: FlinkDependencyProfile}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createFlinkDependencyProfile>>, TError,{data: FlinkDependencyProfile}, TContext> => {
 
 const mutationKey = ['createFlinkDependencyProfile'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -331,7 +309,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFlinkDependencyProfile>>, {data: Profile}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFlinkDependencyProfile>>, {data: FlinkDependencyProfile}> = (props) => {
           const {data} = props ?? {};
 
           return  createFlinkDependencyProfile(data,requestOptions)
@@ -345,18 +323,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CreateFlinkDependencyProfileMutationResult = NonNullable<Awaited<ReturnType<typeof createFlinkDependencyProfile>>>
-    export type CreateFlinkDependencyProfileMutationBody = Profile
-    export type CreateFlinkDependencyProfileMutationError = CreateFlinkDependencyProfile400 | CreateFlinkDependencyProfile404 | CreateFlinkDependencyProfile405 | CreateFlinkDependencyProfile500
+    export type CreateFlinkDependencyProfileMutationBody = FlinkDependencyProfile
+    export type CreateFlinkDependencyProfileMutationError = ErrorType<RVoid>
 
     /**
  * @summary 新增 Flink 依赖版本线
  */
-export const useCreateFlinkDependencyProfile = <TError = CreateFlinkDependencyProfile400 | CreateFlinkDependencyProfile404 | CreateFlinkDependencyProfile405 | CreateFlinkDependencyProfile500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkDependencyProfile>>, TError,{data: Profile}, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useCreateFlinkDependencyProfile = <TError = ErrorType<RVoid>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkDependencyProfile>>, TError,{data: FlinkDependencyProfile}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createFlinkDependencyProfile>>,
         TError,
-        {data: Profile},
+        {data: FlinkDependencyProfile},
         TContext
       > => {
       return useMutation(getCreateFlinkDependencyProfileMutationOptions(options), queryClient);
@@ -379,9 +357,9 @@ export const useCreateFlinkDependencyProfile = <TError = CreateFlinkDependencyPr
 /**
  * @summary 查看依赖清单、准备状态及最近任务
  */
-export const getFlinkDependencies = async (params?: GetFlinkDependenciesParams, options?: RequestInit): Promise<Overview> => {
+export const getFlinkDependencies = async (params?: GetFlinkDependenciesParams, options?: RequestInit): Promise<FlinkDependencyOverview> => {
 
-  return customFetch<Overview>(getGetFlinkDependenciesUrl(params),
+  return customFetch<FlinkDependencyOverview>(getGetFlinkDependenciesUrl(params),
   {
     ...options,
     method: 'GET'
@@ -401,7 +379,7 @@ export const getGetFlinkDependenciesQueryKey = (params?: GetFlinkDependenciesPar
     }
 
 
-export const getGetFlinkDependenciesQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkDependencies>>, TError = GetFlinkDependencies400 | GetFlinkDependencies404 | GetFlinkDependencies405 | GetFlinkDependencies500>(params?: GetFlinkDependenciesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencies>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetFlinkDependenciesQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkDependencies>>, TError = ErrorType<RVoid>>(params?: GetFlinkDependenciesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencies>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -420,10 +398,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetFlinkDependenciesQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkDependencies>>>
-export type GetFlinkDependenciesQueryError = GetFlinkDependencies400 | GetFlinkDependencies404 | GetFlinkDependencies405 | GetFlinkDependencies500
+export type GetFlinkDependenciesQueryError = ErrorType<RVoid>
 
 
-export function useGetFlinkDependencies<TData = Awaited<ReturnType<typeof getFlinkDependencies>>, TError = GetFlinkDependencies400 | GetFlinkDependencies404 | GetFlinkDependencies405 | GetFlinkDependencies500>(
+export function useGetFlinkDependencies<TData = Awaited<ReturnType<typeof getFlinkDependencies>>, TError = ErrorType<RVoid>>(
  params: undefined |  GetFlinkDependenciesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencies>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkDependencies>>,
@@ -433,7 +411,7 @@ export function useGetFlinkDependencies<TData = Awaited<ReturnType<typeof getFli
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkDependencies<TData = Awaited<ReturnType<typeof getFlinkDependencies>>, TError = GetFlinkDependencies400 | GetFlinkDependencies404 | GetFlinkDependencies405 | GetFlinkDependencies500>(
+export function useGetFlinkDependencies<TData = Awaited<ReturnType<typeof getFlinkDependencies>>, TError = ErrorType<RVoid>>(
  params?: GetFlinkDependenciesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencies>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkDependencies>>,
@@ -443,7 +421,7 @@ export function useGetFlinkDependencies<TData = Awaited<ReturnType<typeof getFli
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkDependencies<TData = Awaited<ReturnType<typeof getFlinkDependencies>>, TError = GetFlinkDependencies400 | GetFlinkDependencies404 | GetFlinkDependencies405 | GetFlinkDependencies500>(
+export function useGetFlinkDependencies<TData = Awaited<ReturnType<typeof getFlinkDependencies>>, TError = ErrorType<RVoid>>(
  params?: GetFlinkDependenciesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencies>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -451,7 +429,7 @@ export function useGetFlinkDependencies<TData = Awaited<ReturnType<typeof getFli
  * @summary 查看依赖清单、准备状态及最近任务
  */
 
-export function useGetFlinkDependencies<TData = Awaited<ReturnType<typeof getFlinkDependencies>>, TError = GetFlinkDependencies400 | GetFlinkDependencies404 | GetFlinkDependencies405 | GetFlinkDependencies500>(
+export function useGetFlinkDependencies<TData = Awaited<ReturnType<typeof getFlinkDependencies>>, TError = ErrorType<RVoid>>(
  params?: GetFlinkDependenciesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencies>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -473,7 +451,7 @@ export const getGetFlinkDependencyTaskUrl = (id: string,) => {
 
 
 
-  return `/api/platform/flink/dependencies/tasks/${id}`
+  return `/api/platform/flink/dependencies/tasks/${encodeURIComponent(String(id))}`
 }
 
 /**
@@ -501,7 +479,7 @@ export const getGetFlinkDependencyTaskQueryKey = (id: string,) => {
     }
 
 
-export const getGetFlinkDependencyTaskQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = GetFlinkDependencyTask400 | GetFlinkDependencyTask404 | GetFlinkDependencyTask405 | GetFlinkDependencyTask500>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetFlinkDependencyTaskQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = ErrorType<RVoid>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -520,10 +498,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetFlinkDependencyTaskQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkDependencyTask>>>
-export type GetFlinkDependencyTaskQueryError = GetFlinkDependencyTask400 | GetFlinkDependencyTask404 | GetFlinkDependencyTask405 | GetFlinkDependencyTask500
+export type GetFlinkDependencyTaskQueryError = ErrorType<RVoid>
 
 
-export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = GetFlinkDependencyTask400 | GetFlinkDependencyTask404 | GetFlinkDependencyTask405 | GetFlinkDependencyTask500>(
+export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = ErrorType<RVoid>>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkDependencyTask>>,
@@ -533,7 +511,7 @@ export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getF
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = GetFlinkDependencyTask400 | GetFlinkDependencyTask404 | GetFlinkDependencyTask405 | GetFlinkDependencyTask500>(
+export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = ErrorType<RVoid>>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkDependencyTask>>,
@@ -543,7 +521,7 @@ export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getF
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = GetFlinkDependencyTask400 | GetFlinkDependencyTask404 | GetFlinkDependencyTask405 | GetFlinkDependencyTask500>(
+export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = ErrorType<RVoid>>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -551,7 +529,7 @@ export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getF
  * @summary 查看指定依赖或内置运行时重启任务
  */
 
-export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = GetFlinkDependencyTask400 | GetFlinkDependencyTask404 | GetFlinkDependencyTask405 | GetFlinkDependencyTask500>(
+export function useGetFlinkDependencyTask<TData = Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError = ErrorType<RVoid>>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkDependencyTask>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

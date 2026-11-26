@@ -69,7 +69,7 @@ RayFlow 使用 Flyway 管理数据库结构。
 {
   "list": [],
   "pagination": {
-    "is_pager": 1,
+    "isPager": 1,
     "page": 1,
     "size": 20,
     "total": 0,

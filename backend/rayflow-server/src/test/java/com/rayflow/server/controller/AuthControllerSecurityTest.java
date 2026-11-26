@@ -2,10 +2,14 @@ package com.rayflow.server.controller;
 
 import com.rayflow.server.config.SecurityConfig;
 import com.rayflow.server.config.JwtAuthenticationFilter;
+import com.rayflow.server.config.WebConfig;
+import com.rayflow.server.security.AuditLogInterceptor;
+import com.rayflow.server.security.AuthorizationInterceptor;
 import com.rayflow.server.service.JwtService;
 import com.rayflow.server.service.UserService;
 import com.rayflow.server.model.entity.User;
 import io.jsonwebtoken.Claims;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -16,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -24,9 +29,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.ArgumentMatchers.any;
 
 @WebMvcTest(AuthController.class)
-@ContextConfiguration(classes = {AuthController.class, SecurityConfig.class, JwtAuthenticationFilter.class})
+@ContextConfiguration(classes = {AuthController.class, SecurityConfig.class, JwtAuthenticationFilter.class, WebConfig.class})
 class AuthControllerSecurityTest {
 
     // Use the production cookie/header contract. The csrf() test helper replaces
@@ -51,6 +57,36 @@ class AuthControllerSecurityTest {
     @MockBean
     private PasswordEncoder passwordEncoder;
 
+    @MockBean
+    private AuthorizationInterceptor authorizationInterceptor;
+
+    @MockBean
+    private AuditLogInterceptor auditLogInterceptor;
+
+    @Test
+    void exposesCsrfRejectionToAllowedCrossOriginBrowser() throws Exception {
+        String origin = "http://localhost:8001";
+        mockMvc.perform(options("/api/auth/login")
+                        .header("Origin", origin)
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "Content-Type,X-XSRF-TOKEN"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", origin));
+
+        mockMvc.perform(post("/api/auth/login").header("Origin", origin))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("Access-Control-Allow-Origin", origin))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
+                .andExpect(header().string("Access-Control-Expose-Headers", "X-RayFlow-Error"))
+                .andExpect(header().string("X-RayFlow-Error", "CSRF_INVALID"));
+        verifyNoInteractions(userService);
+    }
+
+    @BeforeEach
+    void allowRequestsThroughMockInterceptors() throws Exception {
+        when(authorizationInterceptor.preHandle(any(), any(), any())).thenReturn(true);
+        when(auditLogInterceptor.preHandle(any(), any(), any())).thenReturn(true);
+    }
     @Test
     void rejectsLoginWithoutCsrfToken() throws Exception {
         mockMvc.perform(post("/api/auth/login")

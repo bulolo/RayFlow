@@ -28,7 +28,7 @@ http://localhost:3000/api
 
 ```json
 {
-  "code": 1,
+  "code": 400,
   "data": null,
   "msg": "错误信息"
 }
@@ -36,13 +36,13 @@ http://localhost:3000/api
 
 ## 分页结构
 
-分页接口统一返回：
+分页接口的 `data` 始终包含 `list` 和 `pagination`。空结果的 `list` 为 `[]`。
 
 ```json
 {
   "list": [],
   "pagination": {
-    "is_pager": 1,
+    "isPager": 1,
     "page": 1,
     "size": 20,
     "total": 0,
@@ -55,7 +55,7 @@ http://localhost:3000/api
 
 | 参数 | 说明 |
 | --- | --- |
-| `is_pager` | 是否分页，`1` 分页，`0` 不分页。 |
+| `isPager` | 是否分页，`1` 分页，`0` 返回完整列表及分页元数据。 |
 | `page` | 页码，从 1 开始。 |
 | `size` | 每页数量。 |
 
@@ -71,6 +71,8 @@ http://localhost:3000/api
 | `POST` | `/auth/logout` | 退出登录。 |
 
 除登录、健康检查、公开平台外观和 `/api/open/v1/**` 外，`/api/**` 默认要求登录。业务资源还会继续校验工作空间、角色、权限矩阵和企业许可证。
+
+HTTP `401` 表示登录凭据、会话或开放 API 密钥未通过验证。控制台接口用 `403` 表示权限不足或请求安全校验失败，开放 API 在企业功能未启用时也返回 `403`。Flink 依赖版本线和任务接口用 `409` 表示版本线状态变化、重复创建或已有任务执行等冲突。
 
 ## 作业管理
 
@@ -218,16 +220,18 @@ http://localhost:3000/api
 - Swagger UI：`http://localhost:3000/swagger-ui/index.html`
 - OpenAPI JSON：`http://localhost:3000/v3/api-docs`
 
-生成前端 SDK：
+后端接口变更后，从同版本的开发后端生成 Admin SDK。
 
 ```bash
 make gen-sdk
 ```
 
-SDK 文件位于：
+生成器保存 Admin SDK 使用的契约到 `frontend/admin/openapi.json`，生成代码位于 `frontend/admin/src/lib/sdk`。Admin 功能通过 `@/shared/api` 使用生成的操作和类型。成功时 SDK 返回响应包裹中的 `data`，无数据的操作返回 `null`。HTTP 或业务错误以 `ApiError` 抛出，提供 HTTP 状态码 `status`、后端业务码 `code`（响应包含时）和 `message`。`/v3/api-docs` 提供实际 HTTP 响应的 OpenAPI，请联调或编写第三方客户端时使用该定义。
 
-```text
-frontend/admin/src/lib/sdk
+本地可用 `make check-sdk` 离线检查快照与生成代码。这项检查也包含在 `make check-admin` 中。传入后端地址可同时检查后端接口与快照是否一致。
+
+```bash
+OPENAPI_URL=http://localhost:3000/v3/api-docs make check-sdk
 ```
 
-不要手改 SDK，SDK 由 `make gen-sdk` 生成。本文只列常用入口；完整路径、参数和模型以当前发布版本的 OpenAPI JSON 为准。
+更新接口时，请给新操作设置稳定且唯一的 `operationId`，并提交 OpenAPI 快照和生成代码。

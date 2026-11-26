@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -28,27 +28,13 @@ import type {
   AuditLogRecordResponse,
   AuditLogSettingsRequest,
   AuditLogSettingsResponse,
-  GetAuditLog400,
-  GetAuditLog404,
-  GetAuditLog405,
-  GetAuditLog500,
-  GetAuditLogSettings400,
-  GetAuditLogSettings404,
-  GetAuditLogSettings405,
-  GetAuditLogSettings500,
-  ListAuditLogs400,
-  ListAuditLogs404,
-  ListAuditLogs405,
-  ListAuditLogs500,
   ListAuditLogsParams,
   PageResponseAuditLogRecordSummaryResponse,
-  UpdateAuditLogSettings400,
-  UpdateAuditLogSettings404,
-  UpdateAuditLogSettings405,
-  UpdateAuditLogSettings500
+  RVoid
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -104,7 +90,7 @@ export const getGetAuditLogSettingsQueryKey = () => {
     }
 
 
-export const getGetAuditLogSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getAuditLogSettings>>, TError = GetAuditLogSettings400 | GetAuditLogSettings404 | GetAuditLogSettings405 | GetAuditLogSettings500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditLogSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetAuditLogSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getAuditLogSettings>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditLogSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -123,10 +109,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetAuditLogSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getAuditLogSettings>>>
-export type GetAuditLogSettingsQueryError = GetAuditLogSettings400 | GetAuditLogSettings404 | GetAuditLogSettings405 | GetAuditLogSettings500
+export type GetAuditLogSettingsQueryError = ErrorType<RVoid>
 
 
-export function useGetAuditLogSettings<TData = Awaited<ReturnType<typeof getAuditLogSettings>>, TError = GetAuditLogSettings400 | GetAuditLogSettings404 | GetAuditLogSettings405 | GetAuditLogSettings500>(
+export function useGetAuditLogSettings<TData = Awaited<ReturnType<typeof getAuditLogSettings>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditLogSettings>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getAuditLogSettings>>,
@@ -136,7 +122,7 @@ export function useGetAuditLogSettings<TData = Awaited<ReturnType<typeof getAudi
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetAuditLogSettings<TData = Awaited<ReturnType<typeof getAuditLogSettings>>, TError = GetAuditLogSettings400 | GetAuditLogSettings404 | GetAuditLogSettings405 | GetAuditLogSettings500>(
+export function useGetAuditLogSettings<TData = Awaited<ReturnType<typeof getAuditLogSettings>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditLogSettings>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getAuditLogSettings>>,
@@ -146,7 +132,7 @@ export function useGetAuditLogSettings<TData = Awaited<ReturnType<typeof getAudi
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetAuditLogSettings<TData = Awaited<ReturnType<typeof getAuditLogSettings>>, TError = GetAuditLogSettings400 | GetAuditLogSettings404 | GetAuditLogSettings405 | GetAuditLogSettings500>(
+export function useGetAuditLogSettings<TData = Awaited<ReturnType<typeof getAuditLogSettings>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditLogSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -154,7 +140,7 @@ export function useGetAuditLogSettings<TData = Awaited<ReturnType<typeof getAudi
  * @summary 读取当前工作空间审计日志设置
  */
 
-export function useGetAuditLogSettings<TData = Awaited<ReturnType<typeof getAuditLogSettings>>, TError = GetAuditLogSettings400 | GetAuditLogSettings404 | GetAuditLogSettings405 | GetAuditLogSettings500>(
+export function useGetAuditLogSettings<TData = Awaited<ReturnType<typeof getAuditLogSettings>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditLogSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -197,7 +183,7 @@ export const updateAuditLogSettings = async (auditLogSettingsRequest: AuditLogSe
 
 
 
-export const getUpdateAuditLogSettingsMutationOptions = <TError = UpdateAuditLogSettings400 | UpdateAuditLogSettings404 | UpdateAuditLogSettings405 | UpdateAuditLogSettings500,
+export const getUpdateAuditLogSettingsMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAuditLogSettings>>, TError,{data: AuditLogSettingsRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateAuditLogSettings>>, TError,{data: AuditLogSettingsRequest}, TContext> => {
 
@@ -226,12 +212,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateAuditLogSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateAuditLogSettings>>>
     export type UpdateAuditLogSettingsMutationBody = AuditLogSettingsRequest
-    export type UpdateAuditLogSettingsMutationError = UpdateAuditLogSettings400 | UpdateAuditLogSettings404 | UpdateAuditLogSettings405 | UpdateAuditLogSettings500
+    export type UpdateAuditLogSettingsMutationError = ErrorType<RVoid>
 
     /**
  * @summary 更新当前工作空间审计日志设置
  */
-export const useUpdateAuditLogSettings = <TError = UpdateAuditLogSettings400 | UpdateAuditLogSettings404 | UpdateAuditLogSettings405 | UpdateAuditLogSettings500,
+export const useUpdateAuditLogSettings = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAuditLogSettings>>, TError,{data: AuditLogSettingsRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateAuditLogSettings>>,
@@ -281,7 +267,7 @@ export const getListAuditLogsQueryKey = (params?: ListAuditLogsParams,) => {
     }
 
 
-export const getListAuditLogsQueryOptions = <TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ListAuditLogs400 | ListAuditLogs404 | ListAuditLogs405 | ListAuditLogs500>(params?: ListAuditLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListAuditLogsQueryOptions = <TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ErrorType<RVoid>>(params?: ListAuditLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -300,10 +286,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListAuditLogsQueryResult = NonNullable<Awaited<ReturnType<typeof listAuditLogs>>>
-export type ListAuditLogsQueryError = ListAuditLogs400 | ListAuditLogs404 | ListAuditLogs405 | ListAuditLogs500
+export type ListAuditLogsQueryError = ErrorType<RVoid>
 
 
-export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ListAuditLogs400 | ListAuditLogs404 | ListAuditLogs405 | ListAuditLogs500>(
+export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ErrorType<RVoid>>(
  params: undefined |  ListAuditLogsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listAuditLogs>>,
@@ -313,7 +299,7 @@ export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ListAuditLogs400 | ListAuditLogs404 | ListAuditLogs405 | ListAuditLogs500>(
+export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ErrorType<RVoid>>(
  params?: ListAuditLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listAuditLogs>>,
@@ -323,7 +309,7 @@ export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ListAuditLogs400 | ListAuditLogs404 | ListAuditLogs405 | ListAuditLogs500>(
+export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ErrorType<RVoid>>(
  params?: ListAuditLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -331,7 +317,7 @@ export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs
  * @summary 查询当前工作空间审计日志
  */
 
-export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ListAuditLogs400 | ListAuditLogs404 | ListAuditLogs405 | ListAuditLogs500>(
+export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ErrorType<RVoid>>(
  params?: ListAuditLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -353,7 +339,7 @@ export const getGetAuditLogUrl = (id: number,) => {
 
 
 
-  return `/api/audit-logs/${id}`
+  return `/api/audit-logs/${encodeURIComponent(String(id))}`
 }
 
 /**
@@ -381,7 +367,7 @@ export const getGetAuditLogQueryKey = (id: number,) => {
     }
 
 
-export const getGetAuditLogQueryOptions = <TData = Awaited<ReturnType<typeof getAuditLog>>, TError = GetAuditLog400 | GetAuditLog404 | GetAuditLog405 | GetAuditLog500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditLog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetAuditLogQueryOptions = <TData = Awaited<ReturnType<typeof getAuditLog>>, TError = ErrorType<RVoid>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditLog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -400,10 +386,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetAuditLogQueryResult = NonNullable<Awaited<ReturnType<typeof getAuditLog>>>
-export type GetAuditLogQueryError = GetAuditLog400 | GetAuditLog404 | GetAuditLog405 | GetAuditLog500
+export type GetAuditLogQueryError = ErrorType<RVoid>
 
 
-export function useGetAuditLog<TData = Awaited<ReturnType<typeof getAuditLog>>, TError = GetAuditLog400 | GetAuditLog404 | GetAuditLog405 | GetAuditLog500>(
+export function useGetAuditLog<TData = Awaited<ReturnType<typeof getAuditLog>>, TError = ErrorType<RVoid>>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditLog>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getAuditLog>>,
@@ -413,7 +399,7 @@ export function useGetAuditLog<TData = Awaited<ReturnType<typeof getAuditLog>>, 
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetAuditLog<TData = Awaited<ReturnType<typeof getAuditLog>>, TError = GetAuditLog400 | GetAuditLog404 | GetAuditLog405 | GetAuditLog500>(
+export function useGetAuditLog<TData = Awaited<ReturnType<typeof getAuditLog>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditLog>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getAuditLog>>,
@@ -423,7 +409,7 @@ export function useGetAuditLog<TData = Awaited<ReturnType<typeof getAuditLog>>, 
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetAuditLog<TData = Awaited<ReturnType<typeof getAuditLog>>, TError = GetAuditLog400 | GetAuditLog404 | GetAuditLog405 | GetAuditLog500>(
+export function useGetAuditLog<TData = Awaited<ReturnType<typeof getAuditLog>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditLog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -431,7 +417,7 @@ export function useGetAuditLog<TData = Awaited<ReturnType<typeof getAuditLog>>, 
  * @summary 读取单条审计日志
  */
 
-export function useGetAuditLog<TData = Awaited<ReturnType<typeof getAuditLog>>, TError = GetAuditLog400 | GetAuditLog404 | GetAuditLog405 | GetAuditLog500>(
+export function useGetAuditLog<TData = Awaited<ReturnType<typeof getAuditLog>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditLog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

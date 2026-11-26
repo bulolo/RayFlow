@@ -4,15 +4,21 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
 import { Badge, Button, ConfirmModal, Modal } from '@/components/ui';
-import { type DependencyArtifact, type DependencyProfile, deleteFlinkDependencyProfile, saveFlinkDependencyProfile } from '@/shared/api/flink-dependencies';
+import {
+  createFlinkDependencyProfile,
+  deleteFlinkDependencyProfile,
+  updateFlinkDependencyProfile,
+  type FlinkDependencyArtifact,
+  type FlinkDependencyProfile,
+} from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { dependencyFromMavenCentralLink } from '../lib/maven-artifact-link';
 
 const inputClass = 'mt-1.5 h-9 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:bg-slate-50 disabled:text-muted-foreground';
-const blankComponent = (): DependencyArtifact => ({ id: '', name: '', groupId: '', version: '', purpose: '', loadTarget: 'FLINK_LIB' });
+const blankComponent = (): FlinkDependencyArtifact => ({ id: '', name: '', groupId: '', version: '', purpose: '', loadTarget: 'FLINK_LIB' });
 
 export function FlinkDependencyProfileEditor({ initial, create, onClose, onSaved, onDeleted }: {
-  initial: DependencyProfile; create: boolean; onClose: () => void; onSaved: (profile: DependencyProfile) => Promise<void>; onDeleted?: () => Promise<void>;
+  initial: FlinkDependencyProfile; create: boolean; onClose: () => void; onSaved: (profile: FlinkDependencyProfile) => Promise<void>; onDeleted?: () => Promise<void>;
 }) {
   const [draft, setDraft] = useState(initial);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -27,11 +33,13 @@ export function FlinkDependencyProfileEditor({ initial, create, onClose, onSaved
     onError: (error) => toast.error(getErrorMessage(error, '删除版本线失败')),
   });
   const mutation = useMutation({
-    mutationFn: () => saveFlinkDependencyProfile(draft, create),
+    mutationFn: () => create
+      ? createFlinkDependencyProfile(draft)
+      : updateFlinkDependencyProfile(initial.id, draft),
     onSuccess: async (profile) => { toast.success('依赖档案已保存，可勾选组件进行发布'); await onSaved(profile); onClose(); },
     onError: (error) => toast.error(getErrorMessage(error, '保存依赖档案失败')),
   });
-  function updateComponent(index: number, patch: Partial<DependencyArtifact>) {
+  function updateComponent(index: number, patch: Partial<FlinkDependencyArtifact>) {
     setDraft((p) => ({ ...p, components: p.components.map((a, i) => i === index ? { ...a, ...patch } : a) }));
   }
   function addFromMavenLink() {

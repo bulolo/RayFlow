@@ -1,8 +1,8 @@
-import type { DependencyArtifact } from '@/shared/api/flink-dependencies';
+import type { FlinkDependencyArtifact } from '@/shared/api';
 
 const MAVEN_CENTRAL_REPOSITORY_HOSTS = new Set(['repo.maven.apache.org', 'repo1.maven.org']);
 
-export function dependencyFromMavenCentralLink(value: string): DependencyArtifact {
+export function dependencyFromMavenCentralLink(value: string): FlinkDependencyArtifact {
   let url: URL;
   try {
     url = new URL(value.trim());

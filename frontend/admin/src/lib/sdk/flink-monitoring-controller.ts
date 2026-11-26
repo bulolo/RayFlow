@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -27,32 +27,14 @@ import type {
 import type {
   FlinkMonitoringConfigRequest,
   FlinkMonitoringConfigResponse,
-  GetFlinkMonitoringConfig400,
-  GetFlinkMonitoringConfig404,
-  GetFlinkMonitoringConfig405,
-  GetFlinkMonitoringConfig500,
   JsonNode,
-  ListFlinkMonitoringLabels400,
-  ListFlinkMonitoringLabels404,
-  ListFlinkMonitoringLabels405,
-  ListFlinkMonitoringLabels500,
   ListFlinkMonitoringLabelsParams,
-  QueryFlinkMonitoringMetric400,
-  QueryFlinkMonitoringMetric404,
-  QueryFlinkMonitoringMetric405,
-  QueryFlinkMonitoringMetric500,
   QueryFlinkMonitoringMetricParams,
-  SaveFlinkMonitoringConfig400,
-  SaveFlinkMonitoringConfig404,
-  SaveFlinkMonitoringConfig405,
-  SaveFlinkMonitoringConfig500,
-  TestFlinkMonitoringConfig400,
-  TestFlinkMonitoringConfig404,
-  TestFlinkMonitoringConfig405,
-  TestFlinkMonitoringConfig500
+  RVoid
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -108,7 +90,7 @@ export const getGetFlinkMonitoringConfigQueryKey = () => {
     }
 
 
-export const getGetFlinkMonitoringConfigQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError = GetFlinkMonitoringConfig400 | GetFlinkMonitoringConfig404 | GetFlinkMonitoringConfig405 | GetFlinkMonitoringConfig500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetFlinkMonitoringConfigQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -127,10 +109,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetFlinkMonitoringConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkMonitoringConfig>>>
-export type GetFlinkMonitoringConfigQueryError = GetFlinkMonitoringConfig400 | GetFlinkMonitoringConfig404 | GetFlinkMonitoringConfig405 | GetFlinkMonitoringConfig500
+export type GetFlinkMonitoringConfigQueryError = ErrorType<RVoid>
 
 
-export function useGetFlinkMonitoringConfig<TData = Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError = GetFlinkMonitoringConfig400 | GetFlinkMonitoringConfig404 | GetFlinkMonitoringConfig405 | GetFlinkMonitoringConfig500>(
+export function useGetFlinkMonitoringConfig<TData = Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkMonitoringConfig>>,
@@ -140,7 +122,7 @@ export function useGetFlinkMonitoringConfig<TData = Awaited<ReturnType<typeof ge
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkMonitoringConfig<TData = Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError = GetFlinkMonitoringConfig400 | GetFlinkMonitoringConfig404 | GetFlinkMonitoringConfig405 | GetFlinkMonitoringConfig500>(
+export function useGetFlinkMonitoringConfig<TData = Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkMonitoringConfig>>,
@@ -150,7 +132,7 @@ export function useGetFlinkMonitoringConfig<TData = Awaited<ReturnType<typeof ge
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkMonitoringConfig<TData = Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError = GetFlinkMonitoringConfig400 | GetFlinkMonitoringConfig404 | GetFlinkMonitoringConfig405 | GetFlinkMonitoringConfig500>(
+export function useGetFlinkMonitoringConfig<TData = Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -158,7 +140,7 @@ export function useGetFlinkMonitoringConfig<TData = Awaited<ReturnType<typeof ge
  * @summary 获取 Flink 监控配置
  */
 
-export function useGetFlinkMonitoringConfig<TData = Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError = GetFlinkMonitoringConfig400 | GetFlinkMonitoringConfig404 | GetFlinkMonitoringConfig405 | GetFlinkMonitoringConfig500>(
+export function useGetFlinkMonitoringConfig<TData = Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkMonitoringConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -201,7 +183,7 @@ export const saveFlinkMonitoringConfig = async (flinkMonitoringConfigRequest: Fl
 
 
 
-export const getSaveFlinkMonitoringConfigMutationOptions = <TError = SaveFlinkMonitoringConfig400 | SaveFlinkMonitoringConfig404 | SaveFlinkMonitoringConfig405 | SaveFlinkMonitoringConfig500,
+export const getSaveFlinkMonitoringConfigMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveFlinkMonitoringConfig>>, TError,{data: FlinkMonitoringConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof saveFlinkMonitoringConfig>>, TError,{data: FlinkMonitoringConfigRequest}, TContext> => {
 
@@ -230,12 +212,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SaveFlinkMonitoringConfigMutationResult = NonNullable<Awaited<ReturnType<typeof saveFlinkMonitoringConfig>>>
     export type SaveFlinkMonitoringConfigMutationBody = FlinkMonitoringConfigRequest
-    export type SaveFlinkMonitoringConfigMutationError = SaveFlinkMonitoringConfig400 | SaveFlinkMonitoringConfig404 | SaveFlinkMonitoringConfig405 | SaveFlinkMonitoringConfig500
+    export type SaveFlinkMonitoringConfigMutationError = ErrorType<RVoid>
 
     /**
  * @summary 保存 Flink 监控配置
  */
-export const useSaveFlinkMonitoringConfig = <TError = SaveFlinkMonitoringConfig400 | SaveFlinkMonitoringConfig404 | SaveFlinkMonitoringConfig405 | SaveFlinkMonitoringConfig500,
+export const useSaveFlinkMonitoringConfig = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveFlinkMonitoringConfig>>, TError,{data: FlinkMonitoringConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof saveFlinkMonitoringConfig>>,
@@ -271,7 +253,7 @@ export const testFlinkMonitoringConfig = async (flinkMonitoringConfigRequest: Fl
 
 
 
-export const getTestFlinkMonitoringConfigMutationOptions = <TError = TestFlinkMonitoringConfig400 | TestFlinkMonitoringConfig404 | TestFlinkMonitoringConfig405 | TestFlinkMonitoringConfig500,
+export const getTestFlinkMonitoringConfigMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testFlinkMonitoringConfig>>, TError,{data: FlinkMonitoringConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof testFlinkMonitoringConfig>>, TError,{data: FlinkMonitoringConfigRequest}, TContext> => {
 
@@ -300,12 +282,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type TestFlinkMonitoringConfigMutationResult = NonNullable<Awaited<ReturnType<typeof testFlinkMonitoringConfig>>>
     export type TestFlinkMonitoringConfigMutationBody = FlinkMonitoringConfigRequest
-    export type TestFlinkMonitoringConfigMutationError = TestFlinkMonitoringConfig400 | TestFlinkMonitoringConfig404 | TestFlinkMonitoringConfig405 | TestFlinkMonitoringConfig500
+    export type TestFlinkMonitoringConfigMutationError = ErrorType<RVoid>
 
     /**
  * @summary 测试 Prometheus 连接
  */
-export const useTestFlinkMonitoringConfig = <TError = TestFlinkMonitoringConfig400 | TestFlinkMonitoringConfig404 | TestFlinkMonitoringConfig405 | TestFlinkMonitoringConfig500,
+export const useTestFlinkMonitoringConfig = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testFlinkMonitoringConfig>>, TError,{data: FlinkMonitoringConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof testFlinkMonitoringConfig>>,
@@ -355,7 +337,7 @@ export const getQueryFlinkMonitoringMetricQueryKey = (params?: QueryFlinkMonitor
     }
 
 
-export const getQueryFlinkMonitoringMetricQueryOptions = <TData = Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError = QueryFlinkMonitoringMetric400 | QueryFlinkMonitoringMetric404 | QueryFlinkMonitoringMetric405 | QueryFlinkMonitoringMetric500>(params: QueryFlinkMonitoringMetricParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getQueryFlinkMonitoringMetricQueryOptions = <TData = Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError = ErrorType<RVoid>>(params: QueryFlinkMonitoringMetricParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -374,10 +356,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type QueryFlinkMonitoringMetricQueryResult = NonNullable<Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>>
-export type QueryFlinkMonitoringMetricQueryError = QueryFlinkMonitoringMetric400 | QueryFlinkMonitoringMetric404 | QueryFlinkMonitoringMetric405 | QueryFlinkMonitoringMetric500
+export type QueryFlinkMonitoringMetricQueryError = ErrorType<RVoid>
 
 
-export function useQueryFlinkMonitoringMetric<TData = Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError = QueryFlinkMonitoringMetric400 | QueryFlinkMonitoringMetric404 | QueryFlinkMonitoringMetric405 | QueryFlinkMonitoringMetric500>(
+export function useQueryFlinkMonitoringMetric<TData = Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError = ErrorType<RVoid>>(
  params: QueryFlinkMonitoringMetricParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>,
@@ -387,7 +369,7 @@ export function useQueryFlinkMonitoringMetric<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useQueryFlinkMonitoringMetric<TData = Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError = QueryFlinkMonitoringMetric400 | QueryFlinkMonitoringMetric404 | QueryFlinkMonitoringMetric405 | QueryFlinkMonitoringMetric500>(
+export function useQueryFlinkMonitoringMetric<TData = Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError = ErrorType<RVoid>>(
  params: QueryFlinkMonitoringMetricParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>,
@@ -397,7 +379,7 @@ export function useQueryFlinkMonitoringMetric<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useQueryFlinkMonitoringMetric<TData = Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError = QueryFlinkMonitoringMetric400 | QueryFlinkMonitoringMetric404 | QueryFlinkMonitoringMetric405 | QueryFlinkMonitoringMetric500>(
+export function useQueryFlinkMonitoringMetric<TData = Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError = ErrorType<RVoid>>(
  params: QueryFlinkMonitoringMetricParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -405,7 +387,7 @@ export function useQueryFlinkMonitoringMetric<TData = Awaited<ReturnType<typeof 
  * @summary 查询 Flink 监控指标
  */
 
-export function useQueryFlinkMonitoringMetric<TData = Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError = QueryFlinkMonitoringMetric400 | QueryFlinkMonitoringMetric404 | QueryFlinkMonitoringMetric405 | QueryFlinkMonitoringMetric500>(
+export function useQueryFlinkMonitoringMetric<TData = Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError = ErrorType<RVoid>>(
  params: QueryFlinkMonitoringMetricParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -462,7 +444,7 @@ export const getListFlinkMonitoringLabelsQueryKey = (params?: ListFlinkMonitorin
     }
 
 
-export const getListFlinkMonitoringLabelsQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError = ListFlinkMonitoringLabels400 | ListFlinkMonitoringLabels404 | ListFlinkMonitoringLabels405 | ListFlinkMonitoringLabels500>(params: ListFlinkMonitoringLabelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListFlinkMonitoringLabelsQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError = ErrorType<RVoid>>(params: ListFlinkMonitoringLabelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -481,10 +463,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListFlinkMonitoringLabelsQueryResult = NonNullable<Awaited<ReturnType<typeof listFlinkMonitoringLabels>>>
-export type ListFlinkMonitoringLabelsQueryError = ListFlinkMonitoringLabels400 | ListFlinkMonitoringLabels404 | ListFlinkMonitoringLabels405 | ListFlinkMonitoringLabels500
+export type ListFlinkMonitoringLabelsQueryError = ErrorType<RVoid>
 
 
-export function useListFlinkMonitoringLabels<TData = Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError = ListFlinkMonitoringLabels400 | ListFlinkMonitoringLabels404 | ListFlinkMonitoringLabels405 | ListFlinkMonitoringLabels500>(
+export function useListFlinkMonitoringLabels<TData = Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError = ErrorType<RVoid>>(
  params: ListFlinkMonitoringLabelsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkMonitoringLabels>>,
@@ -494,7 +476,7 @@ export function useListFlinkMonitoringLabels<TData = Awaited<ReturnType<typeof l
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlinkMonitoringLabels<TData = Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError = ListFlinkMonitoringLabels400 | ListFlinkMonitoringLabels404 | ListFlinkMonitoringLabels405 | ListFlinkMonitoringLabels500>(
+export function useListFlinkMonitoringLabels<TData = Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError = ErrorType<RVoid>>(
  params: ListFlinkMonitoringLabelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkMonitoringLabels>>,
@@ -504,7 +486,7 @@ export function useListFlinkMonitoringLabels<TData = Awaited<ReturnType<typeof l
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlinkMonitoringLabels<TData = Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError = ListFlinkMonitoringLabels400 | ListFlinkMonitoringLabels404 | ListFlinkMonitoringLabels405 | ListFlinkMonitoringLabels500>(
+export function useListFlinkMonitoringLabels<TData = Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError = ErrorType<RVoid>>(
  params: ListFlinkMonitoringLabelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -512,7 +494,7 @@ export function useListFlinkMonitoringLabels<TData = Awaited<ReturnType<typeof l
  * @summary 查询 Flink 监控标签值
  */
 
-export function useListFlinkMonitoringLabels<TData = Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError = ListFlinkMonitoringLabels400 | ListFlinkMonitoringLabels404 | ListFlinkMonitoringLabels405 | ListFlinkMonitoringLabels500>(
+export function useListFlinkMonitoringLabels<TData = Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError = ErrorType<RVoid>>(
  params: ListFlinkMonitoringLabelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkMonitoringLabels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

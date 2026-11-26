@@ -1,20 +1,20 @@
 'use client';
 
 import { Badge, Modal } from '@/components/ui';
-import type { DependencyAction, DependencyOverview, DependencyTaskRequest } from '@/shared/api/flink-dependencies';
+import type { FlinkDependencyAction, FlinkDependencyOverview, FlinkDependencyTaskRequest } from '@/shared/api';
 
-export const dependencyActionLabels: Record<DependencyAction, string> = {
+export const dependencyActionLabels: Record<FlinkDependencyAction, string> = {
   PUBLISH: '发布到资源中心', PUBLISH_RUNTIME: '发布内置运行时启动清单',
   PREPARE: '准备依赖', CHECK: '检查依赖', REDOWNLOAD: '重新下载',
   CLEANUP: '清理未引用的旧下载文件', RESTART_RUNTIME: '重启内置 Flink',
 };
 export interface DependencyActionPreview {
-  request: DependencyTaskRequest;
+  request: FlinkDependencyTaskRequest;
   names: string[];
   versions: Record<string, string>;
 }
 
-function PublishedArtifactLocation({ row }: { row: DependencyOverview['components'][number] }) {
+function PublishedArtifactLocation({ row }: { row: FlinkDependencyOverview['components'][number] }) {
   if (!row.publishedUri) return <span className="text-muted-foreground">暂无路径</span>;
   return <details className="text-xs" aria-label={`${row.component.name} 已发布文件详情`}>
     <summary className="cursor-pointer whitespace-nowrap font-medium text-primary">查看 JAR 与 S3 路径</summary>
@@ -25,7 +25,7 @@ function PublishedArtifactLocation({ row }: { row: DependencyOverview['component
   </details>;
 }
 
-function RuntimePublicationState({ row, unavailable }: { row: DependencyOverview['components'][number]; unavailable: boolean }) {
+function RuntimePublicationState({ row, unavailable }: { row: FlinkDependencyOverview['components'][number]; unavailable: boolean }) {
   const label = unavailable ? '状态不可用' : row.published ? '当前版本已发布'
     : row.publishedVersion ? row.publishedVersion === row.component.version ? '同版本文件待更新' : '已发布其他版本' : '尚未发布';
   return <div className="space-y-2">
@@ -37,12 +37,12 @@ function RuntimePublicationState({ row, unavailable }: { row: DependencyOverview
 
 export function FlinkDependencyActionDialog({ pending, components, runtimeStatus, versionsValid, loading, onClose, onConfirm }: {
   pending: DependencyActionPreview | null;
-  components: DependencyOverview['components'];
+  components: FlinkDependencyOverview['components'];
   runtimeStatus?: string;
   versionsValid: boolean;
   loading: boolean;
   onClose: () => void;
-  onConfirm: (request: DependencyTaskRequest) => void;
+  onConfirm: (request: FlinkDependencyTaskRequest) => void;
 }) {
   if (!pending) return null;
   const { request } = pending;

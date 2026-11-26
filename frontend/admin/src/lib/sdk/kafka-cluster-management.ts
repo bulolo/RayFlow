@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,40 +25,16 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CheckKafkaCluster400,
-  CheckKafkaCluster404,
-  CheckKafkaCluster405,
-  CheckKafkaCluster500,
-  CreateKafkaCluster200,
-  CreateKafkaCluster400,
-  CreateKafkaCluster404,
-  CreateKafkaCluster405,
-  CreateKafkaCluster500,
-  DeleteKafkaCluster200,
-  DeleteKafkaCluster400,
-  DeleteKafkaCluster404,
-  DeleteKafkaCluster405,
-  DeleteKafkaCluster500,
-  GetKafkaCluster400,
-  GetKafkaCluster404,
-  GetKafkaCluster405,
-  GetKafkaCluster500,
   KafkaClusterRequest,
   KafkaClusterResponse,
-  ListKafkaClusters400,
-  ListKafkaClusters404,
-  ListKafkaClusters405,
-  ListKafkaClusters500,
   ListKafkaClustersParams,
+  NoResponseData,
   PageResponseKafkaClusterResponse,
-  UpdateKafkaCluster200,
-  UpdateKafkaCluster400,
-  UpdateKafkaCluster404,
-  UpdateKafkaCluster405,
-  UpdateKafkaCluster500
+  RVoid
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -86,7 +62,7 @@ export const getGetKafkaClusterUrl = (id: number,) => {
 
 
 
-  return `/api/kafka/clusters/${id}`
+  return `/api/kafka/clusters/${encodeURIComponent(String(id))}`
 }
 
 /**
@@ -114,7 +90,7 @@ export const getGetKafkaClusterQueryKey = (id: number,) => {
     }
 
 
-export const getGetKafkaClusterQueryOptions = <TData = Awaited<ReturnType<typeof getKafkaCluster>>, TError = GetKafkaCluster400 | GetKafkaCluster404 | GetKafkaCluster405 | GetKafkaCluster500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getKafkaCluster>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetKafkaClusterQueryOptions = <TData = Awaited<ReturnType<typeof getKafkaCluster>>, TError = ErrorType<RVoid>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getKafkaCluster>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -133,10 +109,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetKafkaClusterQueryResult = NonNullable<Awaited<ReturnType<typeof getKafkaCluster>>>
-export type GetKafkaClusterQueryError = GetKafkaCluster400 | GetKafkaCluster404 | GetKafkaCluster405 | GetKafkaCluster500
+export type GetKafkaClusterQueryError = ErrorType<RVoid>
 
 
-export function useGetKafkaCluster<TData = Awaited<ReturnType<typeof getKafkaCluster>>, TError = GetKafkaCluster400 | GetKafkaCluster404 | GetKafkaCluster405 | GetKafkaCluster500>(
+export function useGetKafkaCluster<TData = Awaited<ReturnType<typeof getKafkaCluster>>, TError = ErrorType<RVoid>>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getKafkaCluster>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getKafkaCluster>>,
@@ -146,7 +122,7 @@ export function useGetKafkaCluster<TData = Awaited<ReturnType<typeof getKafkaClu
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetKafkaCluster<TData = Awaited<ReturnType<typeof getKafkaCluster>>, TError = GetKafkaCluster400 | GetKafkaCluster404 | GetKafkaCluster405 | GetKafkaCluster500>(
+export function useGetKafkaCluster<TData = Awaited<ReturnType<typeof getKafkaCluster>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getKafkaCluster>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getKafkaCluster>>,
@@ -156,7 +132,7 @@ export function useGetKafkaCluster<TData = Awaited<ReturnType<typeof getKafkaClu
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetKafkaCluster<TData = Awaited<ReturnType<typeof getKafkaCluster>>, TError = GetKafkaCluster400 | GetKafkaCluster404 | GetKafkaCluster405 | GetKafkaCluster500>(
+export function useGetKafkaCluster<TData = Awaited<ReturnType<typeof getKafkaCluster>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getKafkaCluster>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -164,7 +140,7 @@ export function useGetKafkaCluster<TData = Awaited<ReturnType<typeof getKafkaClu
  * @summary 获取 Kafka 集群详情
  */
 
-export function useGetKafkaCluster<TData = Awaited<ReturnType<typeof getKafkaCluster>>, TError = GetKafkaCluster400 | GetKafkaCluster404 | GetKafkaCluster405 | GetKafkaCluster500>(
+export function useGetKafkaCluster<TData = Awaited<ReturnType<typeof getKafkaCluster>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getKafkaCluster>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -186,16 +162,16 @@ export const getUpdateKafkaClusterUrl = (id: number,) => {
 
 
 
-  return `/api/kafka/clusters/${id}`
+  return `/api/kafka/clusters/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 更新 Kafka 集群
  */
 export const updateKafkaCluster = async (id: number,
-    kafkaClusterRequest: KafkaClusterRequest, options?: RequestInit): Promise<UpdateKafkaCluster200> => {
+    kafkaClusterRequest: KafkaClusterRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<UpdateKafkaCluster200>(getUpdateKafkaClusterUrl(id),
+  return customFetch<NoResponseData | null>(getUpdateKafkaClusterUrl(id),
   {
     ...options,
     method: 'PUT',
@@ -208,7 +184,7 @@ export const updateKafkaCluster = async (id: number,
 
 
 
-export const getUpdateKafkaClusterMutationOptions = <TError = UpdateKafkaCluster400 | UpdateKafkaCluster404 | UpdateKafkaCluster405 | UpdateKafkaCluster500,
+export const getUpdateKafkaClusterMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKafkaCluster>>, TError,{id: number;data: KafkaClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateKafkaCluster>>, TError,{id: number;data: KafkaClusterRequest}, TContext> => {
 
@@ -237,12 +213,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateKafkaClusterMutationResult = NonNullable<Awaited<ReturnType<typeof updateKafkaCluster>>>
     export type UpdateKafkaClusterMutationBody = KafkaClusterRequest
-    export type UpdateKafkaClusterMutationError = UpdateKafkaCluster400 | UpdateKafkaCluster404 | UpdateKafkaCluster405 | UpdateKafkaCluster500
+    export type UpdateKafkaClusterMutationError = ErrorType<RVoid>
 
     /**
  * @summary 更新 Kafka 集群
  */
-export const useUpdateKafkaCluster = <TError = UpdateKafkaCluster400 | UpdateKafkaCluster404 | UpdateKafkaCluster405 | UpdateKafkaCluster500,
+export const useUpdateKafkaCluster = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKafkaCluster>>, TError,{id: number;data: KafkaClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateKafkaCluster>>,
@@ -257,15 +233,15 @@ export const useUpdateKafkaCluster = <TError = UpdateKafkaCluster400 | UpdateKaf
 
 
 
-  return `/api/kafka/clusters/${id}`
+  return `/api/kafka/clusters/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 删除 Kafka 集群
  */
-export const deleteKafkaCluster = async (id: number, options?: RequestInit): Promise<DeleteKafkaCluster200> => {
+export const deleteKafkaCluster = async (id: number, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeleteKafkaCluster200>(getDeleteKafkaClusterUrl(id),
+  return customFetch<NoResponseData | null>(getDeleteKafkaClusterUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -278,7 +254,7 @@ export const deleteKafkaCluster = async (id: number, options?: RequestInit): Pro
 
 
 
-export const getDeleteKafkaClusterMutationOptions = <TError = DeleteKafkaCluster400 | DeleteKafkaCluster404 | DeleteKafkaCluster405 | DeleteKafkaCluster500,
+export const getDeleteKafkaClusterMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteKafkaCluster>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteKafkaCluster>>, TError,{id: number}, TContext> => {
 
@@ -307,12 +283,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteKafkaClusterMutationResult = NonNullable<Awaited<ReturnType<typeof deleteKafkaCluster>>>
 
-    export type DeleteKafkaClusterMutationError = DeleteKafkaCluster400 | DeleteKafkaCluster404 | DeleteKafkaCluster405 | DeleteKafkaCluster500
+    export type DeleteKafkaClusterMutationError = ErrorType<RVoid>
 
     /**
  * @summary 删除 Kafka 集群
  */
-export const useDeleteKafkaCluster = <TError = DeleteKafkaCluster400 | DeleteKafkaCluster404 | DeleteKafkaCluster405 | DeleteKafkaCluster500,
+export const useDeleteKafkaCluster = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteKafkaCluster>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteKafkaCluster>>,
@@ -362,7 +338,7 @@ export const getListKafkaClustersQueryKey = (params?: ListKafkaClustersParams,) 
     }
 
 
-export const getListKafkaClustersQueryOptions = <TData = Awaited<ReturnType<typeof listKafkaClusters>>, TError = ListKafkaClusters400 | ListKafkaClusters404 | ListKafkaClusters405 | ListKafkaClusters500>(params?: ListKafkaClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListKafkaClustersQueryOptions = <TData = Awaited<ReturnType<typeof listKafkaClusters>>, TError = ErrorType<RVoid>>(params?: ListKafkaClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -381,10 +357,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListKafkaClustersQueryResult = NonNullable<Awaited<ReturnType<typeof listKafkaClusters>>>
-export type ListKafkaClustersQueryError = ListKafkaClusters400 | ListKafkaClusters404 | ListKafkaClusters405 | ListKafkaClusters500
+export type ListKafkaClustersQueryError = ErrorType<RVoid>
 
 
-export function useListKafkaClusters<TData = Awaited<ReturnType<typeof listKafkaClusters>>, TError = ListKafkaClusters400 | ListKafkaClusters404 | ListKafkaClusters405 | ListKafkaClusters500>(
+export function useListKafkaClusters<TData = Awaited<ReturnType<typeof listKafkaClusters>>, TError = ErrorType<RVoid>>(
  params: undefined |  ListKafkaClustersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaClusters>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listKafkaClusters>>,
@@ -394,7 +370,7 @@ export function useListKafkaClusters<TData = Awaited<ReturnType<typeof listKafka
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListKafkaClusters<TData = Awaited<ReturnType<typeof listKafkaClusters>>, TError = ListKafkaClusters400 | ListKafkaClusters404 | ListKafkaClusters405 | ListKafkaClusters500>(
+export function useListKafkaClusters<TData = Awaited<ReturnType<typeof listKafkaClusters>>, TError = ErrorType<RVoid>>(
  params?: ListKafkaClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaClusters>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listKafkaClusters>>,
@@ -404,7 +380,7 @@ export function useListKafkaClusters<TData = Awaited<ReturnType<typeof listKafka
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListKafkaClusters<TData = Awaited<ReturnType<typeof listKafkaClusters>>, TError = ListKafkaClusters400 | ListKafkaClusters404 | ListKafkaClusters405 | ListKafkaClusters500>(
+export function useListKafkaClusters<TData = Awaited<ReturnType<typeof listKafkaClusters>>, TError = ErrorType<RVoid>>(
  params?: ListKafkaClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -412,7 +388,7 @@ export function useListKafkaClusters<TData = Awaited<ReturnType<typeof listKafka
  * @summary 获取 Kafka 集群列表
  */
 
-export function useListKafkaClusters<TData = Awaited<ReturnType<typeof listKafkaClusters>>, TError = ListKafkaClusters400 | ListKafkaClusters404 | ListKafkaClusters405 | ListKafkaClusters500>(
+export function useListKafkaClusters<TData = Awaited<ReturnType<typeof listKafkaClusters>>, TError = ErrorType<RVoid>>(
  params?: ListKafkaClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -440,9 +416,9 @@ export const getCreateKafkaClusterUrl = () => {
 /**
  * @summary 创建 Kafka 集群
  */
-export const createKafkaCluster = async (kafkaClusterRequest: KafkaClusterRequest, options?: RequestInit): Promise<CreateKafkaCluster200> => {
+export const createKafkaCluster = async (kafkaClusterRequest: KafkaClusterRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<CreateKafkaCluster200>(getCreateKafkaClusterUrl(),
+  return customFetch<NoResponseData | null>(getCreateKafkaClusterUrl(),
   {
     ...options,
     method: 'POST',
@@ -455,7 +431,7 @@ export const createKafkaCluster = async (kafkaClusterRequest: KafkaClusterReques
 
 
 
-export const getCreateKafkaClusterMutationOptions = <TError = CreateKafkaCluster400 | CreateKafkaCluster404 | CreateKafkaCluster405 | CreateKafkaCluster500,
+export const getCreateKafkaClusterMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createKafkaCluster>>, TError,{data: KafkaClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createKafkaCluster>>, TError,{data: KafkaClusterRequest}, TContext> => {
 
@@ -484,12 +460,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateKafkaClusterMutationResult = NonNullable<Awaited<ReturnType<typeof createKafkaCluster>>>
     export type CreateKafkaClusterMutationBody = KafkaClusterRequest
-    export type CreateKafkaClusterMutationError = CreateKafkaCluster400 | CreateKafkaCluster404 | CreateKafkaCluster405 | CreateKafkaCluster500
+    export type CreateKafkaClusterMutationError = ErrorType<RVoid>
 
     /**
  * @summary 创建 Kafka 集群
  */
-export const useCreateKafkaCluster = <TError = CreateKafkaCluster400 | CreateKafkaCluster404 | CreateKafkaCluster405 | CreateKafkaCluster500,
+export const useCreateKafkaCluster = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createKafkaCluster>>, TError,{data: KafkaClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createKafkaCluster>>,
@@ -504,7 +480,7 @@ export const useCreateKafkaCluster = <TError = CreateKafkaCluster400 | CreateKaf
 
 
 
-  return `/api/kafka/clusters/${id}:check`
+  return `/api/kafka/clusters/${encodeURIComponent(String(id))}:check`
 }
 
 /**
@@ -525,7 +501,7 @@ export const checkKafkaCluster = async (id: number, options?: RequestInit): Prom
 
 
 
-export const getCheckKafkaClusterMutationOptions = <TError = CheckKafkaCluster400 | CheckKafkaCluster404 | CheckKafkaCluster405 | CheckKafkaCluster500,
+export const getCheckKafkaClusterMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkKafkaCluster>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof checkKafkaCluster>>, TError,{id: number}, TContext> => {
 
@@ -554,12 +530,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CheckKafkaClusterMutationResult = NonNullable<Awaited<ReturnType<typeof checkKafkaCluster>>>
 
-    export type CheckKafkaClusterMutationError = CheckKafkaCluster400 | CheckKafkaCluster404 | CheckKafkaCluster405 | CheckKafkaCluster500
+    export type CheckKafkaClusterMutationError = ErrorType<RVoid>
 
     /**
  * @summary 检查 Kafka 集群连通性
  */
-export const useCheckKafkaCluster = <TError = CheckKafkaCluster400 | CheckKafkaCluster404 | CheckKafkaCluster405 | CheckKafkaCluster500,
+export const useCheckKafkaCluster = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkKafkaCluster>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof checkKafkaCluster>>,

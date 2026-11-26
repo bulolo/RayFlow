@@ -2,6 +2,7 @@ package com.rayflow.server.model.vo;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 import java.util.function.Function;
@@ -9,6 +10,7 @@ import java.util.function.Function;
 /**
  * 统一分页响应，仅保留 list/pagination 格式。
  */
+@Schema(requiredProperties = {"list", "pagination"})
 public final class PageResponse<T> {
 
     private final List<T> list;
@@ -20,20 +22,18 @@ public final class PageResponse<T> {
     }
 
     public static <T> PageResponse<T> fromPage(IPage<T> page) {
-        return new PageResponse<>(
-                page.getRecords(),
-                new Pagination(1, page.getCurrent(), page.getSize(), page.getTotal(), page.getPages())
-        );
+        return fromPage(page, page.getRecords());
     }
 
     public static <S, T> PageResponse<T> fromPage(IPage<S> page, Function<S, T> mapper) {
-        return new PageResponse<>(
-                page.getRecords().stream().map(mapper).toList(),
-                new Pagination(1, page.getCurrent(), page.getSize(), page.getTotal(), page.getPages())
-        );
+        return fromPage(page, page.getRecords().stream().map(mapper).toList());
     }
 
     public static <T> PageResponse<T> fromPage(IPage<?> page, List<T> records) {
+        // MyBatis-Plus uses a negative page size to disable pagination and counting.
+        if (page.getSize() < 0) {
+            return fromList(records);
+        }
         return new PageResponse<>(
                 records,
                 new Pagination(1, page.getCurrent(), page.getSize(), page.getTotal(), page.getPages())
@@ -82,6 +82,7 @@ public final class PageResponse<T> {
         return pagination;
     }
 
+    @Schema(requiredProperties = {"isPager", "page", "size", "total", "pages"})
     public record Pagination(
             @JsonProperty("isPager") int isPager,
             @JsonProperty("page") long page,

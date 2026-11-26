@@ -13,7 +13,7 @@
 	build-backend build-admin build-docs \
 	run-backend run-admin run-docs \
 	format check-admin check-docs check-backend check-worker check-scripts check-all \
-	gen-swagger gen-sdk setup-default setup-dev \
+	gen-swagger gen-sdk check-sdk setup-default setup-dev \
 	migration-new migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
@@ -129,6 +129,7 @@ help:
 	@echo "  make run-docs            本地启动 Docs 文档站"
 	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
+	@echo "  make check-sdk           检查 OpenAPI 快照与 Admin SDK 是否一致"
 	@echo "  make setup-default      初始化默认工作空间 K8s Application / Session、镜像仓库和 Learning 示例（不启动集群）"
 	@echo "  make setup-dev          一键初始化本地测试工作空间及测试环境资源"
 	@echo "  make setup-default SETUP_TARGET={dev,prod} 指定默认工作空间数据写入目标"
@@ -349,7 +350,7 @@ format:
 	fi
 	@echo "[Format] Done"
 
-check-admin:
+check-admin: check-sdk
 	@echo "[Admin] Running architecture checks + lint + typecheck + tests + build..."
 	cd frontend/admin && pnpm check && pnpm build
 
@@ -439,6 +440,9 @@ gen-swagger:
 
 gen-sdk:
 	OPENAPI_URL=$(OPENAPI_URL) python3 scripts/generate_sdk.py
+
+check-sdk:
+	python3 scripts/generate_sdk.py --check
 
 setup-default: $(call setup_env_check,$(SETUP_DEFAULT_TARGET))
 	@echo "🏠 [RayFlow] 正在初始化默认工作空间 K8s 运行时、镜像仓库和 Learning 示例 (目标: $(SETUP_DEFAULT_TARGET))..."

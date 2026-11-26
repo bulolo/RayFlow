@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,40 +25,20 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CreateKafkaTopic200,
-  CreateKafkaTopic400,
-  CreateKafkaTopic404,
-  CreateKafkaTopic405,
-  CreateKafkaTopic500,
-  DeleteKafkaTopic200,
-  DeleteKafkaTopic400,
-  DeleteKafkaTopic404,
-  DeleteKafkaTopic405,
-  DeleteKafkaTopic500,
   DeleteKafkaTopicParams,
   KafkaMessageResponse,
   KafkaTopicConfigUpdateRequest,
   KafkaTopicRequest,
-  ListKafkaTopics400,
-  ListKafkaTopics404,
-  ListKafkaTopics405,
-  ListKafkaTopics500,
   ListKafkaTopicsParams,
+  NoResponseData,
   PageResponseKafkaTopicResponse,
-  ReadKafkaTopicMessages400,
-  ReadKafkaTopicMessages404,
-  ReadKafkaTopicMessages405,
-  ReadKafkaTopicMessages500,
+  RVoid,
   ReadKafkaTopicMessagesParams,
-  UpdateKafkaTopicConfigs200,
-  UpdateKafkaTopicConfigs400,
-  UpdateKafkaTopicConfigs404,
-  UpdateKafkaTopicConfigs405,
-  UpdateKafkaTopicConfigs500,
   UpdateKafkaTopicConfigsParams
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -94,7 +74,7 @@ export const getUpdateKafkaTopicConfigsUrl = (topicName: string,
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/kafka/topics/${topicName}/configs?${stringifiedParams}` : `/api/kafka/topics/${topicName}/configs`
+  return stringifiedParams.length > 0 ? `/api/kafka/topics/${encodeURIComponent(String(topicName))}/configs?${stringifiedParams}` : `/api/kafka/topics/${encodeURIComponent(String(topicName))}/configs`
 }
 
 /**
@@ -102,9 +82,9 @@ export const getUpdateKafkaTopicConfigsUrl = (topicName: string,
  */
 export const updateKafkaTopicConfigs = async (topicName: string,
     kafkaTopicConfigUpdateRequest: KafkaTopicConfigUpdateRequest,
-    params: UpdateKafkaTopicConfigsParams, options?: RequestInit): Promise<UpdateKafkaTopicConfigs200> => {
+    params: UpdateKafkaTopicConfigsParams, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<UpdateKafkaTopicConfigs200>(getUpdateKafkaTopicConfigsUrl(topicName,params),
+  return customFetch<NoResponseData | null>(getUpdateKafkaTopicConfigsUrl(topicName,params),
   {
     ...options,
     method: 'PUT',
@@ -117,7 +97,7 @@ export const updateKafkaTopicConfigs = async (topicName: string,
 
 
 
-export const getUpdateKafkaTopicConfigsMutationOptions = <TError = UpdateKafkaTopicConfigs400 | UpdateKafkaTopicConfigs404 | UpdateKafkaTopicConfigs405 | UpdateKafkaTopicConfigs500,
+export const getUpdateKafkaTopicConfigsMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKafkaTopicConfigs>>, TError,{topicName: string;data: KafkaTopicConfigUpdateRequest;params: UpdateKafkaTopicConfigsParams}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateKafkaTopicConfigs>>, TError,{topicName: string;data: KafkaTopicConfigUpdateRequest;params: UpdateKafkaTopicConfigsParams}, TContext> => {
 
@@ -146,12 +126,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateKafkaTopicConfigsMutationResult = NonNullable<Awaited<ReturnType<typeof updateKafkaTopicConfigs>>>
     export type UpdateKafkaTopicConfigsMutationBody = KafkaTopicConfigUpdateRequest
-    export type UpdateKafkaTopicConfigsMutationError = UpdateKafkaTopicConfigs400 | UpdateKafkaTopicConfigs404 | UpdateKafkaTopicConfigs405 | UpdateKafkaTopicConfigs500
+    export type UpdateKafkaTopicConfigsMutationError = ErrorType<RVoid>
 
     /**
  * @summary 修改 Kafka Topic 配置
  */
-export const useUpdateKafkaTopicConfigs = <TError = UpdateKafkaTopicConfigs400 | UpdateKafkaTopicConfigs404 | UpdateKafkaTopicConfigs405 | UpdateKafkaTopicConfigs500,
+export const useUpdateKafkaTopicConfigs = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKafkaTopicConfigs>>, TError,{topicName: string;data: KafkaTopicConfigUpdateRequest;params: UpdateKafkaTopicConfigsParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateKafkaTopicConfigs>>,
@@ -201,7 +181,7 @@ export const getListKafkaTopicsQueryKey = (params?: ListKafkaTopicsParams,) => {
     }
 
 
-export const getListKafkaTopicsQueryOptions = <TData = Awaited<ReturnType<typeof listKafkaTopics>>, TError = ListKafkaTopics400 | ListKafkaTopics404 | ListKafkaTopics405 | ListKafkaTopics500>(params: ListKafkaTopicsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaTopics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListKafkaTopicsQueryOptions = <TData = Awaited<ReturnType<typeof listKafkaTopics>>, TError = ErrorType<RVoid>>(params: ListKafkaTopicsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaTopics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -220,10 +200,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListKafkaTopicsQueryResult = NonNullable<Awaited<ReturnType<typeof listKafkaTopics>>>
-export type ListKafkaTopicsQueryError = ListKafkaTopics400 | ListKafkaTopics404 | ListKafkaTopics405 | ListKafkaTopics500
+export type ListKafkaTopicsQueryError = ErrorType<RVoid>
 
 
-export function useListKafkaTopics<TData = Awaited<ReturnType<typeof listKafkaTopics>>, TError = ListKafkaTopics400 | ListKafkaTopics404 | ListKafkaTopics405 | ListKafkaTopics500>(
+export function useListKafkaTopics<TData = Awaited<ReturnType<typeof listKafkaTopics>>, TError = ErrorType<RVoid>>(
  params: ListKafkaTopicsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaTopics>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listKafkaTopics>>,
@@ -233,7 +213,7 @@ export function useListKafkaTopics<TData = Awaited<ReturnType<typeof listKafkaTo
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListKafkaTopics<TData = Awaited<ReturnType<typeof listKafkaTopics>>, TError = ListKafkaTopics400 | ListKafkaTopics404 | ListKafkaTopics405 | ListKafkaTopics500>(
+export function useListKafkaTopics<TData = Awaited<ReturnType<typeof listKafkaTopics>>, TError = ErrorType<RVoid>>(
  params: ListKafkaTopicsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaTopics>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listKafkaTopics>>,
@@ -243,7 +223,7 @@ export function useListKafkaTopics<TData = Awaited<ReturnType<typeof listKafkaTo
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListKafkaTopics<TData = Awaited<ReturnType<typeof listKafkaTopics>>, TError = ListKafkaTopics400 | ListKafkaTopics404 | ListKafkaTopics405 | ListKafkaTopics500>(
+export function useListKafkaTopics<TData = Awaited<ReturnType<typeof listKafkaTopics>>, TError = ErrorType<RVoid>>(
  params: ListKafkaTopicsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaTopics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -251,7 +231,7 @@ export function useListKafkaTopics<TData = Awaited<ReturnType<typeof listKafkaTo
  * @summary 获取 Kafka Topic 列表
  */
 
-export function useListKafkaTopics<TData = Awaited<ReturnType<typeof listKafkaTopics>>, TError = ListKafkaTopics400 | ListKafkaTopics404 | ListKafkaTopics405 | ListKafkaTopics500>(
+export function useListKafkaTopics<TData = Awaited<ReturnType<typeof listKafkaTopics>>, TError = ErrorType<RVoid>>(
  params: ListKafkaTopicsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKafkaTopics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -279,9 +259,9 @@ export const getCreateKafkaTopicUrl = () => {
 /**
  * @summary 创建 Kafka Topic
  */
-export const createKafkaTopic = async (kafkaTopicRequest: KafkaTopicRequest, options?: RequestInit): Promise<CreateKafkaTopic200> => {
+export const createKafkaTopic = async (kafkaTopicRequest: KafkaTopicRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<CreateKafkaTopic200>(getCreateKafkaTopicUrl(),
+  return customFetch<NoResponseData | null>(getCreateKafkaTopicUrl(),
   {
     ...options,
     method: 'POST',
@@ -294,7 +274,7 @@ export const createKafkaTopic = async (kafkaTopicRequest: KafkaTopicRequest, opt
 
 
 
-export const getCreateKafkaTopicMutationOptions = <TError = CreateKafkaTopic400 | CreateKafkaTopic404 | CreateKafkaTopic405 | CreateKafkaTopic500,
+export const getCreateKafkaTopicMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createKafkaTopic>>, TError,{data: KafkaTopicRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createKafkaTopic>>, TError,{data: KafkaTopicRequest}, TContext> => {
 
@@ -323,12 +303,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateKafkaTopicMutationResult = NonNullable<Awaited<ReturnType<typeof createKafkaTopic>>>
     export type CreateKafkaTopicMutationBody = KafkaTopicRequest
-    export type CreateKafkaTopicMutationError = CreateKafkaTopic400 | CreateKafkaTopic404 | CreateKafkaTopic405 | CreateKafkaTopic500
+    export type CreateKafkaTopicMutationError = ErrorType<RVoid>
 
     /**
  * @summary 创建 Kafka Topic
  */
-export const useCreateKafkaTopic = <TError = CreateKafkaTopic400 | CreateKafkaTopic404 | CreateKafkaTopic405 | CreateKafkaTopic500,
+export const useCreateKafkaTopic = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createKafkaTopic>>, TError,{data: KafkaTopicRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createKafkaTopic>>,
@@ -351,7 +331,7 @@ export const useCreateKafkaTopic = <TError = CreateKafkaTopic400 | CreateKafkaTo
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/kafka/topics/${topicName}/messages?${stringifiedParams}` : `/api/kafka/topics/${topicName}/messages`
+  return stringifiedParams.length > 0 ? `/api/kafka/topics/${encodeURIComponent(String(topicName))}/messages?${stringifiedParams}` : `/api/kafka/topics/${encodeURIComponent(String(topicName))}/messages`
 }
 
 /**
@@ -381,7 +361,7 @@ export const getReadKafkaTopicMessagesQueryKey = (topicName: string,
     }
 
 
-export const getReadKafkaTopicMessagesQueryOptions = <TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ReadKafkaTopicMessages400 | ReadKafkaTopicMessages404 | ReadKafkaTopicMessages405 | ReadKafkaTopicMessages500>(topicName: string,
+export const getReadKafkaTopicMessagesQueryOptions = <TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ErrorType<RVoid>>(topicName: string,
     params: ReadKafkaTopicMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
@@ -401,10 +381,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ReadKafkaTopicMessagesQueryResult = NonNullable<Awaited<ReturnType<typeof readKafkaTopicMessages>>>
-export type ReadKafkaTopicMessagesQueryError = ReadKafkaTopicMessages400 | ReadKafkaTopicMessages404 | ReadKafkaTopicMessages405 | ReadKafkaTopicMessages500
+export type ReadKafkaTopicMessagesQueryError = ErrorType<RVoid>
 
 
-export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ReadKafkaTopicMessages400 | ReadKafkaTopicMessages404 | ReadKafkaTopicMessages405 | ReadKafkaTopicMessages500>(
+export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ErrorType<RVoid>>(
  topicName: string,
     params: ReadKafkaTopicMessagesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -415,7 +395,7 @@ export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof read
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ReadKafkaTopicMessages400 | ReadKafkaTopicMessages404 | ReadKafkaTopicMessages405 | ReadKafkaTopicMessages500>(
+export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ErrorType<RVoid>>(
  topicName: string,
     params: ReadKafkaTopicMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -426,7 +406,7 @@ export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof read
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ReadKafkaTopicMessages400 | ReadKafkaTopicMessages404 | ReadKafkaTopicMessages405 | ReadKafkaTopicMessages500>(
+export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ErrorType<RVoid>>(
  topicName: string,
     params: ReadKafkaTopicMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -435,7 +415,7 @@ export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof read
  * @summary 读取 Kafka Topic 消息
  */
 
-export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ReadKafkaTopicMessages400 | ReadKafkaTopicMessages404 | ReadKafkaTopicMessages405 | ReadKafkaTopicMessages500>(
+export function useReadKafkaTopicMessages<TData = Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError = ErrorType<RVoid>>(
  topicName: string,
     params: ReadKafkaTopicMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readKafkaTopicMessages>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -466,16 +446,16 @@ export const getDeleteKafkaTopicUrl = (topicName: string,
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/kafka/topics/${topicName}?${stringifiedParams}` : `/api/kafka/topics/${topicName}`
+  return stringifiedParams.length > 0 ? `/api/kafka/topics/${encodeURIComponent(String(topicName))}?${stringifiedParams}` : `/api/kafka/topics/${encodeURIComponent(String(topicName))}`
 }
 
 /**
  * @summary 删除 Kafka Topic
  */
 export const deleteKafkaTopic = async (topicName: string,
-    params: DeleteKafkaTopicParams, options?: RequestInit): Promise<DeleteKafkaTopic200> => {
+    params: DeleteKafkaTopicParams, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeleteKafkaTopic200>(getDeleteKafkaTopicUrl(topicName,params),
+  return customFetch<NoResponseData | null>(getDeleteKafkaTopicUrl(topicName,params),
   {
     ...options,
     method: 'DELETE'
@@ -488,7 +468,7 @@ export const deleteKafkaTopic = async (topicName: string,
 
 
 
-export const getDeleteKafkaTopicMutationOptions = <TError = DeleteKafkaTopic400 | DeleteKafkaTopic404 | DeleteKafkaTopic405 | DeleteKafkaTopic500,
+export const getDeleteKafkaTopicMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteKafkaTopic>>, TError,{topicName: string;params: DeleteKafkaTopicParams}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteKafkaTopic>>, TError,{topicName: string;params: DeleteKafkaTopicParams}, TContext> => {
 
@@ -517,12 +497,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteKafkaTopicMutationResult = NonNullable<Awaited<ReturnType<typeof deleteKafkaTopic>>>
 
-    export type DeleteKafkaTopicMutationError = DeleteKafkaTopic400 | DeleteKafkaTopic404 | DeleteKafkaTopic405 | DeleteKafkaTopic500
+    export type DeleteKafkaTopicMutationError = ErrorType<RVoid>
 
     /**
  * @summary 删除 Kafka Topic
  */
-export const useDeleteKafkaTopic = <TError = DeleteKafkaTopic400 | DeleteKafkaTopic404 | DeleteKafkaTopic405 | DeleteKafkaTopic500,
+export const useDeleteKafkaTopic = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteKafkaTopic>>, TError,{topicName: string;params: DeleteKafkaTopicParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteKafkaTopic>>,

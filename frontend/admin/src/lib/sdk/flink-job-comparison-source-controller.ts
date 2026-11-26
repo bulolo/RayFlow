@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,40 +25,18 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CompareConfiguredFlinkJobSource400,
-  CompareConfiguredFlinkJobSource404,
-  CompareConfiguredFlinkJobSource405,
-  CompareConfiguredFlinkJobSource500,
-  DeleteFlinkJobComparisonSource200,
-  DeleteFlinkJobComparisonSource400,
-  DeleteFlinkJobComparisonSource404,
-  DeleteFlinkJobComparisonSource405,
-  DeleteFlinkJobComparisonSource500,
   FlinkJobComparisonResponse,
   FlinkJobComparisonSourceRequest,
   FlinkJobComparisonSourceResponse,
-  GetFlinkJobComparisonSource400,
-  GetFlinkJobComparisonSource404,
-  GetFlinkJobComparisonSource405,
-  GetFlinkJobComparisonSource500,
-  ImportFlinkJobSource400,
-  ImportFlinkJobSource404,
-  ImportFlinkJobSource405,
-  ImportFlinkJobSource500,
   JobExportDocument,
   JobImportResponse,
   JobSourceNamesRequest,
-  SaveFlinkJobComparisonSource400,
-  SaveFlinkJobComparisonSource404,
-  SaveFlinkJobComparisonSource405,
-  SaveFlinkJobComparisonSource500,
-  TestFlinkJobComparisonSource400,
-  TestFlinkJobComparisonSource404,
-  TestFlinkJobComparisonSource405,
-  TestFlinkJobComparisonSource500
+  NoResponseData,
+  RVoid
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -114,7 +92,7 @@ export const getGetFlinkJobComparisonSourceQueryKey = () => {
     }
 
 
-export const getGetFlinkJobComparisonSourceQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError = GetFlinkJobComparisonSource400 | GetFlinkJobComparisonSource404 | GetFlinkJobComparisonSource405 | GetFlinkJobComparisonSource500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetFlinkJobComparisonSourceQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -133,10 +111,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetFlinkJobComparisonSourceQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkJobComparisonSource>>>
-export type GetFlinkJobComparisonSourceQueryError = GetFlinkJobComparisonSource400 | GetFlinkJobComparisonSource404 | GetFlinkJobComparisonSource405 | GetFlinkJobComparisonSource500
+export type GetFlinkJobComparisonSourceQueryError = ErrorType<RVoid>
 
 
-export function useGetFlinkJobComparisonSource<TData = Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError = GetFlinkJobComparisonSource400 | GetFlinkJobComparisonSource404 | GetFlinkJobComparisonSource405 | GetFlinkJobComparisonSource500>(
+export function useGetFlinkJobComparisonSource<TData = Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkJobComparisonSource>>,
@@ -146,7 +124,7 @@ export function useGetFlinkJobComparisonSource<TData = Awaited<ReturnType<typeof
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkJobComparisonSource<TData = Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError = GetFlinkJobComparisonSource400 | GetFlinkJobComparisonSource404 | GetFlinkJobComparisonSource405 | GetFlinkJobComparisonSource500>(
+export function useGetFlinkJobComparisonSource<TData = Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkJobComparisonSource>>,
@@ -156,7 +134,7 @@ export function useGetFlinkJobComparisonSource<TData = Awaited<ReturnType<typeof
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkJobComparisonSource<TData = Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError = GetFlinkJobComparisonSource400 | GetFlinkJobComparisonSource404 | GetFlinkJobComparisonSource405 | GetFlinkJobComparisonSource500>(
+export function useGetFlinkJobComparisonSource<TData = Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -164,7 +142,7 @@ export function useGetFlinkJobComparisonSource<TData = Awaited<ReturnType<typeof
  * @summary 获取作业差异对比来源
  */
 
-export function useGetFlinkJobComparisonSource<TData = Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError = GetFlinkJobComparisonSource400 | GetFlinkJobComparisonSource404 | GetFlinkJobComparisonSource405 | GetFlinkJobComparisonSource500>(
+export function useGetFlinkJobComparisonSource<TData = Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobComparisonSource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -207,7 +185,7 @@ export const saveFlinkJobComparisonSource = async (flinkJobComparisonSourceReque
 
 
 
-export const getSaveFlinkJobComparisonSourceMutationOptions = <TError = SaveFlinkJobComparisonSource400 | SaveFlinkJobComparisonSource404 | SaveFlinkJobComparisonSource405 | SaveFlinkJobComparisonSource500,
+export const getSaveFlinkJobComparisonSourceMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveFlinkJobComparisonSource>>, TError,{data: FlinkJobComparisonSourceRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof saveFlinkJobComparisonSource>>, TError,{data: FlinkJobComparisonSourceRequest}, TContext> => {
 
@@ -236,12 +214,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SaveFlinkJobComparisonSourceMutationResult = NonNullable<Awaited<ReturnType<typeof saveFlinkJobComparisonSource>>>
     export type SaveFlinkJobComparisonSourceMutationBody = FlinkJobComparisonSourceRequest
-    export type SaveFlinkJobComparisonSourceMutationError = SaveFlinkJobComparisonSource400 | SaveFlinkJobComparisonSource404 | SaveFlinkJobComparisonSource405 | SaveFlinkJobComparisonSource500
+    export type SaveFlinkJobComparisonSourceMutationError = ErrorType<RVoid>
 
     /**
  * @summary 保存作业差异对比来源
  */
-export const useSaveFlinkJobComparisonSource = <TError = SaveFlinkJobComparisonSource400 | SaveFlinkJobComparisonSource404 | SaveFlinkJobComparisonSource405 | SaveFlinkJobComparisonSource500,
+export const useSaveFlinkJobComparisonSource = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveFlinkJobComparisonSource>>, TError,{data: FlinkJobComparisonSourceRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof saveFlinkJobComparisonSource>>,
@@ -262,9 +240,9 @@ export const useSaveFlinkJobComparisonSource = <TError = SaveFlinkJobComparisonS
 /**
  * @summary 清空作业差异对比来源
  */
-export const deleteFlinkJobComparisonSource = async ( options?: RequestInit): Promise<DeleteFlinkJobComparisonSource200> => {
+export const deleteFlinkJobComparisonSource = async ( options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeleteFlinkJobComparisonSource200>(getDeleteFlinkJobComparisonSourceUrl(),
+  return customFetch<NoResponseData | null>(getDeleteFlinkJobComparisonSourceUrl(),
   {
     ...options,
     method: 'DELETE'
@@ -277,7 +255,7 @@ export const deleteFlinkJobComparisonSource = async ( options?: RequestInit): Pr
 
 
 
-export const getDeleteFlinkJobComparisonSourceMutationOptions = <TError = DeleteFlinkJobComparisonSource400 | DeleteFlinkJobComparisonSource404 | DeleteFlinkJobComparisonSource405 | DeleteFlinkJobComparisonSource500,
+export const getDeleteFlinkJobComparisonSourceMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJobComparisonSource>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJobComparisonSource>>, TError,void, TContext> => {
 
@@ -306,12 +284,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteFlinkJobComparisonSourceMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFlinkJobComparisonSource>>>
 
-    export type DeleteFlinkJobComparisonSourceMutationError = DeleteFlinkJobComparisonSource400 | DeleteFlinkJobComparisonSource404 | DeleteFlinkJobComparisonSource405 | DeleteFlinkJobComparisonSource500
+    export type DeleteFlinkJobComparisonSourceMutationError = ErrorType<RVoid>
 
     /**
  * @summary 清空作业差异对比来源
  */
-export const useDeleteFlinkJobComparisonSource = <TError = DeleteFlinkJobComparisonSource400 | DeleteFlinkJobComparisonSource404 | DeleteFlinkJobComparisonSource405 | DeleteFlinkJobComparisonSource500,
+export const useDeleteFlinkJobComparisonSource = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJobComparisonSource>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteFlinkJobComparisonSource>>,
@@ -347,7 +325,7 @@ export const testFlinkJobComparisonSource = async ( options?: RequestInit): Prom
 
 
 
-export const getTestFlinkJobComparisonSourceMutationOptions = <TError = TestFlinkJobComparisonSource400 | TestFlinkJobComparisonSource404 | TestFlinkJobComparisonSource405 | TestFlinkJobComparisonSource500,
+export const getTestFlinkJobComparisonSourceMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testFlinkJobComparisonSource>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof testFlinkJobComparisonSource>>, TError,void, TContext> => {
 
@@ -376,12 +354,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type TestFlinkJobComparisonSourceMutationResult = NonNullable<Awaited<ReturnType<typeof testFlinkJobComparisonSource>>>
 
-    export type TestFlinkJobComparisonSourceMutationError = TestFlinkJobComparisonSource400 | TestFlinkJobComparisonSource404 | TestFlinkJobComparisonSource405 | TestFlinkJobComparisonSource500
+    export type TestFlinkJobComparisonSourceMutationError = ErrorType<RVoid>
 
     /**
  * @summary 测试作业差异对比来源
  */
-export const useTestFlinkJobComparisonSource = <TError = TestFlinkJobComparisonSource400 | TestFlinkJobComparisonSource404 | TestFlinkJobComparisonSource405 | TestFlinkJobComparisonSource500,
+export const useTestFlinkJobComparisonSource = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testFlinkJobComparisonSource>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof testFlinkJobComparisonSource>>,
@@ -417,7 +395,7 @@ export const importFlinkJobSource = async (jobSourceNamesRequest: JobSourceNames
 
 
 
-export const getImportFlinkJobSourceMutationOptions = <TError = ImportFlinkJobSource400 | ImportFlinkJobSource404 | ImportFlinkJobSource405 | ImportFlinkJobSource500,
+export const getImportFlinkJobSourceMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importFlinkJobSource>>, TError,{data: JobSourceNamesRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof importFlinkJobSource>>, TError,{data: JobSourceNamesRequest}, TContext> => {
 
@@ -446,12 +424,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ImportFlinkJobSourceMutationResult = NonNullable<Awaited<ReturnType<typeof importFlinkJobSource>>>
     export type ImportFlinkJobSourceMutationBody = JobSourceNamesRequest
-    export type ImportFlinkJobSourceMutationError = ImportFlinkJobSource400 | ImportFlinkJobSource404 | ImportFlinkJobSource405 | ImportFlinkJobSource500
+    export type ImportFlinkJobSourceMutationError = ErrorType<RVoid>
 
     /**
  * @summary 同步来源 RayFlow 作业
  */
-export const useImportFlinkJobSource = <TError = ImportFlinkJobSource400 | ImportFlinkJobSource404 | ImportFlinkJobSource405 | ImportFlinkJobSource500,
+export const useImportFlinkJobSource = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importFlinkJobSource>>, TError,{data: JobSourceNamesRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof importFlinkJobSource>>,
@@ -494,7 +472,7 @@ export const getCompareConfiguredFlinkJobSourceQueryKey = () => {
     }
 
 
-export const getCompareConfiguredFlinkJobSourceQueryOptions = <TData = Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError = CompareConfiguredFlinkJobSource400 | CompareConfiguredFlinkJobSource404 | CompareConfiguredFlinkJobSource405 | CompareConfiguredFlinkJobSource500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getCompareConfiguredFlinkJobSourceQueryOptions = <TData = Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -513,10 +491,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type CompareConfiguredFlinkJobSourceQueryResult = NonNullable<Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>>
-export type CompareConfiguredFlinkJobSourceQueryError = CompareConfiguredFlinkJobSource400 | CompareConfiguredFlinkJobSource404 | CompareConfiguredFlinkJobSource405 | CompareConfiguredFlinkJobSource500
+export type CompareConfiguredFlinkJobSourceQueryError = ErrorType<RVoid>
 
 
-export function useCompareConfiguredFlinkJobSource<TData = Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError = CompareConfiguredFlinkJobSource400 | CompareConfiguredFlinkJobSource404 | CompareConfiguredFlinkJobSource405 | CompareConfiguredFlinkJobSource500>(
+export function useCompareConfiguredFlinkJobSource<TData = Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>,
@@ -526,7 +504,7 @@ export function useCompareConfiguredFlinkJobSource<TData = Awaited<ReturnType<ty
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useCompareConfiguredFlinkJobSource<TData = Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError = CompareConfiguredFlinkJobSource400 | CompareConfiguredFlinkJobSource404 | CompareConfiguredFlinkJobSource405 | CompareConfiguredFlinkJobSource500>(
+export function useCompareConfiguredFlinkJobSource<TData = Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>,
@@ -536,7 +514,7 @@ export function useCompareConfiguredFlinkJobSource<TData = Awaited<ReturnType<ty
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useCompareConfiguredFlinkJobSource<TData = Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError = CompareConfiguredFlinkJobSource400 | CompareConfiguredFlinkJobSource404 | CompareConfiguredFlinkJobSource405 | CompareConfiguredFlinkJobSource500>(
+export function useCompareConfiguredFlinkJobSource<TData = Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -544,7 +522,7 @@ export function useCompareConfiguredFlinkJobSource<TData = Awaited<ReturnType<ty
  * @summary 实时对比已配置来源
  */
 
-export function useCompareConfiguredFlinkJobSource<TData = Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError = CompareConfiguredFlinkJobSource400 | CompareConfiguredFlinkJobSource404 | CompareConfiguredFlinkJobSource405 | CompareConfiguredFlinkJobSource500>(
+export function useCompareConfiguredFlinkJobSource<TData = Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareConfiguredFlinkJobSource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

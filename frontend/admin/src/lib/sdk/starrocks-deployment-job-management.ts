@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -26,63 +26,19 @@ import type {
 
 import type {
   BatchOperationResponse,
-  CheckStarRocksDeploymentJob400,
-  CheckStarRocksDeploymentJob404,
-  CheckStarRocksDeploymentJob405,
-  CheckStarRocksDeploymentJob500,
   CheckStarRocksDeploymentJobParams,
-  CreateStarRocksDeploymentJob200,
-  CreateStarRocksDeploymentJob400,
-  CreateStarRocksDeploymentJob404,
-  CreateStarRocksDeploymentJob405,
-  CreateStarRocksDeploymentJob500,
-  DeleteStarRocksDeploymentJob200,
-  DeleteStarRocksDeploymentJob400,
-  DeleteStarRocksDeploymentJob404,
-  DeleteStarRocksDeploymentJob405,
-  DeleteStarRocksDeploymentJob500,
-  DeployStarRocksDeploymentJob400,
-  DeployStarRocksDeploymentJob404,
-  DeployStarRocksDeploymentJob405,
-  DeployStarRocksDeploymentJob500,
   DeployStarRocksDeploymentJobParams,
-  DropStarRocksDeploymentJob400,
-  DropStarRocksDeploymentJob404,
-  DropStarRocksDeploymentJob405,
-  DropStarRocksDeploymentJob500,
   DropStarRocksDeploymentJobParams,
-  GetStarRocksDeploymentJob400,
-  GetStarRocksDeploymentJob404,
-  GetStarRocksDeploymentJob405,
-  GetStarRocksDeploymentJob500,
-  ListStarRocksDeploymentJobGroups400,
-  ListStarRocksDeploymentJobGroups404,
-  ListStarRocksDeploymentJobGroups405,
-  ListStarRocksDeploymentJobGroups500,
-  ListStarRocksDeploymentJobs400,
-  ListStarRocksDeploymentJobs404,
-  ListStarRocksDeploymentJobs405,
-  ListStarRocksDeploymentJobs500,
   ListStarRocksDeploymentJobsParams,
+  NoResponseData,
   PageResponseStarRocksDeploymentJobResponse,
+  RVoid,
   StarRocksDeploymentJobRequest,
-  StarRocksDeploymentJobResponse,
-  SyncAllStarRocksDeploymentJobStatus400,
-  SyncAllStarRocksDeploymentJobStatus404,
-  SyncAllStarRocksDeploymentJobStatus405,
-  SyncAllStarRocksDeploymentJobStatus500,
-  SyncStarRocksDeploymentJobStatus400,
-  SyncStarRocksDeploymentJobStatus404,
-  SyncStarRocksDeploymentJobStatus405,
-  SyncStarRocksDeploymentJobStatus500,
-  UpdateStarRocksDeploymentJob200,
-  UpdateStarRocksDeploymentJob400,
-  UpdateStarRocksDeploymentJob404,
-  UpdateStarRocksDeploymentJob405,
-  UpdateStarRocksDeploymentJob500
+  StarRocksDeploymentJobResponse
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -110,7 +66,7 @@ export const getGetStarRocksDeploymentJobUrl = (id: number,) => {
 
 
 
-  return `/api/starrocks/deployment-jobs/${id}`
+  return `/api/starrocks/deployment-jobs/${encodeURIComponent(String(id))}`
 }
 
 /**
@@ -138,7 +94,7 @@ export const getGetStarRocksDeploymentJobQueryKey = (id: number,) => {
     }
 
 
-export const getGetStarRocksDeploymentJobQueryOptions = <TData = Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError = GetStarRocksDeploymentJob400 | GetStarRocksDeploymentJob404 | GetStarRocksDeploymentJob405 | GetStarRocksDeploymentJob500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetStarRocksDeploymentJobQueryOptions = <TData = Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError = ErrorType<RVoid>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -157,10 +113,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetStarRocksDeploymentJobQueryResult = NonNullable<Awaited<ReturnType<typeof getStarRocksDeploymentJob>>>
-export type GetStarRocksDeploymentJobQueryError = GetStarRocksDeploymentJob400 | GetStarRocksDeploymentJob404 | GetStarRocksDeploymentJob405 | GetStarRocksDeploymentJob500
+export type GetStarRocksDeploymentJobQueryError = ErrorType<RVoid>
 
 
-export function useGetStarRocksDeploymentJob<TData = Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError = GetStarRocksDeploymentJob400 | GetStarRocksDeploymentJob404 | GetStarRocksDeploymentJob405 | GetStarRocksDeploymentJob500>(
+export function useGetStarRocksDeploymentJob<TData = Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError = ErrorType<RVoid>>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getStarRocksDeploymentJob>>,
@@ -170,7 +126,7 @@ export function useGetStarRocksDeploymentJob<TData = Awaited<ReturnType<typeof g
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStarRocksDeploymentJob<TData = Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError = GetStarRocksDeploymentJob400 | GetStarRocksDeploymentJob404 | GetStarRocksDeploymentJob405 | GetStarRocksDeploymentJob500>(
+export function useGetStarRocksDeploymentJob<TData = Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getStarRocksDeploymentJob>>,
@@ -180,7 +136,7 @@ export function useGetStarRocksDeploymentJob<TData = Awaited<ReturnType<typeof g
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStarRocksDeploymentJob<TData = Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError = GetStarRocksDeploymentJob400 | GetStarRocksDeploymentJob404 | GetStarRocksDeploymentJob405 | GetStarRocksDeploymentJob500>(
+export function useGetStarRocksDeploymentJob<TData = Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -188,7 +144,7 @@ export function useGetStarRocksDeploymentJob<TData = Awaited<ReturnType<typeof g
  * @summary 获取 StarRocks 部署作业详情
  */
 
-export function useGetStarRocksDeploymentJob<TData = Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError = GetStarRocksDeploymentJob400 | GetStarRocksDeploymentJob404 | GetStarRocksDeploymentJob405 | GetStarRocksDeploymentJob500>(
+export function useGetStarRocksDeploymentJob<TData = Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksDeploymentJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -210,16 +166,16 @@ export const getUpdateStarRocksDeploymentJobUrl = (id: number,) => {
 
 
 
-  return `/api/starrocks/deployment-jobs/${id}`
+  return `/api/starrocks/deployment-jobs/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 更新 StarRocks 部署作业
  */
 export const updateStarRocksDeploymentJob = async (id: number,
-    starRocksDeploymentJobRequest: StarRocksDeploymentJobRequest, options?: RequestInit): Promise<UpdateStarRocksDeploymentJob200> => {
+    starRocksDeploymentJobRequest: StarRocksDeploymentJobRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<UpdateStarRocksDeploymentJob200>(getUpdateStarRocksDeploymentJobUrl(id),
+  return customFetch<NoResponseData | null>(getUpdateStarRocksDeploymentJobUrl(id),
   {
     ...options,
     method: 'PUT',
@@ -232,7 +188,7 @@ export const updateStarRocksDeploymentJob = async (id: number,
 
 
 
-export const getUpdateStarRocksDeploymentJobMutationOptions = <TError = UpdateStarRocksDeploymentJob400 | UpdateStarRocksDeploymentJob404 | UpdateStarRocksDeploymentJob405 | UpdateStarRocksDeploymentJob500,
+export const getUpdateStarRocksDeploymentJobMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStarRocksDeploymentJob>>, TError,{id: number;data: StarRocksDeploymentJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateStarRocksDeploymentJob>>, TError,{id: number;data: StarRocksDeploymentJobRequest}, TContext> => {
 
@@ -261,12 +217,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateStarRocksDeploymentJobMutationResult = NonNullable<Awaited<ReturnType<typeof updateStarRocksDeploymentJob>>>
     export type UpdateStarRocksDeploymentJobMutationBody = StarRocksDeploymentJobRequest
-    export type UpdateStarRocksDeploymentJobMutationError = UpdateStarRocksDeploymentJob400 | UpdateStarRocksDeploymentJob404 | UpdateStarRocksDeploymentJob405 | UpdateStarRocksDeploymentJob500
+    export type UpdateStarRocksDeploymentJobMutationError = ErrorType<RVoid>
 
     /**
  * @summary 更新 StarRocks 部署作业
  */
-export const useUpdateStarRocksDeploymentJob = <TError = UpdateStarRocksDeploymentJob400 | UpdateStarRocksDeploymentJob404 | UpdateStarRocksDeploymentJob405 | UpdateStarRocksDeploymentJob500,
+export const useUpdateStarRocksDeploymentJob = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStarRocksDeploymentJob>>, TError,{id: number;data: StarRocksDeploymentJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateStarRocksDeploymentJob>>,
@@ -281,15 +237,15 @@ export const useUpdateStarRocksDeploymentJob = <TError = UpdateStarRocksDeployme
 
 
 
-  return `/api/starrocks/deployment-jobs/${id}`
+  return `/api/starrocks/deployment-jobs/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 删除 StarRocks 部署作业
  */
-export const deleteStarRocksDeploymentJob = async (id: number, options?: RequestInit): Promise<DeleteStarRocksDeploymentJob200> => {
+export const deleteStarRocksDeploymentJob = async (id: number, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeleteStarRocksDeploymentJob200>(getDeleteStarRocksDeploymentJobUrl(id),
+  return customFetch<NoResponseData | null>(getDeleteStarRocksDeploymentJobUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -302,7 +258,7 @@ export const deleteStarRocksDeploymentJob = async (id: number, options?: Request
 
 
 
-export const getDeleteStarRocksDeploymentJobMutationOptions = <TError = DeleteStarRocksDeploymentJob400 | DeleteStarRocksDeploymentJob404 | DeleteStarRocksDeploymentJob405 | DeleteStarRocksDeploymentJob500,
+export const getDeleteStarRocksDeploymentJobMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStarRocksDeploymentJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteStarRocksDeploymentJob>>, TError,{id: number}, TContext> => {
 
@@ -331,12 +287,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteStarRocksDeploymentJobMutationResult = NonNullable<Awaited<ReturnType<typeof deleteStarRocksDeploymentJob>>>
 
-    export type DeleteStarRocksDeploymentJobMutationError = DeleteStarRocksDeploymentJob400 | DeleteStarRocksDeploymentJob404 | DeleteStarRocksDeploymentJob405 | DeleteStarRocksDeploymentJob500
+    export type DeleteStarRocksDeploymentJobMutationError = ErrorType<RVoid>
 
     /**
  * @summary 删除 StarRocks 部署作业
  */
-export const useDeleteStarRocksDeploymentJob = <TError = DeleteStarRocksDeploymentJob400 | DeleteStarRocksDeploymentJob404 | DeleteStarRocksDeploymentJob405 | DeleteStarRocksDeploymentJob500,
+export const useDeleteStarRocksDeploymentJob = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStarRocksDeploymentJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteStarRocksDeploymentJob>>,
@@ -386,7 +342,7 @@ export const getListStarRocksDeploymentJobsQueryKey = (params?: ListStarRocksDep
     }
 
 
-export const getListStarRocksDeploymentJobsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError = ListStarRocksDeploymentJobs400 | ListStarRocksDeploymentJobs404 | ListStarRocksDeploymentJobs405 | ListStarRocksDeploymentJobs500>(params?: ListStarRocksDeploymentJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListStarRocksDeploymentJobsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError = ErrorType<RVoid>>(params?: ListStarRocksDeploymentJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -405,10 +361,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListStarRocksDeploymentJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>>
-export type ListStarRocksDeploymentJobsQueryError = ListStarRocksDeploymentJobs400 | ListStarRocksDeploymentJobs404 | ListStarRocksDeploymentJobs405 | ListStarRocksDeploymentJobs500
+export type ListStarRocksDeploymentJobsQueryError = ErrorType<RVoid>
 
 
-export function useListStarRocksDeploymentJobs<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError = ListStarRocksDeploymentJobs400 | ListStarRocksDeploymentJobs404 | ListStarRocksDeploymentJobs405 | ListStarRocksDeploymentJobs500>(
+export function useListStarRocksDeploymentJobs<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError = ErrorType<RVoid>>(
  params: undefined |  ListStarRocksDeploymentJobsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>,
@@ -418,7 +374,7 @@ export function useListStarRocksDeploymentJobs<TData = Awaited<ReturnType<typeof
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksDeploymentJobs<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError = ListStarRocksDeploymentJobs400 | ListStarRocksDeploymentJobs404 | ListStarRocksDeploymentJobs405 | ListStarRocksDeploymentJobs500>(
+export function useListStarRocksDeploymentJobs<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError = ErrorType<RVoid>>(
  params?: ListStarRocksDeploymentJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>,
@@ -428,7 +384,7 @@ export function useListStarRocksDeploymentJobs<TData = Awaited<ReturnType<typeof
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksDeploymentJobs<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError = ListStarRocksDeploymentJobs400 | ListStarRocksDeploymentJobs404 | ListStarRocksDeploymentJobs405 | ListStarRocksDeploymentJobs500>(
+export function useListStarRocksDeploymentJobs<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError = ErrorType<RVoid>>(
  params?: ListStarRocksDeploymentJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -436,7 +392,7 @@ export function useListStarRocksDeploymentJobs<TData = Awaited<ReturnType<typeof
  * @summary 获取 StarRocks 部署作业列表
  */
 
-export function useListStarRocksDeploymentJobs<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError = ListStarRocksDeploymentJobs400 | ListStarRocksDeploymentJobs404 | ListStarRocksDeploymentJobs405 | ListStarRocksDeploymentJobs500>(
+export function useListStarRocksDeploymentJobs<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError = ErrorType<RVoid>>(
  params?: ListStarRocksDeploymentJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDeploymentJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -464,9 +420,9 @@ export const getCreateStarRocksDeploymentJobUrl = () => {
 /**
  * @summary 创建 StarRocks 部署作业
  */
-export const createStarRocksDeploymentJob = async (starRocksDeploymentJobRequest: StarRocksDeploymentJobRequest, options?: RequestInit): Promise<CreateStarRocksDeploymentJob200> => {
+export const createStarRocksDeploymentJob = async (starRocksDeploymentJobRequest: StarRocksDeploymentJobRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<CreateStarRocksDeploymentJob200>(getCreateStarRocksDeploymentJobUrl(),
+  return customFetch<NoResponseData | null>(getCreateStarRocksDeploymentJobUrl(),
   {
     ...options,
     method: 'POST',
@@ -479,7 +435,7 @@ export const createStarRocksDeploymentJob = async (starRocksDeploymentJobRequest
 
 
 
-export const getCreateStarRocksDeploymentJobMutationOptions = <TError = CreateStarRocksDeploymentJob400 | CreateStarRocksDeploymentJob404 | CreateStarRocksDeploymentJob405 | CreateStarRocksDeploymentJob500,
+export const getCreateStarRocksDeploymentJobMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStarRocksDeploymentJob>>, TError,{data: StarRocksDeploymentJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createStarRocksDeploymentJob>>, TError,{data: StarRocksDeploymentJobRequest}, TContext> => {
 
@@ -508,12 +464,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateStarRocksDeploymentJobMutationResult = NonNullable<Awaited<ReturnType<typeof createStarRocksDeploymentJob>>>
     export type CreateStarRocksDeploymentJobMutationBody = StarRocksDeploymentJobRequest
-    export type CreateStarRocksDeploymentJobMutationError = CreateStarRocksDeploymentJob400 | CreateStarRocksDeploymentJob404 | CreateStarRocksDeploymentJob405 | CreateStarRocksDeploymentJob500
+    export type CreateStarRocksDeploymentJobMutationError = ErrorType<RVoid>
 
     /**
  * @summary 创建 StarRocks 部署作业
  */
-export const useCreateStarRocksDeploymentJob = <TError = CreateStarRocksDeploymentJob400 | CreateStarRocksDeploymentJob404 | CreateStarRocksDeploymentJob405 | CreateStarRocksDeploymentJob500,
+export const useCreateStarRocksDeploymentJob = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStarRocksDeploymentJob>>, TError,{data: StarRocksDeploymentJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createStarRocksDeploymentJob>>,
@@ -528,7 +484,7 @@ export const useCreateStarRocksDeploymentJob = <TError = CreateStarRocksDeployme
 
 
 
-  return `/api/starrocks/deployment-jobs/${id}:sync-deployment-status`
+  return `/api/starrocks/deployment-jobs/${encodeURIComponent(String(id))}:sync-deployment-status`
 }
 
 /**
@@ -549,7 +505,7 @@ export const syncStarRocksDeploymentJobStatus = async (id: number, options?: Req
 
 
 
-export const getSyncStarRocksDeploymentJobStatusMutationOptions = <TError = SyncStarRocksDeploymentJobStatus400 | SyncStarRocksDeploymentJobStatus404 | SyncStarRocksDeploymentJobStatus405 | SyncStarRocksDeploymentJobStatus500,
+export const getSyncStarRocksDeploymentJobStatusMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncStarRocksDeploymentJobStatus>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof syncStarRocksDeploymentJobStatus>>, TError,{id: number}, TContext> => {
 
@@ -578,12 +534,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SyncStarRocksDeploymentJobStatusMutationResult = NonNullable<Awaited<ReturnType<typeof syncStarRocksDeploymentJobStatus>>>
 
-    export type SyncStarRocksDeploymentJobStatusMutationError = SyncStarRocksDeploymentJobStatus400 | SyncStarRocksDeploymentJobStatus404 | SyncStarRocksDeploymentJobStatus405 | SyncStarRocksDeploymentJobStatus500
+    export type SyncStarRocksDeploymentJobStatusMutationError = ErrorType<RVoid>
 
     /**
  * @summary 同步 StarRocks 部署作业状态
  */
-export const useSyncStarRocksDeploymentJobStatus = <TError = SyncStarRocksDeploymentJobStatus400 | SyncStarRocksDeploymentJobStatus404 | SyncStarRocksDeploymentJobStatus405 | SyncStarRocksDeploymentJobStatus500,
+export const useSyncStarRocksDeploymentJobStatus = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncStarRocksDeploymentJobStatus>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof syncStarRocksDeploymentJobStatus>>,
@@ -606,7 +562,7 @@ export const useSyncStarRocksDeploymentJobStatus = <TError = SyncStarRocksDeploy
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/starrocks/deployment-jobs/${id}:drop?${stringifiedParams}` : `/api/starrocks/deployment-jobs/${id}:drop`
+  return stringifiedParams.length > 0 ? `/api/starrocks/deployment-jobs/${encodeURIComponent(String(id))}:drop?${stringifiedParams}` : `/api/starrocks/deployment-jobs/${encodeURIComponent(String(id))}:drop`
 }
 
 /**
@@ -628,7 +584,7 @@ export const dropStarRocksDeploymentJob = async (id: number,
 
 
 
-export const getDropStarRocksDeploymentJobMutationOptions = <TError = DropStarRocksDeploymentJob400 | DropStarRocksDeploymentJob404 | DropStarRocksDeploymentJob405 | DropStarRocksDeploymentJob500,
+export const getDropStarRocksDeploymentJobMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dropStarRocksDeploymentJob>>, TError,{id: number;params: DropStarRocksDeploymentJobParams}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof dropStarRocksDeploymentJob>>, TError,{id: number;params: DropStarRocksDeploymentJobParams}, TContext> => {
 
@@ -657,12 +613,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DropStarRocksDeploymentJobMutationResult = NonNullable<Awaited<ReturnType<typeof dropStarRocksDeploymentJob>>>
 
-    export type DropStarRocksDeploymentJobMutationError = DropStarRocksDeploymentJob400 | DropStarRocksDeploymentJob404 | DropStarRocksDeploymentJob405 | DropStarRocksDeploymentJob500
+    export type DropStarRocksDeploymentJobMutationError = ErrorType<RVoid>
 
     /**
  * @summary 卸载 StarRocks 部署作业
  */
-export const useDropStarRocksDeploymentJob = <TError = DropStarRocksDeploymentJob400 | DropStarRocksDeploymentJob404 | DropStarRocksDeploymentJob405 | DropStarRocksDeploymentJob500,
+export const useDropStarRocksDeploymentJob = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dropStarRocksDeploymentJob>>, TError,{id: number;params: DropStarRocksDeploymentJobParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof dropStarRocksDeploymentJob>>,
@@ -685,7 +641,7 @@ export const useDropStarRocksDeploymentJob = <TError = DropStarRocksDeploymentJo
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/starrocks/deployment-jobs/${id}:deploy?${stringifiedParams}` : `/api/starrocks/deployment-jobs/${id}:deploy`
+  return stringifiedParams.length > 0 ? `/api/starrocks/deployment-jobs/${encodeURIComponent(String(id))}:deploy?${stringifiedParams}` : `/api/starrocks/deployment-jobs/${encodeURIComponent(String(id))}:deploy`
 }
 
 /**
@@ -707,7 +663,7 @@ export const deployStarRocksDeploymentJob = async (id: number,
 
 
 
-export const getDeployStarRocksDeploymentJobMutationOptions = <TError = DeployStarRocksDeploymentJob400 | DeployStarRocksDeploymentJob404 | DeployStarRocksDeploymentJob405 | DeployStarRocksDeploymentJob500,
+export const getDeployStarRocksDeploymentJobMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deployStarRocksDeploymentJob>>, TError,{id: number;params: DeployStarRocksDeploymentJobParams}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deployStarRocksDeploymentJob>>, TError,{id: number;params: DeployStarRocksDeploymentJobParams}, TContext> => {
 
@@ -736,12 +692,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeployStarRocksDeploymentJobMutationResult = NonNullable<Awaited<ReturnType<typeof deployStarRocksDeploymentJob>>>
 
-    export type DeployStarRocksDeploymentJobMutationError = DeployStarRocksDeploymentJob400 | DeployStarRocksDeploymentJob404 | DeployStarRocksDeploymentJob405 | DeployStarRocksDeploymentJob500
+    export type DeployStarRocksDeploymentJobMutationError = ErrorType<RVoid>
 
     /**
  * @summary 部署 StarRocks 作业到连接
  */
-export const useDeployStarRocksDeploymentJob = <TError = DeployStarRocksDeploymentJob400 | DeployStarRocksDeploymentJob404 | DeployStarRocksDeploymentJob405 | DeployStarRocksDeploymentJob500,
+export const useDeployStarRocksDeploymentJob = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deployStarRocksDeploymentJob>>, TError,{id: number;params: DeployStarRocksDeploymentJobParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deployStarRocksDeploymentJob>>,
@@ -764,7 +720,7 @@ export const useDeployStarRocksDeploymentJob = <TError = DeployStarRocksDeployme
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/starrocks/deployment-jobs/${id}:check?${stringifiedParams}` : `/api/starrocks/deployment-jobs/${id}:check`
+  return stringifiedParams.length > 0 ? `/api/starrocks/deployment-jobs/${encodeURIComponent(String(id))}:check?${stringifiedParams}` : `/api/starrocks/deployment-jobs/${encodeURIComponent(String(id))}:check`
 }
 
 /**
@@ -786,7 +742,7 @@ export const checkStarRocksDeploymentJob = async (id: number,
 
 
 
-export const getCheckStarRocksDeploymentJobMutationOptions = <TError = CheckStarRocksDeploymentJob400 | CheckStarRocksDeploymentJob404 | CheckStarRocksDeploymentJob405 | CheckStarRocksDeploymentJob500,
+export const getCheckStarRocksDeploymentJobMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkStarRocksDeploymentJob>>, TError,{id: number;params: CheckStarRocksDeploymentJobParams}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof checkStarRocksDeploymentJob>>, TError,{id: number;params: CheckStarRocksDeploymentJobParams}, TContext> => {
 
@@ -815,12 +771,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CheckStarRocksDeploymentJobMutationResult = NonNullable<Awaited<ReturnType<typeof checkStarRocksDeploymentJob>>>
 
-    export type CheckStarRocksDeploymentJobMutationError = CheckStarRocksDeploymentJob400 | CheckStarRocksDeploymentJob404 | CheckStarRocksDeploymentJob405 | CheckStarRocksDeploymentJob500
+    export type CheckStarRocksDeploymentJobMutationError = ErrorType<RVoid>
 
     /**
  * @summary 检测 StarRocks 部署作业状态
  */
-export const useCheckStarRocksDeploymentJob = <TError = CheckStarRocksDeploymentJob400 | CheckStarRocksDeploymentJob404 | CheckStarRocksDeploymentJob405 | CheckStarRocksDeploymentJob500,
+export const useCheckStarRocksDeploymentJob = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkStarRocksDeploymentJob>>, TError,{id: number;params: CheckStarRocksDeploymentJobParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof checkStarRocksDeploymentJob>>,
@@ -856,7 +812,7 @@ export const syncAllStarRocksDeploymentJobStatus = async ( options?: RequestInit
 
 
 
-export const getSyncAllStarRocksDeploymentJobStatusMutationOptions = <TError = SyncAllStarRocksDeploymentJobStatus400 | SyncAllStarRocksDeploymentJobStatus404 | SyncAllStarRocksDeploymentJobStatus405 | SyncAllStarRocksDeploymentJobStatus500,
+export const getSyncAllStarRocksDeploymentJobStatusMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus>>, TError,void, TContext> => {
 
@@ -885,12 +841,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SyncAllStarRocksDeploymentJobStatusMutationResult = NonNullable<Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus>>>
 
-    export type SyncAllStarRocksDeploymentJobStatusMutationError = SyncAllStarRocksDeploymentJobStatus400 | SyncAllStarRocksDeploymentJobStatus404 | SyncAllStarRocksDeploymentJobStatus405 | SyncAllStarRocksDeploymentJobStatus500
+    export type SyncAllStarRocksDeploymentJobStatusMutationError = ErrorType<RVoid>
 
     /**
  * @summary 同步全部 StarRocks 部署作业状态
  */
-export const useSyncAllStarRocksDeploymentJobStatus = <TError = SyncAllStarRocksDeploymentJobStatus400 | SyncAllStarRocksDeploymentJobStatus404 | SyncAllStarRocksDeploymentJobStatus405 | SyncAllStarRocksDeploymentJobStatus500,
+export const useSyncAllStarRocksDeploymentJobStatus = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus>>,
@@ -933,7 +889,7 @@ export const getListStarRocksDeploymentJobGroupsQueryKey = () => {
     }
 
 
-export const getListStarRocksDeploymentJobGroupsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError = ListStarRocksDeploymentJobGroups400 | ListStarRocksDeploymentJobGroups404 | ListStarRocksDeploymentJobGroups405 | ListStarRocksDeploymentJobGroups500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListStarRocksDeploymentJobGroupsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -952,10 +908,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListStarRocksDeploymentJobGroupsQueryResult = NonNullable<Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>>
-export type ListStarRocksDeploymentJobGroupsQueryError = ListStarRocksDeploymentJobGroups400 | ListStarRocksDeploymentJobGroups404 | ListStarRocksDeploymentJobGroups405 | ListStarRocksDeploymentJobGroups500
+export type ListStarRocksDeploymentJobGroupsQueryError = ErrorType<RVoid>
 
 
-export function useListStarRocksDeploymentJobGroups<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError = ListStarRocksDeploymentJobGroups400 | ListStarRocksDeploymentJobGroups404 | ListStarRocksDeploymentJobGroups405 | ListStarRocksDeploymentJobGroups500>(
+export function useListStarRocksDeploymentJobGroups<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>,
@@ -965,7 +921,7 @@ export function useListStarRocksDeploymentJobGroups<TData = Awaited<ReturnType<t
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksDeploymentJobGroups<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError = ListStarRocksDeploymentJobGroups400 | ListStarRocksDeploymentJobGroups404 | ListStarRocksDeploymentJobGroups405 | ListStarRocksDeploymentJobGroups500>(
+export function useListStarRocksDeploymentJobGroups<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>,
@@ -975,7 +931,7 @@ export function useListStarRocksDeploymentJobGroups<TData = Awaited<ReturnType<t
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksDeploymentJobGroups<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError = ListStarRocksDeploymentJobGroups400 | ListStarRocksDeploymentJobGroups404 | ListStarRocksDeploymentJobGroups405 | ListStarRocksDeploymentJobGroups500>(
+export function useListStarRocksDeploymentJobGroups<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -983,7 +939,7 @@ export function useListStarRocksDeploymentJobGroups<TData = Awaited<ReturnType<t
  * @summary 获取 StarRocks 部署作业分组
  */
 
-export function useListStarRocksDeploymentJobGroups<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError = ListStarRocksDeploymentJobGroups400 | ListStarRocksDeploymentJobGroups404 | ListStarRocksDeploymentJobGroups405 | ListStarRocksDeploymentJobGroups500>(
+export function useListStarRocksDeploymentJobGroups<TData = Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDeploymentJobGroups>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,30 +25,16 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CreateOpenApiKey400,
-  CreateOpenApiKey404,
-  CreateOpenApiKey405,
-  CreateOpenApiKey500,
-  GetOpenApiConfig400,
-  GetOpenApiConfig404,
-  GetOpenApiConfig405,
-  GetOpenApiConfig500,
+  NoResponseData,
   OpenApiConfigResponse,
   OpenApiKeyCreatedResponse,
   OpenApiKeyRequest,
-  RevokeOpenApiKey200,
-  RevokeOpenApiKey400,
-  RevokeOpenApiKey404,
-  RevokeOpenApiKey405,
-  RevokeOpenApiKey500,
-  SetOpenApiEnabled400,
-  SetOpenApiEnabled404,
-  SetOpenApiEnabled405,
-  SetOpenApiEnabled500,
+  RVoid,
   SetOpenApiEnabledParams
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -104,7 +90,7 @@ export const setOpenApiEnabled = async (params: SetOpenApiEnabledParams, options
 
 
 
-export const getSetOpenApiEnabledMutationOptions = <TError = SetOpenApiEnabled400 | SetOpenApiEnabled404 | SetOpenApiEnabled405 | SetOpenApiEnabled500,
+export const getSetOpenApiEnabledMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setOpenApiEnabled>>, TError,{params: SetOpenApiEnabledParams}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof setOpenApiEnabled>>, TError,{params: SetOpenApiEnabledParams}, TContext> => {
 
@@ -133,12 +119,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SetOpenApiEnabledMutationResult = NonNullable<Awaited<ReturnType<typeof setOpenApiEnabled>>>
 
-    export type SetOpenApiEnabledMutationError = SetOpenApiEnabled400 | SetOpenApiEnabled404 | SetOpenApiEnabled405 | SetOpenApiEnabled500
+    export type SetOpenApiEnabledMutationError = ErrorType<RVoid>
 
     /**
  * @summary 启用或关闭当前工作空间开放 API
  */
-export const useSetOpenApiEnabled = <TError = SetOpenApiEnabled400 | SetOpenApiEnabled404 | SetOpenApiEnabled405 | SetOpenApiEnabled500,
+export const useSetOpenApiEnabled = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setOpenApiEnabled>>, TError,{params: SetOpenApiEnabledParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof setOpenApiEnabled>>,
@@ -174,7 +160,7 @@ export const createOpenApiKey = async (openApiKeyRequest: OpenApiKeyRequest, opt
 
 
 
-export const getCreateOpenApiKeyMutationOptions = <TError = CreateOpenApiKey400 | CreateOpenApiKey404 | CreateOpenApiKey405 | CreateOpenApiKey500,
+export const getCreateOpenApiKeyMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOpenApiKey>>, TError,{data: OpenApiKeyRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createOpenApiKey>>, TError,{data: OpenApiKeyRequest}, TContext> => {
 
@@ -203,12 +189,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateOpenApiKeyMutationResult = NonNullable<Awaited<ReturnType<typeof createOpenApiKey>>>
     export type CreateOpenApiKeyMutationBody = OpenApiKeyRequest
-    export type CreateOpenApiKeyMutationError = CreateOpenApiKey400 | CreateOpenApiKey404 | CreateOpenApiKey405 | CreateOpenApiKey500
+    export type CreateOpenApiKeyMutationError = ErrorType<RVoid>
 
     /**
  * @summary 创建当前工作空间开放 API 密钥
  */
-export const useCreateOpenApiKey = <TError = CreateOpenApiKey400 | CreateOpenApiKey404 | CreateOpenApiKey405 | CreateOpenApiKey500,
+export const useCreateOpenApiKey = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOpenApiKey>>, TError,{data: OpenApiKeyRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createOpenApiKey>>,
@@ -251,7 +237,7 @@ export const getGetOpenApiConfigQueryKey = () => {
     }
 
 
-export const getGetOpenApiConfigQueryOptions = <TData = Awaited<ReturnType<typeof getOpenApiConfig>>, TError = GetOpenApiConfig400 | GetOpenApiConfig404 | GetOpenApiConfig405 | GetOpenApiConfig500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenApiConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetOpenApiConfigQueryOptions = <TData = Awaited<ReturnType<typeof getOpenApiConfig>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenApiConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -270,10 +256,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetOpenApiConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getOpenApiConfig>>>
-export type GetOpenApiConfigQueryError = GetOpenApiConfig400 | GetOpenApiConfig404 | GetOpenApiConfig405 | GetOpenApiConfig500
+export type GetOpenApiConfigQueryError = ErrorType<RVoid>
 
 
-export function useGetOpenApiConfig<TData = Awaited<ReturnType<typeof getOpenApiConfig>>, TError = GetOpenApiConfig400 | GetOpenApiConfig404 | GetOpenApiConfig405 | GetOpenApiConfig500>(
+export function useGetOpenApiConfig<TData = Awaited<ReturnType<typeof getOpenApiConfig>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenApiConfig>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getOpenApiConfig>>,
@@ -283,7 +269,7 @@ export function useGetOpenApiConfig<TData = Awaited<ReturnType<typeof getOpenApi
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetOpenApiConfig<TData = Awaited<ReturnType<typeof getOpenApiConfig>>, TError = GetOpenApiConfig400 | GetOpenApiConfig404 | GetOpenApiConfig405 | GetOpenApiConfig500>(
+export function useGetOpenApiConfig<TData = Awaited<ReturnType<typeof getOpenApiConfig>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenApiConfig>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getOpenApiConfig>>,
@@ -293,7 +279,7 @@ export function useGetOpenApiConfig<TData = Awaited<ReturnType<typeof getOpenApi
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetOpenApiConfig<TData = Awaited<ReturnType<typeof getOpenApiConfig>>, TError = GetOpenApiConfig400 | GetOpenApiConfig404 | GetOpenApiConfig405 | GetOpenApiConfig500>(
+export function useGetOpenApiConfig<TData = Awaited<ReturnType<typeof getOpenApiConfig>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenApiConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -301,7 +287,7 @@ export function useGetOpenApiConfig<TData = Awaited<ReturnType<typeof getOpenApi
  * @summary 获取当前工作空间开放 API 配置
  */
 
-export function useGetOpenApiConfig<TData = Awaited<ReturnType<typeof getOpenApiConfig>>, TError = GetOpenApiConfig400 | GetOpenApiConfig404 | GetOpenApiConfig405 | GetOpenApiConfig500>(
+export function useGetOpenApiConfig<TData = Awaited<ReturnType<typeof getOpenApiConfig>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenApiConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -323,15 +309,15 @@ export const getRevokeOpenApiKeyUrl = (id: number,) => {
 
 
 
-  return `/api/open-api/config/keys/${id}`
+  return `/api/open-api/config/keys/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 吊销当前工作空间开放 API 密钥
  */
-export const revokeOpenApiKey = async (id: number, options?: RequestInit): Promise<RevokeOpenApiKey200> => {
+export const revokeOpenApiKey = async (id: number, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<RevokeOpenApiKey200>(getRevokeOpenApiKeyUrl(id),
+  return customFetch<NoResponseData | null>(getRevokeOpenApiKeyUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -344,7 +330,7 @@ export const revokeOpenApiKey = async (id: number, options?: RequestInit): Promi
 
 
 
-export const getRevokeOpenApiKeyMutationOptions = <TError = RevokeOpenApiKey400 | RevokeOpenApiKey404 | RevokeOpenApiKey405 | RevokeOpenApiKey500,
+export const getRevokeOpenApiKeyMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeOpenApiKey>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof revokeOpenApiKey>>, TError,{id: number}, TContext> => {
 
@@ -373,12 +359,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type RevokeOpenApiKeyMutationResult = NonNullable<Awaited<ReturnType<typeof revokeOpenApiKey>>>
 
-    export type RevokeOpenApiKeyMutationError = RevokeOpenApiKey400 | RevokeOpenApiKey404 | RevokeOpenApiKey405 | RevokeOpenApiKey500
+    export type RevokeOpenApiKeyMutationError = ErrorType<RVoid>
 
     /**
  * @summary 吊销当前工作空间开放 API 密钥
  */
-export const useRevokeOpenApiKey = <TError = RevokeOpenApiKey400 | RevokeOpenApiKey404 | RevokeOpenApiKey405 | RevokeOpenApiKey500,
+export const useRevokeOpenApiKey = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeOpenApiKey>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof revokeOpenApiKey>>,

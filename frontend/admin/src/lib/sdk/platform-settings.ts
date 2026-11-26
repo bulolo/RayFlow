@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,19 +25,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  GetPlatformSettings400,
-  GetPlatformSettings404,
-  GetPlatformSettings405,
-  GetPlatformSettings500,
   PlatformSettingsRequest,
   PlatformSettingsResponse,
-  UpdatePlatformSettings400,
-  UpdatePlatformSettings404,
-  UpdatePlatformSettings405,
-  UpdatePlatformSettings500
+  RVoid
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -93,7 +87,7 @@ export const getGetPlatformSettingsQueryKey = () => {
     }
 
 
-export const getGetPlatformSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getPlatformSettings>>, TError = GetPlatformSettings400 | GetPlatformSettings404 | GetPlatformSettings405 | GetPlatformSettings500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetPlatformSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getPlatformSettings>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -112,10 +106,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetPlatformSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getPlatformSettings>>>
-export type GetPlatformSettingsQueryError = GetPlatformSettings400 | GetPlatformSettings404 | GetPlatformSettings405 | GetPlatformSettings500
+export type GetPlatformSettingsQueryError = ErrorType<RVoid>
 
 
-export function useGetPlatformSettings<TData = Awaited<ReturnType<typeof getPlatformSettings>>, TError = GetPlatformSettings400 | GetPlatformSettings404 | GetPlatformSettings405 | GetPlatformSettings500>(
+export function useGetPlatformSettings<TData = Awaited<ReturnType<typeof getPlatformSettings>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSettings>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getPlatformSettings>>,
@@ -125,7 +119,7 @@ export function useGetPlatformSettings<TData = Awaited<ReturnType<typeof getPlat
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPlatformSettings<TData = Awaited<ReturnType<typeof getPlatformSettings>>, TError = GetPlatformSettings400 | GetPlatformSettings404 | GetPlatformSettings405 | GetPlatformSettings500>(
+export function useGetPlatformSettings<TData = Awaited<ReturnType<typeof getPlatformSettings>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSettings>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getPlatformSettings>>,
@@ -135,7 +129,7 @@ export function useGetPlatformSettings<TData = Awaited<ReturnType<typeof getPlat
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPlatformSettings<TData = Awaited<ReturnType<typeof getPlatformSettings>>, TError = GetPlatformSettings400 | GetPlatformSettings404 | GetPlatformSettings405 | GetPlatformSettings500>(
+export function useGetPlatformSettings<TData = Awaited<ReturnType<typeof getPlatformSettings>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -143,7 +137,7 @@ export function useGetPlatformSettings<TData = Awaited<ReturnType<typeof getPlat
  * @summary 获取平台全局配置
  */
 
-export function useGetPlatformSettings<TData = Awaited<ReturnType<typeof getPlatformSettings>>, TError = GetPlatformSettings400 | GetPlatformSettings404 | GetPlatformSettings405 | GetPlatformSettings500>(
+export function useGetPlatformSettings<TData = Awaited<ReturnType<typeof getPlatformSettings>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -186,7 +180,7 @@ export const updatePlatformSettings = async (platformSettingsRequest: PlatformSe
 
 
 
-export const getUpdatePlatformSettingsMutationOptions = <TError = UpdatePlatformSettings400 | UpdatePlatformSettings404 | UpdatePlatformSettings405 | UpdatePlatformSettings500,
+export const getUpdatePlatformSettingsMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformSettings>>, TError,{data: PlatformSettingsRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updatePlatformSettings>>, TError,{data: PlatformSettingsRequest}, TContext> => {
 
@@ -215,12 +209,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdatePlatformSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updatePlatformSettings>>>
     export type UpdatePlatformSettingsMutationBody = PlatformSettingsRequest
-    export type UpdatePlatformSettingsMutationError = UpdatePlatformSettings400 | UpdatePlatformSettings404 | UpdatePlatformSettings405 | UpdatePlatformSettings500
+    export type UpdatePlatformSettingsMutationError = ErrorType<RVoid>
 
     /**
  * @summary 更新平台全局配置
  */
-export const useUpdatePlatformSettings = <TError = UpdatePlatformSettings400 | UpdatePlatformSettings404 | UpdatePlatformSettings405 | UpdatePlatformSettings500,
+export const useUpdatePlatformSettings = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformSettings>>, TError,{data: PlatformSettingsRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updatePlatformSettings>>,

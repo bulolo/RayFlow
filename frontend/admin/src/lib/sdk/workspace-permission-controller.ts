@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useQuery
@@ -21,14 +21,12 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  Current400,
-  Current404,
-  Current405,
-  Current500,
+  RVoid,
   WorkspacePermissionResponse
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -81,7 +79,7 @@ export const getCurrentQueryKey = () => {
     }
 
 
-export const getCurrentQueryOptions = <TData = Awaited<ReturnType<typeof current>>, TError = Current400 | Current404 | Current405 | Current500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof current>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getCurrentQueryOptions = <TData = Awaited<ReturnType<typeof current>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof current>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -100,10 +98,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type CurrentQueryResult = NonNullable<Awaited<ReturnType<typeof current>>>
-export type CurrentQueryError = Current400 | Current404 | Current405 | Current500
+export type CurrentQueryError = ErrorType<RVoid>
 
 
-export function useCurrent<TData = Awaited<ReturnType<typeof current>>, TError = Current400 | Current404 | Current405 | Current500>(
+export function useCurrent<TData = Awaited<ReturnType<typeof current>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof current>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof current>>,
@@ -113,7 +111,7 @@ export function useCurrent<TData = Awaited<ReturnType<typeof current>>, TError =
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useCurrent<TData = Awaited<ReturnType<typeof current>>, TError = Current400 | Current404 | Current405 | Current500>(
+export function useCurrent<TData = Awaited<ReturnType<typeof current>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof current>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof current>>,
@@ -123,12 +121,12 @@ export function useCurrent<TData = Awaited<ReturnType<typeof current>>, TError =
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useCurrent<TData = Awaited<ReturnType<typeof current>>, TError = Current400 | Current404 | Current405 | Current500>(
+export function useCurrent<TData = Awaited<ReturnType<typeof current>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof current>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
-export function useCurrent<TData = Awaited<ReturnType<typeof current>>, TError = Current400 | Current404 | Current405 | Current500>(
+export function useCurrent<TData = Awaited<ReturnType<typeof current>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof current>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

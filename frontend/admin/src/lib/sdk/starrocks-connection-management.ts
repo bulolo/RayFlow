@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,74 +25,17 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CheckStarRocksConnection400,
-  CheckStarRocksConnection404,
-  CheckStarRocksConnection405,
-  CheckStarRocksConnection500,
-  CreateStarRocksConnection200,
-  CreateStarRocksConnection400,
-  CreateStarRocksConnection404,
-  CreateStarRocksConnection405,
-  CreateStarRocksConnection500,
-  DeleteStarRocksConnection200,
-  DeleteStarRocksConnection400,
-  DeleteStarRocksConnection404,
-  DeleteStarRocksConnection405,
-  DeleteStarRocksConnection500,
-  ExecuteStarRocksDdl200,
-  ExecuteStarRocksDdl400,
-  ExecuteStarRocksDdl404,
-  ExecuteStarRocksDdl405,
-  ExecuteStarRocksDdl500,
-  ExecuteStarRocksQuery400,
-  ExecuteStarRocksQuery404,
-  ExecuteStarRocksQuery405,
-  ExecuteStarRocksQuery500,
-  GetStarRocksConnection400,
-  GetStarRocksConnection404,
-  GetStarRocksConnection405,
-  GetStarRocksConnection500,
-  GetStarRocksObjectDefinition400,
-  GetStarRocksObjectDefinition404,
-  GetStarRocksObjectDefinition405,
-  GetStarRocksObjectDefinition500,
   GetStarRocksObjectDefinitionParams,
-  GetStarRocksObjectSchema400,
-  GetStarRocksObjectSchema404,
-  GetStarRocksObjectSchema405,
-  GetStarRocksObjectSchema500,
   GetStarRocksObjectSchemaParams,
-  ListStarRocksCatalogs400,
-  ListStarRocksCatalogs404,
-  ListStarRocksCatalogs405,
-  ListStarRocksCatalogs500,
   ListStarRocksCatalogsParams,
-  ListStarRocksConnections400,
-  ListStarRocksConnections404,
-  ListStarRocksConnections405,
-  ListStarRocksConnections500,
   ListStarRocksConnectionsParams,
-  ListStarRocksDatabases400,
-  ListStarRocksDatabases404,
-  ListStarRocksDatabases405,
-  ListStarRocksDatabases500,
   ListStarRocksDatabasesParams,
-  ListStarRocksObjectPartitions400,
-  ListStarRocksObjectPartitions404,
-  ListStarRocksObjectPartitions405,
-  ListStarRocksObjectPartitions500,
   ListStarRocksObjectPartitionsParams,
-  ListStarRocksObjects400,
-  ListStarRocksObjects404,
-  ListStarRocksObjects405,
-  ListStarRocksObjects500,
   ListStarRocksObjectsParams,
+  NoResponseData,
   PageResponseStarRocksConnectionResponse,
-  PreviewStarRocksObject400,
-  PreviewStarRocksObject404,
-  PreviewStarRocksObject405,
-  PreviewStarRocksObject500,
   PreviewStarRocksObjectParams,
+  RVoid,
   StarRocksCatalogResponse,
   StarRocksConnectionRequest,
   StarRocksConnectionResponse,
@@ -102,15 +45,11 @@ import type {
   StarRocksObjectResponse,
   StarRocksObjectSchemaResponse,
   StarRocksPreviewResponse,
-  StarRocksSqlQueryRequest,
-  UpdateStarRocksConnection200,
-  UpdateStarRocksConnection400,
-  UpdateStarRocksConnection404,
-  UpdateStarRocksConnection405,
-  UpdateStarRocksConnection500
+  StarRocksSqlQueryRequest
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -138,7 +77,7 @@ export const getGetStarRocksConnectionUrl = (id: number,) => {
 
 
 
-  return `/api/starrocks/connections/${id}`
+  return `/api/starrocks/connections/${encodeURIComponent(String(id))}`
 }
 
 /**
@@ -166,7 +105,7 @@ export const getGetStarRocksConnectionQueryKey = (id: number,) => {
     }
 
 
-export const getGetStarRocksConnectionQueryOptions = <TData = Awaited<ReturnType<typeof getStarRocksConnection>>, TError = GetStarRocksConnection400 | GetStarRocksConnection404 | GetStarRocksConnection405 | GetStarRocksConnection500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksConnection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetStarRocksConnectionQueryOptions = <TData = Awaited<ReturnType<typeof getStarRocksConnection>>, TError = ErrorType<RVoid>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksConnection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -185,10 +124,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetStarRocksConnectionQueryResult = NonNullable<Awaited<ReturnType<typeof getStarRocksConnection>>>
-export type GetStarRocksConnectionQueryError = GetStarRocksConnection400 | GetStarRocksConnection404 | GetStarRocksConnection405 | GetStarRocksConnection500
+export type GetStarRocksConnectionQueryError = ErrorType<RVoid>
 
 
-export function useGetStarRocksConnection<TData = Awaited<ReturnType<typeof getStarRocksConnection>>, TError = GetStarRocksConnection400 | GetStarRocksConnection404 | GetStarRocksConnection405 | GetStarRocksConnection500>(
+export function useGetStarRocksConnection<TData = Awaited<ReturnType<typeof getStarRocksConnection>>, TError = ErrorType<RVoid>>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksConnection>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getStarRocksConnection>>,
@@ -198,7 +137,7 @@ export function useGetStarRocksConnection<TData = Awaited<ReturnType<typeof getS
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStarRocksConnection<TData = Awaited<ReturnType<typeof getStarRocksConnection>>, TError = GetStarRocksConnection400 | GetStarRocksConnection404 | GetStarRocksConnection405 | GetStarRocksConnection500>(
+export function useGetStarRocksConnection<TData = Awaited<ReturnType<typeof getStarRocksConnection>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksConnection>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getStarRocksConnection>>,
@@ -208,7 +147,7 @@ export function useGetStarRocksConnection<TData = Awaited<ReturnType<typeof getS
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStarRocksConnection<TData = Awaited<ReturnType<typeof getStarRocksConnection>>, TError = GetStarRocksConnection400 | GetStarRocksConnection404 | GetStarRocksConnection405 | GetStarRocksConnection500>(
+export function useGetStarRocksConnection<TData = Awaited<ReturnType<typeof getStarRocksConnection>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksConnection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -216,7 +155,7 @@ export function useGetStarRocksConnection<TData = Awaited<ReturnType<typeof getS
  * @summary 获取 StarRocks 连接详情
  */
 
-export function useGetStarRocksConnection<TData = Awaited<ReturnType<typeof getStarRocksConnection>>, TError = GetStarRocksConnection400 | GetStarRocksConnection404 | GetStarRocksConnection405 | GetStarRocksConnection500>(
+export function useGetStarRocksConnection<TData = Awaited<ReturnType<typeof getStarRocksConnection>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksConnection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -238,16 +177,16 @@ export const getUpdateStarRocksConnectionUrl = (id: number,) => {
 
 
 
-  return `/api/starrocks/connections/${id}`
+  return `/api/starrocks/connections/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 更新 StarRocks 连接
  */
 export const updateStarRocksConnection = async (id: number,
-    starRocksConnectionRequest: StarRocksConnectionRequest, options?: RequestInit): Promise<UpdateStarRocksConnection200> => {
+    starRocksConnectionRequest: StarRocksConnectionRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<UpdateStarRocksConnection200>(getUpdateStarRocksConnectionUrl(id),
+  return customFetch<NoResponseData | null>(getUpdateStarRocksConnectionUrl(id),
   {
     ...options,
     method: 'PUT',
@@ -260,7 +199,7 @@ export const updateStarRocksConnection = async (id: number,
 
 
 
-export const getUpdateStarRocksConnectionMutationOptions = <TError = UpdateStarRocksConnection400 | UpdateStarRocksConnection404 | UpdateStarRocksConnection405 | UpdateStarRocksConnection500,
+export const getUpdateStarRocksConnectionMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStarRocksConnection>>, TError,{id: number;data: StarRocksConnectionRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateStarRocksConnection>>, TError,{id: number;data: StarRocksConnectionRequest}, TContext> => {
 
@@ -289,12 +228,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateStarRocksConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof updateStarRocksConnection>>>
     export type UpdateStarRocksConnectionMutationBody = StarRocksConnectionRequest
-    export type UpdateStarRocksConnectionMutationError = UpdateStarRocksConnection400 | UpdateStarRocksConnection404 | UpdateStarRocksConnection405 | UpdateStarRocksConnection500
+    export type UpdateStarRocksConnectionMutationError = ErrorType<RVoid>
 
     /**
  * @summary 更新 StarRocks 连接
  */
-export const useUpdateStarRocksConnection = <TError = UpdateStarRocksConnection400 | UpdateStarRocksConnection404 | UpdateStarRocksConnection405 | UpdateStarRocksConnection500,
+export const useUpdateStarRocksConnection = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStarRocksConnection>>, TError,{id: number;data: StarRocksConnectionRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateStarRocksConnection>>,
@@ -309,15 +248,15 @@ export const useUpdateStarRocksConnection = <TError = UpdateStarRocksConnection4
 
 
 
-  return `/api/starrocks/connections/${id}`
+  return `/api/starrocks/connections/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 删除 StarRocks 连接
  */
-export const deleteStarRocksConnection = async (id: number, options?: RequestInit): Promise<DeleteStarRocksConnection200> => {
+export const deleteStarRocksConnection = async (id: number, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeleteStarRocksConnection200>(getDeleteStarRocksConnectionUrl(id),
+  return customFetch<NoResponseData | null>(getDeleteStarRocksConnectionUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -330,7 +269,7 @@ export const deleteStarRocksConnection = async (id: number, options?: RequestIni
 
 
 
-export const getDeleteStarRocksConnectionMutationOptions = <TError = DeleteStarRocksConnection400 | DeleteStarRocksConnection404 | DeleteStarRocksConnection405 | DeleteStarRocksConnection500,
+export const getDeleteStarRocksConnectionMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStarRocksConnection>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteStarRocksConnection>>, TError,{id: number}, TContext> => {
 
@@ -359,12 +298,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteStarRocksConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof deleteStarRocksConnection>>>
 
-    export type DeleteStarRocksConnectionMutationError = DeleteStarRocksConnection400 | DeleteStarRocksConnection404 | DeleteStarRocksConnection405 | DeleteStarRocksConnection500
+    export type DeleteStarRocksConnectionMutationError = ErrorType<RVoid>
 
     /**
  * @summary 删除 StarRocks 连接
  */
-export const useDeleteStarRocksConnection = <TError = DeleteStarRocksConnection400 | DeleteStarRocksConnection404 | DeleteStarRocksConnection405 | DeleteStarRocksConnection500,
+export const useDeleteStarRocksConnection = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStarRocksConnection>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteStarRocksConnection>>,
@@ -414,7 +353,7 @@ export const getListStarRocksConnectionsQueryKey = (params?: ListStarRocksConnec
     }
 
 
-export const getListStarRocksConnectionsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksConnections>>, TError = ListStarRocksConnections400 | ListStarRocksConnections404 | ListStarRocksConnections405 | ListStarRocksConnections500>(params?: ListStarRocksConnectionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksConnections>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListStarRocksConnectionsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksConnections>>, TError = ErrorType<RVoid>>(params?: ListStarRocksConnectionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksConnections>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -433,10 +372,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListStarRocksConnectionsQueryResult = NonNullable<Awaited<ReturnType<typeof listStarRocksConnections>>>
-export type ListStarRocksConnectionsQueryError = ListStarRocksConnections400 | ListStarRocksConnections404 | ListStarRocksConnections405 | ListStarRocksConnections500
+export type ListStarRocksConnectionsQueryError = ErrorType<RVoid>
 
 
-export function useListStarRocksConnections<TData = Awaited<ReturnType<typeof listStarRocksConnections>>, TError = ListStarRocksConnections400 | ListStarRocksConnections404 | ListStarRocksConnections405 | ListStarRocksConnections500>(
+export function useListStarRocksConnections<TData = Awaited<ReturnType<typeof listStarRocksConnections>>, TError = ErrorType<RVoid>>(
  params: undefined |  ListStarRocksConnectionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksConnections>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listStarRocksConnections>>,
@@ -446,7 +385,7 @@ export function useListStarRocksConnections<TData = Awaited<ReturnType<typeof li
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksConnections<TData = Awaited<ReturnType<typeof listStarRocksConnections>>, TError = ListStarRocksConnections400 | ListStarRocksConnections404 | ListStarRocksConnections405 | ListStarRocksConnections500>(
+export function useListStarRocksConnections<TData = Awaited<ReturnType<typeof listStarRocksConnections>>, TError = ErrorType<RVoid>>(
  params?: ListStarRocksConnectionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksConnections>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listStarRocksConnections>>,
@@ -456,7 +395,7 @@ export function useListStarRocksConnections<TData = Awaited<ReturnType<typeof li
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksConnections<TData = Awaited<ReturnType<typeof listStarRocksConnections>>, TError = ListStarRocksConnections400 | ListStarRocksConnections404 | ListStarRocksConnections405 | ListStarRocksConnections500>(
+export function useListStarRocksConnections<TData = Awaited<ReturnType<typeof listStarRocksConnections>>, TError = ErrorType<RVoid>>(
  params?: ListStarRocksConnectionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksConnections>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -464,7 +403,7 @@ export function useListStarRocksConnections<TData = Awaited<ReturnType<typeof li
  * @summary 获取 StarRocks 连接列表
  */
 
-export function useListStarRocksConnections<TData = Awaited<ReturnType<typeof listStarRocksConnections>>, TError = ListStarRocksConnections400 | ListStarRocksConnections404 | ListStarRocksConnections405 | ListStarRocksConnections500>(
+export function useListStarRocksConnections<TData = Awaited<ReturnType<typeof listStarRocksConnections>>, TError = ErrorType<RVoid>>(
  params?: ListStarRocksConnectionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksConnections>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -492,9 +431,9 @@ export const getCreateStarRocksConnectionUrl = () => {
 /**
  * @summary 创建 StarRocks 连接
  */
-export const createStarRocksConnection = async (starRocksConnectionRequest: StarRocksConnectionRequest, options?: RequestInit): Promise<CreateStarRocksConnection200> => {
+export const createStarRocksConnection = async (starRocksConnectionRequest: StarRocksConnectionRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<CreateStarRocksConnection200>(getCreateStarRocksConnectionUrl(),
+  return customFetch<NoResponseData | null>(getCreateStarRocksConnectionUrl(),
   {
     ...options,
     method: 'POST',
@@ -507,7 +446,7 @@ export const createStarRocksConnection = async (starRocksConnectionRequest: Star
 
 
 
-export const getCreateStarRocksConnectionMutationOptions = <TError = CreateStarRocksConnection400 | CreateStarRocksConnection404 | CreateStarRocksConnection405 | CreateStarRocksConnection500,
+export const getCreateStarRocksConnectionMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStarRocksConnection>>, TError,{data: StarRocksConnectionRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createStarRocksConnection>>, TError,{data: StarRocksConnectionRequest}, TContext> => {
 
@@ -536,12 +475,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateStarRocksConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof createStarRocksConnection>>>
     export type CreateStarRocksConnectionMutationBody = StarRocksConnectionRequest
-    export type CreateStarRocksConnectionMutationError = CreateStarRocksConnection400 | CreateStarRocksConnection404 | CreateStarRocksConnection405 | CreateStarRocksConnection500
+    export type CreateStarRocksConnectionMutationError = ErrorType<RVoid>
 
     /**
  * @summary 创建 StarRocks 连接
  */
-export const useCreateStarRocksConnection = <TError = CreateStarRocksConnection400 | CreateStarRocksConnection404 | CreateStarRocksConnection405 | CreateStarRocksConnection500,
+export const useCreateStarRocksConnection = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStarRocksConnection>>, TError,{data: StarRocksConnectionRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createStarRocksConnection>>,
@@ -556,7 +495,7 @@ export const useCreateStarRocksConnection = <TError = CreateStarRocksConnection4
 
 
 
-  return `/api/starrocks/connections/${id}:check`
+  return `/api/starrocks/connections/${encodeURIComponent(String(id))}:check`
 }
 
 /**
@@ -577,7 +516,7 @@ export const checkStarRocksConnection = async (id: number, options?: RequestInit
 
 
 
-export const getCheckStarRocksConnectionMutationOptions = <TError = CheckStarRocksConnection400 | CheckStarRocksConnection404 | CheckStarRocksConnection405 | CheckStarRocksConnection500,
+export const getCheckStarRocksConnectionMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkStarRocksConnection>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof checkStarRocksConnection>>, TError,{id: number}, TContext> => {
 
@@ -606,12 +545,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CheckStarRocksConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof checkStarRocksConnection>>>
 
-    export type CheckStarRocksConnectionMutationError = CheckStarRocksConnection400 | CheckStarRocksConnection404 | CheckStarRocksConnection405 | CheckStarRocksConnection500
+    export type CheckStarRocksConnectionMutationError = ErrorType<RVoid>
 
     /**
  * @summary 检查 StarRocks 连接
  */
-export const useCheckStarRocksConnection = <TError = CheckStarRocksConnection400 | CheckStarRocksConnection404 | CheckStarRocksConnection405 | CheckStarRocksConnection500,
+export const useCheckStarRocksConnection = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkStarRocksConnection>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof checkStarRocksConnection>>,
@@ -626,7 +565,7 @@ export const useCheckStarRocksConnection = <TError = CheckStarRocksConnection400
 
 
 
-  return `/api/starrocks/connections/${id}/query`
+  return `/api/starrocks/connections/${encodeURIComponent(String(id))}/query`
 }
 
 /**
@@ -648,7 +587,7 @@ export const executeStarRocksQuery = async (id: number,
 
 
 
-export const getExecuteStarRocksQueryMutationOptions = <TError = ExecuteStarRocksQuery400 | ExecuteStarRocksQuery404 | ExecuteStarRocksQuery405 | ExecuteStarRocksQuery500,
+export const getExecuteStarRocksQueryMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeStarRocksQuery>>, TError,{id: number;data: StarRocksSqlQueryRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof executeStarRocksQuery>>, TError,{id: number;data: StarRocksSqlQueryRequest}, TContext> => {
 
@@ -677,12 +616,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ExecuteStarRocksQueryMutationResult = NonNullable<Awaited<ReturnType<typeof executeStarRocksQuery>>>
     export type ExecuteStarRocksQueryMutationBody = StarRocksSqlQueryRequest
-    export type ExecuteStarRocksQueryMutationError = ExecuteStarRocksQuery400 | ExecuteStarRocksQuery404 | ExecuteStarRocksQuery405 | ExecuteStarRocksQuery500
+    export type ExecuteStarRocksQueryMutationError = ErrorType<RVoid>
 
     /**
  * @summary 执行 StarRocks SQL 命令
  */
-export const useExecuteStarRocksQuery = <TError = ExecuteStarRocksQuery400 | ExecuteStarRocksQuery404 | ExecuteStarRocksQuery405 | ExecuteStarRocksQuery500,
+export const useExecuteStarRocksQuery = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeStarRocksQuery>>, TError,{id: number;data: StarRocksSqlQueryRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof executeStarRocksQuery>>,
@@ -697,16 +636,16 @@ export const useExecuteStarRocksQuery = <TError = ExecuteStarRocksQuery400 | Exe
 
 
 
-  return `/api/starrocks/connections/${id}/ddl`
+  return `/api/starrocks/connections/${encodeURIComponent(String(id))}/ddl`
 }
 
 /**
  * @summary 执行 StarRocks 建表或物化视图 DDL
  */
 export const executeStarRocksDdl = async (id: number,
-    starRocksDdlRequest: StarRocksDdlRequest, options?: RequestInit): Promise<ExecuteStarRocksDdl200> => {
+    starRocksDdlRequest: StarRocksDdlRequest, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<ExecuteStarRocksDdl200>(getExecuteStarRocksDdlUrl(id),
+  return customFetch<NoResponseData | null>(getExecuteStarRocksDdlUrl(id),
   {
     ...options,
     method: 'POST',
@@ -719,7 +658,7 @@ export const executeStarRocksDdl = async (id: number,
 
 
 
-export const getExecuteStarRocksDdlMutationOptions = <TError = ExecuteStarRocksDdl400 | ExecuteStarRocksDdl404 | ExecuteStarRocksDdl405 | ExecuteStarRocksDdl500,
+export const getExecuteStarRocksDdlMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeStarRocksDdl>>, TError,{id: number;data: StarRocksDdlRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof executeStarRocksDdl>>, TError,{id: number;data: StarRocksDdlRequest}, TContext> => {
 
@@ -748,12 +687,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ExecuteStarRocksDdlMutationResult = NonNullable<Awaited<ReturnType<typeof executeStarRocksDdl>>>
     export type ExecuteStarRocksDdlMutationBody = StarRocksDdlRequest
-    export type ExecuteStarRocksDdlMutationError = ExecuteStarRocksDdl400 | ExecuteStarRocksDdl404 | ExecuteStarRocksDdl405 | ExecuteStarRocksDdl500
+    export type ExecuteStarRocksDdlMutationError = ErrorType<RVoid>
 
     /**
  * @summary 执行 StarRocks 建表或物化视图 DDL
  */
-export const useExecuteStarRocksDdl = <TError = ExecuteStarRocksDdl400 | ExecuteStarRocksDdl404 | ExecuteStarRocksDdl405 | ExecuteStarRocksDdl500,
+export const useExecuteStarRocksDdl = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeStarRocksDdl>>, TError,{id: number;data: StarRocksDdlRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof executeStarRocksDdl>>,
@@ -776,7 +715,7 @@ export const useExecuteStarRocksDdl = <TError = ExecuteStarRocksDdl400 | Execute
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/databases?${stringifiedParams}` : `/api/starrocks/connections/${id}/databases`
+  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${encodeURIComponent(String(id))}/databases?${stringifiedParams}` : `/api/starrocks/connections/${encodeURIComponent(String(id))}/databases`
 }
 
 /**
@@ -806,7 +745,7 @@ export const getListStarRocksDatabasesQueryKey = (id: number,
     }
 
 
-export const getListStarRocksDatabasesQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ListStarRocksDatabases400 | ListStarRocksDatabases404 | ListStarRocksDatabases405 | ListStarRocksDatabases500>(id: number,
+export const getListStarRocksDatabasesQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ErrorType<RVoid>>(id: number,
     params?: ListStarRocksDatabasesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDatabases>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
@@ -826,10 +765,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListStarRocksDatabasesQueryResult = NonNullable<Awaited<ReturnType<typeof listStarRocksDatabases>>>
-export type ListStarRocksDatabasesQueryError = ListStarRocksDatabases400 | ListStarRocksDatabases404 | ListStarRocksDatabases405 | ListStarRocksDatabases500
+export type ListStarRocksDatabasesQueryError = ErrorType<RVoid>
 
 
-export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ListStarRocksDatabases400 | ListStarRocksDatabases404 | ListStarRocksDatabases405 | ListStarRocksDatabases500>(
+export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ErrorType<RVoid>>(
  id: number,
     params: undefined |  ListStarRocksDatabasesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDatabases>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -840,7 +779,7 @@ export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof list
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ListStarRocksDatabases400 | ListStarRocksDatabases404 | ListStarRocksDatabases405 | ListStarRocksDatabases500>(
+export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ErrorType<RVoid>>(
  id: number,
     params?: ListStarRocksDatabasesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDatabases>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -851,7 +790,7 @@ export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof list
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ListStarRocksDatabases400 | ListStarRocksDatabases404 | ListStarRocksDatabases405 | ListStarRocksDatabases500>(
+export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ErrorType<RVoid>>(
  id: number,
     params?: ListStarRocksDatabasesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDatabases>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -860,7 +799,7 @@ export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof list
  * @summary 浏览 StarRocks Database 列表
  */
 
-export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ListStarRocksDatabases400 | ListStarRocksDatabases404 | ListStarRocksDatabases405 | ListStarRocksDatabases500>(
+export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ErrorType<RVoid>>(
  id: number,
     params?: ListStarRocksDatabasesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDatabases>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -892,7 +831,7 @@ export const getListStarRocksObjectsUrl = (id: number,
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/databases/${databaseName}/objects?${stringifiedParams}` : `/api/starrocks/connections/${id}/databases/${databaseName}/objects`
+  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${encodeURIComponent(String(id))}/databases/${encodeURIComponent(String(databaseName))}/objects?${stringifiedParams}` : `/api/starrocks/connections/${encodeURIComponent(String(id))}/databases/${encodeURIComponent(String(databaseName))}/objects`
 }
 
 /**
@@ -924,7 +863,7 @@ export const getListStarRocksObjectsQueryKey = (id: number,
     }
 
 
-export const getListStarRocksObjectsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ListStarRocksObjects400 | ListStarRocksObjects404 | ListStarRocksObjects405 | ListStarRocksObjects500>(id: number,
+export const getListStarRocksObjectsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ErrorType<RVoid>>(id: number,
     databaseName: string,
     params?: ListStarRocksObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
@@ -945,10 +884,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListStarRocksObjectsQueryResult = NonNullable<Awaited<ReturnType<typeof listStarRocksObjects>>>
-export type ListStarRocksObjectsQueryError = ListStarRocksObjects400 | ListStarRocksObjects404 | ListStarRocksObjects405 | ListStarRocksObjects500
+export type ListStarRocksObjectsQueryError = ErrorType<RVoid>
 
 
-export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ListStarRocksObjects400 | ListStarRocksObjects404 | ListStarRocksObjects405 | ListStarRocksObjects500>(
+export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     params: undefined |  ListStarRocksObjectsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjects>>, TError, TData>> & Pick<
@@ -960,7 +899,7 @@ export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listSt
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ListStarRocksObjects400 | ListStarRocksObjects404 | ListStarRocksObjects405 | ListStarRocksObjects500>(
+export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     params?: ListStarRocksObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjects>>, TError, TData>> & Pick<
@@ -972,7 +911,7 @@ export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listSt
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ListStarRocksObjects400 | ListStarRocksObjects404 | ListStarRocksObjects405 | ListStarRocksObjects500>(
+export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     params?: ListStarRocksObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
@@ -982,7 +921,7 @@ export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listSt
  * @summary 浏览 StarRocks 对象列表
  */
 
-export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ListStarRocksObjects400 | ListStarRocksObjects404 | ListStarRocksObjects405 | ListStarRocksObjects500>(
+export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     params?: ListStarRocksObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
@@ -1016,7 +955,7 @@ export const getGetStarRocksObjectSchemaUrl = (id: number,
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/schema?${stringifiedParams}` : `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/schema`
+  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${encodeURIComponent(String(id))}/databases/${encodeURIComponent(String(databaseName))}/objects/${encodeURIComponent(String(objectName))}/schema?${stringifiedParams}` : `/api/starrocks/connections/${encodeURIComponent(String(id))}/databases/${encodeURIComponent(String(databaseName))}/objects/${encodeURIComponent(String(objectName))}/schema`
 }
 
 /**
@@ -1050,7 +989,7 @@ export const getGetStarRocksObjectSchemaQueryKey = (id: number,
     }
 
 
-export const getGetStarRocksObjectSchemaQueryOptions = <TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = GetStarRocksObjectSchema400 | GetStarRocksObjectSchema404 | GetStarRocksObjectSchema405 | GetStarRocksObjectSchema500>(id: number,
+export const getGetStarRocksObjectSchemaQueryOptions = <TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = ErrorType<RVoid>>(id: number,
     databaseName: string,
     objectName: string,
     params?: GetStarRocksObjectSchemaParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
@@ -1072,10 +1011,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetStarRocksObjectSchemaQueryResult = NonNullable<Awaited<ReturnType<typeof getStarRocksObjectSchema>>>
-export type GetStarRocksObjectSchemaQueryError = GetStarRocksObjectSchema400 | GetStarRocksObjectSchema404 | GetStarRocksObjectSchema405 | GetStarRocksObjectSchema500
+export type GetStarRocksObjectSchemaQueryError = ErrorType<RVoid>
 
 
-export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = GetStarRocksObjectSchema400 | GetStarRocksObjectSchema404 | GetStarRocksObjectSchema405 | GetStarRocksObjectSchema500>(
+export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1088,7 +1027,7 @@ export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof ge
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = GetStarRocksObjectSchema400 | GetStarRocksObjectSchema404 | GetStarRocksObjectSchema405 | GetStarRocksObjectSchema500>(
+export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1101,7 +1040,7 @@ export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof ge
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = GetStarRocksObjectSchema400 | GetStarRocksObjectSchema404 | GetStarRocksObjectSchema405 | GetStarRocksObjectSchema500>(
+export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1112,7 +1051,7 @@ export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof ge
  * @summary 浏览 StarRocks 对象 Schema
  */
 
-export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = GetStarRocksObjectSchema400 | GetStarRocksObjectSchema404 | GetStarRocksObjectSchema405 | GetStarRocksObjectSchema500>(
+export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1147,7 +1086,7 @@ export const getPreviewStarRocksObjectUrl = (id: number,
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/preview?${stringifiedParams}` : `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/preview`
+  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${encodeURIComponent(String(id))}/databases/${encodeURIComponent(String(databaseName))}/objects/${encodeURIComponent(String(objectName))}/preview?${stringifiedParams}` : `/api/starrocks/connections/${encodeURIComponent(String(id))}/databases/${encodeURIComponent(String(databaseName))}/objects/${encodeURIComponent(String(objectName))}/preview`
 }
 
 /**
@@ -1181,7 +1120,7 @@ export const getPreviewStarRocksObjectQueryKey = (id: number,
     }
 
 
-export const getPreviewStarRocksObjectQueryOptions = <TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = PreviewStarRocksObject400 | PreviewStarRocksObject404 | PreviewStarRocksObject405 | PreviewStarRocksObject500>(id: number,
+export const getPreviewStarRocksObjectQueryOptions = <TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = ErrorType<RVoid>>(id: number,
     databaseName: string,
     objectName: string,
     params?: PreviewStarRocksObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewStarRocksObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
@@ -1203,10 +1142,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type PreviewStarRocksObjectQueryResult = NonNullable<Awaited<ReturnType<typeof previewStarRocksObject>>>
-export type PreviewStarRocksObjectQueryError = PreviewStarRocksObject400 | PreviewStarRocksObject404 | PreviewStarRocksObject405 | PreviewStarRocksObject500
+export type PreviewStarRocksObjectQueryError = ErrorType<RVoid>
 
 
-export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = PreviewStarRocksObject400 | PreviewStarRocksObject404 | PreviewStarRocksObject405 | PreviewStarRocksObject500>(
+export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1219,7 +1158,7 @@ export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof prev
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = PreviewStarRocksObject400 | PreviewStarRocksObject404 | PreviewStarRocksObject405 | PreviewStarRocksObject500>(
+export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1232,7 +1171,7 @@ export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof prev
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = PreviewStarRocksObject400 | PreviewStarRocksObject404 | PreviewStarRocksObject405 | PreviewStarRocksObject500>(
+export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1243,7 +1182,7 @@ export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof prev
  * @summary 预览 StarRocks 对象数据
  */
 
-export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = PreviewStarRocksObject400 | PreviewStarRocksObject404 | PreviewStarRocksObject405 | PreviewStarRocksObject500>(
+export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1278,7 +1217,7 @@ export const getListStarRocksObjectPartitionsUrl = (id: number,
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/partitions?${stringifiedParams}` : `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/partitions`
+  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${encodeURIComponent(String(id))}/databases/${encodeURIComponent(String(databaseName))}/objects/${encodeURIComponent(String(objectName))}/partitions?${stringifiedParams}` : `/api/starrocks/connections/${encodeURIComponent(String(id))}/databases/${encodeURIComponent(String(databaseName))}/objects/${encodeURIComponent(String(objectName))}/partitions`
 }
 
 /**
@@ -1312,7 +1251,7 @@ export const getListStarRocksObjectPartitionsQueryKey = (id: number,
     }
 
 
-export const getListStarRocksObjectPartitionsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ListStarRocksObjectPartitions400 | ListStarRocksObjectPartitions404 | ListStarRocksObjectPartitions405 | ListStarRocksObjectPartitions500>(id: number,
+export const getListStarRocksObjectPartitionsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ErrorType<RVoid>>(id: number,
     databaseName: string,
     objectName: string,
     params?: ListStarRocksObjectPartitionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
@@ -1334,10 +1273,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListStarRocksObjectPartitionsQueryResult = NonNullable<Awaited<ReturnType<typeof listStarRocksObjectPartitions>>>
-export type ListStarRocksObjectPartitionsQueryError = ListStarRocksObjectPartitions400 | ListStarRocksObjectPartitions404 | ListStarRocksObjectPartitions405 | ListStarRocksObjectPartitions500
+export type ListStarRocksObjectPartitionsQueryError = ErrorType<RVoid>
 
 
-export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ListStarRocksObjectPartitions400 | ListStarRocksObjectPartitions404 | ListStarRocksObjectPartitions405 | ListStarRocksObjectPartitions500>(
+export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1350,7 +1289,7 @@ export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<type
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ListStarRocksObjectPartitions400 | ListStarRocksObjectPartitions404 | ListStarRocksObjectPartitions405 | ListStarRocksObjectPartitions500>(
+export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1363,7 +1302,7 @@ export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<type
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ListStarRocksObjectPartitions400 | ListStarRocksObjectPartitions404 | ListStarRocksObjectPartitions405 | ListStarRocksObjectPartitions500>(
+export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1374,7 +1313,7 @@ export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<type
  * @summary 浏览 StarRocks 对象分区
  */
 
-export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ListStarRocksObjectPartitions400 | ListStarRocksObjectPartitions404 | ListStarRocksObjectPartitions405 | ListStarRocksObjectPartitions500>(
+export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1409,7 +1348,7 @@ export const getGetStarRocksObjectDefinitionUrl = (id: number,
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/definition?${stringifiedParams}` : `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/definition`
+  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${encodeURIComponent(String(id))}/databases/${encodeURIComponent(String(databaseName))}/objects/${encodeURIComponent(String(objectName))}/definition?${stringifiedParams}` : `/api/starrocks/connections/${encodeURIComponent(String(id))}/databases/${encodeURIComponent(String(databaseName))}/objects/${encodeURIComponent(String(objectName))}/definition`
 }
 
 /**
@@ -1443,7 +1382,7 @@ export const getGetStarRocksObjectDefinitionQueryKey = (id: number,
     }
 
 
-export const getGetStarRocksObjectDefinitionQueryOptions = <TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = GetStarRocksObjectDefinition400 | GetStarRocksObjectDefinition404 | GetStarRocksObjectDefinition405 | GetStarRocksObjectDefinition500>(id: number,
+export const getGetStarRocksObjectDefinitionQueryOptions = <TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = ErrorType<RVoid>>(id: number,
     databaseName: string,
     objectName: string,
     params?: GetStarRocksObjectDefinitionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
@@ -1465,10 +1404,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetStarRocksObjectDefinitionQueryResult = NonNullable<Awaited<ReturnType<typeof getStarRocksObjectDefinition>>>
-export type GetStarRocksObjectDefinitionQueryError = GetStarRocksObjectDefinition400 | GetStarRocksObjectDefinition404 | GetStarRocksObjectDefinition405 | GetStarRocksObjectDefinition500
+export type GetStarRocksObjectDefinitionQueryError = ErrorType<RVoid>
 
 
-export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = GetStarRocksObjectDefinition400 | GetStarRocksObjectDefinition404 | GetStarRocksObjectDefinition405 | GetStarRocksObjectDefinition500>(
+export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1481,7 +1420,7 @@ export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeo
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = GetStarRocksObjectDefinition400 | GetStarRocksObjectDefinition404 | GetStarRocksObjectDefinition405 | GetStarRocksObjectDefinition500>(
+export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1494,7 +1433,7 @@ export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeo
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = GetStarRocksObjectDefinition400 | GetStarRocksObjectDefinition404 | GetStarRocksObjectDefinition405 | GetStarRocksObjectDefinition500>(
+export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1505,7 +1444,7 @@ export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeo
  * @summary 浏览 StarRocks 对象定义
  */
 
-export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = GetStarRocksObjectDefinition400 | GetStarRocksObjectDefinition404 | GetStarRocksObjectDefinition405 | GetStarRocksObjectDefinition500>(
+export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = ErrorType<RVoid>>(
  id: number,
     databaseName: string,
     objectName: string,
@@ -1538,7 +1477,7 @@ export const getListStarRocksCatalogsUrl = (id: number,
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/catalogs?${stringifiedParams}` : `/api/starrocks/connections/${id}/catalogs`
+  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${encodeURIComponent(String(id))}/catalogs?${stringifiedParams}` : `/api/starrocks/connections/${encodeURIComponent(String(id))}/catalogs`
 }
 
 /**
@@ -1568,7 +1507,7 @@ export const getListStarRocksCatalogsQueryKey = (id: number,
     }
 
 
-export const getListStarRocksCatalogsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs405 | ListStarRocksCatalogs500>(id: number,
+export const getListStarRocksCatalogsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ErrorType<RVoid>>(id: number,
     params?: ListStarRocksCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
@@ -1588,10 +1527,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListStarRocksCatalogsQueryResult = NonNullable<Awaited<ReturnType<typeof listStarRocksCatalogs>>>
-export type ListStarRocksCatalogsQueryError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs405 | ListStarRocksCatalogs500
+export type ListStarRocksCatalogsQueryError = ErrorType<RVoid>
 
 
-export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs405 | ListStarRocksCatalogs500>(
+export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ErrorType<RVoid>>(
  id: number,
     params: undefined |  ListStarRocksCatalogsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1602,7 +1541,7 @@ export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listS
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs405 | ListStarRocksCatalogs500>(
+export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ErrorType<RVoid>>(
  id: number,
     params?: ListStarRocksCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1613,7 +1552,7 @@ export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listS
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs405 | ListStarRocksCatalogs500>(
+export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ErrorType<RVoid>>(
  id: number,
     params?: ListStarRocksCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -1622,7 +1561,7 @@ export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listS
  * @summary 浏览 StarRocks Catalog 列表
  */
 
-export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs405 | ListStarRocksCatalogs500>(
+export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ErrorType<RVoid>>(
  id: number,
     params?: ListStarRocksCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient

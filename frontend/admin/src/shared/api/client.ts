@@ -9,11 +9,16 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly code?: number,
   ) {
     super(message);
     this.name = 'ApiError';
   }
 }
+
+// Orval passes the wire error schema, while this adapter throws ApiError.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export type ErrorType<_Body> = ApiError;
 
 function isHtmlText(text: string): boolean {
   return /<\/?[a-z][\s\S]*>/i.test(text) || text.trim().startsWith('<!DOCTYPE');
@@ -78,7 +83,8 @@ async function initializeCsrfToken(): Promise<string> {
 async function fetchResponse(url: string, init?: RequestInit): Promise<Response> {
   try {
     return await fetch(`${BASE_URL}${url}`, { ...init, credentials: 'include' });
-  } catch {
+  } catch (error) {
+    if (init?.signal?.aborted) throw error;
     throw new ApiError(0, '服务暂不可用，请检查后端服务或网关配置');
   }
 }
@@ -123,13 +129,17 @@ export async function apiClient<T>(url: string, init?: RequestInit): Promise<T> 
     }
   }
 
+  const code = body && typeof body === 'object' && 'code' in body && typeof body.code === 'number'
+    ? body.code
+    : undefined;
+
   if (!response.ok) {
     if (response.status === 401) {
       if (url === '/api/auth/login') {
-        throw new ApiError(response.status, '账号或密码错误');
+        throw new ApiError(response.status, '账号或密码错误', code);
       }
       handleUnauthorized();
-      throw new ApiError(response.status, httpErrorMessage(response.status, response.statusText));
+      throw new ApiError(response.status, httpErrorMessage(response.status, response.statusText), code);
     }
 
     const rawMessage =
@@ -143,21 +153,16 @@ export async function apiClient<T>(url: string, init?: RequestInit): Promise<T> 
     const message = typeof rawMessage === 'string' && isHtmlText(rawMessage)
       ? httpErrorMessage(response.status, response.statusText)
       : rawMessage || httpErrorMessage(response.status, response.statusText);
-    throw new ApiError(response.status, message);
+    throw new ApiError(response.status, message, code);
   }
 
-  if (
-    body &&
-    typeof body === 'object' &&
-    'code' in body &&
-    typeof (body as { code: unknown }).code === 'number'
-  ) {
-    const envelope = body as { code: number; msg?: string; message?: string; data?: unknown };
-    if (envelope.code === 0) {
+  if (code !== undefined) {
+    const envelope = body as { msg?: string; message?: string; data?: unknown };
+    if (code === 0) {
       return envelope.data as T;
     }
     const msg = envelope.msg || envelope.message || '操作失败';
-    throw new ApiError(response.status, msg);
+    throw new ApiError(response.status, msg, code);
   }
 
   return body as T;

@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,37 +25,15 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CreateWorkspaceRole400,
-  CreateWorkspaceRole404,
-  CreateWorkspaceRole405,
-  CreateWorkspaceRole500,
-  DeleteWorkspaceRole200,
-  DeleteWorkspaceRole400,
-  DeleteWorkspaceRole404,
-  DeleteWorkspaceRole405,
-  DeleteWorkspaceRole500,
-  GetWorkspacePermissionCatalog400,
-  GetWorkspacePermissionCatalog404,
-  GetWorkspacePermissionCatalog405,
-  GetWorkspacePermissionCatalog500,
-  GetWorkspaceRole400,
-  GetWorkspaceRole404,
-  GetWorkspaceRole405,
-  GetWorkspaceRole500,
-  ListWorkspaceRoles400,
-  ListWorkspaceRoles404,
-  ListWorkspaceRoles405,
-  ListWorkspaceRoles500,
   Module,
-  UpdateWorkspaceRole400,
-  UpdateWorkspaceRole404,
-  UpdateWorkspaceRole405,
-  UpdateWorkspaceRole500,
+  NoResponseData,
+  RVoid,
   WorkspaceRoleRequest,
   WorkspaceRoleResponse
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -83,7 +61,7 @@ export const getGetWorkspaceRoleUrl = (id: number,) => {
 
 
 
-  return `/api/workspace/roles/${id}`
+  return `/api/workspace/roles/${encodeURIComponent(String(id))}`
 }
 
 /**
@@ -111,7 +89,7 @@ export const getGetWorkspaceRoleQueryKey = (id: number,) => {
     }
 
 
-export const getGetWorkspaceRoleQueryOptions = <TData = Awaited<ReturnType<typeof getWorkspaceRole>>, TError = GetWorkspaceRole400 | GetWorkspaceRole404 | GetWorkspaceRole405 | GetWorkspaceRole500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceRole>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetWorkspaceRoleQueryOptions = <TData = Awaited<ReturnType<typeof getWorkspaceRole>>, TError = ErrorType<RVoid>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceRole>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -130,10 +108,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetWorkspaceRoleQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkspaceRole>>>
-export type GetWorkspaceRoleQueryError = GetWorkspaceRole400 | GetWorkspaceRole404 | GetWorkspaceRole405 | GetWorkspaceRole500
+export type GetWorkspaceRoleQueryError = ErrorType<RVoid>
 
 
-export function useGetWorkspaceRole<TData = Awaited<ReturnType<typeof getWorkspaceRole>>, TError = GetWorkspaceRole400 | GetWorkspaceRole404 | GetWorkspaceRole405 | GetWorkspaceRole500>(
+export function useGetWorkspaceRole<TData = Awaited<ReturnType<typeof getWorkspaceRole>>, TError = ErrorType<RVoid>>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceRole>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getWorkspaceRole>>,
@@ -143,7 +121,7 @@ export function useGetWorkspaceRole<TData = Awaited<ReturnType<typeof getWorkspa
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetWorkspaceRole<TData = Awaited<ReturnType<typeof getWorkspaceRole>>, TError = GetWorkspaceRole400 | GetWorkspaceRole404 | GetWorkspaceRole405 | GetWorkspaceRole500>(
+export function useGetWorkspaceRole<TData = Awaited<ReturnType<typeof getWorkspaceRole>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceRole>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getWorkspaceRole>>,
@@ -153,7 +131,7 @@ export function useGetWorkspaceRole<TData = Awaited<ReturnType<typeof getWorkspa
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetWorkspaceRole<TData = Awaited<ReturnType<typeof getWorkspaceRole>>, TError = GetWorkspaceRole400 | GetWorkspaceRole404 | GetWorkspaceRole405 | GetWorkspaceRole500>(
+export function useGetWorkspaceRole<TData = Awaited<ReturnType<typeof getWorkspaceRole>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceRole>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -161,7 +139,7 @@ export function useGetWorkspaceRole<TData = Awaited<ReturnType<typeof getWorkspa
  * @summary 获取工作空间角色详情
  */
 
-export function useGetWorkspaceRole<TData = Awaited<ReturnType<typeof getWorkspaceRole>>, TError = GetWorkspaceRole400 | GetWorkspaceRole404 | GetWorkspaceRole405 | GetWorkspaceRole500>(
+export function useGetWorkspaceRole<TData = Awaited<ReturnType<typeof getWorkspaceRole>>, TError = ErrorType<RVoid>>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceRole>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -183,7 +161,7 @@ export const getUpdateWorkspaceRoleUrl = (id: number,) => {
 
 
 
-  return `/api/workspace/roles/${id}`
+  return `/api/workspace/roles/${encodeURIComponent(String(id))}`
 }
 
 /**
@@ -205,7 +183,7 @@ export const updateWorkspaceRole = async (id: number,
 
 
 
-export const getUpdateWorkspaceRoleMutationOptions = <TError = UpdateWorkspaceRole400 | UpdateWorkspaceRole404 | UpdateWorkspaceRole405 | UpdateWorkspaceRole500,
+export const getUpdateWorkspaceRoleMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWorkspaceRole>>, TError,{id: number;data: WorkspaceRoleRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateWorkspaceRole>>, TError,{id: number;data: WorkspaceRoleRequest}, TContext> => {
 
@@ -234,12 +212,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateWorkspaceRoleMutationResult = NonNullable<Awaited<ReturnType<typeof updateWorkspaceRole>>>
     export type UpdateWorkspaceRoleMutationBody = WorkspaceRoleRequest
-    export type UpdateWorkspaceRoleMutationError = UpdateWorkspaceRole400 | UpdateWorkspaceRole404 | UpdateWorkspaceRole405 | UpdateWorkspaceRole500
+    export type UpdateWorkspaceRoleMutationError = ErrorType<RVoid>
 
     /**
  * @summary 更新工作空间角色及权限项
  */
-export const useUpdateWorkspaceRole = <TError = UpdateWorkspaceRole400 | UpdateWorkspaceRole404 | UpdateWorkspaceRole405 | UpdateWorkspaceRole500,
+export const useUpdateWorkspaceRole = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWorkspaceRole>>, TError,{id: number;data: WorkspaceRoleRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateWorkspaceRole>>,
@@ -254,15 +232,15 @@ export const useUpdateWorkspaceRole = <TError = UpdateWorkspaceRole400 | UpdateW
 
 
 
-  return `/api/workspace/roles/${id}`
+  return `/api/workspace/roles/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 删除工作空间角色
  */
-export const deleteWorkspaceRole = async (id: number, options?: RequestInit): Promise<DeleteWorkspaceRole200> => {
+export const deleteWorkspaceRole = async (id: number, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeleteWorkspaceRole200>(getDeleteWorkspaceRoleUrl(id),
+  return customFetch<NoResponseData | null>(getDeleteWorkspaceRoleUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -275,7 +253,7 @@ export const deleteWorkspaceRole = async (id: number, options?: RequestInit): Pr
 
 
 
-export const getDeleteWorkspaceRoleMutationOptions = <TError = DeleteWorkspaceRole400 | DeleteWorkspaceRole404 | DeleteWorkspaceRole405 | DeleteWorkspaceRole500,
+export const getDeleteWorkspaceRoleMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteWorkspaceRole>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteWorkspaceRole>>, TError,{id: number}, TContext> => {
 
@@ -304,12 +282,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteWorkspaceRoleMutationResult = NonNullable<Awaited<ReturnType<typeof deleteWorkspaceRole>>>
 
-    export type DeleteWorkspaceRoleMutationError = DeleteWorkspaceRole400 | DeleteWorkspaceRole404 | DeleteWorkspaceRole405 | DeleteWorkspaceRole500
+    export type DeleteWorkspaceRoleMutationError = ErrorType<RVoid>
 
     /**
  * @summary 删除工作空间角色
  */
-export const useDeleteWorkspaceRole = <TError = DeleteWorkspaceRole400 | DeleteWorkspaceRole404 | DeleteWorkspaceRole405 | DeleteWorkspaceRole500,
+export const useDeleteWorkspaceRole = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteWorkspaceRole>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteWorkspaceRole>>,
@@ -352,7 +330,7 @@ export const getListWorkspaceRolesQueryKey = () => {
     }
 
 
-export const getListWorkspaceRolesQueryOptions = <TData = Awaited<ReturnType<typeof listWorkspaceRoles>>, TError = ListWorkspaceRoles400 | ListWorkspaceRoles404 | ListWorkspaceRoles405 | ListWorkspaceRoles500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorkspaceRoles>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListWorkspaceRolesQueryOptions = <TData = Awaited<ReturnType<typeof listWorkspaceRoles>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorkspaceRoles>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -371,10 +349,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListWorkspaceRolesQueryResult = NonNullable<Awaited<ReturnType<typeof listWorkspaceRoles>>>
-export type ListWorkspaceRolesQueryError = ListWorkspaceRoles400 | ListWorkspaceRoles404 | ListWorkspaceRoles405 | ListWorkspaceRoles500
+export type ListWorkspaceRolesQueryError = ErrorType<RVoid>
 
 
-export function useListWorkspaceRoles<TData = Awaited<ReturnType<typeof listWorkspaceRoles>>, TError = ListWorkspaceRoles400 | ListWorkspaceRoles404 | ListWorkspaceRoles405 | ListWorkspaceRoles500>(
+export function useListWorkspaceRoles<TData = Awaited<ReturnType<typeof listWorkspaceRoles>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorkspaceRoles>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listWorkspaceRoles>>,
@@ -384,7 +362,7 @@ export function useListWorkspaceRoles<TData = Awaited<ReturnType<typeof listWork
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListWorkspaceRoles<TData = Awaited<ReturnType<typeof listWorkspaceRoles>>, TError = ListWorkspaceRoles400 | ListWorkspaceRoles404 | ListWorkspaceRoles405 | ListWorkspaceRoles500>(
+export function useListWorkspaceRoles<TData = Awaited<ReturnType<typeof listWorkspaceRoles>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorkspaceRoles>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listWorkspaceRoles>>,
@@ -394,7 +372,7 @@ export function useListWorkspaceRoles<TData = Awaited<ReturnType<typeof listWork
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListWorkspaceRoles<TData = Awaited<ReturnType<typeof listWorkspaceRoles>>, TError = ListWorkspaceRoles400 | ListWorkspaceRoles404 | ListWorkspaceRoles405 | ListWorkspaceRoles500>(
+export function useListWorkspaceRoles<TData = Awaited<ReturnType<typeof listWorkspaceRoles>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorkspaceRoles>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -402,7 +380,7 @@ export function useListWorkspaceRoles<TData = Awaited<ReturnType<typeof listWork
  * @summary 获取当前工作空间角色列表
  */
 
-export function useListWorkspaceRoles<TData = Awaited<ReturnType<typeof listWorkspaceRoles>>, TError = ListWorkspaceRoles400 | ListWorkspaceRoles404 | ListWorkspaceRoles405 | ListWorkspaceRoles500>(
+export function useListWorkspaceRoles<TData = Awaited<ReturnType<typeof listWorkspaceRoles>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorkspaceRoles>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -445,7 +423,7 @@ export const createWorkspaceRole = async (workspaceRoleRequest: WorkspaceRoleReq
 
 
 
-export const getCreateWorkspaceRoleMutationOptions = <TError = CreateWorkspaceRole400 | CreateWorkspaceRole404 | CreateWorkspaceRole405 | CreateWorkspaceRole500,
+export const getCreateWorkspaceRoleMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWorkspaceRole>>, TError,{data: WorkspaceRoleRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createWorkspaceRole>>, TError,{data: WorkspaceRoleRequest}, TContext> => {
 
@@ -474,12 +452,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateWorkspaceRoleMutationResult = NonNullable<Awaited<ReturnType<typeof createWorkspaceRole>>>
     export type CreateWorkspaceRoleMutationBody = WorkspaceRoleRequest
-    export type CreateWorkspaceRoleMutationError = CreateWorkspaceRole400 | CreateWorkspaceRole404 | CreateWorkspaceRole405 | CreateWorkspaceRole500
+    export type CreateWorkspaceRoleMutationError = ErrorType<RVoid>
 
     /**
  * @summary 创建工作空间角色
  */
-export const useCreateWorkspaceRole = <TError = CreateWorkspaceRole400 | CreateWorkspaceRole404 | CreateWorkspaceRole405 | CreateWorkspaceRole500,
+export const useCreateWorkspaceRole = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWorkspaceRole>>, TError,{data: WorkspaceRoleRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createWorkspaceRole>>,
@@ -522,7 +500,7 @@ export const getGetWorkspacePermissionCatalogQueryKey = () => {
     }
 
 
-export const getGetWorkspacePermissionCatalogQueryOptions = <TData = Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError = GetWorkspacePermissionCatalog400 | GetWorkspacePermissionCatalog404 | GetWorkspacePermissionCatalog405 | GetWorkspacePermissionCatalog500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetWorkspacePermissionCatalogQueryOptions = <TData = Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -541,10 +519,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetWorkspacePermissionCatalogQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>>
-export type GetWorkspacePermissionCatalogQueryError = GetWorkspacePermissionCatalog400 | GetWorkspacePermissionCatalog404 | GetWorkspacePermissionCatalog405 | GetWorkspacePermissionCatalog500
+export type GetWorkspacePermissionCatalogQueryError = ErrorType<RVoid>
 
 
-export function useGetWorkspacePermissionCatalog<TData = Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError = GetWorkspacePermissionCatalog400 | GetWorkspacePermissionCatalog404 | GetWorkspacePermissionCatalog405 | GetWorkspacePermissionCatalog500>(
+export function useGetWorkspacePermissionCatalog<TData = Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>,
@@ -554,7 +532,7 @@ export function useGetWorkspacePermissionCatalog<TData = Awaited<ReturnType<type
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetWorkspacePermissionCatalog<TData = Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError = GetWorkspacePermissionCatalog400 | GetWorkspacePermissionCatalog404 | GetWorkspacePermissionCatalog405 | GetWorkspacePermissionCatalog500>(
+export function useGetWorkspacePermissionCatalog<TData = Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>,
@@ -564,7 +542,7 @@ export function useGetWorkspacePermissionCatalog<TData = Awaited<ReturnType<type
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetWorkspacePermissionCatalog<TData = Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError = GetWorkspacePermissionCatalog400 | GetWorkspacePermissionCatalog404 | GetWorkspacePermissionCatalog405 | GetWorkspacePermissionCatalog500>(
+export function useGetWorkspacePermissionCatalog<TData = Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -572,7 +550,7 @@ export function useGetWorkspacePermissionCatalog<TData = Awaited<ReturnType<type
  * @summary 获取可配置的权限目录
  */
 
-export function useGetWorkspacePermissionCatalog<TData = Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError = GetWorkspacePermissionCatalog400 | GetWorkspacePermissionCatalog404 | GetWorkspacePermissionCatalog405 | GetWorkspacePermissionCatalog500>(
+export function useGetWorkspacePermissionCatalog<TData = Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspacePermissionCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

@@ -4,15 +4,23 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DependencyManagerContent } from './flink-dependency-manager';
-import { deleteFlinkDependencyProfile, getFlinkDependencies, startFlinkDependencyTask, type DependencyOverview } from '@/shared/api/flink-dependencies';
+import { deleteFlinkDependencyProfile, getFlinkDependencies, getGetFlinkDependenciesQueryKey, startFlinkDependencyTask, type FlinkDependencyOverview } from '@/shared/api';
 
-vi.mock('@/shared/api/flink-dependencies', () => ({ getFlinkDependencies: vi.fn(), startFlinkDependencyTask: vi.fn(), saveFlinkDependencyProfile: vi.fn(), deleteFlinkDependencyProfile: vi.fn() }));
+vi.mock(import('@/shared/api'), async (importOriginal) => ({
+  ...await importOriginal(),
+  getFlinkDependencies: vi.fn(),
+  startFlinkDependencyTask: vi.fn(),
+  createFlinkDependencyProfile: vi.fn(),
+  updateFlinkDependencyProfile: vi.fn(),
+  deleteFlinkDependencyProfile: vi.fn(),
+}));
 let root: Root;
 let client: QueryClient;
-const artifact = { id: 'mysql-connector-java', name: 'MySQL JDBC Driver', version: '8.0.27', groupId: 'mysql', loadTarget: 'FLINK_LIB' };
-function fixture(): DependencyOverview {
+const artifact = { id: 'mysql-connector-java', name: 'MySQL JDBC Driver', version: '8.0.27', groupId: 'mysql', loadTarget: 'FLINK_LIB', purpose: '' };
+function fixture(): FlinkDependencyOverview {
   return { profiles: [{ id: 'flink-2.2.x', flinkVersion: '2.2.x', minimumFlinkVersion: '2.2.1', label: 'Flink 2.2.x（最低支持 2.2.1）', available: true, reason: '', components: [artifact] }],
-    components: [{ component: artifact, stored: null }], cleanupCandidates: [], latestTask: null, canManage: true };
+    components: [{ component: artifact, stored: null, published: false }], cleanupCandidates: [],
+    latestTask: null, canManage: true, canPublishRuntime: false, runtimeStatus: 'UNPUBLISHED' };
 }
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -196,7 +204,7 @@ it('allows publishing a subset to resource center before any runtime manifest ex
   const data = fixture();
   const second = { ...artifact, id: 'other', name: 'Other' };
   data.profiles[0].components.push(second);
-  data.components.push({ component: second, stored: null });
+  data.components.push({ component: second, stored: null, published: false });
   data.runtimeStatus = 'UNPUBLISHED';
   vi.mocked(getFlinkDependencies).mockResolvedValue(data);
   await render();
@@ -212,7 +220,7 @@ it('keeps first runtime publication complete while resource publication is indep
   const data = fixture();
   const second = { ...artifact, id: 'other', name: 'Other' };
   data.profiles[0].components.push(second);
-  data.components.push({ component: second, stored: null });
+  data.components.push({ component: second, stored: null, published: false });
   data.runtimeStatus = 'UNPUBLISHED';
   data.canPublishRuntime = true;
   vi.mocked(getFlinkDependencies).mockResolvedValue(data);
@@ -253,7 +261,7 @@ it('checks only selected components immediately without another confirmation dia
   const data = fixture();
   const second = { ...artifact, id: 'other', name: 'Other' };
   data.profiles[0].components.push(second);
-  data.components.push({ component: second, stored: null });
+  data.components.push({ component: second, stored: null, published: false });
   vi.mocked(getFlinkDependencies).mockResolvedValue(data);
   await render();
   expect(button('检查依赖').disabled).toBe(true);
@@ -275,7 +283,7 @@ it('closes terminal results, reopens them, and shows new running tasks automatic
   expect(document.querySelector('[aria-label="依赖任务进度"]')).not.toBeNull();
   await act(async () => (document.querySelector('[aria-label="关闭任务结果"]') as HTMLButtonElement).click());
   vi.mocked(getFlinkDependencies).mockResolvedValue({ ...data, latestTask: { ...data.latestTask!, id: 'new', status: 'RUNNING' } });
-  await act(async () => { await client.invalidateQueries({ queryKey: ['platform-flink-dependencies'] }); });
+  await act(async () => { await client.invalidateQueries({ queryKey: getGetFlinkDependenciesQueryKey() }); });
   expect(document.querySelector('[aria-label="依赖任务进度"]')).not.toBeNull();
   expect(document.querySelector('[aria-label="关闭任务结果"]')).toBeNull();
 });
@@ -293,7 +301,7 @@ it('requires confirmation before deleting an unused custom line', async () => {
   const data = fixture();
   data.profiles[0] = { ...data.profiles[0], id: 'flink-2.4.x', flinkVersion: '2.4.x', minimumFlinkVersion: '2.4.0', label: 'Flink 2.4.x' };
   vi.mocked(getFlinkDependencies).mockResolvedValue(data);
-  vi.mocked(deleteFlinkDependencyProfile).mockResolvedValue(undefined);
+  vi.mocked(deleteFlinkDependencyProfile).mockResolvedValue(null);
   await act(async () => root.render(createElement(QueryClientProvider, { client }, createElement(DependencyManagerContent))));
   await vi.waitFor(() => expect(document.body.textContent).toContain('Flink 2.4.x'));
   await act(async () => button('维护版本与组件').click());
@@ -352,7 +360,7 @@ it('previews published versions and S3 paths, with unselected entries explicitly
 it('retries every originally selected runtime component after interrupted manifest publication', async () => {
   const data = fixture(); data.runtimeStatus = 'PUBLISHED'; data.canPublishRuntime = true;
   const other = { ...artifact, id: 'other', name: 'Other' };
-  data.components.push({ component: other, stored: null });
+  data.components.push({ component: other, stored: null, published: false });
   data.latestTask = { id: 'interrupted-runtime', profileId: 'flink-2.2.x', action: 'PUBLISH_RUNTIME', status: 'INTERRUPTED', items: [
     { id: artifact.id, name: artifact.name, status: 'SUCCEEDED', bytes: 0, message: '' },
     { id: other.id, name: other.name, status: 'RUNNING', bytes: 0, message: '' },

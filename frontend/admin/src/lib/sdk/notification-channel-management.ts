@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,34 +25,16 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CreateNotificationChannel400,
-  CreateNotificationChannel404,
-  CreateNotificationChannel405,
-  CreateNotificationChannel500,
-  DeleteNotificationChannel200,
-  DeleteNotificationChannel400,
-  DeleteNotificationChannel404,
-  DeleteNotificationChannel405,
-  DeleteNotificationChannel500,
-  ListNotificationChannels400,
-  ListNotificationChannels404,
-  ListNotificationChannels405,
-  ListNotificationChannels500,
   ListNotificationChannelsParams,
+  NoResponseData,
   NotificationChannelRequest,
   NotificationChannelResponse,
   PageResponseNotificationChannelResponse,
-  TestNotificationChannel400,
-  TestNotificationChannel404,
-  TestNotificationChannel405,
-  TestNotificationChannel500,
-  UpdateNotificationChannel400,
-  UpdateNotificationChannel404,
-  UpdateNotificationChannel405,
-  UpdateNotificationChannel500
+  RVoid
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -80,7 +62,7 @@ export const getUpdateNotificationChannelUrl = (id: number,) => {
 
 
 
-  return `/api/notification-channels/${id}`
+  return `/api/notification-channels/${encodeURIComponent(String(id))}`
 }
 
 /**
@@ -102,7 +84,7 @@ export const updateNotificationChannel = async (id: number,
 
 
 
-export const getUpdateNotificationChannelMutationOptions = <TError = UpdateNotificationChannel400 | UpdateNotificationChannel404 | UpdateNotificationChannel405 | UpdateNotificationChannel500,
+export const getUpdateNotificationChannelMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNotificationChannel>>, TError,{id: number;data: NotificationChannelRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateNotificationChannel>>, TError,{id: number;data: NotificationChannelRequest}, TContext> => {
 
@@ -131,12 +113,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateNotificationChannelMutationResult = NonNullable<Awaited<ReturnType<typeof updateNotificationChannel>>>
     export type UpdateNotificationChannelMutationBody = NotificationChannelRequest
-    export type UpdateNotificationChannelMutationError = UpdateNotificationChannel400 | UpdateNotificationChannel404 | UpdateNotificationChannel405 | UpdateNotificationChannel500
+    export type UpdateNotificationChannelMutationError = ErrorType<RVoid>
 
     /**
  * @summary 更新告警渠道
  */
-export const useUpdateNotificationChannel = <TError = UpdateNotificationChannel400 | UpdateNotificationChannel404 | UpdateNotificationChannel405 | UpdateNotificationChannel500,
+export const useUpdateNotificationChannel = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNotificationChannel>>, TError,{id: number;data: NotificationChannelRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateNotificationChannel>>,
@@ -151,15 +133,15 @@ export const useUpdateNotificationChannel = <TError = UpdateNotificationChannel4
 
 
 
-  return `/api/notification-channels/${id}`
+  return `/api/notification-channels/${encodeURIComponent(String(id))}`
 }
 
 /**
  * @summary 删除告警渠道
  */
-export const deleteNotificationChannel = async (id: number, options?: RequestInit): Promise<DeleteNotificationChannel200> => {
+export const deleteNotificationChannel = async (id: number, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<DeleteNotificationChannel200>(getDeleteNotificationChannelUrl(id),
+  return customFetch<NoResponseData | null>(getDeleteNotificationChannelUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -172,7 +154,7 @@ export const deleteNotificationChannel = async (id: number, options?: RequestIni
 
 
 
-export const getDeleteNotificationChannelMutationOptions = <TError = DeleteNotificationChannel400 | DeleteNotificationChannel404 | DeleteNotificationChannel405 | DeleteNotificationChannel500,
+export const getDeleteNotificationChannelMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNotificationChannel>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteNotificationChannel>>, TError,{id: number}, TContext> => {
 
@@ -201,12 +183,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteNotificationChannelMutationResult = NonNullable<Awaited<ReturnType<typeof deleteNotificationChannel>>>
 
-    export type DeleteNotificationChannelMutationError = DeleteNotificationChannel400 | DeleteNotificationChannel404 | DeleteNotificationChannel405 | DeleteNotificationChannel500
+    export type DeleteNotificationChannelMutationError = ErrorType<RVoid>
 
     /**
  * @summary 删除告警渠道
  */
-export const useDeleteNotificationChannel = <TError = DeleteNotificationChannel400 | DeleteNotificationChannel404 | DeleteNotificationChannel405 | DeleteNotificationChannel500,
+export const useDeleteNotificationChannel = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNotificationChannel>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteNotificationChannel>>,
@@ -256,7 +238,7 @@ export const getListNotificationChannelsQueryKey = (params?: ListNotificationCha
     }
 
 
-export const getListNotificationChannelsQueryOptions = <TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels404 | ListNotificationChannels405 | ListNotificationChannels500>(params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListNotificationChannelsQueryOptions = <TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ErrorType<RVoid>>(params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -275,10 +257,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListNotificationChannelsQueryResult = NonNullable<Awaited<ReturnType<typeof listNotificationChannels>>>
-export type ListNotificationChannelsQueryError = ListNotificationChannels400 | ListNotificationChannels404 | ListNotificationChannels405 | ListNotificationChannels500
+export type ListNotificationChannelsQueryError = ErrorType<RVoid>
 
 
-export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels404 | ListNotificationChannels405 | ListNotificationChannels500>(
+export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ErrorType<RVoid>>(
  params: undefined |  ListNotificationChannelsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listNotificationChannels>>,
@@ -288,7 +270,7 @@ export function useListNotificationChannels<TData = Awaited<ReturnType<typeof li
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels404 | ListNotificationChannels405 | ListNotificationChannels500>(
+export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ErrorType<RVoid>>(
  params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listNotificationChannels>>,
@@ -298,7 +280,7 @@ export function useListNotificationChannels<TData = Awaited<ReturnType<typeof li
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels404 | ListNotificationChannels405 | ListNotificationChannels500>(
+export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ErrorType<RVoid>>(
  params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -306,7 +288,7 @@ export function useListNotificationChannels<TData = Awaited<ReturnType<typeof li
  * @summary 获取当前工作空间告警渠道列表
  */
 
-export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels404 | ListNotificationChannels405 | ListNotificationChannels500>(
+export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ErrorType<RVoid>>(
  params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -349,7 +331,7 @@ export const createNotificationChannel = async (notificationChannelRequest: Noti
 
 
 
-export const getCreateNotificationChannelMutationOptions = <TError = CreateNotificationChannel400 | CreateNotificationChannel404 | CreateNotificationChannel405 | CreateNotificationChannel500,
+export const getCreateNotificationChannelMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNotificationChannel>>, TError,{data: NotificationChannelRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createNotificationChannel>>, TError,{data: NotificationChannelRequest}, TContext> => {
 
@@ -378,12 +360,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateNotificationChannelMutationResult = NonNullable<Awaited<ReturnType<typeof createNotificationChannel>>>
     export type CreateNotificationChannelMutationBody = NotificationChannelRequest
-    export type CreateNotificationChannelMutationError = CreateNotificationChannel400 | CreateNotificationChannel404 | CreateNotificationChannel405 | CreateNotificationChannel500
+    export type CreateNotificationChannelMutationError = ErrorType<RVoid>
 
     /**
  * @summary 创建告警渠道
  */
-export const useCreateNotificationChannel = <TError = CreateNotificationChannel400 | CreateNotificationChannel404 | CreateNotificationChannel405 | CreateNotificationChannel500,
+export const useCreateNotificationChannel = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNotificationChannel>>, TError,{data: NotificationChannelRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createNotificationChannel>>,
@@ -398,7 +380,7 @@ export const useCreateNotificationChannel = <TError = CreateNotificationChannel4
 
 
 
-  return `/api/notification-channels/${id}:test`
+  return `/api/notification-channels/${encodeURIComponent(String(id))}:test`
 }
 
 /**
@@ -419,7 +401,7 @@ export const testNotificationChannel = async (id: number, options?: RequestInit)
 
 
 
-export const getTestNotificationChannelMutationOptions = <TError = TestNotificationChannel400 | TestNotificationChannel404 | TestNotificationChannel405 | TestNotificationChannel500,
+export const getTestNotificationChannelMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testNotificationChannel>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof testNotificationChannel>>, TError,{id: number}, TContext> => {
 
@@ -448,12 +430,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type TestNotificationChannelMutationResult = NonNullable<Awaited<ReturnType<typeof testNotificationChannel>>>
 
-    export type TestNotificationChannelMutationError = TestNotificationChannel400 | TestNotificationChannel404 | TestNotificationChannel405 | TestNotificationChannel500
+    export type TestNotificationChannelMutationError = ErrorType<RVoid>
 
     /**
  * @summary 发送测试告警
  */
-export const useTestNotificationChannel = <TError = TestNotificationChannel400 | TestNotificationChannel404 | TestNotificationChannel405 | TestNotificationChannel500,
+export const useTestNotificationChannel = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testNotificationChannel>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof testNotificationChannel>>,

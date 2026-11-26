@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -25,22 +25,12 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  OpenCancelSchedulerExecution400,
-  OpenCancelSchedulerExecution404,
-  OpenCancelSchedulerExecution405,
-  OpenCancelSchedulerExecution500,
-  OpenGetSchedulerExecutionStatus400,
-  OpenGetSchedulerExecutionStatus404,
-  OpenGetSchedulerExecutionStatus405,
-  OpenGetSchedulerExecutionStatus500,
-  OpenStartSchedulerWorkflow400,
-  OpenStartSchedulerWorkflow404,
-  OpenStartSchedulerWorkflow405,
-  OpenStartSchedulerWorkflow500,
+  RVoid,
   SchedulerExecutionResponse
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -68,7 +58,7 @@ export const getOpenStartSchedulerWorkflowUrl = (workflowId: number,) => {
 
 
 
-  return `/api/open/v1/scheduler/workflows/${workflowId}:start`
+  return `/api/open/v1/scheduler/workflows/${encodeURIComponent(String(workflowId))}:start`
 }
 
 /**
@@ -89,7 +79,7 @@ export const openStartSchedulerWorkflow = async (workflowId: number, options?: R
 
 
 
-export const getOpenStartSchedulerWorkflowMutationOptions = <TError = OpenStartSchedulerWorkflow400 | OpenStartSchedulerWorkflow404 | OpenStartSchedulerWorkflow405 | OpenStartSchedulerWorkflow500,
+export const getOpenStartSchedulerWorkflowMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openStartSchedulerWorkflow>>, TError,{workflowId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof openStartSchedulerWorkflow>>, TError,{workflowId: number}, TContext> => {
 
@@ -118,12 +108,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type OpenStartSchedulerWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof openStartSchedulerWorkflow>>>
 
-    export type OpenStartSchedulerWorkflowMutationError = OpenStartSchedulerWorkflow400 | OpenStartSchedulerWorkflow404 | OpenStartSchedulerWorkflow405 | OpenStartSchedulerWorkflow500
+    export type OpenStartSchedulerWorkflowMutationError = ErrorType<RVoid>
 
     /**
  * @summary 启动工作空间中的调度任务
  */
-export const useOpenStartSchedulerWorkflow = <TError = OpenStartSchedulerWorkflow400 | OpenStartSchedulerWorkflow404 | OpenStartSchedulerWorkflow405 | OpenStartSchedulerWorkflow500,
+export const useOpenStartSchedulerWorkflow = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openStartSchedulerWorkflow>>, TError,{workflowId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof openStartSchedulerWorkflow>>,
@@ -138,7 +128,7 @@ export const useOpenStartSchedulerWorkflow = <TError = OpenStartSchedulerWorkflo
 
 
 
-  return `/api/open/v1/scheduler/executions/${executionId}:cancel`
+  return `/api/open/v1/scheduler/executions/${encodeURIComponent(String(executionId))}:cancel`
 }
 
 /**
@@ -159,7 +149,7 @@ export const openCancelSchedulerExecution = async (executionId: number, options?
 
 
 
-export const getOpenCancelSchedulerExecutionMutationOptions = <TError = OpenCancelSchedulerExecution400 | OpenCancelSchedulerExecution404 | OpenCancelSchedulerExecution405 | OpenCancelSchedulerExecution500,
+export const getOpenCancelSchedulerExecutionMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openCancelSchedulerExecution>>, TError,{executionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof openCancelSchedulerExecution>>, TError,{executionId: number}, TContext> => {
 
@@ -188,12 +178,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type OpenCancelSchedulerExecutionMutationResult = NonNullable<Awaited<ReturnType<typeof openCancelSchedulerExecution>>>
 
-    export type OpenCancelSchedulerExecutionMutationError = OpenCancelSchedulerExecution400 | OpenCancelSchedulerExecution404 | OpenCancelSchedulerExecution405 | OpenCancelSchedulerExecution500
+    export type OpenCancelSchedulerExecutionMutationError = ErrorType<RVoid>
 
     /**
  * @summary 取消工作空间中的调度运行实例
  */
-export const useOpenCancelSchedulerExecution = <TError = OpenCancelSchedulerExecution400 | OpenCancelSchedulerExecution404 | OpenCancelSchedulerExecution405 | OpenCancelSchedulerExecution500,
+export const useOpenCancelSchedulerExecution = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openCancelSchedulerExecution>>, TError,{executionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof openCancelSchedulerExecution>>,
@@ -208,7 +198,7 @@ export const useOpenCancelSchedulerExecution = <TError = OpenCancelSchedulerExec
 
 
 
-  return `/api/open/v1/scheduler/executions/${executionId}:status`
+  return `/api/open/v1/scheduler/executions/${encodeURIComponent(String(executionId))}:status`
 }
 
 /**
@@ -236,7 +226,7 @@ export const getOpenGetSchedulerExecutionStatusQueryKey = (executionId: number,)
     }
 
 
-export const getOpenGetSchedulerExecutionStatusQueryOptions = <TData = Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError = OpenGetSchedulerExecutionStatus400 | OpenGetSchedulerExecutionStatus404 | OpenGetSchedulerExecutionStatus405 | OpenGetSchedulerExecutionStatus500>(executionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getOpenGetSchedulerExecutionStatusQueryOptions = <TData = Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError = ErrorType<RVoid>>(executionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -255,10 +245,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type OpenGetSchedulerExecutionStatusQueryResult = NonNullable<Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>>
-export type OpenGetSchedulerExecutionStatusQueryError = OpenGetSchedulerExecutionStatus400 | OpenGetSchedulerExecutionStatus404 | OpenGetSchedulerExecutionStatus405 | OpenGetSchedulerExecutionStatus500
+export type OpenGetSchedulerExecutionStatusQueryError = ErrorType<RVoid>
 
 
-export function useOpenGetSchedulerExecutionStatus<TData = Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError = OpenGetSchedulerExecutionStatus400 | OpenGetSchedulerExecutionStatus404 | OpenGetSchedulerExecutionStatus405 | OpenGetSchedulerExecutionStatus500>(
+export function useOpenGetSchedulerExecutionStatus<TData = Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError = ErrorType<RVoid>>(
  executionId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>,
@@ -268,7 +258,7 @@ export function useOpenGetSchedulerExecutionStatus<TData = Awaited<ReturnType<ty
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useOpenGetSchedulerExecutionStatus<TData = Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError = OpenGetSchedulerExecutionStatus400 | OpenGetSchedulerExecutionStatus404 | OpenGetSchedulerExecutionStatus405 | OpenGetSchedulerExecutionStatus500>(
+export function useOpenGetSchedulerExecutionStatus<TData = Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError = ErrorType<RVoid>>(
  executionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>,
@@ -278,7 +268,7 @@ export function useOpenGetSchedulerExecutionStatus<TData = Awaited<ReturnType<ty
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useOpenGetSchedulerExecutionStatus<TData = Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError = OpenGetSchedulerExecutionStatus400 | OpenGetSchedulerExecutionStatus404 | OpenGetSchedulerExecutionStatus405 | OpenGetSchedulerExecutionStatus500>(
+export function useOpenGetSchedulerExecutionStatus<TData = Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError = ErrorType<RVoid>>(
  executionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -286,7 +276,7 @@ export function useOpenGetSchedulerExecutionStatus<TData = Awaited<ReturnType<ty
  * @summary 查询工作空间中的调度运行状态
  */
 
-export function useOpenGetSchedulerExecutionStatus<TData = Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError = OpenGetSchedulerExecutionStatus400 | OpenGetSchedulerExecutionStatus404 | OpenGetSchedulerExecutionStatus405 | OpenGetSchedulerExecutionStatus500>(
+export function useOpenGetSchedulerExecutionStatus<TData = Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError = ErrorType<RVoid>>(
  executionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetSchedulerExecutionStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

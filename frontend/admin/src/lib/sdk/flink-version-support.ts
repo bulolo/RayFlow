@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useQuery
@@ -21,14 +21,12 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  GetFlinkVersionSupport400,
-  GetFlinkVersionSupport404,
-  GetFlinkVersionSupport405,
-  GetFlinkVersionSupport500,
+  RVoid,
   VersionSupport
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -84,7 +82,7 @@ export const getGetFlinkVersionSupportQueryKey = () => {
     }
 
 
-export const getGetFlinkVersionSupportQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError = GetFlinkVersionSupport400 | GetFlinkVersionSupport404 | GetFlinkVersionSupport405 | GetFlinkVersionSupport500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetFlinkVersionSupportQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError = ErrorType<RVoid>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -103,10 +101,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetFlinkVersionSupportQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkVersionSupport>>>
-export type GetFlinkVersionSupportQueryError = GetFlinkVersionSupport400 | GetFlinkVersionSupport404 | GetFlinkVersionSupport405 | GetFlinkVersionSupport500
+export type GetFlinkVersionSupportQueryError = ErrorType<RVoid>
 
 
-export function useGetFlinkVersionSupport<TData = Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError = GetFlinkVersionSupport400 | GetFlinkVersionSupport404 | GetFlinkVersionSupport405 | GetFlinkVersionSupport500>(
+export function useGetFlinkVersionSupport<TData = Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError = ErrorType<RVoid>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkVersionSupport>>,
@@ -116,7 +114,7 @@ export function useGetFlinkVersionSupport<TData = Awaited<ReturnType<typeof getF
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkVersionSupport<TData = Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError = GetFlinkVersionSupport400 | GetFlinkVersionSupport404 | GetFlinkVersionSupport405 | GetFlinkVersionSupport500>(
+export function useGetFlinkVersionSupport<TData = Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkVersionSupport>>,
@@ -126,7 +124,7 @@ export function useGetFlinkVersionSupport<TData = Awaited<ReturnType<typeof getF
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkVersionSupport<TData = Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError = GetFlinkVersionSupport400 | GetFlinkVersionSupport404 | GetFlinkVersionSupport405 | GetFlinkVersionSupport500>(
+export function useGetFlinkVersionSupport<TData = Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -134,7 +132,7 @@ export function useGetFlinkVersionSupport<TData = Awaited<ReturnType<typeof getF
  * @summary 获取平台内置及规划中的 Flink 依赖版本清单
  */
 
-export function useGetFlinkVersionSupport<TData = Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError = GetFlinkVersionSupport400 | GetFlinkVersionSupport404 | GetFlinkVersionSupport405 | GetFlinkVersionSupport500>(
+export function useGetFlinkVersionSupport<TData = Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError = ErrorType<RVoid>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkVersionSupport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

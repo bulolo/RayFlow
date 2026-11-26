@@ -5,7 +5,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, RefreshCw } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { Badge, Button, SelectField, Tooltip } from '@/components/ui';
-import { type DependencyAction, type DependencyProfile, type DependencyTaskRequest, getFlinkDependencies, startFlinkDependencyTask } from '@/shared/api/flink-dependencies';
+import {
+  getFlinkDependencies,
+  getGetFlinkDependenciesQueryKey,
+  getListFlinkJarResourcesQueryKey,
+  startFlinkDependencyTask,
+  type FlinkDependencyAction,
+  type FlinkDependencyProfile,
+  type FlinkDependencyTaskRequest,
+} from '@/shared/api';
 import { FlinkDependencyProfileEditor } from './flink-dependency-profile-editor';
 import { getErrorMessage } from '@/lib/error-message';
 import { FlinkDependencyActionDialog, type DependencyActionPreview } from './flink-dependency-action-dialog';
@@ -20,22 +28,23 @@ export function DependencyManagerContent(props: DependencyManagerContentProps = 
   const cache = useQueryClient();
   const [profileId, setProfileId] = useState<string>();
   const [hiddenTaskId, setHiddenTaskId] = useState<string | null>(null);
-  const [editor, setEditor] = useState<{ profile: DependencyProfile; create: boolean } | null>(null);
+  const [editor, setEditor] = useState<{ profile: FlinkDependencyProfile; create: boolean } | null>(null);
   const [selection, setSelection] = useState<string[]>([]);
   const [pending, setPending] = useState<DependencyActionPreview | null>(null);
+  const dependenciesParams = profileId ? { profileId } : undefined;
   const query = useQuery({
-    queryKey: ['platform-flink-dependencies', profileId],
-    queryFn: ({ signal }) => getFlinkDependencies(profileId, signal),
+    queryKey: getGetFlinkDependenciesQueryKey(dependenciesParams),
+    queryFn: ({ signal }) => getFlinkDependencies(dependenciesParams, { signal }),
     refetchInterval: (q) => isDependencyTaskActive(q.state.data?.latestTask?.status) ? 2000 : 15000,
   });
   const mutation = useMutation({
-    mutationFn: startFlinkDependencyTask,
+    mutationFn: (request: FlinkDependencyTaskRequest) => startFlinkDependencyTask(request),
     onSuccess: async () => {
       setPending(null);
       setSelection([]);
       setHiddenTaskId(null);
       toast.success('任务已创建，进度显示在操作栏下方');
-      await cache.invalidateQueries({ queryKey: ['platform-flink-dependencies'] });
+      await cache.invalidateQueries({ queryKey: getGetFlinkDependenciesQueryKey() });
     },
     onError: (error) => toast.error(getErrorMessage(error, '创建任务失败')),
   });
@@ -44,7 +53,7 @@ export function DependencyManagerContent(props: DependencyManagerContentProps = 
   const lastTaskAction = query.data?.latestTask?.action;
   useEffect(() => {
     if (lastTaskAction === 'PUBLISH' && lastTaskStatus && !isDependencyTaskActive(lastTaskStatus)) {
-      void cache.invalidateQueries({ predicate: (q) => q.queryKey.some((key) => typeof key === 'string' && key.includes('/api/flink/jar-resources')) });
+      void cache.invalidateQueries({ queryKey: getListFlinkJarResourcesQueryKey() });
     }
   }, [cache, lastTaskId, lastTaskStatus, lastTaskAction]);
   if (query.isPending) return <p className="py-8 text-sm text-muted-foreground">正在读取依赖清单…</p>;
@@ -60,13 +69,13 @@ export function DependencyManagerContent(props: DependencyManagerContentProps = 
   const disabled = busy || !data.canManage || !profile?.available;
   const isComponentAction = pending !== null && pending.request.action !== 'CLEANUP' && pending.request.action !== 'RESTART_RUNTIME';
   const versionsValid = !pending || !isComponentAction || Object.entries(pending.versions).every(([id, version]) => data.components.some((row) => row.component.id === id && row.component.version === version));
-  function propose(action: DependencyAction, ids = selected) {
+  function propose(action: FlinkDependencyAction, ids = selected) {
     if (!profile) return;
     const filtered = data.components.filter((row) => ids.includes(row.component.id));
     if (action !== 'CLEANUP' && action !== 'RESTART_RUNTIME' && !filtered.length) { toast.info('请先选择可操作的组件'); return; }
     if (action === 'PUBLISH_RUNTIME' && data.runtimeStatus === 'UNPUBLISHED' && filtered.length !== data.components.length) { toast.info('首次发布请勾选全部组件，建立完整清单；后续可以只发布需要更新的组件'); return; }
     const versions = Object.fromEntries(filtered.map((row) => [row.component.id, row.component.version]));
-    const request: DependencyTaskRequest = { profileId: profile.id, action, componentIds: filtered.map((row) => row.component.id), artifactIds: action === 'CLEANUP' ? data.cleanupCandidates.map((row) => row.id) : undefined,
+    const request: FlinkDependencyTaskRequest = { profileId: profile.id, action, componentIds: filtered.map((row) => row.component.id), artifactIds: action === 'CLEANUP' ? data.cleanupCandidates.map((row) => row.id) : undefined,
       componentVersions: action === 'CLEANUP' || action === 'RESTART_RUNTIME' ? undefined : versions };
     if (action === 'CHECK') { mutation.mutate(request); return; }
     setPending({ request, versions,
@@ -149,8 +158,8 @@ export function DependencyManagerContent(props: DependencyManagerContentProps = 
     {!profile?.available ? <>{taskPanel}{task && task.id === hiddenTaskId ? <Button size="sm" variant="ghost" onClick={() => setHiddenTaskId(null)}>查看最近结果</Button> : null}</> : null}
     {editor ? <FlinkDependencyProfileEditor initial={editor.profile} create={editor.create} onClose={() => setEditor(null)} onSaved={async (saved) => {
       setProfileId(saved.id); setSelection([]);
-      await cache.invalidateQueries({ queryKey: ['platform-flink-dependencies'] });
-    }} onDeleted={async () => { setProfileId(undefined); setSelection([]); await cache.invalidateQueries({ queryKey: ['platform-flink-dependencies'] }); }} /> : null}
+      await cache.invalidateQueries({ queryKey: getGetFlinkDependenciesQueryKey() });
+    }} onDeleted={async () => { setProfileId(undefined); setSelection([]); await cache.invalidateQueries({ queryKey: getGetFlinkDependenciesQueryKey() }); }} /> : null}
     <FlinkDependencyActionDialog pending={pending} components={data.components} runtimeStatus={data.runtimeStatus}
       versionsValid={versionsValid} loading={mutation.isPending} onClose={() => setPending(null)} onConfirm={(request) => mutation.mutate(request)} />
   </div>;

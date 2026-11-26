@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.0
+ * OpenAPI spec version: 1.6.1
  */
 import {
   useMutation,
@@ -27,27 +27,13 @@ import type {
 import type {
   JobExportDocument,
   JobResponse,
-  OpenCancelJob200,
-  OpenCancelJob400,
-  OpenCancelJob404,
-  OpenCancelJob405,
-  OpenCancelJob500,
-  OpenGetJobStatus400,
-  OpenGetJobStatus404,
-  OpenGetJobStatus405,
-  OpenGetJobStatus500,
-  OpenListJobs400,
-  OpenListJobs404,
-  OpenListJobs405,
-  OpenListJobs500,
+  NoResponseData,
   OpenListJobsParams,
-  OpenStartJob400,
-  OpenStartJob404,
-  OpenStartJob405,
-  OpenStartJob500
+  RVoid
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
+import type { ErrorType } from '../../shared/api/client';
 
 
 
@@ -75,7 +61,7 @@ export const getOpenStartJobUrl = (jobId: number,) => {
 
 
 
-  return `/api/open/v1/jobs/${jobId}:start`
+  return `/api/open/v1/jobs/${encodeURIComponent(String(jobId))}:start`
 }
 
 /**
@@ -96,7 +82,7 @@ export const openStartJob = async (jobId: number, options?: RequestInit): Promis
 
 
 
-export const getOpenStartJobMutationOptions = <TError = OpenStartJob400 | OpenStartJob404 | OpenStartJob405 | OpenStartJob500,
+export const getOpenStartJobMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openStartJob>>, TError,{jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof openStartJob>>, TError,{jobId: number}, TContext> => {
 
@@ -125,12 +111,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type OpenStartJobMutationResult = NonNullable<Awaited<ReturnType<typeof openStartJob>>>
 
-    export type OpenStartJobMutationError = OpenStartJob400 | OpenStartJob404 | OpenStartJob405 | OpenStartJob500
+    export type OpenStartJobMutationError = ErrorType<RVoid>
 
     /**
  * @summary 启动工作空间中的作业
  */
-export const useOpenStartJob = <TError = OpenStartJob400 | OpenStartJob404 | OpenStartJob405 | OpenStartJob500,
+export const useOpenStartJob = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openStartJob>>, TError,{jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof openStartJob>>,
@@ -145,15 +131,15 @@ export const useOpenStartJob = <TError = OpenStartJob400 | OpenStartJob404 | Ope
 
 
 
-  return `/api/open/v1/jobs/${jobId}:cancel`
+  return `/api/open/v1/jobs/${encodeURIComponent(String(jobId))}:cancel`
 }
 
 /**
  * @summary 取消工作空间中的作业
  */
-export const openCancelJob = async (jobId: number, options?: RequestInit): Promise<OpenCancelJob200> => {
+export const openCancelJob = async (jobId: number, options?: RequestInit): Promise<NoResponseData | null> => {
 
-  return customFetch<OpenCancelJob200>(getOpenCancelJobUrl(jobId),
+  return customFetch<NoResponseData | null>(getOpenCancelJobUrl(jobId),
   {
     ...options,
     method: 'POST'
@@ -166,7 +152,7 @@ export const openCancelJob = async (jobId: number, options?: RequestInit): Promi
 
 
 
-export const getOpenCancelJobMutationOptions = <TError = OpenCancelJob400 | OpenCancelJob404 | OpenCancelJob405 | OpenCancelJob500,
+export const getOpenCancelJobMutationOptions = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openCancelJob>>, TError,{jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof openCancelJob>>, TError,{jobId: number}, TContext> => {
 
@@ -195,12 +181,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type OpenCancelJobMutationResult = NonNullable<Awaited<ReturnType<typeof openCancelJob>>>
 
-    export type OpenCancelJobMutationError = OpenCancelJob400 | OpenCancelJob404 | OpenCancelJob405 | OpenCancelJob500
+    export type OpenCancelJobMutationError = ErrorType<RVoid>
 
     /**
  * @summary 取消工作空间中的作业
  */
-export const useOpenCancelJob = <TError = OpenCancelJob400 | OpenCancelJob404 | OpenCancelJob405 | OpenCancelJob500,
+export const useOpenCancelJob = <TError = ErrorType<RVoid>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openCancelJob>>, TError,{jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof openCancelJob>>,
@@ -250,7 +236,7 @@ export const getOpenListJobsQueryKey = (params?: OpenListJobsParams,) => {
     }
 
 
-export const getOpenListJobsQueryOptions = <TData = Awaited<ReturnType<typeof openListJobs>>, TError = OpenListJobs400 | OpenListJobs404 | OpenListJobs405 | OpenListJobs500>(params?: OpenListJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getOpenListJobsQueryOptions = <TData = Awaited<ReturnType<typeof openListJobs>>, TError = ErrorType<RVoid>>(params?: OpenListJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -269,10 +255,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type OpenListJobsQueryResult = NonNullable<Awaited<ReturnType<typeof openListJobs>>>
-export type OpenListJobsQueryError = OpenListJobs400 | OpenListJobs404 | OpenListJobs405 | OpenListJobs500
+export type OpenListJobsQueryError = ErrorType<RVoid>
 
 
-export function useOpenListJobs<TData = Awaited<ReturnType<typeof openListJobs>>, TError = OpenListJobs400 | OpenListJobs404 | OpenListJobs405 | OpenListJobs500>(
+export function useOpenListJobs<TData = Awaited<ReturnType<typeof openListJobs>>, TError = ErrorType<RVoid>>(
  params: undefined |  OpenListJobsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListJobs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof openListJobs>>,
@@ -282,7 +268,7 @@ export function useOpenListJobs<TData = Awaited<ReturnType<typeof openListJobs>>
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useOpenListJobs<TData = Awaited<ReturnType<typeof openListJobs>>, TError = OpenListJobs400 | OpenListJobs404 | OpenListJobs405 | OpenListJobs500>(
+export function useOpenListJobs<TData = Awaited<ReturnType<typeof openListJobs>>, TError = ErrorType<RVoid>>(
  params?: OpenListJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListJobs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof openListJobs>>,
@@ -292,7 +278,7 @@ export function useOpenListJobs<TData = Awaited<ReturnType<typeof openListJobs>>
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useOpenListJobs<TData = Awaited<ReturnType<typeof openListJobs>>, TError = OpenListJobs400 | OpenListJobs404 | OpenListJobs405 | OpenListJobs500>(
+export function useOpenListJobs<TData = Awaited<ReturnType<typeof openListJobs>>, TError = ErrorType<RVoid>>(
  params?: OpenListJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -300,7 +286,7 @@ export function useOpenListJobs<TData = Awaited<ReturnType<typeof openListJobs>>
  * @summary 读取访问密钥所属工作空间的作业定义
  */
 
-export function useOpenListJobs<TData = Awaited<ReturnType<typeof openListJobs>>, TError = OpenListJobs400 | OpenListJobs404 | OpenListJobs405 | OpenListJobs500>(
+export function useOpenListJobs<TData = Awaited<ReturnType<typeof openListJobs>>, TError = ErrorType<RVoid>>(
  params?: OpenListJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -322,7 +308,7 @@ export const getOpenGetJobStatusUrl = (jobId: number,) => {
 
 
 
-  return `/api/open/v1/jobs/${jobId}:status`
+  return `/api/open/v1/jobs/${encodeURIComponent(String(jobId))}:status`
 }
 
 /**
@@ -350,7 +336,7 @@ export const getOpenGetJobStatusQueryKey = (jobId: number,) => {
     }
 
 
-export const getOpenGetJobStatusQueryOptions = <TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = OpenGetJobStatus400 | OpenGetJobStatus404 | OpenGetJobStatus405 | OpenGetJobStatus500>(jobId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetJobStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getOpenGetJobStatusQueryOptions = <TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = ErrorType<RVoid>>(jobId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetJobStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -369,10 +355,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type OpenGetJobStatusQueryResult = NonNullable<Awaited<ReturnType<typeof openGetJobStatus>>>
-export type OpenGetJobStatusQueryError = OpenGetJobStatus400 | OpenGetJobStatus404 | OpenGetJobStatus405 | OpenGetJobStatus500
+export type OpenGetJobStatusQueryError = ErrorType<RVoid>
 
 
-export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = OpenGetJobStatus400 | OpenGetJobStatus404 | OpenGetJobStatus405 | OpenGetJobStatus500>(
+export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = ErrorType<RVoid>>(
  jobId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetJobStatus>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof openGetJobStatus>>,
@@ -382,7 +368,7 @@ export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJob
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = OpenGetJobStatus400 | OpenGetJobStatus404 | OpenGetJobStatus405 | OpenGetJobStatus500>(
+export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = ErrorType<RVoid>>(
  jobId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetJobStatus>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof openGetJobStatus>>,
@@ -392,7 +378,7 @@ export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJob
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = OpenGetJobStatus400 | OpenGetJobStatus404 | OpenGetJobStatus405 | OpenGetJobStatus500>(
+export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = ErrorType<RVoid>>(
  jobId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetJobStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -400,7 +386,7 @@ export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJob
  * @summary 查询工作空间中的作业状态
  */
 
-export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = OpenGetJobStatus400 | OpenGetJobStatus404 | OpenGetJobStatus405 | OpenGetJobStatus500>(
+export function useOpenGetJobStatus<TData = Awaited<ReturnType<typeof openGetJobStatus>>, TError = ErrorType<RVoid>>(
  jobId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetJobStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

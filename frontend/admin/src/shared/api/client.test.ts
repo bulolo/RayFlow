@@ -9,6 +9,30 @@ afterEach(() => {
   Object.defineProperty(globalThis, 'document', { configurable: true, value: originalDocument });
 });
 
+describe('apiClient response contract', () => {
+  it('unwraps a successful command with null data', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{"code":0,"msg":"ok","data":null}'));
+    await expect(apiClient('/api/jobs')).resolves.toBeNull();
+  });
+
+  it.each([200, 409])('preserves the business code alongside HTTP status %d', async (status) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('{"code":40901,"msg":"版本已变更","data":null}', { status }),
+    );
+    await expect(apiClient('/api/jobs')).rejects.toMatchObject({
+      status, code: 40901, message: '版本已变更',
+    });
+  });
+
+  it('preserves a cancelled request instead of reporting a network failure', async () => {
+    const controller = new AbortController();
+    const reason = new DOMException('Request cancelled', 'AbortError');
+    controller.abort(reason);
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(reason);
+    await expect(apiClient('/api/jobs', { signal: controller.signal })).rejects.toBe(reason);
+  });
+});
+
 describe('apiClient CSRF protection', () => {
   it('initializes and submits a CSRF token for unsafe methods', async () => {
     const cookieJar = { value: '' };

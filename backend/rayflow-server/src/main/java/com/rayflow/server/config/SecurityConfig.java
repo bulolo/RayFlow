@@ -11,6 +11,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -34,6 +35,7 @@ import java.util.Set;
 @Slf4j
 public class SecurityConfig {
 
+    static final String ERROR_HEADER = "X-RayFlow-Error";
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ObjectMapper objectMapper;
     private static final MediaType APPLICATION_JSON_UTF8 = new MediaType("application", "json", java.nio.charset.StandardCharsets.UTF_8);
@@ -47,6 +49,7 @@ public class SecurityConfig {
         csrfRequestHandler.setCsrfRequestAttributeName(null);
 
         http
+            .cors(Customizer.withDefaults())
             .csrf(csrf -> csrf
                 .csrfTokenRepository(csrfTokenRepository)
                 .csrfTokenRequestHandler(csrfRequestHandler)
@@ -80,7 +83,7 @@ public class SecurityConfig {
                             safeLogValue(request.getRemoteAddr()));
                     response.setStatus(HttpStatus.FORBIDDEN.value());
                     response.setContentType(APPLICATION_JSON_UTF8.toString());
-                    if (csrfFailure) response.setHeader("X-RayFlow-Error", "CSRF_INVALID");
+                    if (csrfFailure) response.setHeader(ERROR_HEADER, "CSRF_INVALID");
                     objectMapper.writeValue(response.getWriter(), R.fail(
                             ResultCode.FORBIDDEN.getCode(),
                             csrfFailure ? "请求安全校验失败，请重试；若持续失败，请刷新页面" : ResultCode.FORBIDDEN.getMessage()

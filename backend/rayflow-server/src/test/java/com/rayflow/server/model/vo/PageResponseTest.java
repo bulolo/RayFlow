@@ -1,5 +1,6 @@
 package com.rayflow.server.model.vo;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -19,6 +20,17 @@ class PageResponseTest {
         assertEquals(0, response.getPagination().isPager());
         assertEquals(750, response.getPagination().total());
         assertEquals(750, response.getPagination().size());
+    }
+
+    @Test
+    void unpagedMyBatisResultUsesFullListMetadata() {
+        Page<Integer> result = new Page<>(1, -1, false);
+        result.setRecords(List.of(10, 20));
+
+        PageResponse<String> response = PageResponse.fromPage(result, Object::toString);
+
+        assertEquals(List.of("10", "20"), response.getList());
+        assertEquals(new PageResponse.Pagination(0, 1, 2, 2, 1), response.getPagination());
     }
 
     @Test
