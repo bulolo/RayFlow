@@ -154,7 +154,11 @@ public class JobRuntimeService {
                 submitJob(current, tenantId, currentVersion, Map.of(), operatorId,
                         new SubmissionOptions(savepointPath, execution, paimonStartup, null));
             } catch (Exception e) {
-                runtimeState.failSubmission(execution, FlinkErrorParser.formatFull(e));
+                String errorLog = FlinkErrorParser.formatFull(e);
+                Job failed = runtimeState.failSubmission(execution, errorLog);
+                if (failed != null) {
+                    jobAlertService.notifyStatusChange(failed, JobStatus.SUBMITTING.value(), JobStatus.FAILED.value(), null, errorLog);
+                }
                 log.warn("Asynchronous job submission failed: jobId={}, executionId={}, error={}", id, execution.getId(), e.getMessage());
             }
         };
@@ -296,7 +300,8 @@ public class JobRuntimeService {
         JobExecution existingExecution = options.existingExecution();
         String savepointPath = options.savepointPath();
         PaimonStartupPolicy.Options paimonStartup = options.paimonStartup();
-        if (existingExecution != null && (!Objects.equals(job.getCurrentExecutionId(), existingExecution.getId())
+        if (existingExecution != null && (!JobStatus.SUBMITTING.is(job.getStatus())
+                || !Objects.equals(job.getCurrentExecutionId(), existingExecution.getId())
                 || jobExecutionService.isCanceled(existingExecution.getId()))) {
             return job;
         }
@@ -361,17 +366,16 @@ public class JobRuntimeService {
         jobExecutionService.attachSubmitPayload(execution,
                 runtimeSnapshotBuilder.buildSubmitPayload(runtimeJob, cluster, version, paimonStartup.tableOverridesJson(), options.triggerType()));
 
-        // A user may cancel while this asynchronous submission is waiting in the
-        // queue. Do not create a remote Flink job after that cancellation.
+        // Cancellation can also happen while preparing the submission.
         if (existingExecution != null && jobExecutionService.isCanceled(execution.getId())) {
             return jobMapper.selectById(job.getId());
         }
 
+        FlinkJobSubmissionResult submissionResult;
         try {
             if (k8sApplication && StringUtils.hasText(suspendedDeploymentName)) {
                 k8sOperatorApplicationSubmitter.cleanupForRestart(cluster, suspendedDeploymentName);
             }
-            FlinkJobSubmissionResult submissionResult;
             if (k8sApplication) {
                 submissionResult = k8sOperatorApplicationSubmitter.submit(runtimeJob, cluster);
             } else if ("SQL_GATEWAY".equalsIgnoreCase(runtimeJob.getSubmitType())) {
@@ -379,57 +383,60 @@ public class JobRuntimeService {
             } else {
                 submissionResult = restFlinkJobSubmitter.submit(runtimeJob, cluster);
             }
-            if (submissionResult.terminal()) {
-                String previousStatus = job.getStatus();
-                job.setFlinkJobId(null);
-                job.setK8sDeploymentName(null);
-                job.setStatus(submissionResult.status());
-                String terminalTrackingId = StringUtils.hasText(submissionResult.runtimeFlinkJobId())
-                        ? submissionResult.runtimeFlinkJobId()
-                        : submissionResult.trackingId();
-                jobExecutionService.markTerminal(execution, terminalTrackingId, submissionResult.status(), null);
-                jobAlertService.notifyStatusChange(job, previousStatus, submissionResult.status(), terminalTrackingId);
-            } else {
-                if (k8sApplication) {
-                    String deploymentName = submissionResult.trackingId();
-                    String runtimeFlinkJobId = k8sOperatorApplicationSubmitter.getRuntimeJobId(cluster, deploymentName);
-                    job.setFlinkJobId(runtimeFlinkJobId);
-                    job.setK8sDeploymentName(deploymentName);
-                    jobExecutionService.markRunning(execution, runtimeFlinkJobId, deploymentName);
-                } else {
-                    job.setFlinkJobId(submissionResult.trackingId());
-                    job.setK8sDeploymentName(null);
-                    jobExecutionService.markRunning(execution, submissionResult.trackingId());
-                }
-                job.setStatus(submissionResult.status());
-            }
         } catch (BusinessException e) {
-            String previousStatus = job.getStatus();
-            String errorLog = FlinkErrorParser.formatFull(e);
-            job.setStatus(JobStatus.FAILED.value());
-            job.setFlinkJobId(null);
-            job.setK8sDeploymentName(null);
-            jobExecutionService.markFailed(execution, errorLog);
-            runtimeState.persistTrackingState(job, true);
-            jobAlertService.notifyStatusChange(job, previousStatus, JobStatus.FAILED.value(), null, errorLog);
+            if (existingExecution == null) recordSubmissionFailure(job, execution, e);
             throw e;
         } catch (Exception e) {
             log.error("Failed to start job: {}", e.getMessage());
-            String previousStatus = job.getStatus();
-            String errorLog = FlinkErrorParser.formatFull(e);
-            job.setStatus(JobStatus.FAILED.value());
-            job.setFlinkJobId(null);
-            job.setK8sDeploymentName(null);
-            jobExecutionService.markFailed(execution, errorLog);
-            runtimeState.persistTrackingState(job, true);
-            jobAlertService.notifyStatusChange(job, previousStatus, JobStatus.FAILED.value(), null, errorLog);
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "启动作业失败: " + FlinkErrorParser.parse(e));
+            if (existingExecution == null) recordSubmissionFailure(job, execution, e);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "启动作业失败: " + FlinkErrorParser.parse(e), e);
         }
 
+        boolean terminal = submissionResult.terminal();
+        String deploymentName = k8sApplication && !terminal ? submissionResult.trackingId() : null;
+        String flinkJobId = deploymentName != null
+                ? k8sOperatorApplicationSubmitter.getRuntimeJobId(cluster, deploymentName)
+                : terminal && StringUtils.hasText(submissionResult.runtimeFlinkJobId())
+                        ? submissionResult.runtimeFlinkJobId() : submissionResult.trackingId();
+        String status = submissionResult.status();
+        if (existingExecution != null) {
+            Job updated = runtimeState.completeSubmission(execution, status, flinkJobId, deploymentName);
+            if (updated == null) {
+                log.info("Ignoring late Flink submission result: jobId={}, executionId={}, trackingId={}",
+                        job.getId(), execution.getId(), submissionResult.trackingId());
+                return jobMapper.selectById(job.getId());
+            }
+            if (terminal) jobAlertService.notifyStatusChange(updated, JobStatus.SUBMITTING.value(), status, flinkJobId);
+            return updated;
+        }
+
+        String previousStatus = job.getStatus();
+        job.setFlinkJobId(terminal ? null : flinkJobId);
+        job.setK8sDeploymentName(deploymentName);
+        job.setStatus(status);
+        if (terminal) {
+            jobExecutionService.markTerminal(execution, flinkJobId, status, null);
+            jobAlertService.notifyStatusChange(job, previousStatus, status, flinkJobId);
+        } else if (k8sApplication) {
+            jobExecutionService.markRunning(execution, flinkJobId, deploymentName);
+        } else {
+            jobExecutionService.markRunning(execution, flinkJobId);
+        }
         runtimeState.persistTrackingState(job, false);
         log.info("Job submitted successfully: id={}, name={}, flinkJobId={}, k8sDeploymentName={}, status={}",
                 job.getId(), job.getJobName(), job.getFlinkJobId(), job.getK8sDeploymentName(), job.getStatus());
         return job;
+    }
+
+    private void recordSubmissionFailure(Job job, JobExecution execution, Exception failure) {
+        String errorLog = FlinkErrorParser.formatFull(failure);
+        String previousStatus = job.getStatus();
+        job.setStatus(JobStatus.FAILED.value());
+        job.setFlinkJobId(null);
+        job.setK8sDeploymentName(null);
+        jobExecutionService.markFailed(execution, errorLog);
+        runtimeState.persistTrackingState(job, true);
+        jobAlertService.notifyStatusChange(job, previousStatus, JobStatus.FAILED.value(), null, errorLog);
     }
 
     private static boolean isLocalJob(Job job) {

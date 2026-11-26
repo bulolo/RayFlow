@@ -1,19 +1,20 @@
 package com.rayflow.server.config;
 
-import com.rayflow.server.security.AuthorizationInterceptor;
 import com.rayflow.server.security.AuditLogInterceptor;
 import com.rayflow.server.security.AuditLogRequestFilter;
+import com.rayflow.server.security.AuthorizationInterceptor;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.Arrays;
-import org.springframework.core.Ordered;
 
 /**
  * Web MVC 配置 - CORS 跨域
@@ -47,7 +48,7 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedOrigins(allowedOrigins)
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
                 .allowedHeaders("*")
-                .exposedHeaders(SecurityConfig.ERROR_HEADER)
+                .exposedHeaders(SecurityConfig.ERROR_HEADER, HttpHeaders.CONTENT_DISPOSITION)
                 .allowCredentials(true)
                 .maxAge(3600);
     }

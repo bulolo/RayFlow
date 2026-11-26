@@ -6,17 +6,16 @@ import { toast } from '@/lib/toast';
 import { Badge, Button, Tooltip } from '@/components/ui';
 import { TableEmpty, TableShell } from '@/components/data-display/table-shell';
 import {
-  getDownloadWorkspaceObjectStorageObjectUrl,
+  downloadWorkspaceObjectStorageObject,
   previewWorkspaceObjectStorageObject,
   type ObjectStorageContentResponse,
   type ObjectStorageEntryResponse,
   useListWorkspaceObjectStorageObjects,
 } from '@/shared/api';
+import { downloadBlob } from '@/shared/browser/download';
 import { formatBytes, formatDateTime } from '@/shared/domain/resource-format';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
 
 function normalizePathInput(value: string) {
   return value.trim().replaceAll('\\', '/').replace(/^\/+/, '');
@@ -29,10 +28,6 @@ function entryTypeLabel(entry: ObjectStorageEntryResponse) {
 function copyText(value?: string) {
   if (!value) return;
   void navigator.clipboard.writeText(value).then(() => toast.success('已复制路径'));
-}
-
-function getDownloadUrl(path: string) {
-  return `${BASE_URL}${getDownloadWorkspaceObjectStorageObjectUrl({ path })}`;
 }
 
 function pathSegments(path: string) {
@@ -100,6 +95,16 @@ export function WorkspaceObjectStoragePanel() {
       toast.error(getErrorMessage(error, '预览对象失败'));
     } finally {
       setPreviewingPath('');
+    }
+  }
+
+  async function handleDownload(entry: ObjectStorageEntryResponse) {
+    if (!entry.path || entry.type === 'directory') return;
+    try {
+      const blob = await downloadWorkspaceObjectStorageObject({ path: entry.path });
+      downloadBlob(blob, entry.name || entry.path.split('/').pop() || 'download');
+    } catch (error) {
+      toast.error(getErrorMessage(error, '下载对象失败'));
     }
   }
 
@@ -220,7 +225,7 @@ export function WorkspaceObjectStoragePanel() {
                                 </Button>
                               </Tooltip>
                               <Tooltip content="下载">
-                                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="下载" onClick={() => window.open(getDownloadUrl(entry.path ?? ''), '_blank')}>
+                                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="下载" onClick={() => void handleDownload(entry)}>
                                   <Download className="h-4 w-4" />
                                 </Button>
                               </Tooltip>
@@ -257,7 +262,7 @@ export function WorkspaceObjectStoragePanel() {
                   <Clipboard className="h-4 w-4" />
                   复制 S3
                 </Button>
-                <Button size="sm" onClick={() => window.open(getDownloadUrl(selectedFile.path ?? ''), '_blank')}>
+                <Button size="sm" onClick={() => void handleDownload(selectedFile)}>
                   <Download className="h-4 w-4" />
                   下载
                 </Button>

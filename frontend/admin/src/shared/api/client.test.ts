@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { downloadWorkspaceObjectStorageObject } from '@/shared/api';
 import { apiClient } from '@/shared/api/client';
 import * as tenantStorage from '@/shared/tenant/storage';
 
@@ -10,6 +11,21 @@ afterEach(() => {
 });
 
 describe('apiClient response contract', () => {
+  it.each(['application/octet-stream', 'application/json'])('preserves %s attachments and sends the chosen workspace', async (contentType) => {
+    vi.spyOn(tenantStorage, 'getStoredTenantSlug').mockReturnValue('second-workspace');
+    const bytes = Uint8Array.of(0, 255, 128, 65);
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(bytes, {
+      headers: { 'Content-Type': contentType, 'Content-Disposition': 'attachment; filename="export.bin"' },
+    }));
+
+    const blob = await downloadWorkspaceObjectStorageObject({ path: 'outputs/export.bin' });
+
+    expect(blob).toBeInstanceOf(Blob);
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/resources/object-storage/objects:download?path=outputs%2Fexport.bin');
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('X-Tenant-Slug')).toBe('second-workspace');
+  });
+
   it('unwraps a successful command with null data', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{"code":0,"msg":"ok","data":null}'));
     await expect(apiClient('/api/jobs')).resolves.toBeNull();

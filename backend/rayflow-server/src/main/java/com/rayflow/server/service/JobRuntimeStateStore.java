@@ -7,6 +7,7 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.JobExecution;
+import com.rayflow.server.model.enums.FlinkExecutionStatus;
 import com.rayflow.server.model.enums.JobStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -31,15 +32,36 @@ class JobRuntimeStateStore {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void failSubmission(JobExecution execution, String errorLog) {
+    public Job failSubmission(JobExecution execution, String errorLog) {
         Job job = findForUpdate(execution.getJobId(), execution.getTenantId());
         if (job == null || !executionService.failIfSubmitting(execution, errorLog)) {
-            return;
+            return null;
         }
-        if (Objects.equals(job.getCurrentExecutionId(), execution.getId()) && JobStatus.SUBMITTING.is(job.getStatus())) {
+        if (isCurrentSubmission(job, execution)) {
             job.setStatus(JobStatus.FAILED.value());
             persistTrackingState(job, true);
+            return job;
         }
+        return null;
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Job completeSubmission(JobExecution execution, String status, String flinkJobId, String deploymentName) {
+        Job job = findForUpdate(execution.getJobId(), execution.getTenantId());
+        if (job == null || !isCurrentSubmission(job, execution)
+                || !executionService.completeIfSubmitting(execution, status, flinkJobId, deploymentName, null)) {
+            return null;
+        }
+        boolean terminal = FlinkExecutionStatus.isTerminal(status);
+        job.setStatus(status);
+        job.setFlinkJobId(terminal ? null : flinkJobId);
+        job.setK8sDeploymentName(terminal ? null : deploymentName);
+        persistTrackingState(job, terminal);
+        return job;
+    }
+
+    private static boolean isCurrentSubmission(Job job, JobExecution execution) {
+        return Objects.equals(job.getCurrentExecutionId(), execution.getId()) && JobStatus.SUBMITTING.is(job.getStatus());
     }
 
     private Job findForUpdate(Long id, Long tenantId) {

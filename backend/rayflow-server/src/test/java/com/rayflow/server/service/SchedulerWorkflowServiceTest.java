@@ -1,6 +1,7 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
@@ -23,6 +24,8 @@ import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerVersionResponse;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -33,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -117,7 +121,30 @@ class SchedulerWorkflowServiceTest {
     }
 
     @Test
-    void rollbackRestoresVersionedDefinitionAndPreservesLiveWorkflowSettings() throws Exception {
+    void updatingWorkflowCanRemoveItsAlertChannel() {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), SchedulerWorkflow.class);
+        var mapper = mock(SchedulerWorkflowMapper.class);
+        var service = spy(service(mock(TenantAccessService.class),
+                mock(SchedulerWorkflowDefinitionService.class), mock(SchedulerWorkflowVersionMapper.class)));
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+        var workflow = new SchedulerWorkflow();
+        workflow.setId(21L);
+        workflow.setTenantId(2L);
+        workflow.setAlertChannelId(22L);
+        doReturn(workflow).when(service).getRequired(21L);
+        doReturn(null).when(service).toWorkflowResponse(workflow);
+        var request = new SchedulerWorkflowRequest();
+        request.setWorkflowName("workflow");
+
+        service.updateWorkflow(21L, request);
+
+        assertNull(workflow.getAlertChannelId());
+        verify(mapper).update(eq(workflow), argThat(SchedulerWorkflowServiceTest::explicitlyClearsAlertChannel));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"9", "null"})
+    void rollbackRestoresVersionedDefinitionAndPreservesLiveWorkflowSettings(String alertChannel) throws Exception {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "rollback-test");
         TableInfoHelper.initTableInfo(assistant, SchedulerWorkflow.class);
         TableInfoHelper.initTableInfo(assistant, SchedulerWorkflowNode.class);
@@ -161,6 +188,7 @@ class SchedulerWorkflowServiceTest {
         workflow.setExecutionMode("TOPOLOGY");
         workflow.setFailureStrategy("BLOCK_ALL");
         workflow.setConcurrentPolicy("SERIAL_RUNS");
+        workflow.setAlertChannelId(22L);
         doReturn(workflow).when(service).getRequired(21L);
 
         SchedulerWorkflowVersion source = new SchedulerWorkflowVersion();
@@ -181,14 +209,14 @@ class SchedulerWorkflowServiceTest {
                     "executionMode": "SERIAL_QUEUE",
                     "failureStrategy": "CONTINUE_NEXT",
                     "concurrentPolicy": "CONCURRENT",
-                    "alertChannelId": 9,
+                    "alertChannelId": %s,
                     "alertRule": "FAILED,SUCCESS"
                   },
                   "nodes": [{"nodeKey":"node_a","jobId":20,"maxRetries":2,"executionEnabled":true}],
                   "edges": [],
                   "variables": [{"variableKey":"biz_date","variableValue":"2026-09-01"}]
                 }
-                """);
+                """.formatted(alertChannel));
         SchedulerWorkflowVersion latest = new SchedulerWorkflowVersion();
         latest.setId(5L);
         latest.setVersionNo(5);
@@ -215,7 +243,12 @@ class SchedulerWorkflowServiceTest {
         assertEquals("V6", result.getVersionName());
         assertEquals("回滚自 V3", result.getRemark());
         ArgumentCaptor<SchedulerWorkflow> workflowCaptor = ArgumentCaptor.forClass(SchedulerWorkflow.class);
-        verify(workflowMapper).updateById(workflowCaptor.capture());
+        Long expectedAlertChannel = "null".equals(alertChannel) ? null : Long.valueOf(alertChannel);
+        if (expectedAlertChannel == null) {
+            verify(workflowMapper).update(workflowCaptor.capture(), argThat(SchedulerWorkflowServiceTest::explicitlyClearsAlertChannel));
+        } else {
+            verify(workflowMapper).updateById(workflowCaptor.capture());
+        }
         SchedulerWorkflow restored = workflowCaptor.getValue();
         assertEquals("current-name", restored.getWorkflowName());
         assertEquals("current-description", restored.getDescription());
@@ -226,7 +259,7 @@ class SchedulerWorkflowServiceTest {
         assertEquals("SERIAL_QUEUE", restored.getExecutionMode());
         assertEquals("CONTINUE_NEXT", restored.getFailureStrategy());
         assertEquals("CONCURRENT", restored.getConcurrentPolicy());
-        assertEquals(9L, restored.getAlertChannelId());
+        assertEquals(expectedAlertChannel, restored.getAlertChannelId());
         assertEquals("FAILED,SUCCESS", restored.getAlertRule());
         ArgumentCaptor<SchedulerDefinitionRequest> definitionCaptor = ArgumentCaptor.forClass(SchedulerDefinitionRequest.class);
         verify(definitionService).updateDefinition(eq(workflow), any(), definitionCaptor.capture());
@@ -242,6 +275,7 @@ class SchedulerWorkflowServiceTest {
         SchedulerDefinitionResponse rollbackSnapshot = objectMapper.readValue(
                 rollbackVersion.getSnapshotJson(), SchedulerDefinitionResponse.class);
         assertEquals("SERIAL_QUEUE", rollbackSnapshot.getWorkflow().getExecutionMode());
+        assertEquals(expectedAlertChannel, rollbackSnapshot.getWorkflow().getAlertChannelId());
         assertEquals("node_a", rollbackSnapshot.getNodes().get(0).getNodeKey());
     }
 
@@ -292,6 +326,12 @@ class SchedulerWorkflowServiceTest {
         assertThrows(BusinessException.class, () -> service.copyWorkflow(10L, request));
         doThrow(new BusinessException(404, "not found")).when(service).getRequired(20L);
         assertThrows(BusinessException.class, () -> service.copyWorkflow(20L, request));
+    }
+
+    private static boolean explicitlyClearsAlertChannel(Object wrapper) {
+        return wrapper instanceof LambdaUpdateWrapper<?> update
+                && update.getSqlSet().startsWith("alert_channel_id=")
+                && update.getParamNameValuePairs().containsValue(null);
     }
 
     private static SchedulerWorkflowService service(

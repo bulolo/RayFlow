@@ -1,6 +1,7 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -272,7 +273,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         }
         validateUniqueName(request.getWorkflowName(), workflow.getTenantId(), id);
         applyWorkflowRequest(workflow, request);
-        updateById(workflow);
+        persistWorkflowSettings(workflow, true);
         return toWorkflowResponse(workflow);
     }
 
@@ -374,7 +375,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
 
         applyWorkflowSnapshot(workflow, snapshot);
         validateUniqueName(workflow.getWorkflowName(), workflow.getTenantId(), workflow.getId());
-        updateById(workflow);
+        persistWorkflowSettings(workflow, snapshot.hasWorkflowField("alertChannelId"));
         SchedulerWorkflowResponse restoredWorkflowResponse = SchedulerWorkflowResponse.from(
                 workflow,
                 definitionRequest.getNodes().size(),
@@ -686,6 +687,17 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
             return snapshot;
         } catch (JsonProcessingException e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流历史版本快照解析失败");
+        }
+    }
+
+    private void persistWorkflowSettings(SchedulerWorkflow workflow, boolean updateAlertChannel) {
+        if (updateAlertChannel && workflow.getAlertChannelId() == null) {
+            update(workflow, new LambdaUpdateWrapper<SchedulerWorkflow>()
+                    .eq(SchedulerWorkflow::getId, workflow.getId())
+                    .eq(SchedulerWorkflow::getTenantId, workflow.getTenantId())
+                    .set(SchedulerWorkflow::getAlertChannelId, null));
+        } else {
+            updateById(workflow);
         }
     }
 

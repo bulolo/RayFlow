@@ -127,23 +127,34 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
     }
 
     boolean failIfSubmitting(JobExecution execution, String errorLog) {
-        LocalDateTime endTime = LocalDateTime.now();
-        Long duration = execution.getStartTime() == null ? null
-                : Duration.between(execution.getStartTime(), endTime).toMillis();
+        return completeIfSubmitting(execution, FlinkExecutionStatus.FAILED.value(), null, null, errorLog);
+    }
+
+    boolean completeIfSubmitting(JobExecution execution, String status, String flinkJobId, String deploymentName, String errorLog) {
+        LocalDateTime now = LocalDateTime.now();
+        boolean terminal = FlinkExecutionStatus.isTerminal(status);
+        Long duration = terminal && execution.getStartTime() != null
+                ? Duration.between(execution.getStartTime(), now).toMillis() : null;
         boolean updated = baseMapper.update(null, new LambdaUpdateWrapper<JobExecution>()
                 .eq(JobExecution::getId, execution.getId())
                 .eq(JobExecution::getTenantId, execution.getTenantId())
                 .eq(JobExecution::getStatus, FlinkExecutionStatus.SUBMITTING.value())
-                .set(JobExecution::getStatus, FlinkExecutionStatus.FAILED.value())
-                .set(JobExecution::getErrorLog, errorLog)
-                .set(JobExecution::getEndTime, endTime)
-                .set(JobExecution::getDuration, duration)
-                .set(JobExecution::getUpdatedAt, endTime)) == 1;
+                .set(JobExecution::getStatus, status)
+                .set(StringUtils.hasText(flinkJobId), JobExecution::getFlinkJobId, flinkJobId)
+                .set(StringUtils.hasText(deploymentName), JobExecution::getK8sDeploymentName, deploymentName)
+                .set(errorLog != null, JobExecution::getErrorLog, errorLog)
+                .set(terminal, JobExecution::getEndTime, now)
+                .set(terminal, JobExecution::getDuration, duration)
+                .set(JobExecution::getUpdatedAt, now)) == 1;
         if (updated) {
-            execution.setStatus(FlinkExecutionStatus.FAILED.value());
-            execution.setErrorLog(errorLog);
-            execution.setEndTime(endTime);
-            execution.setDuration(duration);
+            execution.setStatus(status);
+            if (errorLog != null) execution.setErrorLog(errorLog);
+            if (StringUtils.hasText(flinkJobId)) execution.setFlinkJobId(flinkJobId);
+            if (StringUtils.hasText(deploymentName)) execution.setK8sDeploymentName(deploymentName);
+            if (terminal) {
+                execution.setEndTime(now);
+                execution.setDuration(duration);
+            }
         }
         return updated;
     }

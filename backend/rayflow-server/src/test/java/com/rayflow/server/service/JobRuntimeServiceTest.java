@@ -13,6 +13,7 @@ import com.rayflow.server.model.entity.JobVersion;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.JobStatus;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
+import com.rayflow.server.service.submit.FlinkJobSubmissionResult;
 import com.rayflow.server.service.submit.RestFlinkJobSubmitter;
 import com.rayflow.server.service.submit.SqlGatewayFlinkJobSubmitter;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -131,14 +132,17 @@ class JobRuntimeServiceTest {
         verifyNoInteractions(flinkClusterService);
     }
 
-    @Test
-    void queuedFlinkSubmissionDoesNotOverwriteCancellation() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void flinkSubmissionDoesNotOverwriteCancellation(boolean inFlight) {
         var queuedTask = new AtomicReference<Runnable>();
         ReflectionTestUtils.setField(service, "jobSubmitExecutor", (Executor) queuedTask::set);
         Job job = new Job();
         job.setId(21L);
         job.setTenantId(2L);
         job.setJobType("SQL");
+        job.setContent("SELECT 1");
+        job.setSubmitType("SQL_GATEWAY");
         job.setClusterId(3L);
         job.setStatus(JobStatus.FINISHED.value());
         job.setPublishStatus("PUBLISHED");
@@ -147,6 +151,8 @@ class JobRuntimeServiceTest {
         version.setVersionName("V1");
         JobExecution execution = new JobExecution();
         execution.setId(41L);
+        execution.setJobId(21L);
+        execution.setTenantId(2L);
         User user = new User();
         user.setId(7L);
         when(tenantAccessService.requireCurrentTenantId()).thenReturn(2L);
@@ -158,14 +164,31 @@ class JobRuntimeServiceTest {
         when(jobExecutionService.createSubmitting(21L, 31L, "V1", 2L, 7L, 3L)).thenReturn(execution);
 
         assertSame(execution, service.startJobAsync(21L, null));
-        job.setStatus(JobStatus.CANCELED.value());
-        when(jobExecutionService.isCanceled(41L)).thenReturn(true);
+        if (inFlight) {
+            FlinkCluster cluster = new FlinkCluster();
+            cluster.setId(3L);
+            when(flinkClusterService.getRequiredForTenant(3L, 2L)).thenReturn(cluster);
+            when(runtimeSnapshotBuilder.copyJobForRuntime(job, Map.of())).thenReturn(job);
+            when(sqlGatewayFlinkJobSubmitter.submit(job, cluster)).thenAnswer(invocation -> {
+                job.setStatus(JobStatus.CANCELED.value());
+                return FlinkJobSubmissionResult.running("late-flink-job");
+            });
+        } else {
+            job.setStatus(JobStatus.CANCELED.value());
+            when(jobExecutionService.isCanceled(41L)).thenReturn(true);
+        }
         queuedTask.get().run();
 
         assertEquals(JobStatus.CANCELED.value(), job.getStatus());
         verify(jobMapper).update(isNull(), any());
-        verify(jobExecutionService, never()).attachSubmitPayload(any(), any());
-        verifyNoInteractions(flinkClusterService, sqlGatewayFlinkJobSubmitter, restFlinkJobSubmitter);
+        verify(jobExecutionService, never()).markRunning(any(), any());
+        verify(jobExecutionService, never()).completeIfSubmitting(any(), any(), any(), any(), any());
+        if (inFlight) {
+            verify(sqlGatewayFlinkJobSubmitter).submit(any(), any());
+        } else {
+            verify(jobExecutionService, never()).attachSubmitPayload(any(), any());
+            verifyNoInteractions(flinkClusterService, sqlGatewayFlinkJobSubmitter, restFlinkJobSubmitter);
+        }
     }
 
     @Test

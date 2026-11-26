@@ -117,6 +117,10 @@ export async function apiClient<T>(url: string, init?: RequestInit): Promise<T> 
     response = await fetchResponse(url, { ...init, headers });
   }
 
+  if (response.ok && /^attachment(?:\s*;|\s*$)/i.test(response.headers.get('Content-Disposition') ?? '')) {
+    return (await response.blob()) as T;
+  }
+
   let body: unknown = null;
   if (![204, 205, 304].includes(response.status)) {
     const text = await response.text();
