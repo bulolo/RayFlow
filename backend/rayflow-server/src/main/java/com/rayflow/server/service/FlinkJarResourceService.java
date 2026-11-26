@@ -474,18 +474,11 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     }
 
     private static String buildObjectKey(String tenantSlug, FlinkJarResource resource) {
-        String resourceName = sanitizePathPart(resource.getResourceName());
-        String resourceVersion = sanitizePathPart(resource.getResourceVersion());
+        String resourceName = ArtifactPath.sanitizeSegment(resource.getResourceName());
+        String resourceVersion = ArtifactPath.sanitizeSegment(resource.getResourceVersion());
         return "flink-jars/"
-                + sanitizePathPart(tenantSlug) + "/"
+                + ArtifactPath.sanitizeSegment(tenantSlug) + "/"
                 + resourceName + "-" + resourceVersion + ".jar";
-    }
-
-    private static String sanitizePathPart(String value) {
-        if (!StringUtils.hasText(value)) {
-            return "unknown";
-        }
-        return value.trim().replaceAll("[^A-Za-z0-9._-]", "-");
     }
 
     private static void normalizeUploadResource(FlinkJarResource resource, String originalFilename) {

@@ -100,3 +100,27 @@ it('allows viewing source jobs without migration controls', async () => {
   expect(document.body.textContent).not.toContain('迁移选中');
   expect(document.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
 });
+
+it('toggles visible selections and sends more than 100 jobs in separate batches', async () => {
+  const jobNames = Array.from({ length: 101 }, (_, index) => `job-${index}`);
+  mocks.compare.mockResolvedValue({ items: jobNames.map((jobName) => ({
+    key: jobName, jobName, productionJobType: 'SQL', localJobType: 'SQL',
+  })) });
+  const refresh = Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.includes('刷新'))!;
+  await act(async () => refresh.click());
+  const selectAll = document.querySelector<HTMLInputElement>('input[aria-label="全选筛选结果中的来源作业"]')!;
+
+  await act(async () => selectAll.click());
+  expect(selectAll.checked).toBe(true);
+  expect(submit().disabled).toBe(false);
+  await act(async () => selectAll.click());
+  expect(selectAll.checked).toBe(false);
+  expect(submit().disabled).toBe(true);
+
+  await act(async () => selectAll.click());
+  await act(async () => submit().click());
+  expect(mocks.importJobs).toHaveBeenCalledTimes(2);
+  expect(mocks.importJobs.mock.calls.map(([request]) => request.jobNames)).toEqual([
+    jobNames.slice(0, 100), jobNames.slice(100),
+  ]);
+});

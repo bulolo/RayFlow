@@ -209,7 +209,7 @@ public class ResourceObjectStorageService {
     }
 
     private static List<WorkspacePrefix> workspacePrefixes(Tenant tenant) {
-        String tenantSlug = sanitizePathPart(tenant.getTenantSlug());
+        String tenantSlug = ArtifactPath.sanitizeSegment(tenant.getTenantSlug());
         return WORKSPACE_ROOTS.stream()
                 .map(root -> new WorkspacePrefix(root, root + tenantSlug + "/"))
                 .toList();
@@ -244,13 +244,6 @@ public class ResourceObjectStorageService {
         }
         return workspacePrefixes(tenant).stream()
                 .anyMatch(prefix -> path.startsWith("/" + prefix.physicalRoot()));
-    }
-
-    private static String sanitizePathPart(String value) {
-        if (!StringUtils.hasText(value)) {
-            return "unknown";
-        }
-        return value.trim().replaceAll("[^A-Za-z0-9._-]", "-");
     }
 
     private static String normalizeDirectoryPath(String path) {

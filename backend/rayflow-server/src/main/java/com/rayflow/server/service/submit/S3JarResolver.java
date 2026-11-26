@@ -8,9 +8,11 @@ import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.MinioClient;
 import io.minio.http.Method;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.file.Files;
@@ -20,6 +22,7 @@ import java.util.concurrent.TimeUnit;
 
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class S3JarResolver {
 
     private final RayflowArtifactProperties artifactProperties;
@@ -40,21 +43,32 @@ public class S3JarResolver {
 
     public Path downloadToTempFile(String s3Uri) {
         S3Object object = parseArtifactObject(s3Uri);
+        Path tempFile = null;
+        boolean downloaded = false;
         try {
             String filename = object.objectKey().substring(object.objectKey().lastIndexOf('/') + 1);
             String suffix = filename.toLowerCase().endsWith(".jar") ? ".jar" : "-" + filename;
-            Path tempFile = Files.createTempFile("rayflow-job-", suffix);
             try (InputStream inputStream = minioClient().getObject(GetObjectArgs.builder()
                     .bucket(object.bucket())
                     .object(object.objectKey())
                     .build())) {
+                tempFile = Files.createTempFile("rayflow-job-", suffix);
                 Files.copy(inputStream, tempFile, StandardCopyOption.REPLACE_EXISTING);
             }
+            downloaded = true;
             return tempFile;
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "下载 JAR 资源失败: " + e.getMessage());
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "下载 JAR 资源失败: " + e.getMessage(), e);
+        } finally {
+            if (!downloaded && tempFile != null) {
+                try {
+                    Files.deleteIfExists(tempFile);
+                } catch (IOException | SecurityException e) {
+                    log.warn("Failed to remove incomplete JAR download: {}", tempFile, e);
+                }
+            }
         }
     }
 

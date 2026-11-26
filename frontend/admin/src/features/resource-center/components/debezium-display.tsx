@@ -7,31 +7,6 @@ import { Activity, CheckCircle2, Database, Search, XCircle } from 'lucide-react'
 import Image from 'next/image';
 import { type ReactNode } from 'react';
 
-export function DebeziumCompactTabButton({
-  active,
-  icon,
-  label,
-  onClick,
-}: {
-  active: boolean;
-  icon: ReactNode;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-bold transition ${
-        active ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-800'
-      }`}
-    >
-      {icon}
-      {label}
-    </button>
-  );
-}
-
 export function SearchInput({
   onChange,
   placeholder,

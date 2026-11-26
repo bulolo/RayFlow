@@ -154,12 +154,6 @@ public class FlinkMonitoringService {
         }
     }
 
-    private ConfigData currentConfig() {
-        FlinkMonitoringConfig config = findCurrent();
-        if (config == null) throw badRequest("请先配置 Prometheus 数据源");
-        return configData(config);
-    }
-
     private ConfigData configData(FlinkMonitoringConfig config) {
         return new ConfigData(config.getPrometheusUrl(), config.getAuthType(), config.getUsername(), secretCipher.decrypt(config.getEncryptedSecret()));
     }

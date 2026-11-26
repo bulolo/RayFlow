@@ -38,7 +38,7 @@ public class BuiltinPaimonCatalogProvisioner {
                 + "/"
                 + BuiltinResourceNames.LAKEHOUSE_WAREHOUSE_PREFIX
                 + "/"
-                + sanitizePathPart(tenant.getTenantSlug());
+                + ArtifactPath.sanitizeSegment(tenant.getTenantSlug());
         String endpoint = requireText(artifactProperties.s3().endpoint(), "RAYFLOW_ARTIFACT_S3_ENDPOINT");
         String accessKey = requireText(artifactProperties.s3().accessKey(), "RAYFLOW_ARTIFACT_S3_ACCESS_KEY");
         String secretKey = requireText(artifactProperties.s3().secretKey(), "RAYFLOW_ARTIFACT_S3_SECRET_KEY");
@@ -136,12 +136,5 @@ public class BuiltinPaimonCatalogProvisioner {
             throw new BusinessException(ResultCode.INTERNAL_ERROR.getCode(), configName + " 未配置，无法初始化内置 Paimon Catalog");
         }
         return value.trim();
-    }
-
-    private static String sanitizePathPart(String value) {
-        if (!StringUtils.hasText(value)) {
-            return "unknown";
-        }
-        return value.trim().replaceAll("[^A-Za-z0-9._-]", "-");
     }
 }
