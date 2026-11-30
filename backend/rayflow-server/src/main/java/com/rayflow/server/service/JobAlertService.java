@@ -151,6 +151,17 @@ public class JobAlertService {
             String previousStatus,
             String flinkJobId,
             String errorLog) {
+        notifyRuntimeIncident(job, executionId, previousStatus, "RESTARTING", flinkJobId, errorLog, "自动重启告警");
+    }
+
+    public void notifyRuntimeIncident(
+            Job job,
+            Long executionId,
+            String previousStatus,
+            String currentStatus,
+            String flinkJobId,
+            String errorLog,
+            String eventName) {
         if (job == null) {
             return;
         }
@@ -165,12 +176,12 @@ public class JobAlertService {
             return;
         }
         boolean shell = "SHELL".equalsIgnoreCase(alertJob.getJobType());
-        String title = shell ? "[Shell 作业] 自动重启告警" : "[Flink作业] 自动重启告警";
+        String title = (shell ? "[Shell 作业] " : "[Flink作业] ") + eventName;
         String content = buildContent(
                 alertJob,
                 execution,
                 StringUtils.hasText(previousStatus) ? previousStatus : JobStatus.RUNNING.value(),
-                "RESTARTING",
+                currentStatus,
                 flinkJobId,
                 errorLog,
                 "Flink 自动恢复");

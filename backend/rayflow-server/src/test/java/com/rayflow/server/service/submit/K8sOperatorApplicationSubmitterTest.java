@@ -7,9 +7,14 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.Job;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
 import io.fabric8.kubernetes.api.model.ObjectMeta;
+import io.fabric8.kubernetes.api.model.ContainerStateBuilder;
+import io.fabric8.kubernetes.api.model.ContainerStatusBuilder;
+import io.fabric8.kubernetes.api.model.PodBuilder;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,6 +23,26 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class K8sOperatorApplicationSubmitterTest {
+
+    @Test
+    void detectsOomInCurrentAndPreviousMainContainerState() {
+        var oomState = new ContainerStateBuilder().withNewTerminated()
+                .withReason("OOMKilled").withFinishedAt("2026-11-30T07:32:05Z").endTerminated().build();
+        var main = new ContainerStatusBuilder().withName("flink-main-container")
+                .withState(new ContainerStateBuilder().withNewRunning().endRunning().build())
+                .withLastState(oomState).build();
+        var sidecar = new ContainerStatusBuilder().withName("sidecar").withLastState(oomState).build();
+        var recovered = new PodBuilder().withNewMetadata().withName("jobmanager").endMetadata()
+                .withNewStatus().withContainerStatuses(main, sidecar).endStatus().build();
+        var terminated = new PodBuilder(recovered).editStatus()
+                .withContainerStatuses(new ContainerStatusBuilder(main).withState(oomState).withLastState(null).build())
+                .endStatus().build();
+        var expected = List.of(new K8sOperatorApplicationSubmitter.JobManagerOom(
+                "jobmanager", Instant.parse("2026-11-30T07:32:05Z")));
+
+        assertEquals(expected, K8sOperatorApplicationSubmitter.jobManagerOoms(recovered).toList());
+        assertEquals(expected, K8sOperatorApplicationSubmitter.jobManagerOoms(terminated).toList());
+    }
 
     @Test
     void mapsFlinkImageVersionToOperatorEnum() {

@@ -20,6 +20,20 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 class FlinkRestClientTest {
 
     @Test
+    void readsRecoveredJobStateAndRestartTimestampFromOneRequest() {
+        FlinkRestClient client = new FlinkRestClient("http://flink:8081");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(client.getRestTemplate()).build();
+        server.expect(once(), requestTo("http://flink:8081/jobs/running-job"))
+                .andRespond(withSuccess("""
+                        {"state":"RUNNING","timestamps":{"RESTARTING":1796023980000}}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertEquals(new FlinkRestClient.JobRuntimeStatus("RUNNING", 1796023980000L),
+                client.getJobRuntimeStatus("running-job"));
+        server.verify();
+    }
+
+    @Test
     void reportsMissingJobOnlyAfterSuccessfulOverviewLookup() {
         FlinkRestClient client = new FlinkRestClient("http://flink:8081");
         MockRestServiceServer server = MockRestServiceServer.bindTo(client.getRestTemplate()).build();

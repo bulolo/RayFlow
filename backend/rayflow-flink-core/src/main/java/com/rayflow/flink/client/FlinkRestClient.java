@@ -122,16 +122,19 @@ public class FlinkRestClient {
     /**
      * 获取作业状态，详情接口不可用时回退到 /jobs/overview
      */
-    @SuppressWarnings("unchecked")
     public String getJobState(String jobId) {
+        JobRuntimeStatus status = getJobRuntimeStatus(jobId);
+        return status == null ? null : status.state();
+    }
+
+    public JobRuntimeStatus getJobRuntimeStatus(String jobId) {
         if (jobId == null || jobId.isBlank()) {
             return null;
         }
         try {
-            Map<String, Object> detail = getJobDetail(jobId);
-            String state = readString(detail == null ? null : detail.get("state"));
-            if (state != null && !state.isBlank()) {
-                return state;
+            JobRuntimeStatus detail = getJobRuntimeDetail(jobId);
+            if (detail.state() != null && !detail.state().isBlank()) {
+                return detail;
             }
         } catch (Exception e) {
             log.debug("Flink REST: GET /jobs/{} failed, fallback to /jobs/overview: {}", jobId, e.getMessage());
@@ -146,12 +149,24 @@ public class FlinkRestClient {
                 if (!Objects.equals(readString(map.get("jid")), jobId)) {
                     continue;
                 }
-                return readString(map.get("state"));
+                return new JobRuntimeStatus(readString(map.get("state")), 0L);
             }
             throw new FlinkJobNotFoundException(jobId);
         }
         return null;
     }
+
+    public JobRuntimeStatus getJobRuntimeDetail(String jobId) {
+        Map<String, Object> detail = getJobDetail(jobId);
+        if (detail == null) {
+            return new JobRuntimeStatus(null, 0L);
+        }
+        long restartTime = detail.get("timestamps") instanceof Map<?, ?> timestamps
+                && timestamps.get("RESTARTING") instanceof Number timestamp ? timestamp.longValue() : 0L;
+        return new JobRuntimeStatus(readString(detail.get("state")), restartTime);
+    }
+
+    public record JobRuntimeStatus(String state, long restartTime) {}
 
     /**
      * 获取作业异常日志

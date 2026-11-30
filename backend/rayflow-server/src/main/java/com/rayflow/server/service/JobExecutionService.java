@@ -236,9 +236,18 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
                 StringUtils.hasText(reason) ? "取消原因：" + reason.trim() : null);
     }
 
-    public boolean markRestartingIfChanged(Long executionId, String errorLog) {
+    public boolean markRestartingIfChanged(Long executionId, String errorLog, Long observedRestartTime) {
         return executionId != null
-                && baseMapper.markRestartingIfChanged(executionId, abbreviate(errorLog, EXECUTION_DETAIL_TEXT_LIMIT)) == 1;
+                && baseMapper.markRestartingIfChanged(executionId,
+                        abbreviate(errorLog, EXECUTION_DETAIL_TEXT_LIMIT), observedRestartTime) == 1;
+    }
+
+    public boolean claimFlinkRestart(Long executionId, long eventTime) {
+        return executionId != null && baseMapper.claimFlinkRestart(executionId, eventTime) == 1;
+    }
+
+    public boolean claimJobManagerOom(Long executionId, long eventTime) {
+        return executionId != null && baseMapper.claimJobManagerOom(executionId, eventTime) == 1;
     }
 
     public List<JobExecution> listCleanupCandidates(int limit) {

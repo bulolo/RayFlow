@@ -9,6 +9,8 @@ import com.rayflow.server.model.enums.JobStatus;
 import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.service.ImageRegistryConfigService;
 import com.rayflow.server.service.FlinkK8sMode;
+import io.fabric8.kubernetes.api.model.ContainerState;
+import io.fabric8.kubernetes.api.model.Pod;
 import io.fabric8.kubernetes.api.model.Secret;
 import io.fabric8.kubernetes.api.model.SecretBuilder;
 import io.fabric8.kubernetes.api.model.ServicePort;
@@ -23,11 +25,15 @@ import org.springframework.util.StringUtils;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 @Slf4j
 @Component
@@ -83,7 +89,7 @@ public class K8sOperatorApplicationSubmitter {
             if (resource == null) {
                 String error = "FlinkDeployment 已不存在，按人工取消处理: " + deploymentName;
                 return new OperatorStatus("CANCELED", false, null, error,
-                        operatorStatusSnapshot(deploymentName, null, null, null, error));
+                        operatorStatusSnapshot(deploymentName, null, null, null, error), null);
             }
             String jobState = stringValue(resource.get("status", "jobStatus", "state"));
             String runtimeJobId = stringValue(resource.get("status", "jobStatus", "jobId"));
@@ -99,9 +105,50 @@ public class K8sOperatorApplicationSubmitter {
                     JobStatus.isRestartingRuntimeState(jobState),
                     runtimeJobId,
                     error,
-                    operatorStatusSnapshot(deploymentName, jobState, lifecycleState, jobManagerDeploymentStatus, error));
+                    operatorStatusSnapshot(deploymentName, jobState, lifecycleState, jobManagerDeploymentStatus, error),
+                    getJobManagerOom(client, namespace(cluster), deploymentName));
         } catch (Exception e) {
             log.warn("Failed to read FlinkDeployment status: deployment={}, error={}", deploymentName, e.getMessage());
+            return null;
+        }
+    }
+
+    private JobManagerOom getJobManagerOom(KubernetesClient client, String namespace, String deploymentName) {
+        try {
+            return client.pods().inNamespace(namespace)
+                    .withLabels(Map.of("app", deploymentName, "component", "jobmanager"))
+                    .list().getItems().stream()
+                    .flatMap(K8sOperatorApplicationSubmitter::jobManagerOoms)
+                    .max(Comparator.comparing(JobManagerOom::finishedAt))
+                    .orElse(null);
+        } catch (Exception e) {
+            log.debug("Failed to read JobManager termination status: deployment={}, error={}", deploymentName, e.getMessage());
+            return null;
+        }
+    }
+
+    static Stream<JobManagerOom> jobManagerOoms(Pod pod) {
+        if (pod.getStatus() == null || pod.getStatus().getContainerStatuses() == null) {
+            return Stream.empty();
+        }
+        return pod.getStatus().getContainerStatuses().stream()
+                .filter(container -> "flink-main-container".equals(container.getName()))
+                .flatMap(container -> Stream.of(container.getState(), container.getLastState()))
+                .filter(Objects::nonNull)
+                .map(ContainerState::getTerminated)
+                .filter(termination -> termination != null && "OOMKilled".equals(termination.getReason()))
+                .map(termination -> parseTerminationTime(termination.getFinishedAt()))
+                .filter(Objects::nonNull)
+                .map(time -> new JobManagerOom(pod.getMetadata().getName(), time));
+    }
+
+    private static Instant parseTerminationTime(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        try {
+            return Instant.parse(value);
+        } catch (DateTimeParseException e) {
             return null;
         }
     }
@@ -463,7 +510,11 @@ public class K8sOperatorApplicationSubmitter {
         return null;
     }
 
-    public record OperatorStatus(String status, boolean restarting, String runtimeJobId, String errorLog, String statusSnapshot) {}
+    public record OperatorStatus(
+            String status, boolean restarting, String runtimeJobId, String errorLog, String statusSnapshot,
+            JobManagerOom jobManagerOom) {}
+
+    public record JobManagerOom(String podName, Instant finishedAt) {}
 
     public record OperatorDeployment(String name, String runtimeJobId, String status, String errorLog, String statusSnapshot) {}
 }

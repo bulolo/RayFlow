@@ -1,0 +1,5 @@
+ALTER TABLE rf_job_execution
+    ADD COLUMN flink_restart_observed_ms BIGINT NOT NULL
+        DEFAULT ((EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000)::BIGINT),
+    ADD COLUMN jobmanager_oom_observed_ms BIGINT NOT NULL
+        DEFAULT ((EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000)::BIGINT);

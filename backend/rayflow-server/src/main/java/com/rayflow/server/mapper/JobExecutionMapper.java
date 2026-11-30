@@ -182,6 +182,8 @@ public interface JobExecutionMapper extends BaseMapper<JobExecution> {
     @Update("""
             UPDATE rf_job_execution
                SET status = 'RESTARTING',
+                   flink_restart_observed_ms = GREATEST(
+                       flink_restart_observed_ms, #{observedRestartTime,jdbcType=BIGINT}),
                    error_log = CASE
                        WHEN CAST(#{errorLog,jdbcType=VARCHAR} AS TEXT) <> ''
                        THEN CAST(#{errorLog,jdbcType=VARCHAR} AS TEXT)
@@ -192,7 +194,30 @@ public interface JobExecutionMapper extends BaseMapper<JobExecution> {
                AND deleted = 0
                AND status IN ('SUBMITTING', 'RUNNING')
             """)
-    int markRestartingIfChanged(@Param("executionId") Long executionId, @Param("errorLog") String errorLog);
+    int markRestartingIfChanged(
+            @Param("executionId") Long executionId,
+            @Param("errorLog") String errorLog,
+            @Param("observedRestartTime") Long observedRestartTime);
+
+    @Update("""
+            UPDATE rf_job_execution
+               SET flink_restart_observed_ms = #{eventTime}
+             WHERE id = #{executionId}
+               AND deleted = 0
+               AND status IN ('SUBMITTING', 'RUNNING', 'RESTARTING')
+               AND flink_restart_observed_ms < #{eventTime}
+            """)
+    int claimFlinkRestart(@Param("executionId") Long executionId, @Param("eventTime") long eventTime);
+
+    @Update("""
+            UPDATE rf_job_execution
+               SET jobmanager_oom_observed_ms = #{eventTime}
+             WHERE id = #{executionId}
+               AND deleted = 0
+               AND status IN ('SUBMITTING', 'RUNNING', 'RESTARTING')
+               AND jobmanager_oom_observed_ms < #{eventTime}
+            """)
+    int claimJobManagerOom(@Param("executionId") Long executionId, @Param("eventTime") long eventTime);
 
     @Update("""
             UPDATE rf_job_execution

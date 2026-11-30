@@ -15,13 +15,19 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
@@ -57,7 +63,7 @@ class JobStatusSyncServiceTest {
         when(clusters.getRequiredForTenant(3L, 2L)).thenReturn(cluster);
         when(mapper.update(any(), any())).thenReturn(1);
         FlinkRestClient rest = mock(FlinkRestClient.class);
-        when(rest.getJobState("session-job")).thenReturn(status);
+        when(rest.getJobRuntimeStatus("session-job")).thenReturn(new FlinkRestClient.JobRuntimeStatus(status, 0L));
         doReturn(rest).when(service).createRestClient(cluster);
 
         assertEquals(status, service.syncJobStatusForTenant(job, 2L).getStatus());
@@ -105,7 +111,7 @@ class JobStatusSyncServiceTest {
         when(jobMapper.update(any(), any())).thenReturn(1);
         when(clusterService.getRequiredForTenant(3L, 2L)).thenReturn(cluster);
         FlinkRestClient restClient = mock(FlinkRestClient.class);
-        when(restClient.getJobState("missing-job-id"))
+        when(restClient.getJobRuntimeStatus("missing-job-id"))
                 .thenThrow(new FlinkRestClient.FlinkJobNotFoundException("missing-job-id"));
         doReturn(restClient).when(service).createRestClient(cluster);
 
@@ -156,9 +162,9 @@ class JobStatusSyncServiceTest {
         when(executionService.getCurrentRuntimeReference(job)).thenReturn(execution);
         when(executionService.resolveRuntimeClusterId(execution, 3L)).thenReturn(3L);
         when(clusterService.getRequiredForTenant(3L, 2L)).thenReturn(cluster);
-        when(executionService.markRestartingIfChanged(1665L, "task failure")).thenReturn(true);
+        when(executionService.markRestartingIfChanged(eq(1665L), eq("task failure"), anyLong())).thenReturn(true);
         FlinkRestClient restClient = mock(FlinkRestClient.class);
-        when(restClient.getJobState("flink-job-1")).thenReturn("RESTARTING");
+        when(restClient.getJobRuntimeStatus("flink-job-1")).thenReturn(new FlinkRestClient.JobRuntimeStatus("RESTARTING", 0L));
         when(restClient.getJobExceptionLog("flink-job-1")).thenReturn("task failure");
         doReturn(restClient).when(service).createRestClient(cluster);
 
@@ -168,5 +174,89 @@ class JobStatusSyncServiceTest {
         verify(alertService).notifyRestart(job, 1665L, "RUNNING", "flink-job-1", "task failure");
         verify(executionService, never()).syncStatus(any(), any(), any());
         verify(jobMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void alertsOnRecoveredApplicationIncidentsWithoutChangingJobState() {
+        JobMapper mapper = mock(JobMapper.class);
+        FlinkClusterService clusters = mock(FlinkClusterService.class);
+        JobExecutionService executions = mock(JobExecutionService.class);
+        JobAlertService alerts = mock(JobAlertService.class);
+        K8sOperatorApplicationSubmitter submitter = mock(K8sOperatorApplicationSubmitter.class);
+        JobStatusSyncService service = spy(new JobStatusSyncService(mapper, clusters, executions, submitter, alerts,
+                mock(FlinkJobFailureDiagnosisService.class),
+                new RayflowFlinkProperties(1, null, 3000, 10000, 10000, null, null, null, null, null)));
+        Job job = new Job();
+        job.setId(77L);
+        job.setTenantId(2L);
+        job.setClusterId(3L);
+        job.setCurrentExecutionId(17156L);
+        job.setStatus("RUNNING");
+        job.setFlinkJobId("application-job");
+        job.setK8sDeploymentName("application-deployment");
+        FlinkCluster cluster = new FlinkCluster();
+        cluster.setId(3L);
+        cluster.setClusterType("kubernetes");
+        cluster.setDeploymentMode("application");
+        when(mapper.selectOne(any())).thenReturn(job);
+        when(clusters.getRequiredForTenant(3L, 2L)).thenReturn(cluster);
+        Instant oomTime = Instant.parse("2026-11-30T07:32:05Z");
+        Instant restartTime = Instant.parse("2026-11-30T07:33:00Z");
+        var oom = new K8sOperatorApplicationSubmitter.JobManagerOom("jobmanager-pod", oomTime);
+        when(submitter.getStatus(cluster, "application-deployment")).thenReturn(
+                new K8sOperatorApplicationSubmitter.OperatorStatus("RUNNING", false, "application-job", null, "{}", oom));
+        doReturn(new JobStatusSyncService.RestartObservation(restartTime.toEpochMilli(), null)).when(service)
+                .readK8sRestart(cluster, "application-deployment", "application-job", false, null);
+        when(executions.claimJobManagerOom(17156L, oomTime.toEpochMilli())).thenReturn(true, false);
+        when(executions.claimFlinkRestart(17156L, restartTime.toEpochMilli())).thenReturn(true, false);
+
+        assertEquals("RUNNING", service.syncJobStatusForTenant(job, 2L).getStatus());
+        assertEquals("RUNNING", service.syncJobStatusForTenant(job, 2L).getStatus());
+
+        verify(alerts).notifyRuntimeIncident(job, 17156L, "RUNNING", "RUNNING", "application-job",
+                "JobManager Pod jobmanager-pod 于 2026-11-30T07:32:05Z 被 OOMKilled。", "JobManager 内存超限告警");
+        verify(alerts).notifyRuntimeIncident(job, 17156L, "RUNNING", "RUNNING", "application-job",
+                "Flink 作业于 2026-11-30T07:33:00Z 进入 RESTARTING。", "自动重启告警");
+        verify(executions, times(2)).syncK8sStatus(17156L, "RUNNING", null, 3L, "{}");
+        verify(mapper, never()).update(any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"standalone", "session"})
+    void alertsOnRecoveredRestJobWithTheSameStatusRequest(String deploymentMode) {
+        JobMapper mapper = mock(JobMapper.class);
+        FlinkClusterService clusters = mock(FlinkClusterService.class);
+        JobExecutionService executions = mock(JobExecutionService.class);
+        JobAlertService alerts = mock(JobAlertService.class);
+        JobStatusSyncService service = spy(new JobStatusSyncService(mapper, clusters, executions,
+                mock(K8sOperatorApplicationSubmitter.class), alerts, mock(FlinkJobFailureDiagnosisService.class),
+                new RayflowFlinkProperties(1, null, 3000, 10000, 10000, null, null, null, null, null)));
+        Job job = new Job();
+        job.setId(30L);
+        job.setTenantId(2L);
+        job.setClusterId(3L);
+        job.setCurrentExecutionId(1665L);
+        job.setStatus("RUNNING");
+        job.setFlinkJobId("rest-job");
+        FlinkCluster cluster = new FlinkCluster();
+        cluster.setId(3L);
+        cluster.setClusterType("session".equals(deploymentMode) ? "kubernetes" : "standalone");
+        cluster.setDeploymentMode(deploymentMode);
+        when(mapper.selectOne(any())).thenReturn(job);
+        when(clusters.getRequiredForTenant(3L, 2L)).thenReturn(cluster);
+        FlinkRestClient rest = mock(FlinkRestClient.class);
+        doReturn(rest).when(service).createRestClient(cluster);
+        long restartTime = Instant.parse("2026-11-30T07:33:00Z").toEpochMilli();
+        when(rest.getJobRuntimeStatus("rest-job")).thenReturn(new FlinkRestClient.JobRuntimeStatus("RUNNING", restartTime));
+        when(executions.claimFlinkRestart(1665L, restartTime)).thenReturn(true, false);
+
+        assertEquals("RUNNING", service.syncJobStatusForTenant(job, 2L).getStatus());
+        assertEquals("RUNNING", service.syncJobStatusForTenant(job, 2L).getStatus());
+
+        verify(alerts).notifyRuntimeIncident(job, 1665L, "RUNNING", "RUNNING", "rest-job",
+                "Flink 作业于 2026-11-30T07:33:00Z 进入 RESTARTING。", "自动重启告警");
+        verify(rest, times(2)).getJobRuntimeStatus("rest-job");
+        verify(executions, times(2)).syncStatus(1665L, "RUNNING", null);
+        verify(mapper, never()).update(any(), any());
     }
 }
