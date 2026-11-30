@@ -18,6 +18,48 @@ function Notifications({ tenantSlug }: { tenantSlug: string }) {
   );
 }
 
+it('refreshes notifications missed while the stream was reconnecting', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  notifyManager.setScheduler(queueMicrotask);
+  const streams: FakeEventSource[] = [];
+  class FakeEventSource extends EventTarget {
+    onerror: (() => void) | null = null;
+    onopen: (() => void) | null = null;
+    close = vi.fn();
+
+    constructor() {
+      super();
+      streams.push(this);
+    }
+  }
+  vi.stubGlobal('EventSource', FakeEventSource);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  let title = 'initial';
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({ code: 0, data: { list: [{ id: 1, title }] } }));
+
+  try {
+    await act(async () => root.render(<QueryClientProvider client={client}><Notifications tenantSlug="alpha" /></QueryClientProvider>));
+    const stream = streams[0]!;
+    await act(async () => stream.onopen?.());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => stream.onerror?.());
+    expect(container.querySelector('output')?.textContent).toBe('initial: unread');
+
+    title = 'arrived during reconnect';
+    await act(async () => stream.onopen?.());
+    expect(container.querySelector('output')?.textContent).toBe('arrived during reconnect: unread');
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+    fetchMock.mockRestore();
+    notifyManager.setScheduler((callback) => setTimeout(callback, 0));
+    vi.unstubAllGlobals();
+  }
+});
+
 it.each([['Mark one', '/api/notifications/1:read'], ['Mark all', '/api/notifications:read-all?channelType=inapp']])(
   'keeps a delayed %s response in its original workspace',
   async (action, mutationUrl) => {

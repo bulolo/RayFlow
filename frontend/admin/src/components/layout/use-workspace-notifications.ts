@@ -68,6 +68,7 @@ export function useWorkspaceNotifications(tenantSlug: string | null, enabled: bo
     const params = new URLSearchParams({ channelType: CHANNEL_TYPE, tenantSlug });
     const source = new EventSource(`${API_BASE_URL}/api/notifications/stream?${params}`, { withCredentials: true });
     const refresh = () => void queryClient.invalidateQueries({ queryKey, exact: true });
+    let reconnecting = false;
 
     function handleNotification(event: Event) {
       try {
@@ -87,10 +88,20 @@ export function useWorkspaceNotifications(tenantSlug: string | null, enabled: bo
     }
 
     source.addEventListener('notification', handleNotification);
-    source.onerror = refresh;
+    source.onerror = () => {
+      reconnecting = true;
+      refresh();
+    };
+    source.onopen = () => {
+      if (reconnecting) {
+        reconnecting = false;
+        refresh();
+      }
+    };
     return () => {
       source.removeEventListener('notification', handleNotification);
       source.onerror = null;
+      source.onopen = null;
       source.close();
     };
   }, [enabled, queryClient, tenantSlug]);

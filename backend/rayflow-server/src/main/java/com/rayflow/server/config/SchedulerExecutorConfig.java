@@ -58,6 +58,11 @@ public class SchedulerExecutorConfig {
         return builder.build();
     }
 
+    @Bean
+    public ThreadPoolTaskScheduler notificationHeartbeatTaskScheduler(ThreadPoolTaskSchedulerBuilder builder) {
+        return builder.poolSize(1).threadNamePrefix("rayflow-notification-heartbeat-").build();
+    }
+
     @Bean(name = "schedulerHeartbeatTaskScheduler")
     public ThreadPoolTaskScheduler schedulerHeartbeatTaskScheduler(ThreadPoolTaskSchedulerBuilder builder) {
         return builder

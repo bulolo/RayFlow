@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -28,6 +29,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserService userService;
+    private final RequestAttributeSecurityContextRepository requestContext = new RequestAttributeSecurityContextRepository();
 
     @Override
     protected void doFilterInternal(
@@ -51,7 +53,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                 null,
                                 List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()))
                         );
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                var context = SecurityContextHolder.createEmptyContext();
+                context.setAuthentication(authentication);
+                SecurityContextHolder.setContext(context);
+                // Keep authentication available when the same request completes asynchronously.
+                requestContext.saveContext(context, request, response);
             }
         } catch (Exception ignored) {
             SecurityContextHolder.clearContext();

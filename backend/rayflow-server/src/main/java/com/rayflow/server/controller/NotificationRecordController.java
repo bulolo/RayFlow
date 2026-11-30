@@ -11,6 +11,7 @@ import com.rayflow.server.service.NotificationRecordService;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +20,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.io.IOException;
 
 @Tag(name = "Notification Records")
 @RestController
@@ -81,7 +84,9 @@ public class NotificationRecordController {
     @RequireWorkspacePermission(value = "alert:read", tenantSlugParameter = "tenantSlug")
     @GetMapping(value = "/api/notifications/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(
-            @RequestParam(name = "channelType", required = false) String channelType) {
+            @RequestParam(name = "channelType", required = false) String channelType,
+            HttpServletResponse response) throws IOException {
+        response.setHeader("X-Accel-Buffering", "no");
         return notificationRecordService.subscribe(channelType);
     }
 }

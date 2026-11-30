@@ -10,16 +10,17 @@ import com.rayflow.server.mapper.NotificationRecordMapper;
 import com.rayflow.server.model.entity.NotificationChannel;
 import com.rayflow.server.model.entity.NotificationRecord;
 import com.rayflow.server.model.response.resource.NotificationRecordResponse;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -27,15 +28,23 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class NotificationRecordService extends ServiceImpl<NotificationRecordMapper, NotificationRecord> {
 
     private static final int DEFAULT_LIMIT = 20;
     private static final int MAX_LIMIT = 100;
 
     private final TenantAccessService tenantAccessService;
+    private final long streamTimeoutMs;
 
     private final Map<Long, List<SseSubscription>> tenantEmitters = new ConcurrentHashMap<>();
+
+    public NotificationRecordService(
+            TenantAccessService tenantAccessService,
+            @Value("${rayflow.notifications.stream-timeout-ms:600000}") long streamTimeoutMs) {
+        Assert.isTrue(streamTimeoutMs > 0, "The notification stream timeout must be positive");
+        this.tenantAccessService = tenantAccessService;
+        this.streamTimeoutMs = streamTimeoutMs;
+    }
 
     public List<NotificationRecordResponse> listRecent(
             Integer size,
@@ -100,22 +109,35 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
                 .update();
     }
 
-    public SseEmitter subscribe(String channelType) {
+    public SseEmitter subscribe(String channelType) throws IOException {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        SseEmitter emitter = new SseEmitter(0L);
+        SseEmitter emitter = new SseEmitter(streamTimeoutMs);
         SseSubscription subscription = new SseSubscription(emitter, trimToNull(channelType));
-        tenantEmitters.computeIfAbsent(tenantId, ignored -> new CopyOnWriteArrayList<>()).add(subscription);
         emitter.onCompletion(() -> removeEmitter(tenantId, subscription));
-        emitter.onTimeout(() -> removeEmitter(tenantId, subscription));
-        emitter.onError(ignored -> removeEmitter(tenantId, subscription));
-        try {
-            emitter.send(SseEmitter.event()
-                    .name("connected")
-                    .data(Map.of("tenantId", tenantId)));
-        } catch (IOException e) {
+        emitter.onTimeout(() -> {
             removeEmitter(tenantId, subscription);
-        }
+            emitter.complete();
+        });
+        emitter.onError(ignored -> removeEmitter(tenantId, subscription));
+        emitter.send(SseEmitter.event()
+                .name("connected")
+                .data(Map.of("tenantId", tenantId)));
+        tenantEmitters.compute(tenantId, (id, subscriptions) -> {
+            List<SseSubscription> active = subscriptions == null ? new CopyOnWriteArrayList<>() : subscriptions;
+            active.add(subscription);
+            return active;
+        });
         return emitter;
+    }
+
+    @Scheduled(fixedDelayString = "${rayflow.notifications.heartbeat-interval-ms:20000}",
+            scheduler = "notificationHeartbeatTaskScheduler")
+    public void sendStreamHeartbeats() {
+        tenantEmitters.forEach((tenantId, subscriptions) -> {
+            for (SseSubscription subscription : subscriptions) {
+                sendEvent(tenantId, subscription, SseEmitter.event().comment("heartbeat"));
+            }
+        });
     }
 
     public void recordInApp(NotificationChannel channel, String title, String content) {
@@ -222,30 +244,29 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
             return;
         }
         NotificationRecordResponse payload = NotificationRecordResponse.from(record);
-        List<SseSubscription> failed = new ArrayList<>();
-        for (SseSubscription subscription : List.copyOf(subscriptions)) {
+        for (SseSubscription subscription : subscriptions) {
             if (subscription.channelType() != null && !subscription.channelType().equals(record.getChannelType())) {
                 continue;
             }
-            try {
-                subscription.emitter().send(SseEmitter.event().name("notification").data(payload));
-            } catch (IOException e) {
-                failed.add(subscription);
-                log.debug("Remove closed notification SSE emitter for tenant {}", record.getTenantId());
-            }
+            sendEvent(record.getTenantId(), subscription, SseEmitter.event().name("notification").data(payload));
         }
-        failed.forEach(subscription -> removeEmitter(record.getTenantId(), subscription));
+    }
+
+    private void sendEvent(Long tenantId, SseSubscription subscription, SseEmitter.SseEventBuilder event) {
+        try {
+            subscription.emitter().send(event);
+        } catch (IOException | IllegalStateException e) {
+            // The servlet container handles async completion on a socket write failure.
+            removeEmitter(tenantId, subscription);
+            log.debug("Remove closed notification SSE emitter for tenant {}", tenantId, e);
+        }
     }
 
     private void removeEmitter(Long tenantId, SseSubscription subscription) {
-        List<SseSubscription> subscriptions = tenantEmitters.get(tenantId);
-        if (subscriptions == null) {
-            return;
-        }
-        subscriptions.remove(subscription);
-        if (subscriptions.isEmpty()) {
-            tenantEmitters.remove(tenantId);
-        }
+        tenantEmitters.computeIfPresent(tenantId, (id, subscriptions) -> {
+            subscriptions.remove(subscription);
+            return subscriptions.isEmpty() ? null : subscriptions;
+        });
     }
 
     private record SseSubscription(SseEmitter emitter, String channelType) {

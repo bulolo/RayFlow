@@ -41,7 +41,7 @@ class NotificationStreamWorkspaceTest {
     private final WorkspaceRolePermissionMapper permissionMapper = mock(WorkspaceRolePermissionMapper.class);
     private final TenantAccessService access = new TenantAccessService(users, tenants);
     private final MockMvc mvc = MockMvcBuilders
-            .standaloneSetup(new NotificationRecordController(new NotificationRecordService(access)))
+            .standaloneSetup(new NotificationRecordController(new NotificationRecordService(access, 600_000L)))
             .setControllerAdvice(new GlobalExceptionHandler())
             .addInterceptors(new AuthorizationInterceptor(access, mock(EditionService.class),
                     new WorkspacePermissionService(permissionMapper, access, memberships), mock(JobService.class)))
