@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
@@ -61,6 +62,26 @@ class NotificationDeliveryServiceTest {
         assertWecomStyle("[任务调度] 工作流运行取消通知", "状态: 已取消", "comment", "⏹", "运行取消");
         assertWecomStyle("[任务调度] 工作流触发失败告警", "状态: 失败", "comment", "🚫", "触发失败");
         assertWecomStyle("[Flink作业] 自动重启告警", "新状态: RESTARTING", "warning", "⚠️", "自动重启");
+        assertWecomStyle("[Flink作业] 运行完成通知", "新状态: FINISHED", "info", "✅", "运行成功");
+    }
+
+    @Test
+    void stylesRecoveredJobManagerOomAsWarning() throws Exception {
+        String title = "[Flink作业] JobManager 内存超限告警";
+        String content = "原状态: RUNNING\n新状态: RUNNING\n错误信息: JobManager Pod 被 OOMKilled。";
+        var payload = new ObjectMapper().readTree(service.buildPayload("wecom", title, content));
+        String markdown = payload.path("markdown").path("content").asText();
+
+        assertTrue(markdown.contains("### <font color=\"warning\">⚠️ " + title + "</font>"));
+        assertTrue(markdown.contains("> **通知类型：** 内存超限"));
+        assertTrue(markdown.contains("> **新状态：** RUNNING"));
+        assertFalse(markdown.contains("运行成功"));
+    }
+
+    @Test
+    void usesNeutralOrWarningStyleForUnrecognizedTitles() throws Exception {
+        assertWecomStyle("[Flink作业] Checkpoint 延迟告警", "新状态: RUNNING", "warning", "⚠️", "告警");
+        assertWecomStyle("[Flink作业] 状态变更通知", "新状态: RUNNING", "comment", "ℹ️", "通知");
     }
 
     @Test

@@ -205,10 +205,19 @@ public class NotificationDeliveryService {
         if (title.contains("自动重启")) {
             return new WecomAlertStyle("warning", "⚠️", "自动重启");
         }
+        if (title.contains("内存超限")) {
+            return new WecomAlertStyle("warning", "⚠️", "内存超限");
+        }
         if (title.contains("取消")) {
             return new WecomAlertStyle("comment", "⏹", "运行取消");
         }
-        return new WecomAlertStyle("info", "✅", "运行成功");
+        if (title.contains("告警")) {
+            return new WecomAlertStyle("warning", "⚠️", "告警");
+        }
+        if (title.contains("运行成功") || title.contains("运行完成")) {
+            return new WecomAlertStyle("info", "✅", "运行成功");
+        }
+        return new WecomAlertStyle("comment", "ℹ️", "通知");
     }
 
     private record WecomAlertStyle(String color, String icon, String label) {
