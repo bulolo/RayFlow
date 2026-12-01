@@ -156,7 +156,7 @@ export async function apiClient<T>(url: string, init?: RequestInit): Promise<T> 
           : typeof body === 'string'
             ? body
             : response.statusText || '请求失败';
-    const message = typeof rawMessage === 'string' && isHtmlText(rawMessage)
+    const message = typeof body === 'string' && isHtmlText(body)
       ? httpErrorMessage(response.status, response.statusText)
       : rawMessage || httpErrorMessage(response.status, response.statusText);
     const executionId = Number(response.headers.get('X-RayFlow-Execution-Id'));

@@ -5,17 +5,22 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.VariableMapper;
 import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.request.resource.VariableRequest;
+import com.rayflow.server.model.response.resource.VariableJobReferenceResponse;
 import com.rayflow.server.model.response.resource.VariableResponse;
 import com.rayflow.server.model.entity.Variable;
+import com.rayflow.server.model.entity.Job;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -24,25 +29,62 @@ public class VariableService extends ServiceImpl<VariableMapper, Variable> {
     private static final String BUILTIN_PAIMON_CATALOG_VARIABLE = BuiltinResourceNames.PAIMON_CATALOG_VARIABLE;
 
     private final TenantAccessService tenantAccessService;
+    private final JobMapper jobMapper;
+    private final WorkspacePermissionService workspacePermissionService;
 
     public List<VariableResponse> listCurrentTenantVariables() {
-        return buildTenantVariableQuery()
-                .list()
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        List<Variable> variables = buildTenantVariableQuery(tenantId).list();
+        Map<String, Long> referenceCounts = loadReferenceCounts(tenantId, variables);
+        return variables
                 .stream()
-                .map(this::toResponse)
+                .map(variable -> toResponse(variable, referenceCounts.getOrDefault(variable.getVariableName(), 0L)))
                 .toList();
     }
 
     public IPage<VariableResponse> pageCurrentTenantVariables(Page<Variable> page) {
-        return buildTenantVariableQuery()
-                .page(page)
-                .convert(this::toResponse);
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        Page<Variable> variables = buildTenantVariableQuery(tenantId).page(page);
+        Map<String, Long> referenceCounts = loadReferenceCounts(tenantId, variables.getRecords());
+        return variables.convert(variable -> toResponse(variable, referenceCounts.getOrDefault(variable.getVariableName(), 0L)));
     }
 
-    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<Variable> buildTenantVariableQuery() {
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<Variable> buildTenantVariableQuery(Long tenantId) {
         return lambdaQuery()
-                .eq(Variable::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(Variable::getTenantId, tenantId)
                 .orderByAsc(Variable::getVariableName);
+    }
+
+    private Map<String, Long> loadReferenceCounts(Long tenantId, List<Variable> variables) {
+        if (variables.isEmpty()) return Map.of();
+        Set<String> names = variables.stream().map(Variable::getVariableName).collect(Collectors.toSet());
+        return countJobReferences(loadReferenceJobs(tenantId), names);
+    }
+
+    public List<VariableJobReferenceResponse> listJobReferences(Long variableId) {
+        Variable variable = getRequired(variableId);
+        return loadReferenceJobs(variable.getTenantId()).stream()
+                .filter(job -> RuntimeVariableRenderer.referencedVariables(job.getContent(), job.getArgs())
+                        .contains(variable.getVariableName()))
+                .map(job -> new VariableJobReferenceResponse(job.getId(), job.getJobName(), job.getJobType()))
+                .toList();
+    }
+
+    private List<Job> loadReferenceJobs(Long tenantId) {
+        List<String> jobTypes = workspacePermissionService.jobTypesWithPermission("read");
+        return jobTypes.isEmpty() ? List.of() : jobMapper.listVariableReferenceSources(tenantId, jobTypes);
+    }
+
+    static Map<String, Long> countJobReferences(List<Job> jobs, Set<String> names) {
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (Job job : jobs) {
+            for (String name : RuntimeVariableRenderer.referencedVariables(job.getContent(), job.getArgs())) {
+                if (names.contains(name)) {
+                    counts.merge(name, 1L, Long::sum);
+                }
+            }
+        }
+        return counts;
     }
 
     public VariableResponse createVariable(VariableRequest request) {
@@ -56,7 +98,7 @@ public class VariableService extends ServiceImpl<VariableMapper, Variable> {
         entity.setDescription(trimToNull(request.getDescription()));
         entity.setTenantId(tenantId);
         save(entity);
-        return toResponse(entity);
+        return toResponse(entity, null);
     }
 
     public VariableResponse updateVariable(Long id, VariableRequest request) {
@@ -69,7 +111,7 @@ public class VariableService extends ServiceImpl<VariableMapper, Variable> {
         existing.setVariableValue(request.getVariableValue() == null ? "" : request.getVariableValue());
         existing.setDescription(trimToNull(request.getDescription()));
         updateById(existing);
-        return toResponse(existing);
+        return toResponse(existing, null);
     }
 
     public void deleteVariable(Long id) {
@@ -141,13 +183,14 @@ public class VariableService extends ServiceImpl<VariableMapper, Variable> {
         }
     }
 
-    private VariableResponse toResponse(Variable entity) {
+    private VariableResponse toResponse(Variable entity, Long referenceJobCount) {
         VariableResponse response = new VariableResponse();
         response.setId(entity.getId());
         response.setVariableName(entity.getVariableName());
         response.setVariableValue(entity.getVariableValue());
         response.setDescription(entity.getDescription());
         response.setSystemBuiltIn(isBuiltinPaimonCatalogVariable(entity.getVariableName()));
+        response.setReferenceJobCount(referenceJobCount);
         response.setCreatedAt(entity.getCreatedAt());
         response.setUpdatedAt(entity.getUpdatedAt());
         return response;

@@ -18,6 +18,15 @@ class FlinkMonitoringServiceTest {
     }
 
     @Test
+    void alignsRangesAndKeepsTheRequestedEndAcrossSeparateMetricCalls() {
+        assertEquals(1_800, FlinkMonitoringService.alignedQueryEnd(1_829, null, 30));
+        assertEquals(1_800, FlinkMonitoringService.alignedQueryEnd(1_829, 1_805L, 30));
+        assertEquals(1_800, FlinkMonitoringService.alignedQueryEnd(1_851, 1_805L, 30));
+        assertEquals(1_800, FlinkMonitoringService.alignedQueryEnd(1_829, 1_840L, 30));
+        assertEquals(1_800, FlinkMonitoringService.alignedQueryEnd(1_919, null, 120));
+    }
+
+    @Test
     void everyMetricUsesTheSelectedApplicationSelector() {
         List<String> metrics = List.of(
                 "tmCpu", "tmHeapUsedGiB", "tmHeapMaxGiB", "tmHeapUsagePercent", "tmGcTimeMsPerSecond",

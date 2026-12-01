@@ -72,8 +72,15 @@ export interface VariableResponse {
   variableValue?: string;
   description?: string;
   systemBuiltIn?: boolean;
+  referenceJobCount?: number;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface VariableJobReferenceResponse {
+  id?: number;
+  jobName?: string;
+  jobType?: string;
 }
 
 export interface UserUpdateRequest {
@@ -3762,6 +3769,7 @@ metric: string;
 namespace?: string;
 app?: string;
 hours?: number;
+end?: number;
 };
 
 export type ListFlinkMonitoringLabelsParams = {

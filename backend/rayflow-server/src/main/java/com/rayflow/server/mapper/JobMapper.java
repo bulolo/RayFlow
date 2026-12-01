@@ -5,10 +5,29 @@ import com.rayflow.server.model.entity.Job;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
+
+import java.util.List;
 
 @Mapper
 public interface JobMapper extends BaseMapper<Job> {
+
+    @Select("""
+            <script>
+            SELECT id, job_name, job_type, args,
+                   CASE WHEN job_type IN ('SQL', 'STARROCKS_SQL') THEN content END AS content
+              FROM rf_job
+             WHERE tenant_id = #{tenantId}
+               AND deleted = 0
+               AND job_type IN
+               <foreach collection="jobTypes" item="type" open="(" close=")" separator=",">#{type}</foreach>
+               AND (strpos(args, concat('$', '{')) > 0
+                    OR (job_type IN ('SQL', 'STARROCKS_SQL') AND strpos(content, concat('$', '{')) > 0))
+             ORDER BY job_name, id
+            </script>
+            """)
+    List<Job> listVariableReferenceSources(@Param("tenantId") Long tenantId, @Param("jobTypes") List<String> jobTypes);
 
     @Delete("DELETE FROM rf_job WHERE id = #{jobId} AND tenant_id = #{tenantId}")
     int hardDeleteById(@Param("jobId") Long jobId, @Param("tenantId") Long tenantId);

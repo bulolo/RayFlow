@@ -7,8 +7,10 @@ import java.time.DateTimeException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -55,6 +57,22 @@ final class RuntimeVariableRenderer {
         }
         matcher.appendTail(rendered);
         return rendered.toString();
+    }
+
+    static Set<String> referencedVariables(String... values) {
+        Set<String> names = new LinkedHashSet<>();
+        for (String value : values) {
+            if (value == null || !value.contains("${")) continue;
+            Matcher matcher = PLACEHOLDER_PATTERN.matcher(value);
+            while (matcher.find()) {
+                String expression = matcher.group(1);
+                String name = expression.trim();
+                if (VARIABLE_NAME_PATTERN.matcher(name).matches() && tryFormatDate(expression) == null) {
+                    names.add(name);
+                }
+            }
+        }
+        return names;
     }
 
     private static String renderDatePlaceholders(String value) {

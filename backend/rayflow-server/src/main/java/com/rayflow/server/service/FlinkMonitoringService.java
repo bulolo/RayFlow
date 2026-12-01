@@ -81,10 +81,11 @@ public class FlinkMonitoringService {
         return true;
     }
 
-    public JsonNode query(String metric, String namespace, String app, int hours) {
+    public JsonNode query(String metric, String namespace, String app, int hours, Long requestedEnd) {
         requirePlugin();
         if (!StringUtils.hasText(namespace) || !StringUtils.hasText(app)) throw badRequest("请选择一个命名空间和 Flink 作业后再查询监控指标");
         if (hours < 1 || hours > 72) throw badRequest("时间范围必须在 1 到 72 小时之间");
+        if (requestedEnd != null && requestedEnd <= 0) throw badRequest("结束时间必须是正数 Unix 秒");
         FlinkMonitoringConfig config = findCurrent();
         if (config == null) throw badRequest("请先配置 Prometheus 数据源和命名空间");
         List<String> allowedNamespaces = readNamespaces(config.getNamespaces());
@@ -98,11 +99,16 @@ public class FlinkMonitoringService {
             case "jmProcessMemoryLimitGiB", "jmProcessMemoryUsedGiB" -> processResourceExpression(metric, processContainerSelector(namespace, app, "jobmanager"));
             default -> metricExpression(metric, appSelector);
         };
-        long end = System.currentTimeMillis() / 1000;
-        long start = end - hours * 3600L;
         int stepSeconds = hours > 24 ? 120 : 30;
+        long end = alignedQueryEnd(System.currentTimeMillis() / 1000, requestedEnd, stepSeconds);
+        long start = end - hours * 3600L;
         String query = encode(expression) + "&start=" + start + "&end=" + end + "&step=" + stepSeconds;
         return requestPrometheus(configData(config), "/api/v1/query_range?query=" + query).path("data").path("result");
+    }
+
+    static long alignedQueryEnd(long now, Long requestedEnd, int stepSeconds) {
+        long end = requestedEnd == null ? now : Math.min(requestedEnd, now);
+        return end - end % stepSeconds;
     }
 
     public List<String> labelValues(String label, String namespace) {

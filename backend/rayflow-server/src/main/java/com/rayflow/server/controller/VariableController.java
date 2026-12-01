@@ -5,6 +5,7 @@ import com.rayflow.server.security.RequireWorkspacePermission;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.resource.VariableRequest;
+import com.rayflow.server.model.response.resource.VariableJobReferenceResponse;
 import com.rayflow.server.model.response.resource.VariableResponse;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
@@ -22,6 +23,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @Tag(name = "Variable Management")
 @RestController
@@ -46,6 +49,12 @@ public class VariableController {
                 pagination.toPage()
         );
         return R.ok(PageResponse.fromPage(variables));
+    }
+
+    @Operation(summary = "查看引用变量的作业", operationId = "listVariableJobReferences")
+    @GetMapping("/{id}/job-references")
+    public R<List<VariableJobReferenceResponse>> references(@PathVariable Long id) {
+        return R.ok(variableService.listJobReferences(id));
     }
 
     @Operation(summary = "创建变量", operationId = "createVariable")

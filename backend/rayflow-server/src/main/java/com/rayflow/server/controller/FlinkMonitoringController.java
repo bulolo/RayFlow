@@ -49,8 +49,9 @@ public class FlinkMonitoringController {
     public R<JsonNode> query(@RequestParam String metric,
                              @RequestParam(required = false) String namespace,
                              @RequestParam(required = false) String app,
-                             @RequestParam(defaultValue = "1") int hours) {
-        return R.ok(service.query(metric, namespace, app, hours));
+                             @RequestParam(defaultValue = "1") int hours,
+                             @RequestParam(required = false) Long end) {
+        return R.ok(service.query(metric, namespace, app, hours, end));
     }
 
     @GetMapping("/labels")

@@ -17,6 +17,8 @@ public class VariableResponse {
 
     private Boolean systemBuiltIn;
 
+    private Long referenceJobCount;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

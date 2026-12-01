@@ -29,6 +29,7 @@ import type {
   NoResponseData,
   PageResponseVariableResponse,
   RVoid,
+  VariableJobReferenceResponse,
   VariableRequest,
   VariableResponse
 } from './sdk.schemas';
@@ -375,3 +376,97 @@ export const useCreateVariable = <TError = ErrorType<RVoid>,
       > => {
       return useMutation(getCreateVariableMutationOptions(options), queryClient);
     }
+    export const getListVariableJobReferencesUrl = (id: number,) => {
+
+
+
+
+  return `/api/variables/${encodeURIComponent(String(id))}/job-references`
+}
+
+/**
+ * @summary 查看引用变量的作业
+ */
+export const listVariableJobReferences = async (id: number, options?: RequestInit): Promise<VariableJobReferenceResponse[]> => {
+
+  return customFetch<VariableJobReferenceResponse[]>(getListVariableJobReferencesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListVariableJobReferencesQueryKey = (id: number,) => {
+    return [
+    `/api/variables/${id}/job-references`
+    ] as const;
+    }
+
+
+export const getListVariableJobReferencesQueryOptions = <TData = Awaited<ReturnType<typeof listVariableJobReferences>>, TError = ErrorType<RVoid>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariableJobReferences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListVariableJobReferencesQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVariableJobReferences>>> = ({ signal }) => listVariableJobReferences(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listVariableJobReferences>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListVariableJobReferencesQueryResult = NonNullable<Awaited<ReturnType<typeof listVariableJobReferences>>>
+export type ListVariableJobReferencesQueryError = ErrorType<RVoid>
+
+
+export function useListVariableJobReferences<TData = Awaited<ReturnType<typeof listVariableJobReferences>>, TError = ErrorType<RVoid>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariableJobReferences>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVariableJobReferences>>,
+          TError,
+          Awaited<ReturnType<typeof listVariableJobReferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVariableJobReferences<TData = Awaited<ReturnType<typeof listVariableJobReferences>>, TError = ErrorType<RVoid>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariableJobReferences>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVariableJobReferences>>,
+          TError,
+          Awaited<ReturnType<typeof listVariableJobReferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVariableJobReferences<TData = Awaited<ReturnType<typeof listVariableJobReferences>>, TError = ErrorType<RVoid>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariableJobReferences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 查看引用变量的作业
+ */
+
+export function useListVariableJobReferences<TData = Awaited<ReturnType<typeof listVariableJobReferences>>, TError = ErrorType<RVoid>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariableJobReferences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListVariableJobReferencesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}

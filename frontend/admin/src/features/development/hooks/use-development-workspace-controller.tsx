@@ -279,6 +279,7 @@ export function useDevelopmentWorkspaceController({
     handleDeleteVariable,
     handleUpdateVariable,
     isLoading: variablesLoading,
+    refetchVariables,
     variables: variableRows,
   } = useDevelopmentVariables();
   const {
@@ -398,18 +399,17 @@ export function useDevelopmentWorkspaceController({
     await Promise.all([refetchJobs(), debouncedJobSearch.trim() ? refetchSearchedJobs() : Promise.resolve()]);
   }, [debouncedJobSearch, refetchJobs, refetchSearchedJobs]);
   const refetchActiveJobs = useCallback(async () => {
-    if (viewMode === 'ops') {
-      await refetchOpsJobs();
-      return;
-    }
-    await refetchDevelopJobs();
-  }, [refetchDevelopJobs, refetchOpsJobs, viewMode]);
+    await Promise.all([
+      viewMode === 'ops' ? refetchOpsJobs() : refetchDevelopJobs(),
+      refetchVariables(),
+    ]);
+  }, [refetchDevelopJobs, refetchOpsJobs, refetchVariables, viewMode]);
   const refetchAllJobs = useCallback(async () => {
     await Promise.all([refetchDevelopJobs(), refetchOpsJobs()]);
   }, [refetchDevelopJobs, refetchOpsJobs]);
   const refetchActiveJobsAndClusters = useCallback(async () => {
-    await Promise.all([viewMode === 'ops' ? refetchOpsJobs() : refetchDevelopJobs(), refetchClusters()]);
-  }, [refetchClusters, refetchDevelopJobs, refetchOpsJobs, viewMode]);
+    await Promise.all([refetchActiveJobs(), refetchClusters()]);
+  }, [refetchActiveJobs, refetchClusters]);
   const selectedOpsJobs = useMemo(() => {
     const selectedIds = new Set(selectedOpsJobIds);
     return opsRows.filter((job) => job.id && selectedIds.has(job.id));

@@ -71,6 +71,22 @@ describe('apiClient response contract', () => {
     });
   });
 
+  it('preserves structured SQL errors containing parser token names', async () => {
+    const message = 'SQL parse failed. Was expecting one of: <IDENTIFIER>, <QUOTED_IDENTIFIER>';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
+      JSON.stringify({ code: 400, msg: message }),
+      { status: 400, headers: { 'Content-Type': 'application/json' } },
+    ));
+    await expect(apiClient('/api/resources/paimon')).rejects.toMatchObject({ status: 400, message });
+  });
+
+  it('replaces an HTML error page with the generic HTTP error', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html><body>Bad request</body></html>', {
+      status: 400, headers: { 'Content-Type': 'text/html' },
+    }));
+    await expect(apiClient('/api/resources/paimon')).rejects.toMatchObject({ status: 400, message: '请求参数不正确' });
+  });
+
   it('preserves a cancelled request instead of reporting a network failure', async () => {
     const controller = new AbortController();
     const reason = new DOMException('Request cancelled', 'AbortError');

@@ -6,8 +6,10 @@ import { Badge, Button, Modal, Field, Textarea, Tooltip } from '@/components/ui'
 import { FloatingMenu } from '@/components/ui/floating-menu';
 import { normalizeVariableName } from '@/features/development/lib/variables';
 import type { VariableDraft } from '@/features/development/types';
-import type { VariableResponse } from '@/shared/api';
+import { useListVariableJobReferences, type VariableResponse } from '@/shared/api';
+import { jobTypeLabel } from '@/shared/domain/job-labels';
 import { toast } from '@/lib/toast';
+import { useTenantStore } from '@/stores/tenant-store';
 
 const EMPTY_DRAFT: VariableDraft = {
   name: '',
@@ -29,6 +31,7 @@ interface VariablesPanelProps {
   isLoading: boolean;
   onCreate: (draft: VariableDraft) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
+  onOpenJob: (id: number) => void;
   onUpdate: (id: number, draft: VariableDraft) => Promise<void>;
   variables: VariableResponse[];
 }
@@ -39,6 +42,7 @@ export function VariablesPanel({
   isLoading,
   onCreate,
   onDelete,
+  onOpenJob,
   onUpdate,
   variables,
 }: VariablesPanelProps) {
@@ -47,8 +51,18 @@ export function VariablesPanel({
   const [submitting, setSubmitting] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [referenceVariable, setReferenceVariable] = useState<VariableResponse | null>(null);
   const [copyMenuKey, setCopyMenuKey] = useState<string | null>(null);
   const copyMenuTriggerRef = useRef<HTMLElement | null>(null);
+  const tenantSlug = useTenantStore((state) => state.selectedTenantSlug) ?? 'default';
+  const referenceId = referenceVariable?.id;
+  const references = useListVariableJobReferences(referenceId ?? 0, {
+    query: {
+      enabled: Boolean(referenceId),
+      queryKey: ['listVariableJobReferences', tenantSlug, referenceId],
+      staleTime: 0,
+    },
+  });
 
   const unresolved = useMemo(
     () => currentPlaceholders.filter((name) => !variables.some((item) => item.variableName === name)),
@@ -229,6 +243,11 @@ export function VariablesPanel({
                             <span className="truncate">{`\${${variable.variableName ?? ''}}`}</span>
                           </span></Tooltip>
                         </div>
+                        {typeof variable.referenceJobCount === 'number' && variable.id ? (
+                          <button type="button" className="mt-1 rounded text-[11px] font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={() => setReferenceVariable(variable)}>
+                            引用 {variable.referenceJobCount} 个作业
+                          </button>
+                        ) : null}
                       </div>
 
                       <div className="flex shrink-0 items-center gap-0.5">
@@ -348,6 +367,34 @@ export function VariablesPanel({
             </div>
           ) : null}
         </div>
+      </Modal>
+
+      <Modal open={referenceVariable !== null} onOpenChange={(open) => { if (!open) setReferenceVariable(null); }}
+        title={`引用「${referenceVariable?.variableName ?? ''}」的作业`} size="lg" showFooter={false}
+      >
+        {references.isPending ? (
+          <div role="status" className="py-6 text-center text-sm text-muted-foreground">正在加载引用作业…</div>
+        ) : references.isError ? (
+          <div className="flex items-center justify-between gap-3 py-3 text-sm text-muted-foreground">
+            <span>读取引用作业失败</span>
+            <Button size="sm" variant="secondary" onClick={() => void references.refetch()}>重试</Button>
+          </div>
+        ) : references.data?.length ? (
+          <ul className="divide-y divide-border">
+            {references.data.map((job) => (
+              <li key={job.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <button type="button" className="min-w-0 truncate text-left font-medium text-primary hover:underline" onClick={() => {
+                  if (job.id == null) return;
+                  setReferenceVariable(null);
+                  onOpenJob(job.id);
+                }}>{job.jobName ?? '未命名作业'}</button>
+                <span className="shrink-0 text-xs text-muted-foreground">{jobTypeLabel(job.jobType)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="py-6 text-center text-sm text-muted-foreground">暂无作业引用此变量</div>
+        )}
       </Modal>
 
       <Modal

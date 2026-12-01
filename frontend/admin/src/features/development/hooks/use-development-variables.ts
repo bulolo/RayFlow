@@ -77,6 +77,7 @@ export function useDevelopmentVariables() {
     handleDeleteVariable,
     handleUpdateVariable,
     isLoading: variables.isLoading,
+    refetchVariables: variables.refetch,
     variables: variableRows,
   };
 }

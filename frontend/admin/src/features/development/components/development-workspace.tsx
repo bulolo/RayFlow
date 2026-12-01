@@ -379,6 +379,7 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
                 isLoading={variablesLoading}
                 onCreate={handleCreateVariable}
                 onDelete={handleDeleteVariable}
+                onOpenJob={openJobTab}
                 onUpdate={handleUpdateVariable}
                 variables={variableRows}
               />
