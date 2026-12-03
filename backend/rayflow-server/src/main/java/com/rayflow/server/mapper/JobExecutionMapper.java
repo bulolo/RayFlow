@@ -5,6 +5,7 @@ import com.rayflow.server.model.entity.JobExecution;
 import com.rayflow.server.model.enums.FlinkExecutionStatus;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Result;
 import org.apache.ibatis.annotations.Results;
@@ -209,15 +210,25 @@ public interface JobExecutionMapper extends BaseMapper<JobExecution> {
             """)
     int claimFlinkRestart(@Param("executionId") Long executionId, @Param("eventTime") long eventTime);
 
-    @Update("""
-            UPDATE rf_job_execution
+    // The legacy OOM cursor now tracks observations from the same application Pod scan.
+    @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)
+    @Select(value = """
+            WITH previous AS (
+                SELECT id, jobmanager_oom_observed_ms AS observed_ms
+                  FROM rf_job_execution
+                 WHERE id = #{executionId}
+                   AND deleted = 0
+                   AND status IN ('SUBMITTING', 'RUNNING', 'RESTARTING')
+                   AND jobmanager_oom_observed_ms < #{eventTime}
+                 FOR UPDATE
+            )
+            UPDATE rf_job_execution e
                SET jobmanager_oom_observed_ms = #{eventTime}
-             WHERE id = #{executionId}
-               AND deleted = 0
-               AND status IN ('SUBMITTING', 'RUNNING', 'RESTARTING')
-               AND jobmanager_oom_observed_ms < #{eventTime}
-            """)
-    int claimJobManagerOom(@Param("executionId") Long executionId, @Param("eventTime") long eventTime);
+              FROM previous
+             WHERE e.id = previous.id
+            RETURNING previous.observed_ms
+            """, affectData = true)
+    Long claimKubernetesObservations(@Param("executionId") Long executionId, @Param("eventTime") long eventTime);
 
     @Update("""
             UPDATE rf_job_execution

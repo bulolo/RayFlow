@@ -205,6 +205,12 @@ public class NotificationDeliveryService {
         if (title.contains("自动重启")) {
             return new WecomAlertStyle("warning", "⚠️", "自动重启");
         }
+        if (title.contains(JobAlertService.FLINK_RESTART_ALERT)) {
+            return new WecomAlertStyle("warning", "⚠️", "Flink 作业重启");
+        }
+        if (title.contains(JobAlertService.POD_RESTART_ALERT)) {
+            return new WecomAlertStyle("warning", "⚠️", "Pod 容器重启");
+        }
         if (title.contains("内存超限")) {
             return new WecomAlertStyle("warning", "⚠️", "内存超限");
         }

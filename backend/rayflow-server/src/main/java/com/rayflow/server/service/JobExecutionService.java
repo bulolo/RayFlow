@@ -246,8 +246,8 @@ public class JobExecutionService extends ServiceImpl<JobExecutionMapper, JobExec
         return executionId != null && baseMapper.claimFlinkRestart(executionId, eventTime) == 1;
     }
 
-    public boolean claimJobManagerOom(Long executionId, long eventTime) {
-        return executionId != null && baseMapper.claimJobManagerOom(executionId, eventTime) == 1;
+    public Long claimKubernetesObservations(Long executionId, long eventTime) {
+        return baseMapper.claimKubernetesObservations(executionId, eventTime);
     }
 
     public List<JobExecution> listCleanupCandidates(int limit) {

@@ -28,6 +28,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class JobAlertService {
 
+    static final String FLINK_RESTART_ALERT = "Flink 作业重启告警";
+    static final String POD_RESTART_ALERT = "Kubernetes Pod 容器重启告警";
+    static final String JOB_MANAGER_OOM_ALERT = "JobManager 内存超限告警";
+
     private static final String SCHEDULE_ACTOR_NAME = "系统调度";
 
     private final NotificationChannelService notificationChannelService;
@@ -151,7 +155,7 @@ public class JobAlertService {
             String previousStatus,
             String flinkJobId,
             String errorLog) {
-        notifyRuntimeIncident(job, executionId, previousStatus, "RESTARTING", flinkJobId, errorLog, "自动重启告警");
+        notifyRuntimeIncident(job, executionId, previousStatus, "RESTARTING", flinkJobId, errorLog, FLINK_RESTART_ALERT);
     }
 
     public void notifyRuntimeIncident(
@@ -184,7 +188,7 @@ public class JobAlertService {
                 currentStatus,
                 flinkJobId,
                 errorLog,
-                "Flink 自动恢复");
+                FLINK_RESTART_ALERT.equals(eventName) ? "Flink 自动恢复" : "Kubernetes");
         try {
             notificationChannelService.sendAlert(alertJob.getAlertChannelId(),
                     title,
@@ -193,7 +197,7 @@ public class JobAlertService {
                     job.getId(),
                     alertJob.getJobName(), alertJob.getAlertRecipients());
         } catch (Exception e) {
-            log.error("[JobAlertService] failed to send job restart alert: jobId={}, channelId={}, error={}",
+            log.error("[JobAlertService] failed to send runtime alert: jobId={}, channelId={}, error={}",
                     job.getId(), alertJob.getAlertChannelId(), e.getMessage());
         }
     }

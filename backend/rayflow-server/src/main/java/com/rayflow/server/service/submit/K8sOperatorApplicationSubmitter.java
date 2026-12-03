@@ -89,7 +89,7 @@ public class K8sOperatorApplicationSubmitter {
             if (resource == null) {
                 String error = "FlinkDeployment 已不存在，按人工取消处理: " + deploymentName;
                 return new OperatorStatus("CANCELED", false, null, error,
-                        operatorStatusSnapshot(deploymentName, null, null, null, error), null);
+                        operatorStatusSnapshot(deploymentName, null, null, null, error), null, List.of());
             }
             String jobState = stringValue(resource.get("status", "jobStatus", "state"));
             String runtimeJobId = stringValue(resource.get("status", "jobStatus", "jobId"));
@@ -100,31 +100,59 @@ public class K8sOperatorApplicationSubmitter {
                     stringValue(resource.get("status", "jobStatus", "error")),
                     stringValue(resource.get("status", "reconciliationStatus", "error"))
             );
+            List<Pod> pods = listApplicationPods(client, namespace(cluster), deploymentName);
+            JobManagerOom oom = pods.stream()
+                    .filter(pod -> "jobmanager".equals(pod.getMetadata().getLabels().get("component")))
+                    .flatMap(K8sOperatorApplicationSubmitter::jobManagerOoms)
+                    .max(Comparator.comparing(JobManagerOom::finishedAt))
+                    .orElse(null);
+            List<PodRestart> restarts = pods.stream()
+                    .flatMap(K8sOperatorApplicationSubmitter::podRestarts)
+                    .sorted(Comparator.comparing(PodRestart::finishedAt))
+                    .toList();
             return new OperatorStatus(
                     K8sOperatorJobPolicy.mapStatus(jobState, lifecycleState, jobManagerDeploymentStatus, error),
                     JobStatus.isRestartingRuntimeState(jobState),
                     runtimeJobId,
                     error,
                     operatorStatusSnapshot(deploymentName, jobState, lifecycleState, jobManagerDeploymentStatus, error),
-                    getJobManagerOom(client, namespace(cluster), deploymentName));
+                    oom, restarts);
         } catch (Exception e) {
             log.warn("Failed to read FlinkDeployment status: deployment={}, error={}", deploymentName, e.getMessage());
             return null;
         }
     }
 
-    private JobManagerOom getJobManagerOom(KubernetesClient client, String namespace, String deploymentName) {
+    private List<Pod> listApplicationPods(KubernetesClient client, String namespace, String deploymentName) {
         try {
             return client.pods().inNamespace(namespace)
-                    .withLabels(Map.of("app", deploymentName, "component", "jobmanager"))
-                    .list().getItems().stream()
-                    .flatMap(K8sOperatorApplicationSubmitter::jobManagerOoms)
-                    .max(Comparator.comparing(JobManagerOom::finishedAt))
-                    .orElse(null);
+                    .withLabel("app", deploymentName)
+                    .list().getItems();
         } catch (Exception e) {
-            log.debug("Failed to read JobManager termination status: deployment={}, error={}", deploymentName, e.getMessage());
-            return null;
+            log.debug("Failed to read application Pod status: deployment={}, error={}", deploymentName, e.getMessage());
+            return List.of();
         }
+    }
+
+    static Stream<PodRestart> podRestarts(Pod pod) {
+        String component = pod.getMetadata().getLabels().get("component");
+        if (!("jobmanager".equals(component) || "taskmanager".equals(component))
+                || pod.getStatus() == null || pod.getStatus().getContainerStatuses() == null) {
+            return Stream.empty();
+        }
+        return pod.getStatus().getContainerStatuses().stream()
+                .filter(container -> "flink-main-container".equals(container.getName())
+                        && container.getRestartCount() != null && container.getRestartCount() > 0
+                        && container.getLastState() != null && container.getLastState().getTerminated() != null)
+                .flatMap(container -> {
+                    var termination = container.getLastState().getTerminated();
+                    Instant finishedAt = parseTerminationTime(termination.getFinishedAt());
+                    if (finishedAt == null || ("jobmanager".equals(component) && "OOMKilled".equals(termination.getReason()))) {
+                        return Stream.empty();
+                    }
+                    return Stream.of(new PodRestart(pod.getMetadata().getName(), component, container.getRestartCount(),
+                            termination.getReason(), finishedAt));
+                });
     }
 
     static Stream<JobManagerOom> jobManagerOoms(Pod pod) {
@@ -512,9 +540,11 @@ public class K8sOperatorApplicationSubmitter {
 
     public record OperatorStatus(
             String status, boolean restarting, String runtimeJobId, String errorLog, String statusSnapshot,
-            JobManagerOom jobManagerOom) {}
+            JobManagerOom jobManagerOom, List<PodRestart> podRestarts) {}
 
     public record JobManagerOom(String podName, Instant finishedAt) {}
+
+    public record PodRestart(String podName, String component, int restartCount, String reason, Instant finishedAt) {}
 
     public record OperatorDeployment(String name, String runtimeJobId, String status, String errorLog, String statusSnapshot) {}
 }

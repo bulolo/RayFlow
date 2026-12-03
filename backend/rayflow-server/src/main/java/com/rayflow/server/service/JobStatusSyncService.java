@@ -232,12 +232,12 @@ public class JobStatusSyncService {
                 RestartObservation restart = readK8sRestart(cluster, trackingId, diagnosisJobId,
                         status.restarting(), status.errorLog());
                 return new RuntimeStatus(status.status(), status.restarting(), restart.errorLog(), status.statusSnapshot(),
-                        status.runtimeJobId(), restart.time(), observedRestartTime, status.jobManagerOom());
+                        status.runtimeJobId(), restart.time(), observedRestartTime, status.jobManagerOom(), status.podRestarts());
             }
             String errorLog = JobStatus.FAILED.is(status.status())
                     ? flinkJobFailureDiagnosisService.resolveFailureLog(cluster, diagnosisJobId, trackingId, status.errorLog()) : status.errorLog();
             return new RuntimeStatus(status.status(), status.restarting(), errorLog, status.statusSnapshot(),
-                    status.runtimeJobId(), 0L, observedRestartTime, status.jobManagerOom());
+                    status.runtimeJobId(), 0L, observedRestartTime, status.jobManagerOom(), status.podRestarts());
         }
         FlinkRestClient restClient = createRestClient(cluster);
         FlinkRestClient.JobRuntimeStatus status;
@@ -260,7 +260,7 @@ public class JobStatusSyncService {
         String errorLog = JobStatus.FAILED.is(mappedState) || restarting
                 ? restClient.getJobExceptionLog(knownFlinkJobId) : null;
         return new RuntimeStatus(mappedState, restarting, errorLog, null, knownFlinkJobId,
-                status.restartTime(), observedRestartTime, null);
+                status.restartTime(), observedRestartTime, null, List.of());
     }
 
     RestartObservation readK8sRestart(
@@ -296,12 +296,7 @@ public class JobStatusSyncService {
         }
         String runtimeJobId = StringUtils.hasText(runtimeStatus.flinkJobId()) ? runtimeStatus.flinkJobId() : flinkJobId;
         String observedStatus = runtimeStatus.restarting() ? "RESTARTING" : runtimeStatus.status();
-        var oom = runtimeStatus.jobManagerOom();
-        if (oom != null && jobExecutionService.claimJobManagerOom(executionId, oom.finishedAt().toEpochMilli())) {
-            jobAlertService.notifyRuntimeIncident(job, executionId, previousStatus, observedStatus, runtimeJobId,
-                    "JobManager Pod " + oom.podName() + " 于 " + oom.finishedAt() + " 被 OOMKilled。",
-                    "JobManager 内存超限告警");
-        }
+        notifyKubernetesIncidents(job, executionId, previousStatus, observedStatus, runtimeJobId, runtimeStatus);
         long flinkRestartTime = runtimeStatus.flinkRestartTime();
         if (flinkRestartTime > 0L && jobExecutionService.claimFlinkRestart(executionId, flinkRestartTime)) {
             String details = "Flink 作业于 " + Instant.ofEpochMilli(flinkRestartTime) + " 进入 RESTARTING。";
@@ -309,7 +304,32 @@ public class JobStatusSyncService {
                 details += "\n" + runtimeStatus.errorLog();
             }
             jobAlertService.notifyRuntimeIncident(job, executionId, previousStatus, observedStatus, runtimeJobId,
-                    details, "自动重启告警");
+                    details, JobAlertService.FLINK_RESTART_ALERT);
+        }
+    }
+
+    private void notifyKubernetesIncidents(Job job, Long executionId, String previousStatus, String observedStatus,
+                                           String runtimeJobId, RuntimeStatus runtimeStatus) {
+        var oom = runtimeStatus.jobManagerOom();
+        var restarts = runtimeStatus.podRestarts();
+        if (oom == null && restarts.isEmpty()) return;
+        long oomTime = oom == null ? 0L : oom.finishedAt().toEpochMilli();
+        long restartTime = restarts.stream().mapToLong(restart -> restart.finishedAt().toEpochMilli()).max().orElse(0L);
+        Long previousObservation = jobExecutionService.claimKubernetesObservations(executionId, Math.max(oomTime, restartTime));
+        if (previousObservation == null) return;
+        if (oom != null && oomTime > previousObservation) {
+            jobAlertService.notifyRuntimeIncident(job, executionId, previousStatus, observedStatus, runtimeJobId,
+                    "JobManager Pod " + oom.podName() + " 于 " + oom.finishedAt() + " 被 OOMKilled。",
+                    JobAlertService.JOB_MANAGER_OOM_ALERT);
+        }
+        for (var restart : restarts) {
+            if (restart.finishedAt().toEpochMilli() <= previousObservation) continue;
+            String role = "jobmanager".equals(restart.component()) ? "JobManager" : "TaskManager";
+            String reason = StringUtils.hasText(restart.reason()) ? restart.reason() : "未知";
+            jobAlertService.notifyRuntimeIncident(job, executionId, previousStatus, observedStatus, runtimeJobId,
+                    "%s Pod %s 的 Flink 容器发生重启（累计 %d 次）。上次终止时间：%s，原因：%s。"
+                            .formatted(role, restart.podName(), restart.restartCount(), restart.finishedAt(), reason),
+                    JobAlertService.POD_RESTART_ALERT);
         }
     }
 
@@ -432,10 +452,11 @@ public class JobStatusSyncService {
 
     private record RuntimeStatus(
             String status, boolean restarting, String errorLog, String operatorStatusSnapshot, String flinkJobId,
-            long flinkRestartTime, Long observedRestartTime, K8sOperatorApplicationSubmitter.JobManagerOom jobManagerOom) {
+            long flinkRestartTime, Long observedRestartTime, K8sOperatorApplicationSubmitter.JobManagerOom jobManagerOom,
+            List<K8sOperatorApplicationSubmitter.PodRestart> podRestarts) {
 
         private RuntimeStatus(String status, boolean restarting, String errorLog, String operatorStatusSnapshot, String flinkJobId) {
-            this(status, restarting, errorLog, operatorStatusSnapshot, flinkJobId, 0L, null, null);
+            this(status, restarting, errorLog, operatorStatusSnapshot, flinkJobId, 0L, null, null, List.of());
         }
     }
 

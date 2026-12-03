@@ -45,6 +45,33 @@ class K8sOperatorApplicationSubmitterTest {
     }
 
     @Test
+    void reportsOnlyMainContainerRestartsAndKeepsJobManagerOomSeparate() {
+        var terminated = new ContainerStateBuilder().withNewTerminated()
+                .withReason("Error").withFinishedAt("2026-11-30T07:32:05Z").endTerminated().build();
+        var main = new ContainerStatusBuilder().withName("flink-main-container")
+                .withRestartCount(2).withLastState(terminated).build();
+        var sidecar = new ContainerStatusBuilder(main).withName("sidecar").build();
+        var taskManager = new PodBuilder().withNewMetadata().withName("taskmanager-pod")
+                .addToLabels("component", "taskmanager").endMetadata()
+                .withNewStatus().withContainerStatuses(main, sidecar).endStatus().build();
+        assertEquals(List.of(new K8sOperatorApplicationSubmitter.PodRestart("taskmanager-pod", "taskmanager", 2,
+                "Error", Instant.parse("2026-11-30T07:32:05Z"))),
+                K8sOperatorApplicationSubmitter.podRestarts(taskManager).toList());
+
+        var unrestarted = new PodBuilder(taskManager).editStatus()
+                .withContainerStatuses(new ContainerStatusBuilder(main).withRestartCount(0).build(), sidecar)
+                .endStatus().build();
+        assertTrue(K8sOperatorApplicationSubmitter.podRestarts(unrestarted).toList().isEmpty());
+
+        var oom = new ContainerStatusBuilder(main).editLastState().editTerminated().withReason("OOMKilled")
+                .endTerminated().endLastState().build();
+        var jobManager = new PodBuilder(taskManager).editMetadata().addToLabels("component", "jobmanager").endMetadata()
+                .editStatus().withContainerStatuses(oom).endStatus().build();
+        assertTrue(K8sOperatorApplicationSubmitter.podRestarts(jobManager).toList().isEmpty());
+        assertEquals(1, K8sOperatorApplicationSubmitter.jobManagerOoms(jobManager).count());
+    }
+
+    @Test
     void mapsFlinkImageVersionToOperatorEnum() {
         FlinkCluster cluster = new FlinkCluster();
         cluster.setFlinkVersion("2.2.1");

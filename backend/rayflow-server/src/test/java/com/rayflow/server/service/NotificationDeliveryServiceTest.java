@@ -62,6 +62,8 @@ class NotificationDeliveryServiceTest {
         assertWecomStyle("[任务调度] 工作流运行取消通知", "状态: 已取消", "comment", "⏹", "运行取消");
         assertWecomStyle("[任务调度] 工作流触发失败告警", "状态: 失败", "comment", "🚫", "触发失败");
         assertWecomStyle("[Flink作业] 自动重启告警", "新状态: RESTARTING", "warning", "⚠️", "自动重启");
+        assertWecomStyle("[Flink作业] Flink 作业重启告警", "新状态: RESTARTING", "warning", "⚠️", "Flink 作业重启");
+        assertWecomStyle("[Flink作业] Kubernetes Pod 容器重启告警", "新状态: RUNNING", "warning", "⚠️", "Pod 容器重启");
         assertWecomStyle("[Flink作业] 运行完成通知", "新状态: FINISHED", "info", "✅", "运行成功");
     }
 

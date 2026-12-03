@@ -18,6 +18,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Instant;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -203,11 +204,15 @@ class JobStatusSyncServiceTest {
         Instant oomTime = Instant.parse("2026-11-30T07:32:05Z");
         Instant restartTime = Instant.parse("2026-11-30T07:33:00Z");
         var oom = new K8sOperatorApplicationSubmitter.JobManagerOom("jobmanager-pod", oomTime);
+        Instant podRestartTime = Instant.parse("2026-11-30T07:32:20Z");
+        var podRestart = new K8sOperatorApplicationSubmitter.PodRestart(
+                "taskmanager-pod", "taskmanager", 2, "Error", podRestartTime);
         when(submitter.getStatus(cluster, "application-deployment")).thenReturn(
-                new K8sOperatorApplicationSubmitter.OperatorStatus("RUNNING", false, "application-job", null, "{}", oom));
+                new K8sOperatorApplicationSubmitter.OperatorStatus(
+                        "RUNNING", false, "application-job", null, "{}", oom, List.of(podRestart)));
         doReturn(new JobStatusSyncService.RestartObservation(restartTime.toEpochMilli(), null)).when(service)
                 .readK8sRestart(cluster, "application-deployment", "application-job", false, null);
-        when(executions.claimJobManagerOom(17156L, oomTime.toEpochMilli())).thenReturn(true, false);
+        when(executions.claimKubernetesObservations(17156L, podRestartTime.toEpochMilli())).thenReturn(0L, (Long) null);
         when(executions.claimFlinkRestart(17156L, restartTime.toEpochMilli())).thenReturn(true, false);
 
         assertEquals("RUNNING", service.syncJobStatusForTenant(job, 2L).getStatus());
@@ -216,7 +221,10 @@ class JobStatusSyncServiceTest {
         verify(alerts).notifyRuntimeIncident(job, 17156L, "RUNNING", "RUNNING", "application-job",
                 "JobManager Pod jobmanager-pod 于 2026-11-30T07:32:05Z 被 OOMKilled。", "JobManager 内存超限告警");
         verify(alerts).notifyRuntimeIncident(job, 17156L, "RUNNING", "RUNNING", "application-job",
-                "Flink 作业于 2026-11-30T07:33:00Z 进入 RESTARTING。", "自动重启告警");
+                "TaskManager Pod taskmanager-pod 的 Flink 容器发生重启（累计 2 次）。上次终止时间：2026-11-30T07:32:20Z，原因：Error。",
+                "Kubernetes Pod 容器重启告警");
+        verify(alerts).notifyRuntimeIncident(job, 17156L, "RUNNING", "RUNNING", "application-job",
+                "Flink 作业于 2026-11-30T07:33:00Z 进入 RESTARTING。", "Flink 作业重启告警");
         verify(executions, times(2)).syncK8sStatus(17156L, "RUNNING", null, 3L, "{}");
         verify(mapper, never()).update(any(), any());
     }
@@ -254,7 +262,7 @@ class JobStatusSyncServiceTest {
         assertEquals("RUNNING", service.syncJobStatusForTenant(job, 2L).getStatus());
 
         verify(alerts).notifyRuntimeIncident(job, 1665L, "RUNNING", "RUNNING", "rest-job",
-                "Flink 作业于 2026-11-30T07:33:00Z 进入 RESTARTING。", "自动重启告警");
+                "Flink 作业于 2026-11-30T07:33:00Z 进入 RESTARTING。", "Flink 作业重启告警");
         verify(rest, times(2)).getJobRuntimeStatus("rest-job");
         verify(executions, times(2)).syncStatus(1665L, "RUNNING", null);
         verify(mapper, never()).update(any(), any());

@@ -159,7 +159,7 @@ class JobAlertServiceTest {
 
         verify(notificationChannelService).sendAlert(
                 eq(12L),
-                contains("自动重启告警"),
+                contains("Flink 作业重启告警"),
                 contains("错误信息: task failure"),
                 eq("FLINK_JOB"),
                 eq(99L),
@@ -175,7 +175,7 @@ class JobAlertServiceTest {
         service.notifyRestart(job, null, "RUNNING", "flink-1", "task failure");
 
         verify(notificationChannelService, never()).sendAlert(
-                any(), contains("自动重启告警"), any(), any(), any(), any(), any());
+                any(), contains("Flink 作业重启告警"), any(), any(), any(), any(), any());
     }
 
     @Test
