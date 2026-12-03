@@ -1,6 +1,7 @@
 package com.rayflow.server.model.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import com.rayflow.server.model.response.job.JobWorkflowReference;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -195,6 +196,9 @@ public class Job {
 
     @TableField(exist = false)
     private List<String> schedulerWorkflowNames;
+
+    @TableField(exist = false)
+    private List<JobWorkflowReference> schedulerWorkflowReferences;
 
     @TableField(exist = false)
     private List<String> lineageSources;

@@ -74,6 +74,7 @@ public class JobResponse {
     private LocalDateTime lastRunTime;
     private String lastRunName;
     private List<String> schedulerWorkflowNames;
+    private List<JobWorkflowReference> schedulerWorkflowReferences;
     private List<String> lineageSources;
     private List<String> lineageTargets;
 
@@ -135,6 +136,7 @@ public class JobResponse {
                 .lastRunTime(job.getLastRunTime())
                 .lastRunName(job.getLastRunName())
                 .schedulerWorkflowNames(job.getSchedulerWorkflowNames())
+                .schedulerWorkflowReferences(job.getSchedulerWorkflowReferences())
                 .lineageSources(job.getLineageSources())
                 .lineageTargets(job.getLineageTargets())
                 .build();

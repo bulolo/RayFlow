@@ -331,6 +331,12 @@ export function useDevelopmentWorkspaceController({
   const selectedJobQuery = useGetJob(selectedJobSummary?.id ?? 0, {
     query: { enabled: hasToken && viewMode === 'develop' && Boolean(selectedJobSummary?.id) },
   });
+  const { refetch: refetchSelectedJob } = selectedJobQuery;
+  useEffect(() => {
+    if (hasToken && viewMode === 'develop' && selectedJobSummary?.id && rightPanelTab === 'references' && !settingsCollapsed) {
+      void refetchSelectedJob({ cancelRefetch: false });
+    }
+  }, [hasToken, viewMode, selectedJobSummary?.id, rightPanelTab, settingsCollapsed, refetchSelectedJob]);
   const selectedJob = useMemo(
     () => selectedJobQuery.data
       ? {

@@ -174,7 +174,7 @@ public class JobController {
     @Operation(summary = "获取作业详情", operationId = "getJob")
     @GetMapping("/jobs/{id}")
     public R<JobResponse> detail(@PathVariable Long id) {
-        return R.ok(JobResponse.from(jobService.getRequired(id)));
+        return R.ok(JobResponse.from(jobService.getDetail(id, workspacePermissionService.hasPermission("scheduler:read"))));
     }
 
     @Operation(summary = "查询当前工作空间已保存的 Flink 作业表级血缘", operationId = "listJobLineage")

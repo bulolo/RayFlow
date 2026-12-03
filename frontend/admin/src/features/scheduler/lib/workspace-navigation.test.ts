@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSchedulerWorkspaceUrl } from './workspace-navigation';
+import { buildSchedulerWorkspaceUrl } from '@/shared/domain/scheduler-workspace-navigation';
 
 describe('buildSchedulerWorkspaceUrl', () => {
   it('sets designer state while preserving unrelated query parameters', () => {

@@ -13,6 +13,7 @@ import com.rayflow.server.service.WorkspacePermissionService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -51,17 +52,21 @@ class JobRequestBindingTest {
         verifyNoInteractions(jobs);
     }
 
-    @Test
-    void checksTheJobTypePermissionForAValidPathId() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void checksTheJobTypePermissionForAValidPathId(boolean canReadScheduler) throws Exception {
         Job job = new Job();
         job.setId(42L);
         job.setJobType("SQL");
         when(jobs.getRequired(42L)).thenReturn(job);
+        when(permissions.hasPermission("scheduler:read")).thenReturn(canReadScheduler);
+        when(jobs.getDetail(42L, canReadScheduler)).thenReturn(job);
 
         mvc.perform(get("/api/jobs/42"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(42));
         verify(permissions).requireJobPermission("SQL", "read");
+        verify(jobs).getDetail(42L, canReadScheduler);
     }
 
     @Test

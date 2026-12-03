@@ -25,6 +25,7 @@ import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.JobStatus;
 import com.rayflow.server.model.enums.PublishStatus;
+import com.rayflow.server.model.response.job.JobWorkflowReference;
 import com.rayflow.server.model.response.job.JobExecutionResponse;
 import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.model.vo.SortRequestParams;
@@ -100,7 +101,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .page(page);
         enrichActorNames(result.getRecords());
         enrichLatestVersionSummary(result.getRecords(), tenantId);
-        enrichSchedulerWorkflowReferences(result.getRecords(), tenantId);
+        enrichSchedulerWorkflowReferences(result.getRecords(), tenantId, false);
         jobLineageService.populateJobSummaryLineage(result.getRecords(), tenantId);
         return result;
     }
@@ -194,16 +195,23 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         });
     }
 
-    private void enrichSchedulerWorkflowReferences(List<Job> jobs, Long tenantId) {
+    private void enrichSchedulerWorkflowReferences(List<Job> jobs, Long tenantId, boolean canReadScheduler) {
         List<Long> jobIds = jobs.stream().map(Job::getId).filter(Objects::nonNull).toList();
         if (jobIds.isEmpty()) return;
-        Map<Long, List<String>> workflowNamesByJob = schedulerWorkflowNodeMapper
+        Map<Long, List<SchedulerWorkflowNodeMapper.WorkflowReferenceRow>> workflowsByJob = schedulerWorkflowNodeMapper
                 .selectWorkflowReferences(jobIds, tenantId).stream()
-                .filter(reference -> reference.getJobId() != null)
-                .collect(Collectors.groupingBy(
-                        SchedulerWorkflowNode::getJobId,
-                        Collectors.mapping(SchedulerWorkflowNode::getWorkflowName, Collectors.toList())));
-        jobs.forEach(job -> job.setSchedulerWorkflowNames(workflowNamesByJob.getOrDefault(job.getId(), List.of())));
+                .collect(Collectors.groupingBy(SchedulerWorkflowNodeMapper.WorkflowReferenceRow::jobId));
+        jobs.forEach(job -> {
+            var references = workflowsByJob.getOrDefault(job.getId(), List.of());
+            job.setSchedulerWorkflowNames(references.stream()
+                    .map(SchedulerWorkflowNodeMapper.WorkflowReferenceRow::workflowName).distinct().toList());
+            if (canReadScheduler) {
+                job.setSchedulerWorkflowReferences(references.stream()
+                        .map(reference -> new JobWorkflowReference(reference.workflowId(), reference.workflowName(),
+                                reference.cron(), reference.period(), reference.status(), reference.nextRunTime()))
+                        .toList());
+            }
+        });
     }
 
     private void enrichCurrentRunningVersionSummary(List<Job> jobs, Long tenantId) {
@@ -473,6 +481,12 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
         enrichJobList(List.of(job));
+        return job;
+    }
+
+    public Job getDetail(Long id, boolean canReadScheduler) {
+        Job job = getRequired(id);
+        if (canReadScheduler) enrichSchedulerWorkflowReferences(List.of(job), job.getTenantId(), true);
         return job;
     }
 

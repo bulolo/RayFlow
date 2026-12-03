@@ -22,7 +22,7 @@ import {
   buildSchedulerWorkspaceUrl,
   SCHEDULER_MODE_PARAM,
   SCHEDULER_WORKFLOW_ID_PARAM,
-} from '@/features/scheduler/lib/workspace-navigation';
+} from '@/shared/domain/scheduler-workspace-navigation';
 import type { VersionSnapshot, Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import { formatBackendUtcDuration } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error-message';

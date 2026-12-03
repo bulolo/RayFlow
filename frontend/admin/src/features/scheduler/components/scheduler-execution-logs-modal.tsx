@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RefreshCw, Terminal } from 'lucide-react';
 import { Button, Modal, Badge, Tooltip } from '@/components/ui';
 import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
-import { executionStatusTone, schedulerStatusLabel } from '@/features/scheduler/status';
+import { executionStatusTone, schedulerExecutionRunner, schedulerStatusLabel } from '@/features/scheduler/status';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
 import { formatBackendUtcDateTime, formatBackendUtcDuration } from '@/lib/date';
 import type {
@@ -123,7 +123,7 @@ export function SchedulerExecutionLogsModal({
                       <span>触发：{execution.triggerType ?? '-'}</span>
                       <span className="text-right">耗时：{formatBackendUtcDuration(execution.startedAt, execution.finishedAt)}</span>
                       <span className="col-span-2 truncate">开始：{formatBackendUtcDateTime(execution.startedAt)}</span>
-                      <span className="col-span-2 truncate">运行人：{execution.creatorName ?? '-'}</span>
+                      <span className="col-span-2 truncate">运行人：{schedulerExecutionRunner(execution.triggerType, execution.creatorName)}</span>
                     </div>
                   </button>
                 ))}
@@ -149,7 +149,7 @@ export function SchedulerExecutionLogsModal({
                 <span className="font-medium text-slate-500">开始：{formatBackendUtcDateTime(selectedExecution.startedAt)}</span>
                 <span className="font-medium text-slate-500">结束：{formatBackendUtcDateTime(selectedExecution.finishedAt)}</span>
                 <span className="font-medium text-slate-500">耗时：{formatBackendUtcDuration(selectedExecution.startedAt, selectedExecution.finishedAt)}</span>
-                <span className="font-medium text-slate-500">运行人：{selectedExecution.creatorName ?? '-'}</span>
+                <span className="font-medium text-slate-500">运行人：{schedulerExecutionRunner(selectedExecution.triggerType, selectedExecution.creatorName)}</span>
               </div>
             ) : (
               <div className="text-sm font-medium text-muted-foreground">请选择左侧执行记录查看日志。</div>

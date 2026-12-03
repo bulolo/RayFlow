@@ -23,3 +23,9 @@ export function executionStatusTone(status?: string): 'success' | 'warning' | 'd
 export function isTerminalExecutionStatus(status?: string) {
   return status === 'SUCCESS' || status === 'FAILED' || status === 'CANCELED';
 }
+
+export function schedulerExecutionRunner(triggerType?: string, creatorName?: string) {
+  if (triggerType === 'SCHEDULE') return '系统调度';
+  if (triggerType === 'OPEN_API') return '开放 API';
+  return creatorName || '-';
+}

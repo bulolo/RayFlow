@@ -1634,6 +1634,15 @@ export interface PaimonTablePreviewResponse {
   truncated?: boolean;
 }
 
+export interface JobWorkflowReference {
+  workflowId?: number;
+  workflowName?: string;
+  cron?: string;
+  period?: string;
+  status?: string;
+  nextRunTime?: string;
+}
+
 export interface JobResponse {
   id?: number;
   jobName?: string;
@@ -1692,6 +1701,7 @@ export interface JobResponse {
   lastRunTime?: string;
   lastRunName?: string;
   schedulerWorkflowNames?: string[];
+  schedulerWorkflowReferences?: JobWorkflowReference[];
   lineageSources?: string[];
   lineageTargets?: string[];
 }

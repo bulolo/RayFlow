@@ -32098,6 +32098,12 @@
               "type": "string"
             }
           },
+          "schedulerWorkflowReferences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobWorkflowReference"
+            }
+          },
           "lineageSources": {
             "type": "array",
             "items": {
@@ -35806,6 +35812,31 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "JobWorkflowReference": {
+        "type": "object",
+        "properties": {
+          "workflowId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "workflowName": {
+            "type": "string"
+          },
+          "cron": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "nextRunTime": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
