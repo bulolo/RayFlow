@@ -87,7 +87,7 @@ const CHART_HELP: Record<string, string> = {
   'Checkpoint 耗时': '最近 Checkpoint 耗时。',
   '任务时间分布': '忙碌、空闲与反压时间占比。',
 };
-type MonitorSelection = { namespace?: string; deploymentName?: string; jobName?: string; hours?: string };
+type MonitorSelection = { namespace?: string; deploymentName?: string; jobName?: string; hours?: string; sessionJob?: boolean; flinkJobId?: string; unavailableReason?: string };
 
 function resolveMonitoringHours(requested: string | undefined, storageKey: string) {
   if (requested && TIME_RANGES.some(({ value }) => value === requested)) return requested;
@@ -187,7 +187,13 @@ type DashboardProps = { onOpenChange: (open: boolean) => void; initialSelection?
 
 function DashboardModal({ open, ...props }: DashboardProps & { open: boolean }) {
   const workspace = useTenantStore((state) => state.selectedTenantSlug) ?? 'default';
-  return open ? <MonitoringDashboard key={workspace} {...props} rangeStorageKey={`rayflow_flink_monitoring_hours:${workspace}`} /> : null;
+  if (!open) return null;
+  if (props.initialSelection?.unavailableReason) {
+    return <Modal open onOpenChange={props.onOpenChange} title="Flink 作业监控" showFooter={false}>
+      <p className="text-sm text-slate-600">{props.initialSelection.unavailableReason}</p>
+    </Modal>;
+  }
+  return <MonitoringDashboard key={workspace} {...props} rangeStorageKey={`rayflow_flink_monitoring_hours:${workspace}`} />;
 }
 
 function MonitoringDashboard({ onOpenChange, initialSelection, syncUrl = false, rangeStorageKey }: DashboardProps & { rangeStorageKey: string }) {
@@ -202,9 +208,12 @@ function MonitoringDashboard({ onOpenChange, initialSelection, syncUrl = false, 
   const [configured, setConfigured] = useState(false);
   const [ready, setReady] = useState(false);
   const [namespaceUnavailable, setNamespaceUnavailable] = useState(false);
+  const [namespaceAmbiguous, setNamespaceAmbiguous] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
   const [rangeEnd, setRangeEnd] = useState(() => Date.now() / 1000);
+  const sessionJob = initialSelection?.sessionJob === true;
+  const flinkJobId = sessionJob ? initialSelection?.flinkJobId : undefined;
   const queryGeneration = useRef(0);
   const load = useCallback(async () => {
     const generation = ++queryGeneration.current;
@@ -218,6 +227,7 @@ function MonitoringDashboard({ onOpenChange, initialSelection, syncUrl = false, 
         hours: queryHours,
         namespace,
         app: selectedApp,
+        flinkJobId,
         end,
       }) as unknown as Promise<MatrixSeries>));
       if (generation !== queryGeneration.current) return;
@@ -231,44 +241,80 @@ function MonitoringDashboard({ onOpenChange, initialSelection, syncUrl = false, 
       if (getErrorMessage(error, '').includes('配置 Prometheus')) setConfigured(false);
       else toast.error(getErrorMessage(error, '读取监控指标失败'));
     } finally { if (generation === queryGeneration.current) setLoading(false); }
-  }, [hours, namespace, selectedApp]);
+  }, [flinkJobId, hours, namespace, selectedApp]);
   useEffect(() => {
     let cancelled = false;
     // Hide the dashboard until its configuration has been reloaded.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setReady(false);
-    void getFlinkMonitoringConfig().then((config) => {
+    void getFlinkMonitoringConfig().then(async (config) => {
       if (cancelled) return;
       const configuredNamespaces = config.namespaces ?? [];
-      setNamespaces(configuredNamespaces);
       const requestedNamespace = initialSelection?.namespace;
-      const namespaceAvailable = Boolean(requestedNamespace && configuredNamespaces.includes(requestedNamespace));
-      setNamespaceUnavailable(Boolean(requestedNamespace && !namespaceAvailable));
-      const selectedNamespace = requestedNamespace ? namespaceAvailable ? requestedNamespace : '' : configuredNamespaces[0] ?? '';
-      setNamespace(selectedNamespace);
+      const monitoringConfigured = Boolean(config.configured && configuredNamespaces.length);
+      let selectedNamespace = requestedNamespace ?? configuredNamespaces[0] ?? '';
+      let ambiguous = false;
+      if (flinkJobId && monitoringConfigured) {
+        try {
+          const observedNamespaces = await listFlinkMonitoringLabels({ name: 'namespace', flinkJobId });
+          if (requestedNamespace && observedNamespaces.includes(requestedNamespace)) {
+            selectedNamespace = requestedNamespace;
+          } else if (observedNamespaces.length === 1) {
+            [selectedNamespace] = observedNamespaces;
+          } else if (observedNamespaces.length > 1) {
+            selectedNamespace = '';
+            ambiguous = true;
+          } else {
+            selectedNamespace = requestedNamespace ?? '';
+          }
+        } catch (error) {
+          if (cancelled) return;
+          selectedNamespace = requestedNamespace ?? '';
+          toast.error(getErrorMessage(error, '定位 Flink 作业命名空间失败'));
+        }
+      }
+      if (cancelled) return;
+      setNamespaces(configuredNamespaces);
+      const namespaceUnavailable = Boolean(selectedNamespace && !configuredNamespaces.includes(selectedNamespace));
+      setNamespaceUnavailable(namespaceUnavailable);
+      setNamespaceAmbiguous(ambiguous);
+      setNamespace(namespaceUnavailable ? '' : selectedNamespace);
       setSelectedApp('');
-      setConfigured(Boolean(config.configured && configuredNamespaces.length));
+      setConfigured(monitoringConfigured);
     }).catch((error) => {
       if (cancelled) return;
       setConfigured(false);
       toast.error(getErrorMessage(error, '读取监控配置失败'));
     }).finally(() => { if (!cancelled) setReady(true); });
     return () => { cancelled = true; };
-  }, [initialSelection?.deploymentName, initialSelection?.jobName, initialSelection?.namespace]);
+  }, [flinkJobId, initialSelection?.deploymentName, initialSelection?.jobName, initialSelection?.namespace]);
   useEffect(() => {
     if (!ready || !configured) return;
     // Prevent stale options from being selectable while this namespace loads.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setAppsReady(false);
     let cancelled = false;
-    void listFlinkMonitoringLabels({ name: 'app', namespace }).then((values) => {
+    const deployments = !namespace || (sessionJob && !flinkJobId)
+      ? Promise.resolve<string[]>([])
+      : listFlinkMonitoringLabels({ name: 'app', namespace, flinkJobId });
+    void deployments.then((values) => {
       if (cancelled) return;
       setApps(values);
+      if (sessionJob) {
+        const expectedDeployment = initialSelection?.deploymentName;
+        setSelectedApp(values.length === 1 ? values[0] : values.find((value) => value === expectedDeployment) ?? '');
+        return;
+      }
       const requestedApps = [initialSelection?.deploymentName, initialSelection?.jobName, initialSelection?.jobName ? toPrometheusJobLabel(initialSelection.jobName) : ''].filter(Boolean) as string[];
       setSelectedApp(requestedApps.find((requestedApp) => values.includes(requestedApp)) ?? '');
-    }).catch(() => { if (!cancelled) setApps([]); }).finally(() => { if (!cancelled) setAppsReady(true); });
+    }).catch((error) => {
+      if (cancelled) return;
+      setApps([]);
+      setSelectedApp('');
+      toast.error(getErrorMessage(error, '读取 Flink 部署失败'));
+    }).finally(() => { if (!cancelled) setAppsReady(true); });
     return () => { cancelled = true; };
-  }, [configured, initialSelection?.deploymentName, initialSelection?.jobName, namespace, ready]);
+  }, [configured, flinkJobId, initialSelection?.deploymentName, initialSelection?.jobName, namespace, ready, sessionJob]);
   useEffect(() => {
     if (!syncUrl || !ready || !configured || !appsReady || !namespace || window.location.pathname !== '/config-center') return;
     syncMonitoringUrl(namespace, selectedApp, hours);
@@ -294,20 +340,32 @@ function MonitoringDashboard({ onOpenChange, initialSelection, syncUrl = false, 
       // The dashboard still updates when the browser blocks storage.
     }
   };
+  const emptySelectionMessage = sessionJob
+    ? !flinkJobId
+      ? '该作业暂无可用于监控的 Flink 运行实例。'
+      : namespaceAmbiguous
+        ? '多个命名空间采集到了同一个 Flink Job ID，无法确定当前运行位置。'
+        : apps.length > 1
+          ? '监控数据源返回了多个部署，无法唯一定位该 Flink 作业。'
+          : '暂无该 Flink 作业的监控采样。'
+    : apps.length
+      ? '请选择一个 Flink 部署查看监控指标。'
+      : '当前命名空间没有运行中的 Flink 部署。';
   const chartWindow = { hours: Number(hours), rangeEnd, loading };
   return <Modal open onOpenChange={onOpenChange} title="Flink 作业监控" size="fullscreen" showFooter={false} bodyClassName="bg-slate-50 !p-3 sm:!p-5 lg:!p-6">
     <div className="mx-auto max-w-[1600px] space-y-5">
+      {sessionJob && initialSelection?.jobName ? <div className="text-sm font-semibold text-slate-800">{initialSelection.jobName}</div> : null}
       {!configured && ready ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">请先在配置中心的 Flink 作业监控插件中配置 Prometheus 地址和命名空间。</div> : null}
       {namespaceUnavailable && ready ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">当前作业所在命名空间尚未加入监控配置，请先在配置中心 → 插件 → Flink 作业监控中添加该命名空间。</div> : null}
       {configured ? <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1fr)_minmax(16rem,1.4fr)_10rem_auto] xl:items-end">
-        <label className="space-y-1.5 text-xs font-semibold text-slate-500">命名空间<Select value={namespace} onValueChange={(value) => { queryGeneration.current += 1; setData({}); setNamespace(value); setNamespaceUnavailable(false); setSelectedApp(''); setApps([]); setAppsReady(false); if (syncUrl) syncMonitoringUrl(value, '', hours); }} options={namespaces.map((value) => ({ value, label: value }))} /></label>
-        <label className="space-y-1.5 text-xs font-semibold text-slate-500">Flink 部署<Select value={selectedApp} placeholder={appsReady ? '请选择一个 Flink 部署' : '正在加载部署...'} disabled={!appsReady || !apps.length} onValueChange={(value) => { queryGeneration.current += 1; setData({}); setSelectedApp(value); if (syncUrl) syncMonitoringUrl(namespace, value, hours); }} options={apps.map((value) => ({ value, label: value }))} /></label>
+        <label className="space-y-1.5 text-xs font-semibold text-slate-500">命名空间<Select value={namespace} disabled={sessionJob} onValueChange={(value) => { queryGeneration.current += 1; setData({}); setNamespace(value); setNamespaceUnavailable(false); setSelectedApp(''); setApps([]); setAppsReady(false); if (syncUrl) syncMonitoringUrl(value, '', hours); }} options={namespaces.map((value) => ({ value, label: value }))} /></label>
+        <label className="space-y-1.5 text-xs font-semibold text-slate-500">Flink 部署<Select value={selectedApp} placeholder={!appsReady ? '正在加载部署...' : sessionJob ? '未定位到 Session 部署' : '请选择一个 Flink 部署'} disabled={sessionJob || !appsReady || !apps.length} onValueChange={(value) => { queryGeneration.current += 1; setData({}); setSelectedApp(value); if (syncUrl) syncMonitoringUrl(namespace, value, hours); }} options={apps.map((value) => ({ value, label: value }))} /></label>
         <label className="space-y-1.5 text-xs font-semibold text-slate-500">时间范围<Select aria-label="时间范围" value={hours} onValueChange={changeHours} options={TIME_RANGES} /></label>
         <div className="flex items-center justify-between gap-3 sm:col-span-2 xl:col-span-1 xl:justify-end"><span className="text-[11px] tabular-nums text-slate-400">{lastUpdated ? `更新于 ${new Date(lastUpdated).toLocaleTimeString('zh-CN')}` : '等待数据'}</span><Button variant="secondary" disabled={loading || !selectedApp} onClick={() => setRefresh((value) => value + 1)}>{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}刷新</Button></div>
       </div> : null}
       {configured && appsReady && selectedApp ? <>
       <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:p-6">
-        <div className="flex items-start gap-3 border-b border-slate-100 pb-4"><span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><Cpu className="h-4 w-4" /></span><div><h3 className="text-sm font-bold text-slate-900">资源概览</h3><p className="mt-1 text-xs leading-5 text-slate-500">分别查看 JobManager 和 TaskManager 的 CPU、内存使用情况。</p></div></div>
+        <div className="flex items-start gap-3 border-b border-slate-100 pb-4"><span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><Cpu className="h-4 w-4" /></span><div><h3 className="text-sm font-bold text-slate-900">资源概览</h3><p className="mt-1 text-xs leading-5 text-slate-500">{sessionJob ? 'CPU、内存和 Slot 为 Session 集群共享资源。' : '分别查看 JobManager 和 TaskManager 的 CPU、内存使用情况。'}</p></div></div>
         <div className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3"><div className="text-xs font-semibold text-blue-950">快速读图</div><p className="mt-1 text-xs leading-5 text-blue-900">先看 JM/TM 卡片：“已用 / 上限”，百分比 = 已用 ÷ 上限；黄条 ≥80%、红条 ≥90% 仅作提醒。再看趋势。JVM 堆是进程内存的一部分；短时升高先观察，持续接近上限并伴随作业变慢时再排查。</p></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <RoleResourceCard title="JobManager" {...chartWindow} help="CPU 和内存上限都取自 Kubernetes 容器限制；Flink 参数 jobmanager.memory.process.size 应与容器内存限制相符。" cpuUsed={data.jmProcessCpuUsedCores} cpuLimit={data.jmProcessCpuLimitCores} memoryUsed={data.jmProcessMemoryUsedGiB} memoryLimit={data.jmProcessMemoryLimitGiB} />
@@ -328,7 +386,7 @@ function MonitoringDashboard({ onOpenChange, initialSelection, syncUrl = false, 
           <div className="lg:col-span-2"><div className="mb-3 text-xs font-semibold text-slate-500">Checkpoint 与稳定性</div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{STABILITY_METRICS.map((metric) => <MetricCard key={metric.key} metric={metric} series={data[metric.key]} {...chartWindow} />)}</div></div>
         </div>
       </section>
-      </> : configured && appsReady && !selectedApp ? <div className="rounded-xl border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500">{apps.length ? '请选择一个 Flink 部署查看监控指标。' : '当前命名空间没有运行中的 Flink 部署。'}</div> : configured && !appsReady ? <div className="flex justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div> : null}
+      </> : configured && appsReady && !selectedApp && !namespaceUnavailable ? <div className="rounded-xl border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500">{emptySelectionMessage}</div> : configured && !appsReady && !namespaceUnavailable ? <div className="flex justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div> : null}
     </div>
   </Modal>;
 }

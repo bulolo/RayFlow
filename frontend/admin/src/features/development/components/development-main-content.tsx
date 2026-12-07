@@ -24,7 +24,7 @@ import {
 import type { SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
 import { JobOpsView, type OpsColumnFilterOption } from '@/features/development/components/job-ops-view';
 import type { RightPanelTab } from '@/features/development/components/panel-rails';
-import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
+import { isK8sApplicationJob, isK8sSessionJob, isRuntimeAvailableForExecutionMode } from '@/features/development/lib/execution-mode';
 import { jobTabIdsByIndex, otherJobTabIds } from '@/features/development/lib/job-tabs';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
@@ -350,7 +350,14 @@ export function DevelopmentMainContent({
   const openSelectedJobMonitoring = () => {
     if (!monitoringDisabledReason) setMonitoringOpen(true);
   };
-  const selectedMonitoringNamespace = clusterList.find((cluster) => cluster.id === selectedJob?.clusterId)?.namespaceName;
+  const selectedMonitoringRuntime = clusterList.find((cluster) => cluster.id === selectedJob?.clusterId);
+  const selectedMonitoringSession = isK8sSessionJob(selectedJob)
+    || (selectedMonitoringRuntime != null && isRuntimeAvailableForExecutionMode(selectedMonitoringRuntime, 'k8s-session'));
+  const monitoringUnavailableReason = selectedMonitoringRuntime?.clusterType === 'standalone'
+    && !selectedMonitoringSession
+    && !selectedMonitoringRuntime.namespaceName && !selectedJob?.k8sDeploymentName
+    ? `当前作业使用 Standalone 运行时「${selectedMonitoringRuntime.clusterName ?? '未命名'}」，没有关联 Kubernetes 命名空间。请在运行该作业的工作空间查看监控。`
+    : undefined;
   const latestImageBuilding = latestVersionImageBuilding(selectedJobVersions.data);
   const k8sApplicationDraft = isK8sApplicationJob(draft);
   const hasUnsavedChanges = Boolean(selectedJobId && dirtyJobIds.has(selectedJobId));
@@ -574,10 +581,17 @@ export function DevelopmentMainContent({
         }}
       />
       <FlinkMonitoringDashboardDialog
-        key={`monitoring:${selectedJob?.id ?? 'no-selected-job'}`}
+        key={`monitoring:${selectedJob?.id ?? 'no-selected-job'}:${selectedMonitoringSession ? selectedJob?.flinkJobId ?? '' : ''}`}
         open={monitoringOpen}
         onOpenChange={setMonitoringOpen}
-        initialSelection={{ namespace: selectedMonitoringNamespace, deploymentName: selectedJob?.k8sDeploymentName, jobName: selectedJob?.jobName }}
+        initialSelection={{
+          namespace: selectedMonitoringRuntime?.namespaceName,
+          deploymentName: selectedJob?.k8sDeploymentName,
+          jobName: selectedJob?.jobName,
+          sessionJob: selectedMonitoringSession,
+          flinkJobId: selectedJob?.flinkJobId,
+          unavailableReason: monitoringUnavailableReason,
+        }}
       />
       {viewMode === 'ops' ? (
         <JobOpsView

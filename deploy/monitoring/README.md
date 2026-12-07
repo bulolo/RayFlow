@@ -73,16 +73,18 @@ Pod Template 更新后，已存在且未声明 `prometheus` 端口的 Pod 不会
 
 ## Flink 作业 Grafana Dashboard
 
-`flink-job-monitoring.json` 是按本集群 Flink 2.2 Prometheus Reporter 指标制作的作业监控面板，共 56 个面板。提供“命名空间”“Flink 部署”“任务”和“算子”筛选；同一部署下的 JobManager 和 TaskManager 指标分别展示，任务和算子筛选只影响明细图。任务 I/O 表展示累计收发 Records/Bytes，以及按当前子任务数估算的并行度。
+`flink-job-monitoring.json` 是按本集群 Flink 2.2 Prometheus Reporter 指标制作的作业监控面板。先选命名空间和 Flink 部署，再通过“Flink 作业”选择当前时间范围内有采样的作业。下拉框展示作业名和 Job ID，可区分同名作业的不同执行。任务和算子选项随作业更新。
 
-当前 Reporter 指标不提供精确任务状态和开始/结束时间。部署筛选只列出 Prometheus 当前抓取成功（`up=1`）的 JobManager。Paimon 面板仅适用于对应 connector；没有有效 Watermark 时，状态卡片显示 `0`。该 Dashboard 当前不包含 SQL Gateway 指标面板。
+吞吐、背压、Checkpoint 和 Paimon 指标按所选 Job ID 查询。CPU、JVM 内存、容器资源和 Slot 继续按部署查询，Session 作业共享这些资源。任务 I/O 表展示累计收发 Records/Bytes，以及按当前子任务数估算的并行度。
+
+部署筛选只列出 Prometheus 当前抓取成功（`up=1`）的 JobManager。批作业如果在两次抓取之间结束，可能没有样本，因此不会出现在作业选项中。Paimon 面板仅适用于对应 connector。没有有效 Watermark 时，状态卡片显示 `0`。该 Dashboard 当前不包含 SQL Gateway 指标面板。
 
 Dashboard 由使用者手动导入 Grafana，不通过 Kubernetes sidecar 自动 provision：
 
 1. 进入 Grafana → **Dashboards** → **New** → **Import**。
 2. 上传本目录中的 `flink-job-monitoring.json`。
 3. 选择 Prometheus 数据源并确认导入。当前文件配置的数据源 UID 为 `prometheus`。
-4. 打开 **Flink 作业监控（按命名空间）**，先选命名空间和部署，再按需筛选任务与算子。
+4. 打开 **Flink 作业监控（按命名空间）**，依次选命名空间、Flink 部署和 Flink 作业，再按需筛选任务与算子。例如选 `flink` 和 `rayflow-session-t2-r8` 后，可选中单条 DIM 流作业。
 
 默认时间范围为最近 1 小时。Dashboard 只负责展示指标，不会修改 Flink 作业或 Prometheus 抓取配置。
 
@@ -90,4 +92,4 @@ Dashboard 由使用者手动导入 Grafana，不通过 Kubernetes sidecar 自动
 
 完成 Reporter 与 PodMonitor 部署后，可在 RayFlow **配置中心 → 插件**中添加“Flink 作业监控”，打开“配置”，填写 RayFlow 后端可访问的 Prometheus HTTP(S) 地址，并添加一个或多个要监控的 Kubernetes 命名空间后测试保存。无需填写 Grafana 地址；内置面板直接查询 Prometheus，展示 JM/TM CPU、堆内存与 TaskManager GC 时间、记录吞吐、Checkpoint 耗时、反压、失败 Checkpoint 和重启次数，默认时间范围为最近 6 小时。
 
-该面板只查询插件配置中启用的命名空间。弹窗按命名空间和 Prometheus Flink 指标的 `job_name` 标签筛选。按上文设置 `metrics.reporter.prom.filterLabelValueCharacters=false` 后，Reporter 会保留作业名中的短横线；若仍使用默认过滤设置，`dim-bpm-companies` 可能显示为 `dim_bpm_companies`。该标签来自 Flink Reporter，与 Pod 名称无关。编辑器工具栏会优先按原名预选，并兼容过滤后的标签值。CPU 与内存图表按当前命名空间汇总；作业筛选作用于作业级指标。若面板无数据，请先在 Prometheus 确认目标为 `UP`，并检查采集结果是否包含 `namespace` 和 `job_name` 标签。数据源认证支持无认证、Basic Auth 和 Bearer Token。
+RayFlow 内置面板只查询插件配置中启用的命名空间。从开发视图中打开运行中的 K8s Session 作业并点击工具栏“监控”，面板会按当前 Flink Job ID 定位共享部署，并只查询该作业的运行指标。CPU、内存和 Slot 按 Session 部署展示。配置中心的监控入口可查看整个部署。若面板无数据，先在 Prometheus 确认目标为 `UP`，再检查指标中的 `namespace`、`app` 和 `job_id` 标签。数据源认证支持无认证、Basic Auth 和 Bearer Token。

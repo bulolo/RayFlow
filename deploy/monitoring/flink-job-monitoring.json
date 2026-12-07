@@ -9,7 +9,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 41,
-  "version": 10,
+  "version": 11,
   "refresh": "30s",
   "time": {
     "from": "now-1h",
@@ -76,8 +76,36 @@
           "value": "dws-wms-lot-stock-v2-stream-j157-e5570"
         },
         "options": [],
-        "description": "单选。只列出当前 JobManager 抓取成功（up=1）的部署，避免总览汇总多个作业。",
+        "description": "单选。列出当前 JobManager 抓取成功（up=1）的部署。Session 部署下可继续选择具体 Flink 作业。",
         "regex": "/app=\"([^\"]+)\"/"
+      },
+      {
+        "name": "flink_job",
+        "label": "Flink 作业",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "query_result(label_join(max by (job_id, job_name) (present_over_time(flink_jobmanager_job_uptime{namespace=~\"$namespace\",app=~\"$app\",job_id!=\"\"}[$__range])) or max by (job_id, job_name) (present_over_time(flink_taskmanager_job_task_numRecordsOut{namespace=~\"$namespace\",app=~\"$app\",job_id!=\"\"}[$__range])), \"job_option\", \" · \", \"job_name\", \"job_id\"))",
+        "query": {
+          "query": "query_result(label_join(max by (job_id, job_name) (present_over_time(flink_jobmanager_job_uptime{namespace=~\"$namespace\",app=~\"$app\",job_id!=\"\"}[$__range])) or max by (job_id, job_name) (present_over_time(flink_taskmanager_job_task_numRecordsOut{namespace=~\"$namespace\",app=~\"$app\",job_id!=\"\"}[$__range])), \"job_option\", \" · \", \"job_name\", \"job_id\"))",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": true,
+        "allValue": ".*",
+        "hide": 0,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "description": "列出所选时间范围内有采样的作业。显示作业名和 Job ID，以区分同名作业的多次执行。",
+        "regex": "/job_id=\"(?<value>[^\"]+)\".*job_option=\"(?<text>[^\"]+)\"/"
       },
       {
         "name": "task",
@@ -87,9 +115,9 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(flink_taskmanager_job_task_numRecordsInPerSecond{namespace=~\"$namespace\",app=~\"$app\"}, task_name)",
+        "definition": "label_values(flink_taskmanager_job_task_numRecordsInPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\"}, task_name)",
         "query": {
-          "query": "label_values(flink_taskmanager_job_task_numRecordsInPerSecond{namespace=~\"$namespace\",app=~\"$app\"}, task_name)",
+          "query": "label_values(flink_taskmanager_job_task_numRecordsInPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\"}, task_name)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "refresh": 2,
@@ -115,9 +143,9 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(flink_taskmanager_job_task_operator_numRecordsInPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"}, operator_name)",
+        "definition": "label_values(flink_taskmanager_job_task_operator_numRecordsInPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"}, operator_name)",
         "query": {
-          "query": "label_values(flink_taskmanager_job_task_operator_numRecordsInPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"}, operator_name)",
+          "query": "label_values(flink_taskmanager_job_task_operator_numRecordsInPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"}, operator_name)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "refresh": 2,
@@ -450,7 +478,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max(flink_jobmanager_job_lastCheckpointDuration{namespace=~\"$namespace\",app=~\"$app\"}) / 1000",
+          "expr": "max(flink_jobmanager_job_lastCheckpointDuration{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\"}) / 1000",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -525,7 +553,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(flink_jobmanager_job_numberOfFailedCheckpoints{namespace=~\"$namespace\",app=~\"$app\"})",
+          "expr": "sum(flink_jobmanager_job_numberOfFailedCheckpoints{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\"})",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -599,7 +627,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(flink_jobmanager_job_numRestarts{namespace=~\"$namespace\",app=~\"$app\"})",
+          "expr": "sum(flink_jobmanager_job_numRestarts{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\"})",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -673,7 +701,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max(flink_jobmanager_job_lastCheckpointSize{namespace=~\"$namespace\",app=~\"$app\"})",
+          "expr": "max(flink_jobmanager_job_lastCheckpointSize{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\"})",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -747,7 +775,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,task_name) (flink_taskmanager_job_task_numRecordsInPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "sum by (namespace,job_name,task_name) (flink_taskmanager_job_task_numRecordsInPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "legendFormat": "{{namespace}} / {{job_name}} / {{task_name}}",
           "refId": "A",
           "instant": false,
@@ -818,7 +846,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,task_name) (flink_taskmanager_job_task_numRecordsOutPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "sum by (namespace,job_name,task_name) (flink_taskmanager_job_task_numRecordsOutPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "legendFormat": "{{namespace}} / {{job_name}} / {{task_name}}",
           "refId": "A",
           "instant": false,
@@ -889,7 +917,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,task_name) (flink_taskmanager_job_task_numBytesInPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "sum by (namespace,job_name,task_name) (flink_taskmanager_job_task_numBytesInPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "legendFormat": "{{namespace}} / {{job_name}} / {{task_name}}",
           "refId": "A",
           "instant": false,
@@ -960,7 +988,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,task_name) (flink_taskmanager_job_task_numBytesOutPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "sum by (namespace,job_name,task_name) (flink_taskmanager_job_task_numBytesOutPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "legendFormat": "{{namespace}} / {{job_name}} / {{task_name}}",
           "refId": "A",
           "instant": false,
@@ -1031,7 +1059,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_backPressuredTimeMsPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_backPressuredTimeMsPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "legendFormat": "{{namespace}} / {{job_name}} / {{task_name}}",
           "refId": "A",
           "instant": false,
@@ -1043,7 +1071,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_softBackPressuredTimeMsPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_softBackPressuredTimeMsPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "legendFormat": "soft / {{task_name}}",
           "refId": "B",
           "instant": false,
@@ -1055,7 +1083,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_hardBackPressuredTimeMsPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_hardBackPressuredTimeMsPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "legendFormat": "hard / {{task_name}}",
           "refId": "C",
           "instant": false,
@@ -1126,7 +1154,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_checkpointStartDelayNanos{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"}) / 1e9",
+          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_checkpointStartDelayNanos{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"}) / 1e9",
           "legendFormat": "{{namespace}} / {{job_name}} / {{task_name}}",
           "refId": "A",
           "instant": false,
@@ -1198,7 +1226,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name) (flink_jobmanager_job_numberOfCompletedCheckpoints{namespace=~\"$namespace\",app=~\"$app\"})",
+          "expr": "sum by (namespace,job_name) (flink_jobmanager_job_numberOfCompletedCheckpoints{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\"})",
           "legendFormat": "completed / {{job_name}}",
           "refId": "A",
           "instant": false,
@@ -1210,7 +1238,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name) (flink_jobmanager_job_numberOfFailedCheckpoints{namespace=~\"$namespace\",app=~\"$app\"})",
+          "expr": "sum by (namespace,job_name) (flink_jobmanager_job_numberOfFailedCheckpoints{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\"})",
           "legendFormat": "failed / {{job_name}}",
           "refId": "B",
           "instant": false,
@@ -1222,7 +1250,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name) (flink_jobmanager_job_numberOfInProgressCheckpoints{namespace=~\"$namespace\",app=~\"$app\"})",
+          "expr": "sum by (namespace,job_name) (flink_jobmanager_job_numberOfInProgressCheckpoints{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\"})",
           "legendFormat": "in progress / {{job_name}}",
           "refId": "C",
           "instant": false,
@@ -1293,7 +1321,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "count(flink_taskmanager_job_task_operator_currentInputWatermark{namespace=~\"$namespace\",app=~\"$app\"} > -9e18) or vector(0)",
+          "expr": "count(flink_taskmanager_job_task_operator_currentInputWatermark{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\"} > -9e18) or vector(0)",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -1599,7 +1627,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_busyTimeMsPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_busyTimeMsPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "legendFormat": "忙碌 / {{task_name}}",
           "refId": "A",
           "range": true
@@ -1610,7 +1638,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_idleTimeMsPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_idleTimeMsPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "legendFormat": "空闲 / {{task_name}}",
           "refId": "B",
           "range": true
@@ -1621,7 +1649,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_backPressuredTimeMsPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_backPressuredTimeMsPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "legendFormat": "反压 / {{task_name}}",
           "refId": "C",
           "range": true
@@ -1692,7 +1720,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,task_name,operator_name) (flink_taskmanager_job_task_operator_numRecordsInPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"})",
+          "expr": "sum by (namespace,job_name,task_name,operator_name) (flink_taskmanager_job_task_operator_numRecordsInPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"})",
           "legendFormat": "输入 / {{task_name}} / {{operator_name}}",
           "refId": "A",
           "range": true
@@ -1703,7 +1731,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,task_name,operator_name) (flink_taskmanager_job_task_operator_numRecordsOutPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"})",
+          "expr": "sum by (namespace,job_name,task_name,operator_name) (flink_taskmanager_job_task_operator_numRecordsOutPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"})",
           "legendFormat": "输出 / {{task_name}} / {{operator_name}}",
           "refId": "B",
           "range": true
@@ -1773,7 +1801,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,operator_name) (rate(flink_taskmanager_job_task_operator_numRecordsInErrors{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"}[5m]))",
+          "expr": "sum by (namespace,job_name,operator_name) (rate(flink_taskmanager_job_task_operator_numRecordsInErrors{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"}[5m]))",
           "legendFormat": "输入错误 / {{operator_name}}",
           "refId": "A",
           "range": true
@@ -1784,7 +1812,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,operator_name) (rate(flink_taskmanager_job_task_operator_numRecordsOutErrors{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"}[5m]))",
+          "expr": "sum by (namespace,job_name,operator_name) (rate(flink_taskmanager_job_task_operator_numRecordsOutErrors{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"}[5m]))",
           "legendFormat": "输出错误 / {{operator_name}}",
           "refId": "B",
           "range": true
@@ -1854,7 +1882,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,task_name) (flink_taskmanager_job_task_Shuffle_Netty_Input_numBytesInLocalPerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "sum by (namespace,job_name,task_name) (flink_taskmanager_job_task_Shuffle_Netty_Input_numBytesInLocalPerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "legendFormat": "本地 / {{task_name}}",
           "refId": "A",
           "range": true
@@ -1865,7 +1893,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,task_name) (flink_taskmanager_job_task_Shuffle_Netty_Input_numBytesInRemotePerSecond{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "sum by (namespace,job_name,task_name) (flink_taskmanager_job_task_Shuffle_Netty_Input_numBytesInRemotePerSecond{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "legendFormat": "远程 / {{task_name}}",
           "refId": "B",
           "range": true
@@ -1935,7 +1963,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_mailboxLatencyMs{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_mailboxLatencyMs{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "legendFormat": "延迟 ms / {{task_name}}",
           "refId": "A",
           "range": true
@@ -1946,7 +1974,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_mailboxQueueSize{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_mailboxQueueSize{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "legendFormat": "队列长度 / {{task_name}}",
           "refId": "B",
           "range": true
@@ -2017,7 +2045,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,task_name,operator_name) (flink_taskmanager_job_task_operator_currentEmitEventTimeLag{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"})",
+          "expr": "max by (namespace,job_name,task_name,operator_name) (flink_taskmanager_job_task_operator_currentEmitEventTimeLag{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"})",
           "legendFormat": "Emit lag / {{operator_name}}",
           "refId": "A",
           "range": true
@@ -2028,7 +2056,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,task_name,operator_name) (flink_taskmanager_job_task_operator_currentFetchEventTimeLag{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"})",
+          "expr": "max by (namespace,job_name,task_name,operator_name) (flink_taskmanager_job_task_operator_currentFetchEventTimeLag{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"})",
           "legendFormat": "Fetch lag / {{operator_name}}",
           "refId": "B",
           "range": true
@@ -2112,7 +2140,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_lastScanDuration{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"}) / 1000",
+          "expr": "max by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_lastScanDuration{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"}) / 1000",
           "legendFormat": "{{table}} / {{operator_name}}",
           "refId": "A",
           "range": true
@@ -2183,7 +2211,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_lastScanResultedTableFiles{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"})",
+          "expr": "max by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_lastScanResultedTableFiles{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"})",
           "legendFormat": "扫描到 / {{table}}",
           "refId": "A",
           "range": true
@@ -2194,7 +2222,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_lastScanSkippedTableFiles{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"})",
+          "expr": "max by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_lastScanSkippedTableFiles{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"})",
           "legendFormat": "跳过 / {{table}}",
           "refId": "B",
           "range": true
@@ -2264,7 +2292,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_commit_lastCommitDuration{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"}) / 1000",
+          "expr": "max by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_commit_lastCommitDuration{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"}) / 1000",
           "legendFormat": "{{table}} / {{operator_name}}",
           "refId": "A",
           "range": true
@@ -2335,7 +2363,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_commit_lastDeltaRecordsAppended{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"})",
+          "expr": "sum by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_commit_lastDeltaRecordsAppended{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"})",
           "legendFormat": "追加记录 / {{table}}",
           "refId": "A",
           "range": true
@@ -2346,7 +2374,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_commit_lastDeltaRecordsCommitCompacted{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"})",
+          "expr": "sum by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_commit_lastDeltaRecordsCommitCompacted{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"})",
           "legendFormat": "compact 记录 / {{table}}",
           "refId": "B",
           "range": true
@@ -2416,7 +2444,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_writerBuffer_usedWriteBufferSizeByte{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"})",
+          "expr": "sum by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_writerBuffer_usedWriteBufferSizeByte{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"})",
           "legendFormat": "已用 / {{table}} / {{operator_name}}",
           "refId": "A",
           "range": true
@@ -2427,7 +2455,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_writerBuffer_totalWriteBufferSizeByte{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"})",
+          "expr": "sum by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_writerBuffer_totalWriteBufferSizeByte{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"})",
           "legendFormat": "总量 / {{table}} / {{operator_name}}",
           "refId": "B",
           "range": true
@@ -2497,7 +2525,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "100 * sum by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_writerBuffer_usedWriteBufferSizeByte{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"}) / clamp_min(sum by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_writerBuffer_totalWriteBufferSizeByte{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"}),1)",
+          "expr": "100 * sum by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_writerBuffer_usedWriteBufferSizeByte{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"}) / clamp_min(sum by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_writerBuffer_totalWriteBufferSizeByte{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"}),1)",
           "legendFormat": "{{table}} / {{operator_name}}",
           "refId": "A",
           "range": true
@@ -2567,7 +2595,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_compaction_compactionQueuedCount{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"})",
+          "expr": "sum by (namespace,job_name,table,operator_name) (flink_taskmanager_job_task_operator_paimon_table_compaction_compactionQueuedCount{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"})",
           "legendFormat": "队列 / {{table}}",
           "refId": "A",
           "range": true
@@ -2578,7 +2606,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (namespace,job_name,table,operator_name) (rate(flink_taskmanager_job_task_operator_paimon_table_compaction_compactionCompletedCount{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"}[5m]))",
+          "expr": "sum by (namespace,job_name,table,operator_name) (rate(flink_taskmanager_job_task_operator_paimon_table_compaction_compactionCompletedCount{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"}[5m]))",
           "legendFormat": "完成速率 / {{table}}",
           "refId": "B",
           "range": true
@@ -2648,7 +2676,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "100 * sum by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_manifestHitCache{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"}) / clamp_min(sum by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_manifestHitCache{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"}) + sum by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_manifestMissedCache{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"}),1)",
+          "expr": "100 * sum by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_manifestHitCache{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"}) / clamp_min(sum by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_manifestHitCache{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"}) + sum by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_manifestMissedCache{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"}),1)",
           "legendFormat": "Manifest cache / {{table}}",
           "refId": "A",
           "range": true
@@ -2659,7 +2687,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "100 * sum by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_dvMetaHitCache{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"}) / clamp_min(sum by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_dvMetaHitCache{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"}) + sum by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_dvMetaMissedCache{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\",operator_name=~\"$operator\"}),1)",
+          "expr": "100 * sum by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_dvMetaHitCache{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"}) / clamp_min(sum by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_dvMetaHitCache{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"}) + sum by (namespace,job_name,table,operator_name) (flink_jobmanager_job_operator_coordinator_enumerator_paimon_table_scan_dvMetaMissedCache{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\",operator_name=~\"$operator\"}),1)",
           "legendFormat": "DV metadata cache / {{table}}",
           "refId": "B",
           "range": true
@@ -2975,7 +3003,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "time() - max by (namespace,job_name) (flink_jobmanager_job_lastCheckpointCompletedTimestamp{namespace=~\"$namespace\",app=~\"$app\"}) / 1000",
+          "expr": "time() - max by (namespace,job_name) (flink_jobmanager_job_lastCheckpointCompletedTimestamp{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\"}) / 1000",
           "legendFormat": "{{namespace}} / {{job_name}}",
           "refId": "A",
           "range": true
@@ -3046,7 +3074,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_initializationTime{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"}) / 1000",
+          "expr": "max by (namespace,job_name,task_name) (flink_taskmanager_job_task_initializationTime{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"}) / 1000",
           "legendFormat": "{{job_name}} / {{task_name}}",
           "refId": "A",
           "range": true
@@ -3638,7 +3666,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "flink_jobmanager_job_runningTime{namespace=~\"$namespace\",app=~\"$app\",component=\"jobmanager\"} / 1000",
+          "expr": "flink_jobmanager_job_runningTime{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",component=\"jobmanager\"} / 1000",
           "legendFormat": "运行时长",
           "refId": "A",
           "range": true
@@ -3649,7 +3677,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "flink_jobmanager_job_restartingTime{namespace=~\"$namespace\",app=~\"$app\",component=\"jobmanager\"} / 1000",
+          "expr": "flink_jobmanager_job_restartingTime{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",component=\"jobmanager\"} / 1000",
           "legendFormat": "重启中时长",
           "refId": "B",
           "range": true
@@ -3660,7 +3688,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "flink_jobmanager_job_downtime{namespace=~\"$namespace\",app=~\"$app\",component=\"jobmanager\"} / 1000",
+          "expr": "flink_jobmanager_job_downtime{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",component=\"jobmanager\"} / 1000",
           "legendFormat": "不可用时长",
           "refId": "C",
           "range": true
@@ -3671,7 +3699,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "flink_jobmanager_job_deployingTime{namespace=~\"$namespace\",app=~\"$app\",component=\"jobmanager\"} / 1000",
+          "expr": "flink_jobmanager_job_deployingTime{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",component=\"jobmanager\"} / 1000",
           "legendFormat": "部署时长",
           "refId": "D",
           "range": true
@@ -3858,7 +3886,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (task_name) (flink_taskmanager_job_task_numRecordsIn{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "sum by (task_name) (flink_taskmanager_job_task_numRecordsIn{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "format": "table",
           "instant": true,
           "range": false,
@@ -3926,7 +3954,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (task_name) (flink_taskmanager_job_task_numRecordsOut{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "sum by (task_name) (flink_taskmanager_job_task_numRecordsOut{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "format": "table",
           "instant": true,
           "range": false,
@@ -3994,7 +4022,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (task_name) (flink_taskmanager_job_task_numBytesIn{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "sum by (task_name) (flink_taskmanager_job_task_numBytesIn{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "format": "table",
           "instant": true,
           "range": false,
@@ -4062,7 +4090,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (task_name) (flink_taskmanager_job_task_numBytesOut{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "sum by (task_name) (flink_taskmanager_job_task_numBytesOut{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "format": "table",
           "instant": true,
           "range": false,
@@ -4130,7 +4158,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "count by (task_name) (flink_taskmanager_job_task_numRecordsOut{namespace=~\"$namespace\",app=~\"$app\",task_name=~\"$task\"})",
+          "expr": "count by (task_name) (flink_taskmanager_job_task_numRecordsOut{namespace=~\"$namespace\",app=~\"$app\",job_id=~\"$flink_job\",task_name=~\"$task\"})",
           "format": "table",
           "instant": true,
           "range": false,

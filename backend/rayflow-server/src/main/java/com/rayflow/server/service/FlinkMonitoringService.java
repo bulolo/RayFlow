@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -81,7 +82,7 @@ public class FlinkMonitoringService {
         return true;
     }
 
-    public JsonNode query(String metric, String namespace, String app, int hours, Long requestedEnd) {
+    public JsonNode query(String metric, String namespace, String app, String flinkJobId, int hours, Long requestedEnd) {
         requirePlugin();
         if (!StringUtils.hasText(namespace) || !StringUtils.hasText(app)) throw badRequest("请选择一个命名空间和 Flink 作业后再查询监控指标");
         if (hours < 1 || hours > 72) throw badRequest("时间范围必须在 1 到 72 小时之间");
@@ -90,14 +91,15 @@ public class FlinkMonitoringService {
         if (config == null) throw badRequest("请先配置 Prometheus 数据源和命名空间");
         List<String> allowedNamespaces = readNamespaces(config.getNamespaces());
         if (allowedNamespaces.isEmpty()) throw badRequest("请先配置 Flink 命名空间");
-        if (StringUtils.hasText(namespace) && !allowedNamespaces.contains(namespace)) throw badRequest("所选命名空间未在插件配置中启用");
+        if (!allowedNamespaces.contains(namespace)) throw badRequest("所选命名空间未在插件配置中启用");
         String appSelector = selector(namespace, app, allowedNamespaces);
+        String jobSelector = withFlinkJobId(appSelector, flinkJobId);
         String expression = switch (metric) {
             case "tmProcessCpuLimitCores", "tmProcessCpuUsedCores", "tmProcessCpuQuotaUsagePercent" -> processResourceExpression(metric, processContainerSelector(namespace, app, "taskmanager"));
             case "jmProcessCpuLimitCores", "jmProcessCpuUsedCores", "jmProcessCpuQuotaUsagePercent" -> processResourceExpression(metric, processContainerSelector(namespace, app, "jobmanager"));
             case "tmProcessMemoryLimitGiB", "tmProcessMemoryUsedGiB" -> processResourceExpression(metric, processContainerSelector(namespace, app, "taskmanager"));
             case "jmProcessMemoryLimitGiB", "jmProcessMemoryUsedGiB" -> processResourceExpression(metric, processContainerSelector(namespace, app, "jobmanager"));
-            default -> metricExpression(metric, appSelector);
+            default -> metricExpression(metric, appSelector, jobSelector);
         };
         int stepSeconds = hours > 24 ? 120 : 30;
         long end = alignedQueryEnd(System.currentTimeMillis() / 1000, requestedEnd, stepSeconds);
@@ -111,27 +113,35 @@ public class FlinkMonitoringService {
         return end - end % stepSeconds;
     }
 
-    public List<String> labelValues(String label, String namespace) {
+    public List<String> labelValues(String label, String namespace, String flinkJobId) {
         requirePlugin();
         if (!"namespace".equals(label) && !"app".equals(label)) throw badRequest("不支持的标签");
-        if ("namespace".equals(label)) {
-            FlinkMonitoringConfig config = findCurrent();
-            if (config == null) throw badRequest("请先配置 Prometheus 数据源");
-            return readNamespaces(config.getNamespaces());
-        }
-        if (!StringUtils.hasText(namespace)) throw badRequest("请选择命名空间后再查询 Flink 作业");
         FlinkMonitoringConfig config = findCurrent();
         if (config == null) throw badRequest("请先配置 Prometheus 数据源");
         List<String> allowedNamespaces = readNamespaces(config.getNamespaces());
-        if (StringUtils.hasText(namespace) && !allowedNamespaces.contains(namespace)) throw badRequest("所选命名空间未在插件配置中启用");
-        String expression = activeJobManagerAppExpression(selector(namespace, null, allowedNamespaces));
+        boolean scopedJob = StringUtils.hasText(flinkJobId);
+        if ("namespace".equals(label)) {
+            if (!scopedJob || allowedNamespaces.isEmpty()) return allowedNamespaces;
+            String jobSelector = withFlinkJobId(selector(null, null, allowedNamespaces), flinkJobId);
+            return matchedLabelValues(config, label, jobLabelExpression(label, jobSelector));
+        }
+        if (!StringUtils.hasText(namespace)) throw badRequest("请选择命名空间后再查询 Flink 作业");
+        if (!allowedNamespaces.contains(namespace)) throw badRequest("所选命名空间未在插件配置中启用");
+        String namespaceSelector = selector(namespace, null, allowedNamespaces);
+        String expression = scopedJob
+                ? jobLabelExpression(label, withFlinkJobId(namespaceSelector, flinkJobId))
+                : activeJobManagerAppExpression(namespaceSelector);
+        return matchedLabelValues(config, label, expression);
+    }
+
+    private List<String> matchedLabelValues(FlinkMonitoringConfig config, String label, String expression) {
         JsonNode matches = requestPrometheus(configData(config), "/api/v1/query?query=" + encode(expression)).path("data").path("result");
-        LinkedHashSet<String> apps = new LinkedHashSet<>();
+        LinkedHashSet<String> values = new LinkedHashSet<>();
         matches.forEach(match -> {
-            String value = match.path("metric").path("app").asText();
-            if (StringUtils.hasText(value)) apps.add(value);
+            String value = match.path("metric").path(label).asText();
+            if (StringUtils.hasText(value)) values.add(value);
         });
-        return new ArrayList<>(apps);
+        return new ArrayList<>(values);
     }
 
     private JsonNode requestPrometheus(ConfigData config, String path) {
@@ -278,7 +288,7 @@ public class FlinkMonitoringService {
                 .replace("(", "\\(").replace(")", "\\)").replace("|", "\\|");
     }
 
-    static String metricExpression(String metric, String appSelector) {
+    static String metricExpression(String metric, String appSelector, String jobSelector) {
         return switch (metric) {
             case "tmCpu" -> "avg(flink_taskmanager_Status_JVM_CPU_Load" + appSelector + ") * 100";
             case "tmHeapUsedGiB" -> "sum(flink_taskmanager_Status_JVM_Memory_Heap_Used" + appSelector + ") / 1073741824";
@@ -290,15 +300,15 @@ public class FlinkMonitoringService {
             case "jmHeapUsedGiB" -> "sum(flink_jobmanager_Status_JVM_Memory_Heap_Used" + appSelector + ") / 1073741824";
             case "jmHeapMaxGiB" -> "sum(flink_jobmanager_Status_JVM_Memory_Heap_Max" + appSelector + ") / 1073741824";
             case "jmHeapUsagePercent" -> "100 * sum(flink_jobmanager_Status_JVM_Memory_Heap_Used" + appSelector + ") / clamp_min(sum(flink_jobmanager_Status_JVM_Memory_Heap_Max" + appSelector + "), 1)";
-            case "recordsIn" -> "sum(flink_taskmanager_job_task_numRecordsInPerSecond" + appSelector + ")";
-            case "recordsOut" -> "sum(flink_taskmanager_job_task_numRecordsOutPerSecond" + appSelector + ")";
-            case "taskBusyPercent" -> "100 * sum(flink_taskmanager_job_task_busyTimeMsPerSecond" + appSelector + ") / clamp_min(sum(flink_taskmanager_job_task_busyTimeMsPerSecond" + appSelector + ") + sum(flink_taskmanager_job_task_idleTimeMsPerSecond" + appSelector + ") + sum(flink_taskmanager_job_task_backPressuredTimeMsPerSecond" + appSelector + "), 1)";
-            case "taskIdlePercent" -> "100 * sum(flink_taskmanager_job_task_idleTimeMsPerSecond" + appSelector + ") / clamp_min(sum(flink_taskmanager_job_task_busyTimeMsPerSecond" + appSelector + ") + sum(flink_taskmanager_job_task_idleTimeMsPerSecond" + appSelector + ") + sum(flink_taskmanager_job_task_backPressuredTimeMsPerSecond" + appSelector + "), 1)";
-            case "backpressure" -> "100 * sum(flink_taskmanager_job_task_backPressuredTimeMsPerSecond" + appSelector + ") / clamp_min(sum(flink_taskmanager_job_task_busyTimeMsPerSecond" + appSelector + ") + sum(flink_taskmanager_job_task_idleTimeMsPerSecond" + appSelector + ") + sum(flink_taskmanager_job_task_backPressuredTimeMsPerSecond" + appSelector + "), 1)";
-            case "checkpointDuration" -> "max(flink_jobmanager_job_lastCheckpointDuration" + appSelector + ") / 1000";
-            case "checkpointAge" -> "(time() - min(flink_jobmanager_job_lastCheckpointCompletedTimestamp" + appSelector + ") / 1000) / 60";
-            case "failedCheckpoints" -> "sum(flink_jobmanager_job_numberOfFailedCheckpoints" + appSelector + ")";
-            case "restarts" -> "sum(flink_jobmanager_job_numRestarts" + appSelector + ")";
+            case "recordsIn" -> "sum(flink_taskmanager_job_task_numRecordsInPerSecond" + jobSelector + ")";
+            case "recordsOut" -> "sum(flink_taskmanager_job_task_numRecordsOutPerSecond" + jobSelector + ")";
+            case "taskBusyPercent" -> "100 * sum(flink_taskmanager_job_task_busyTimeMsPerSecond" + jobSelector + ") / clamp_min(sum(flink_taskmanager_job_task_busyTimeMsPerSecond" + jobSelector + ") + sum(flink_taskmanager_job_task_idleTimeMsPerSecond" + jobSelector + ") + sum(flink_taskmanager_job_task_backPressuredTimeMsPerSecond" + jobSelector + "), 1)";
+            case "taskIdlePercent" -> "100 * sum(flink_taskmanager_job_task_idleTimeMsPerSecond" + jobSelector + ") / clamp_min(sum(flink_taskmanager_job_task_busyTimeMsPerSecond" + jobSelector + ") + sum(flink_taskmanager_job_task_idleTimeMsPerSecond" + jobSelector + ") + sum(flink_taskmanager_job_task_backPressuredTimeMsPerSecond" + jobSelector + "), 1)";
+            case "backpressure" -> "100 * sum(flink_taskmanager_job_task_backPressuredTimeMsPerSecond" + jobSelector + ") / clamp_min(sum(flink_taskmanager_job_task_busyTimeMsPerSecond" + jobSelector + ") + sum(flink_taskmanager_job_task_idleTimeMsPerSecond" + jobSelector + ") + sum(flink_taskmanager_job_task_backPressuredTimeMsPerSecond" + jobSelector + "), 1)";
+            case "checkpointDuration" -> "max(flink_jobmanager_job_lastCheckpointDuration" + jobSelector + ") / 1000";
+            case "checkpointAge" -> "(time() - min(flink_jobmanager_job_lastCheckpointCompletedTimestamp" + jobSelector + ") / 1000) / 60";
+            case "failedCheckpoints" -> "sum(flink_jobmanager_job_numberOfFailedCheckpoints" + jobSelector + ")";
+            case "restarts" -> "sum(flink_jobmanager_job_numRestarts" + jobSelector + ")";
             default -> throw badRequest("不支持的监控指标");
         };
     }
@@ -333,6 +343,17 @@ public class FlinkMonitoringService {
 
     static String activeJobManagerAppExpression(String namespaceSelector) {
         return "up{job=\"monitoring/flink-metrics\",component=\"jobmanager\"" + selectorContents(namespaceSelector) + "} == 1";
+    }
+
+    static String withFlinkJobId(String selector, String flinkJobId) {
+        if (!StringUtils.hasText(flinkJobId)) return selector;
+        if (!flinkJobId.matches("[0-9a-fA-F]{32}")) throw badRequest("Flink Job ID 格式不正确");
+        return addMatchers(selector, ",job_id=\"" + flinkJobId.toLowerCase(Locale.ROOT) + "\"");
+    }
+
+    static String jobLabelExpression(String label, String jobSelector) {
+        return "max by (" + label + ") (flink_jobmanager_job_uptime" + jobSelector
+                + " or flink_taskmanager_job_task_numRecordsOut" + jobSelector + ")";
     }
 
     private static String selectorContents(String selector) { return selector.isEmpty() ? "" : "," + selector.substring(1, selector.length() - 1); }

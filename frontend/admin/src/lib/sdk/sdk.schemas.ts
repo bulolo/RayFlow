@@ -3778,6 +3778,7 @@ export type QueryFlinkMonitoringMetricParams = {
 metric: string;
 namespace?: string;
 app?: string;
+flinkJobId?: string;
 hours?: number;
 end?: number;
 };
@@ -3785,6 +3786,7 @@ end?: number;
 export type ListFlinkMonitoringLabelsParams = {
 name: string;
 namespace?: string;
+flinkJobId?: string;
 };
 
 export type ListAuditLogsParams = {

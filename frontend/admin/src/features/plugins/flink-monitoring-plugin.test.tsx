@@ -12,6 +12,57 @@ vi.mock('@/shared/api', () => ({
   queryFlinkMonitoringMetric: vi.fn(),
 }));
 
+it('shows why the local job cannot be monitored without selecting an unrelated namespace', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.mocked(getFlinkMonitoringConfig).mockClear();
+  vi.mocked(listFlinkMonitoringLabels).mockClear();
+  vi.mocked(queryFlinkMonitoringMetric).mockClear();
+  const unavailableReason = '当前作业使用 Standalone 运行时，没有关联 Kubernetes 命名空间。';
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(
+      <FlinkMonitoringDashboardDialog open onOpenChange={() => {}} initialSelection={{ unavailableReason }} />,
+    ));
+    expect(document.body.textContent).toContain(unavailableReason);
+    expect(getFlinkMonitoringConfig).not.toHaveBeenCalled();
+    expect(listFlinkMonitoringLabels).not.toHaveBeenCalled();
+    expect(queryFlinkMonitoringMetric).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each(['flink', 'flink-dev'])('opens a DIM job on the sampled Session deployment with runtime namespace %s', async (runtimeNamespace) => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.mocked(getFlinkMonitoringConfig).mockResolvedValue({ configured: true, namespaces: ['flink', 'flink-dev'] });
+  vi.mocked(listFlinkMonitoringLabels).mockClear().mockImplementation(async ({ name }) => (
+    name === 'namespace' ? ['flink'] : ['rayflow-session-t2-r8']
+  ));
+  vi.mocked(queryFlinkMonitoringMetric).mockClear().mockResolvedValue([] as unknown as Awaited<ReturnType<typeof queryFlinkMonitoringMetric>>);
+  const flinkJobId = '200d7573342c0664a2ec26aa382207ce';
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(
+      <FlinkMonitoringDashboardDialog
+        open
+        onOpenChange={() => {}}
+        initialSelection={{ namespace: runtimeNamespace, jobName: 'dim-bpm-companies', sessionJob: true, flinkJobId }}
+      />,
+    ));
+    expect(listFlinkMonitoringLabels).toHaveBeenNthCalledWith(1, { name: 'namespace', flinkJobId });
+    expect(listFlinkMonitoringLabels).toHaveBeenNthCalledWith(2, { name: 'app', namespace: 'flink', flinkJobId });
+    expect(queryFlinkMonitoringMetric).toHaveBeenCalledWith(expect.objectContaining({
+      metric: 'recordsOut', namespace: 'flink', app: 'rayflow-session-t2-r8', flinkJobId,
+    }));
+    expect(document.body.textContent).toContain('dim-bpm-companies');
+    expect(document.body.textContent).toContain('Session 集群共享资源');
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 it('restores the selected range on reopen and expands the existing metric data', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.mocked(getFlinkMonitoringConfig).mockResolvedValue({ configured: true, namespaces: ['flink'] });
