@@ -80,12 +80,9 @@ export function PaimonSqlPreview({ catalogId, catalogName, databaseName, tableNa
             spellCheck={false}
             className="min-h-36 resize-y border-0 bg-slate-950 px-3 py-3 font-mono text-xs leading-5 text-slate-100 focus:ring-2 focus:ring-primary/30"
             placeholder="输入只读 Flink SQL 查询"
-            hint="支持 SELECT、WITH、SHOW、DESCRIBE 和 EXPLAIN；每次最多读取 100 行。"
+            hint="支持 SELECT、WITH、SHOW、DESCRIBE 和 EXPLAIN。"
           />
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[11px] font-medium text-slate-400">
-              当前对象：{catalogName}.{databaseName}.{tableName}
-            </div>
+          <div className="mt-3 flex justify-end">
             <Button
               size="sm"
               variant="primary"

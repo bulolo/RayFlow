@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, DatabaseZap, FolderTree, Info } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -9,6 +9,7 @@ import { useTenantStore } from '@/stores/tenant-store';
 import type { ConnectionTab } from '@/features/resource-center/lib/resource-center-forms';
 import { ResourceConnectionTabs, resourceTabs } from '@/features/resource-center/components/resource-connection-tabs';
 import { FlinkMetricsGuide } from '@/features/resource-center/components/flink-metrics-guide';
+import { hasWorkspacePermission, useWorkspacePermissions } from '@/shared/auth/workspace-permissions';
 
 function ResourcePanelLoading() {
   return <div className="h-80 animate-pulse rounded-xl border border-border bg-white" aria-label="资源面板加载中" />;
@@ -42,8 +43,8 @@ const PaimonConnectionsPanel = dynamic(
   () => import('@/features/resource-center/panels/paimon-connections-panel').then((module) => module.PaimonConnectionsPanel),
   { loading: ResourcePanelLoading },
 );
-const StarRocksConnectionsPanel = dynamic(
-  () => import('@/features/resource-center/panels/starrocks-connections-panel').then((module) => module.StarRocksConnectionsPanel),
+const DataSourcesPanel = dynamic(
+  () => import('@/features/resource-center/panels/data-sources-panel').then((module) => module.DataSourcesPanel),
   { loading: ResourcePanelLoading },
 );
 const DebeziumConnectorsPanel = dynamic(
@@ -61,6 +62,7 @@ const FILES_TAB = 'object-storage';
 const connectionTabKeys = new Set<ConnectionTab>(resourceTabs.map((tab) => tab.key));
 
 function toConnectionTab(value: string | null): ConnectionTab {
+  if (value === 'starrocks') return 'data-sources';
   return value && connectionTabKeys.has(value as ConnectionTab) ? (value as ConnectionTab) : DEFAULT_TAB;
 }
 
@@ -69,17 +71,32 @@ export function ResourceCenterPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const tenantSlug = useTenantStore((state) => state.selectedTenantSlug);
+  const permissions = useWorkspacePermissions();
   const [versionSupportOpen, setVersionSupportOpen] = useState(() => searchParams.get(TAB_PARAM) === 'version-support');
   const fileViewActive = searchParams.get(TAB_PARAM) === FILES_TAB;
   const metricsGuideActive = searchParams.get('view') === 'flink-metrics-guide';
-  const activeConnectionTab = toConnectionTab(searchParams.get(TAB_PARAM));
+  const requestedTab = searchParams.get(TAB_PARAM);
+  const defaultDataSources = !requestedTab && !hasWorkspacePermission(permissions.data, 'flink-runtime:read')
+    && (hasWorkspacePermission(permissions.data, 'data-source:read') || hasWorkspacePermission(permissions.data, 'starrocks:read'));
+  const activeConnectionTab = defaultDataSources ? 'data-sources' : toConnectionTab(requestedTab);
+
+  useEffect(() => {
+    if (requestedTab !== 'starrocks') return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.set(TAB_PARAM, 'data-sources');
+    params.set('type', 'STARROCKS');
+    router.replace(`${pathname}?${params}`, { scroll: false });
+  }, [pathname, requestedTab, router, searchParams]);
 
   function setActiveConnectionTab(tab: ConnectionTab) {
     const nextParams = new URLSearchParams(searchParams.toString());
     nextParams.set(TAB_PARAM, tab);
     nextParams.delete('view');
     if (tab !== 'debezium') nextParams.delete('jobId');
-    if (tab !== 'starrocks') nextParams.delete('connectionId');
+    if (tab !== 'data-sources') {
+      nextParams.delete('connectionId');
+      nextParams.delete('type');
+    }
 
     const nextQuery = nextParams.toString();
     router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
@@ -97,6 +114,7 @@ export function ResourceCenterPage() {
     nextParams.set(TAB_PARAM, FILES_TAB);
     nextParams.delete('jobId');
     nextParams.delete('connectionId');
+    nextParams.delete('type');
     router.replace(`${pathname}?${nextParams.toString()}`, { scroll: false });
   }
 
@@ -149,8 +167,8 @@ export function ResourceCenterPage() {
           {activeConnectionTab === 'kafka' ? (
             <KafkaConnectionsPanel />
           ) : null}
-          {activeConnectionTab === 'starrocks' ? (
-            <StarRocksConnectionsPanel />
+          {activeConnectionTab === 'data-sources' ? (
+            <DataSourcesPanel />
           ) : null}
           {activeConnectionTab === 'debezium' ? (
             <DebeziumConnectorsPanel />

@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.2
+ * OpenAPI spec version: 1.6.3
  */
 /**
  * @nullable
@@ -75,12 +75,6 @@ export interface VariableResponse {
   referenceJobCount?: number;
   createdAt?: string;
   updatedAt?: string;
-}
-
-export interface VariableJobReferenceResponse {
-  id?: number;
-  jobName?: string;
-  jobType?: string;
 }
 
 export interface UserUpdateRequest {
@@ -1238,6 +1232,65 @@ export interface DebeziumConnectorRequest {
   description?: string;
 }
 
+export type DataSourceConnectionRequestEngine = typeof DataSourceConnectionRequestEngine[keyof typeof DataSourceConnectionRequestEngine];
+
+
+export const DataSourceConnectionRequestEngine = {
+  MYSQL: 'MYSQL',
+  SQLSERVER: 'SQLSERVER',
+  POSTGRESQL: 'POSTGRESQL',
+  MONGODB: 'MONGODB',
+  STARROCKS: 'STARROCKS',
+  DORIS: 'DORIS',
+} as const;
+
+export interface DataSourceConnectionRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  connectionName: string;
+  engine: DataSourceConnectionRequestEngine;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  address: string;
+  /**
+     * @minimum 1
+     * @maximum 65535
+     */
+  port?: number;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  databaseName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  namespaceName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  username?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1024
+     */
+  password?: string;
+  tls?: boolean;
+  /** @pattern ACTIVE|INACTIVE */
+  status?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  description?: string;
+}
+
 export interface AuditLogSettingsRequest {
   enabled: boolean;
   /**
@@ -2210,6 +2263,13 @@ export interface CdcCheckResult {
   checkedAt?: string;
 }
 
+export interface Check {
+  reachable?: boolean;
+  code?: string;
+  message?: string;
+  checkedAt?: string;
+}
+
 export interface ChangePasswordRequest {
   currentPassword: string;
   /**
@@ -2270,6 +2330,12 @@ export interface Pagination {
 export interface PageResponseVariableResponse {
   list: VariableResponse[];
   pagination: Pagination;
+}
+
+export interface VariableJobReferenceResponse {
+  id?: number;
+  jobName?: string;
+  jobType?: string;
 }
 
 export interface AssignedWorkspaceRole {
@@ -3303,6 +3369,56 @@ export interface DebeziumRemoteConnectorResponse {
   tasks?: Task[];
 }
 
+export type DataSourceConnectionResponseEngine = typeof DataSourceConnectionResponseEngine[keyof typeof DataSourceConnectionResponseEngine];
+
+
+export const DataSourceConnectionResponseEngine = {
+  MYSQL: 'MYSQL',
+  SQLSERVER: 'SQLSERVER',
+  POSTGRESQL: 'POSTGRESQL',
+  MONGODB: 'MONGODB',
+  STARROCKS: 'STARROCKS',
+  DORIS: 'DORIS',
+} as const;
+
+export interface DataSourceConnectionResponse {
+  id?: number;
+  connectionName?: string;
+  engine?: DataSourceConnectionResponseEngine;
+  address?: string;
+  port?: number;
+  databaseName?: string;
+  namespaceName?: string;
+  username?: string;
+  passwordConfigured?: boolean;
+  tls?: boolean;
+  status?: string;
+  description?: string;
+  connectionStatus?: string;
+  checkedAt?: string;
+}
+
+export interface ObjectName {
+  name?: string;
+  kind?: string;
+}
+
+export interface Field {
+  name?: string;
+  type?: string;
+  nullable?: boolean;
+}
+
+export interface ObjectDetails {
+  fields?: Field[];
+  indexes?: string[];
+}
+
+export interface Namespace {
+  catalog?: string;
+  schema?: string;
+}
+
 export interface AuditLogRecordSummaryResponse {
   id?: number;
   actorId?: number;
@@ -3584,6 +3700,10 @@ size?: number;
 keyword?: string;
 };
 
+export type CheckDataSourceDraftParams = {
+id?: number;
+};
+
 export type ListMyTenantsParams = {
 isPager?: number;
 page?: number;
@@ -3787,6 +3907,17 @@ export type ListFlinkMonitoringLabelsParams = {
 name: string;
 namespace?: string;
 flinkJobId?: string;
+};
+
+export type ListDataSourceObjectsParams = {
+catalog: string;
+schema?: string;
+};
+
+export type GetDataSourceObjectDetailsParams = {
+catalog: string;
+schema?: string;
+object: string;
 };
 
 export type ListAuditLogsParams = {

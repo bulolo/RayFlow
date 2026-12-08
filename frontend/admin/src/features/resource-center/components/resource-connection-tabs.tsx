@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
-import { Cable, Database, Network, Package, RadioTower, Server, Waypoints } from 'lucide-react';
+import { Cable, Database, Network, Package, RadioTower, Server, Waves, Waypoints, type LucideIcon } from 'lucide-react';
 import type { ConnectionTab } from '@/features/resource-center/lib/resource-center-forms';
 import { cn } from '@/lib/utils';
 
-export const resourceTabs: Array<{ icon: typeof Database; key: ConnectionTab; label: string }> = [
+export const resourceTabs: Array<{ icon: LucideIcon; key: ConnectionTab; label: string }> = [
   { key: 'flink', label: 'Flink 运行时', icon: Waypoints },
   { key: 'flink-jars', label: 'Flink JAR', icon: Package },
   { key: 'fluss', label: 'Fluss 集群', icon: Network },
-  { key: 'paimon', label: 'Paimon 湖', icon: Database },
-  { key: 'starrocks', label: 'StarRocks 仓', icon: Server },
+  { key: 'paimon', label: 'Paimon 湖', icon: Waves },
+  { key: 'data-sources', label: '数据源', icon: Database },
   { key: 'debezium', label: 'Debezium CDC', icon: Cable },
   { key: 'kafka', label: 'Kafka 集群', icon: RadioTower },
   { key: 'servers', label: '服务器', icon: Server },
@@ -39,7 +39,7 @@ export function ResourceConnectionTabs({
                 active ? 'bg-primary/10 text-primary ring-1 ring-primary/20' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900',
               )}
             >
-              <Icon className="h-4 w-4" />
+              <Icon aria-hidden="true" className="h-4 w-4" />
               {tab.label}
             </button>
           );

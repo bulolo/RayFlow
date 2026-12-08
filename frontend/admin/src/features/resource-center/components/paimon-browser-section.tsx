@@ -570,10 +570,13 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
               {activeDetail === 'preview' ? (
                 <div
                   role="note"
-                  className="mb-3 flex items-center gap-2 rounded-lg border border-sky-100 bg-sky-50/70 px-3 py-2 text-xs leading-5 text-sky-900"
+                  className="mb-3 flex items-start gap-2 rounded-lg border border-sky-100 bg-sky-50/70 px-3 py-2 text-xs leading-5 text-sky-900"
                 >
-                  <Info aria-hidden="true" className="h-4 w-4 shrink-0" />
-                  <p>通过 Flink SQL Gateway 执行只读查询，结果最多显示 100 行；首次查询可能需要等待。</p>
+                  <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    <p>本页通过 Flink SQL Gateway 执行只读查询，最多显示 100 行。首次查询可能需要等待。</p>
+                    <p>日常预览数据时，建议在「资源中心 → 数据源」打开 StarRocks 连接，在已配置的 Paimon Catalog 中选择库表，再打开「预览」。</p>
+                  </div>
                 </div>
               ) : null}
               {!resolvedDatabase || !resolvedTable ? (

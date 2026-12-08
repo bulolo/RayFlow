@@ -18,7 +18,7 @@ export function AppLayout({ children }: AppLayoutProps) {
       : pathname.startsWith('/scheduler')
         ? canAccessWorkspaceModule(permissions.data, 'scheduler')
         : pathname.startsWith('/resource-center')
-          ? canAccessAnyWorkspaceModule(permissions.data, ['flink-runtime', 'jar-resource', 'server', 'paimon', 'starrocks', 'kafka', 'fluss', 'debezium', 'object-storage'])
+          ? canAccessAnyWorkspaceModule(permissions.data, ['flink-runtime', 'jar-resource', 'server', 'paimon', 'data-source', 'starrocks', 'kafka', 'fluss', 'debezium', 'object-storage'])
           : pathname.startsWith('/config-center')
             ? canAccessAnyWorkspaceModule(permissions.data, ['member', 'permission', 'defaults', 'image-registry', 'model-provider', 'alert', 'plugin', 'open-api'])
             : true;

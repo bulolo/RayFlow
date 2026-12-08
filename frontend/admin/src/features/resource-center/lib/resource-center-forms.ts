@@ -13,7 +13,7 @@ import type {
 } from '@/shared/api';
 import { gatewayResourceError } from './gateway-resources';
 
-export type ConnectionTab = 'paimon' | 'fluss' | 'kafka' | 'starrocks' | 'debezium' | 'flink' | 'flink-jars' | 'servers';
+export type ConnectionTab = 'paimon' | 'fluss' | 'kafka' | 'data-sources' | 'debezium' | 'flink' | 'flink-jars' | 'servers';
 
 export type DebeziumConnectorFormState = {
   connectorName: string;
@@ -97,16 +97,6 @@ export const emptyPaimonForm: PaimonCatalogFormState = {
   s3SecretKey: '',
   status: 'ACTIVE',
   warehouse: '',
-};
-
-export const emptyStarRocksForm: StarRocksConnectionRequest = {
-  connectionName: '',
-  defaultDatabase: 'scm',
-  feAddress: '',
-  password: '',
-  queryPort: 9030,
-  status: 'ACTIVE',
-  username: '',
 };
 
 export const emptyDebeziumConnectorForm: DebeziumConnectorFormState = {

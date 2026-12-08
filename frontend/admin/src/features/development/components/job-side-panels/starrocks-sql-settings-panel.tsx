@@ -169,7 +169,7 @@ export function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: Set
             ]}
             required
             error={!draft.starrocksConnectionId ? '请选择 StarRocks 连接' : undefined}
-            hint="连接在资源中心 → StarRocks 中维护。"
+            hint="请在「资源中心 → 数据源」维护 StarRocks 连接。"
           />
           <SelectField
             label="SQL 类型"

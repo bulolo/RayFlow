@@ -1,0 +1,211 @@
+package com.rayflow.server.service;
+
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.mapper.DataSourceConnectionMapper;
+import com.rayflow.server.model.entity.DataSourceConnection;
+import com.rayflow.server.model.enums.DataSourceEngine;
+import com.rayflow.server.model.request.resource.DataSourceConnectionRequest;
+import com.rayflow.server.model.response.resource.DataSourceConnectionResponse;
+import com.rayflow.server.model.response.resource.DataSourceInspection.*;
+import com.rayflow.server.security.SecretCipher;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class DataSourceConnectionService extends ServiceImpl<DataSourceConnectionMapper, DataSourceConnection> {
+
+    private final TenantAccessService tenantAccess;
+    private final WorkspacePermissionService permissions;
+    private final SecretCipher cipher;
+    private final StarRocksConnectionService starRocks;
+    private final DataSourceInspector inspector;
+
+    public List<DataSourceConnectionResponse> listVisible() {
+        boolean nativeRead = permissions.hasPermission("data-source:read");
+        boolean starRocksRead = permissions.hasPermission("starrocks:read");
+        if (!nativeRead && !starRocksRead) permissions.requirePermission("data-source:read");
+        List<DataSourceConnectionResponse> rows = new ArrayList<>();
+        if (nativeRead) {
+            lambdaQuery().eq(DataSourceConnection::getTenantId, tenantAccess.requireCurrentTenantId())
+                    .list().stream().map(DataSourceConnectionResponse::from).forEach(rows::add);
+        }
+        if (starRocksRead) {
+            starRocks.listCurrentTenantConnections().stream().map(DataSourceConnectionResponse::from).forEach(rows::add);
+        }
+        return rows.stream().sorted(Comparator.comparing(DataSourceConnectionResponse::connectionName, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(DataSourceConnectionResponse::engine).thenComparing(DataSourceConnectionResponse::id)).toList();
+    }
+
+    public void create(DataSourceConnectionRequest input) {
+        persist(input, null);
+    }
+
+    public void update(Long id, DataSourceConnectionRequest input) {
+        persist(input, required(id));
+    }
+
+    private void persist(DataSourceConnectionRequest input, DataSourceConnection previous) {
+        if (input.getEngine() == DataSourceEngine.STARROCKS) throw invalid("请通过现有 StarRocks 连接接口维护此类型");
+        var config = configuration(input, previous);
+        config.setTenantId(tenantAccess.requireCurrentTenantId());
+        config.setPassword(StringUtils.hasText(input.getPassword()) ? cipher.encrypt(input.getPassword())
+                : previous == null ? null : previous.getPassword());
+        config.setConnectionStatus("UNTESTED");
+        if (previous != null) {
+            config.setId(previous.getId());
+            if (!endpointChanged(previous, config)) {
+                config.setConnectionStatus(previous.getConnectionStatus());
+                config.setCheckedAt(previous.getCheckedAt());
+            }
+        }
+        try {
+            if (previous == null) save(config);
+            else if (!updateById(config)) throw new BusinessException(ResultCode.NOT_FOUND);
+        } catch (DuplicateKeyException duplicate) {
+            throw invalid("数据源名称已存在");
+        }
+    }
+
+    public void delete(Long id) {
+        removeById(required(id).getId());
+    }
+
+    public Check checkSaved(Long id) {
+        var source = active(id);
+        Check result = inspector.check(source, password(source));
+        update(new LambdaUpdateWrapper<DataSourceConnection>()
+                .eq(DataSourceConnection::getId, source.getId())
+                .eq(DataSourceConnection::getTenantId, source.getTenantId())
+                .eq(DataSourceConnection::getUpdatedAt, source.getUpdatedAt())
+                .and(wrapper -> wrapper.isNull(DataSourceConnection::getCheckedAt).or()
+                        .le(DataSourceConnection::getCheckedAt, result.checkedAt()))
+                .set(DataSourceConnection::getConnectionStatus, result.reachable() ? "REACHABLE" : "UNREACHABLE")
+                .set(DataSourceConnection::getCheckedAt, result.checkedAt()));
+        return result;
+    }
+
+    public Check checkDraft(DataSourceConnectionRequest input, Long id) {
+        boolean existingStarRocks = input.getEngine() == DataSourceEngine.STARROCKS;
+        String module = existingStarRocks ? "starrocks" : "data-source";
+        permissions.requirePermission(module + ":test");
+        permissions.requirePermission(module + (id == null ? ":create" : ":update"));
+        if (existingStarRocks) {
+            var config = configuration(input, null);
+            var saved = id == null ? null : starRocks.getRequired(id);
+            String savedPassword = saved == null || saved.getPassword() == null ? null : cipher.decrypt(saved.getPassword());
+            return inspector.check(config, StringUtils.hasText(input.getPassword()) ? input.getPassword() : savedPassword);
+        }
+        DataSourceConnection previous = id == null ? null : required(id);
+        var config = configuration(input, previous);
+        String password = StringUtils.hasText(input.getPassword()) ? input.getPassword() : password(previous);
+        return inspector.check(config, password);
+    }
+
+    public List<Namespace> namespaces(Long id) {
+        var config = active(id);
+        return inspect(() -> inspector.namespaces(config, password(config)));
+    }
+
+    public List<ObjectName> objects(Long id, String catalog, String schema) {
+        var config = active(id);
+        return inspect(() -> inspector.objects(config, password(config), catalog, schema));
+    }
+
+    public ObjectDetails details(Long id, String catalog, String schema, String name) {
+        var config = active(id);
+        return inspect(() -> inspector.details(config, password(config), catalog, schema, name));
+    }
+
+    private static <T> T inspect(Inspection<T> call) {
+        try {
+            return call.run();
+        } catch (Exception exception) {
+            throw invalid(DataSourceInspector.failed(exception).message());
+        }
+    }
+
+    private String password(DataSourceConnection config) {
+        return config == null || config.getPassword() == null ? null : cipher.decrypt(config.getPassword());
+    }
+
+    private DataSourceConnection required(Long id) {
+        var config = lambdaQuery().eq(DataSourceConnection::getId, id)
+                .eq(DataSourceConnection::getTenantId, tenantAccess.requireCurrentTenantId()).one();
+        if (config == null) throw new BusinessException(ResultCode.NOT_FOUND);
+        return config;
+    }
+
+    private DataSourceConnection active(Long id) {
+        var config = required(id);
+        if (!"ACTIVE".equals(config.getStatus())) throw invalid("数据源已停用");
+        return config;
+    }
+
+    private static DataSourceConnection configuration(DataSourceConnectionRequest input, DataSourceConnection previous) {
+        DataSourceEngine engine = input.getEngine();
+        if (previous != null && previous.getEngine() != engine) throw invalid("已创建的数据源不能更换类型");
+        String address = input.getAddress().trim();
+        boolean mongo = engine == DataSourceEngine.MONGODB;
+        boolean usesUri = mongo && DataSourceInspector.usesMongoUri(address);
+        String database = trimmed(input.getDatabaseName());
+        if (usesUri) {
+            String uriDatabase = DataSourceInspector.parseMongoUri(address).getDatabase();
+            if (database == null) database = uriDatabase;
+        } else if (!address.matches("[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?")) {
+            throw invalid("填写主机名或 IPv4 地址，端口请单独填写");
+        }
+        String username = trimmed(input.getUsername());
+        String namespace = trimmed(input.getNamespaceName());
+        if (!mongo && (username == null || database == null && (engine == DataSourceEngine.POSTGRESQL || engine == DataSourceEngine.SQLSERVER))) {
+            throw invalid("请填写用户名。PostgreSQL 和 SQL Server 还需填写目标数据库");
+        }
+        if (mongo && username == null && (StringUtils.hasText(input.getPassword()) || previous != null && previous.getPassword() != null)) {
+            throw invalid("使用密码认证时请填写 MongoDB 用户名");
+        }
+        var config = new DataSourceConnection();
+        config.setEngine(engine);
+        config.setConnectionName(input.getConnectionName().trim());
+        config.setAddress(address);
+        config.setPort(usesUri ? null : input.getPort() == null ? engine.defaultPort() : input.getPort());
+        config.setDatabaseName(engine == DataSourceEngine.STARROCKS && database == null ? "scm" : database);
+        config.setNamespaceName(namespace);
+        config.setUsername(username);
+        config.setTls(input.isTls() || address.startsWith("mongodb+srv://"));
+        config.setStatus(input.getStatus() == null ? "ACTIVE" : input.getStatus());
+        config.setDescription(trimmed(input.getDescription()));
+        return config;
+    }
+
+    private static boolean endpointChanged(DataSourceConnection previous, DataSourceConnection next) {
+        return !java.util.Objects.equals(previous.getAddress(), next.getAddress())
+                || !java.util.Objects.equals(previous.getPort(), next.getPort())
+                || !java.util.Objects.equals(previous.getDatabaseName(), next.getDatabaseName())
+                || !java.util.Objects.equals(previous.getNamespaceName(), next.getNamespaceName())
+                || !java.util.Objects.equals(previous.getUsername(), next.getUsername())
+                || !java.util.Objects.equals(previous.getPassword(), next.getPassword())
+                || previous.isTls() != next.isTls();
+    }
+
+    private static String trimmed(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
+    }
+
+    private static BusinessException invalid(String message) {
+        return new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
+    }
+
+    @FunctionalInterface
+    private interface Inspection<T> {
+        T run() throws Exception;
+    }
+}

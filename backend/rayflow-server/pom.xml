@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.rayflow</groupId>
         <artifactId>rayflow</artifactId>
-        <version>1.6.2</version>
+        <version>1.6.3</version>
     </parent>
 
     <artifactId>rayflow-server</artifactId>
@@ -78,6 +78,10 @@
             <groupId>com.microsoft.sqlserver</groupId>
             <artifactId>mssql-jdbc</artifactId>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mongodb</groupId>
+            <artifactId>mongodb-driver-sync</artifactId>
         </dependency>
         <dependency>
             <groupId>org.apache.kafka</groupId>

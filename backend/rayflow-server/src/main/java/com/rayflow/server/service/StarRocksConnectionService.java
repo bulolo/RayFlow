@@ -1,6 +1,7 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -21,7 +22,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Properties;
 
 /**
@@ -94,7 +97,13 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
         } else {
             connection.setPassword(secretCipher.encrypt(connection.getPassword()));
         }
-        connection.setConnectionStatus(existing.getConnectionStatus());
+        boolean changed = !Objects.equals(connection.getFeAddress(), existing.getFeAddress())
+                || normalizePort(connection) != normalizePort(existing)
+                || !normalizeDatabase(connection).equals(normalizeDatabase(existing))
+                || !Objects.equals(connection.getUsername(), existing.getUsername())
+                || !Objects.equals(connection.getPassword(), existing.getPassword());
+        connection.setConnectionStatus(changed ? "UNTESTED" : existing.getConnectionStatus());
+        connection.setCheckedAt(changed ? null : existing.getCheckedAt());
         validateConnection(connection, id);
         updateById(connection);
     }
@@ -131,10 +140,12 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
             ok = false;
         }
         String nextStatus = ok ? ResourceStatus.ACTIVE.value() : ResourceStatus.UNREACHABLE.value();
-        if (!nextStatus.equals(connection.getConnectionStatus())) {
-            connection.setConnectionStatus(nextStatus);
-            updateById(connection);
-        }
+        update(new LambdaUpdateWrapper<StarRocksConnection>()
+                .eq(StarRocksConnection::getTenantId, connection.getTenantId())
+                .eq(StarRocksConnection::getId, connection.getId())
+                .eq(StarRocksConnection::getUpdatedAt, connection.getUpdatedAt())
+                .set(StarRocksConnection::getConnectionStatus, nextStatus)
+                .set(StarRocksConnection::getCheckedAt, LocalDateTime.now()));
         return ok;
     }
 

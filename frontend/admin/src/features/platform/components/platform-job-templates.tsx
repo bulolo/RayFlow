@@ -235,7 +235,9 @@ export function PlatformJobTemplates() {
               <div>
                 <div className="text-sm font-bold text-slate-900">作业模板分类建议</div>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
-                  Flink SQL 可按 Paimon 入湖、Kafka Source 分类；StarRocks SQL 可按查询示例、维表巡检分类；Shell 可按入门、巡检、运维分类。模板只填充代码，连接和运行配置仍在作业中维护。
+                  {form.jobType === 'STARROCKS_SQL'
+                    ? 'StarRocks SQL 可按入门查询和数据质量校验分类。请先在「资源中心 → 数据源」配置 StarRocks 连接，再在作业中选择连接。查询 Paimon 表时，请使用该连接中已配置的 Paimon Catalog。'
+                    : 'Flink SQL 可按 Paimon 入湖、Kafka Source 分类。Shell 可按入门、巡检、运维分类。连接和运行配置在作业中维护。'}
                 </p>
               </div>
             </div>

@@ -397,7 +397,7 @@ export function DevelopmentModals({
               options={[{ label: '选择 StarRocks 连接', value: '' }, ...(starRocksConnections.data ?? []).map((connection) => ({ label: `${connection.connectionName} · ${connection.feAddress}:${connection.queryPort}`, value: String(connection.id) }))]}
               required
               error={createOpen && !newJob.starrocksConnectionId ? '请选择 StarRocks 连接' : undefined}
-              hint="连接在资源中心 → StarRocks 中维护。"
+              hint="请在「资源中心 → 数据源」维护 StarRocks 连接。"
             />
           ) : (
             <SelectField
@@ -475,7 +475,9 @@ export function DevelopmentModals({
                   <span>作业模板</span>
                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">可选</span>
                 </div>
-                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">当前类型：{newJob.jobType === 'SHELL' ? 'Shell' : newJob.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : newJob.jobType === 'FLINK_UDF' ? 'Flink UDF' : 'Flink SQL'}。套用模板只填充代码，不改变作业名称、目录或连接配置。{newJob.jobType === 'STARROCKS_SQL' ? '查询成功即作业成功；如需按数据结果判定，请在作业设置中添加结果断言。' : ''}</div>
+                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">{newJob.jobType === 'STARROCKS_SQL'
+                  ? '套用模板会填入 SQL。若模板包含 Catalog、库或表名占位符，请替换成所选 StarRocks 连接中可访问的对象。数据质量模板的结果断言需在作业设置中添加。'
+                  : '套用模板会填入代码，请在作业中设置名称、目录和运行配置。'}</div>
               </div>
             </div>
             {templatesByCategory.length ? (

@@ -4,7 +4,7 @@ import { ResourceNameCell } from '@/features/resource-center/components/resource
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Activity, Database, Eye, Pencil, Search, Trash2 } from 'lucide-react';
+import { Activity, Eye, Pencil, Search, Trash2, Waves } from 'lucide-react';
 import {
   type PaimonCatalogResponse,
   getPaimonCatalog,
@@ -194,7 +194,7 @@ export function PaimonConnectionsPanel() {
         <div className="flex flex-col gap-3 border-b border-border-subtle bg-gradient-to-br from-slate-50 to-white px-5 py-5 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <Database className="h-5 w-5 text-primary" />
+              <Waves aria-hidden="true" className="h-5 w-5 text-primary" />
               <h3 className="text-lg font-bold text-foreground">Paimon 湖</h3>
             </div>
             <p className="mt-1 max-w-3xl text-sm font-medium leading-6 text-muted-foreground">

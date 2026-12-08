@@ -12,7 +12,7 @@ services:
     build:
       context: ../frontend/docs
       dockerfile: Dockerfile.prod
-    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-docs:${RAYFLOW_STATIC_IMAGE_TAG:-1.6.2}
+    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-docs:${RAYFLOW_STATIC_IMAGE_TAG:-1.6.3}
     container_name: rayflow_docs
     restart: unless-stopped
     ports:

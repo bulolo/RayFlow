@@ -50,7 +50,7 @@ const navItems = [
   { label: '总览', path: '/', icon: Gauge, allowed: (keys: string[]) => keys.includes('overview:read') },
   { label: '开发运维', path: '/development', icon: PlayCircle, allowed: (keys: string[]) => ['flink-job', 'shell-job', 'starrocks-sql-job'].some((module) => keys.some((key) => key.startsWith(`${module}:`))) },
   { label: '任务调度', path: '/scheduler', icon: Calendar, allowed: (keys: string[]) => keys.some((key) => key.startsWith('scheduler:')) },
-  { label: '资源中心', path: '/resource-center', icon: DatabaseZap, allowed: (keys: string[]) => ['flink-runtime', 'jar-resource', 'server', 'paimon', 'starrocks', 'kafka', 'fluss', 'debezium', 'object-storage'].some((module) => keys.some((key) => key.startsWith(`${module}:`))) },
+  { label: '资源中心', path: '/resource-center', icon: DatabaseZap, allowed: (keys: string[]) => ['flink-runtime', 'jar-resource', 'server', 'paimon', 'data-source', 'starrocks', 'kafka', 'fluss', 'debezium', 'object-storage'].some((module) => keys.some((key) => key.startsWith(`${module}:`))) },
   { label: '配置中心', path: '/config-center', icon: Building2, allowed: (keys: string[]) => ['member', 'permission', 'defaults', 'image-registry', 'model-provider', 'alert', 'audit-log', 'plugin', 'open-api'].some((module) => keys.some((key) => key.startsWith(`${module}:`))) },
   { label: '审计日志', path: '/audit-logs', icon: ClipboardList, allowed: (keys: string[]) => keys.includes('audit-log:read') },
 ];

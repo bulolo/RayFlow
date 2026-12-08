@@ -3,6 +3,7 @@
 import { Check, ChevronDown, Search } from 'lucide-react';
 import {
   type ComponentPropsWithoutRef,
+  type ReactNode,
   useId,
   useMemo,
   useRef,
@@ -14,6 +15,7 @@ import { FloatingMenu } from '@/components/ui/floating-menu';
 export interface SelectOption {
   label: string;
   value: string;
+  icon?: ReactNode;
 }
 
 interface SelectProps {
@@ -96,8 +98,9 @@ export function Select({
           triggerClassName,
         )}
       >
-        <span className={cn('truncate', selectedOption ? 'text-slate-900' : 'text-slate-400')}>
-          {selectedOption?.label ?? placeholder}
+        <span className={cn('flex min-w-0 items-center gap-2', selectedOption ? 'text-slate-900' : 'text-slate-400')}>
+          {selectedOption?.icon}
+          <span className="truncate">{selectedOption?.label ?? placeholder}</span>
         </span>
         <ChevronDown className={cn('h-4 w-4 shrink-0 text-slate-400 transition', open && 'rotate-180', iconClassName)} />
       </button>
@@ -155,7 +158,10 @@ export function Select({
                   active ? 'bg-primary/8 text-primary' : 'text-slate-700 hover:bg-slate-50',
                 )}
               >
-                <span className="truncate">{option.label}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  {option.icon}
+                  <span className="truncate">{option.label}</span>
+                </span>
                 {active && <Check className="h-4 w-4 shrink-0" />}
               </button>
             );

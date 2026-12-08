@@ -1,6 +1,7 @@
 package com.rayflow.server.model.entity;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -35,6 +36,9 @@ public class StarRocksConnection {
     private String defaultDatabase;
 
     private String connectionStatus;
+
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private LocalDateTime checkedAt;
 
     private String status;
 

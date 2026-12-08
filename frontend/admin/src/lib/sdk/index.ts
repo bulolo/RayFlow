@@ -3,6 +3,7 @@ export * from './sdk.schemas';
 export * from './audit-logs';
 export * from './auth';
 export * from './builtin-plugin-controller';
+export * from './data-source-management';
 export * from './debezium-cdc-job-management';
 export * from './debezium-connector-management';
 export * from './flink-dependency-management';
