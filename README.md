@@ -453,7 +453,7 @@ make migration-new
 make migration-verify
 ```
 
-详细说明见 [docs/database-migrations.md](./docs/database-migrations.md)。
+详细说明见 [数据库迁移规则](./backend/rayflow-server/src/main/resources/db/migration/README.md)。
 
 ---
 
@@ -484,11 +484,12 @@ RayFlow/
 ## 文档快速导航
 
 - [Pulse 许可证接入](./frontend/docs/docs/deployment/pulse-license.md) - 企业版密钥与安装绑定配置。
-- [架构说明](./docs/architecture.md) - 后端、前端、资源中心和部署拓扑说明。
-- [REST API 说明](./docs/api.md) - API 设计、响应结构和认证约定。
-- [数据库迁移规范](./docs/database-migrations.md) - Flyway migration 命名、边界和校验规则。
+- [系统架构](./frontend/docs/docs/guide/architecture.md) - 平台模块、运行时与存储。
+- [REST API 说明](./frontend/docs/docs/api/rest.md) - API 设计、响应结构和认证约定。
+- [数据库迁移规则](./backend/rayflow-server/src/main/resources/db/migration/README.md) - Flyway 迁移命名、边界和校验规则。
 - [Flink 依赖管理](./docs/flink-dependency-management.md) - 依赖发布、运行时清单和作业引用边界。
 - [Docker Compose 生产升级](./docs/production-upgrade.md) - 通用备份、升级和验收步骤。
+- [HTTP 直写 Paimon](./docs/http-to-lake-ingestion-plan.md) - HTTP 批作业、SAP 库存教程和学习示例。
 - [Docs 文档站源码](./frontend/docs/docs) - VitePress 文档内容目录。
 
 ---

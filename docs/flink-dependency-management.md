@@ -52,7 +52,7 @@ Docker Compose 开发环境从 S3 安装依赖。等待首次发布的实例在�
 
 入口：平台设置 → 资源 → 依赖管理，仅平台管理员可操作。
 
-可新增如 `2.4.x` 的版本线并维护 Maven Central 的 groupId、artifactId、组件版本和用途。发布、检查、准备和重新下载仅使用已配置版本，任务接口不能覆盖版本。2.2.x 最低支持 2.2.1；2.3.x 仅从 2.2.x 的组件范围内选择预置项，目前保留同款通用 MySQL JDBC 驱动，其余待确认正式适配。坐标和校验值通过不代表与目标 Flink 兼容，也不会自动补齐传递依赖或切换运行时镜像。
+可新增版本线并维护 Maven Central 的 groupId、artifactId、组件版本和用途。发布、检查、准备和重新下载仅使用已配置版本，任务接口不能覆盖版本。RayFlow 的 Flink 2.2.x 预置最低版本为 2.2.1，2.3.x 预置仅包含通用 MySQL JDBC 驱动 `mysql:mysql-connector-java:8.0.27`。用户已保存的版本线配置优先。组件的 Flink 兼容性和传递依赖需按实际运行时验证。发布依赖后，运行时镜像版本仍由部署配置决定。[内置版本线定义](../backend/rayflow-server/src/main/java/com/rayflow/server/service/dependency/FlinkDependencyCatalog.java)
 
 已有组件的 Maven 坐标不可改名；有下载或运行时发布记录的组件不可直接移除。有依赖任务执行时不能修改档案。
 
@@ -70,14 +70,3 @@ Docker Compose 开发环境从 S3 安装依赖。等待首次发布的实例在�
 - `DELETE /api/platform/flink/dependencies/profiles/{profileId}` 仅删除尚未使用的自定义版本线。预置版本线不可删除；有任务、准备文件、资源、运行时记录或发布清单时拒绝删除，可停用保留历史。存储不可访问时也拒绝删除。
 
 启动脚本校验版本、数量、路径和 SHA-256 后才安装文件，优先复用容器中已校验的相同文件。Make 负责构建部署，不下载这些依赖。需要重启内置运行时应用清单时，应在其管理页明确操作并考虑对作业的影响。
-
-
-## Flink 2.3.x 官方预置（2026-09-30 核对）
-
-| Maven 坐标 | 配置版本 | 用途 |
-| --- | --- | --- |
-| mysql:mysql-connector-java | 与 2.2.x 相同，当前 8.0.27 | 通用 MySQL JDBC 驱动，不含 Flink JDBC Connector |
-
-以 2.2.x 的现有组件清单为范围，不额外引入 Avro、Confluent Avro、Parquet，也不单独升级 MySQL 驱动。未加入尚无 2.3 正式适配发布依据的 Paimon、Kafka SQL、CDC 或旧 Hadoop Uber 包。预置只提供配置，不自动下载、发布、重启或改变作业引用；既有管理员保存的版本线配置优先，不被新预置覆盖。
-
-官方依据：[Flink 2.3 发布说明](https://flink.apache.org/2026/06/25/apache-flink-2.3.0-release-announcement/)、[Flink Maven Central](https://repo.maven.apache.org/maven2/org/apache/flink/)、[MySQL JDBC 正式包](https://repo.maven.apache.org/maven2/mysql/mysql-connector-java/8.0.27/)、[CDC 3.6 兼容范围](https://flink.apache.org/2026/03/30/apache-flink-cdc-3.6.0-release-announcement/)、[Paimon 2.0 下载清单](https://paimon.apache.org/docs/2.0/project/download/)。

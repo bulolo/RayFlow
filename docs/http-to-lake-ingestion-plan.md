@@ -6,7 +6,7 @@
 
 本例按工厂 `1010` 和月份 `202611` 请求 SAP 库存余额，将结果写入测试表 `paimon_test.sap.ods_sap_balance_stock_poc`。下文包含完整作业 SQL。
 
-也可以在「开发视图 → 作业 → 导入作业」上传 JSON 直接创建草稿。导入公共示例时，确认运行时指向测试环境，按前两步配置 Catalog 和变量，再发布并运行。[SAP 库存余额作业 JSON 示例](./rayflow-sap-stock-to-paimon-poc.example.json)
+已有 RayFlow 作业导出文件时，可在「开发视图 → 作业 → 导入作业」上传 JSON 创建草稿。导入后确认运行时、Catalog 和凭据配置，再发布并运行。
 
 ### 第一步 · 准备运行时和测试 Catalog
 
