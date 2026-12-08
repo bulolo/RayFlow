@@ -117,7 +117,7 @@ public class JobAlertService {
                 || !rules(alertJob).contains(normalize(currentStatus))) {
             return;
         }
-        boolean starRocksSql = "STARROCKS_SQL".equalsIgnoreCase(alertJob.getJobType());
+        boolean starRocksSql = "DB_SQL".equalsIgnoreCase(alertJob.getJobType());
         boolean shell = "SHELL".equalsIgnoreCase(alertJob.getJobType());
         String title = String.format(starRocksSql ? "[StarRocks SQL 作业] %s" : shell ? "[Shell 作业] %s" : "[Flink作业] %s",
                 eventName(currentStatus));
@@ -339,7 +339,7 @@ public class JobAlertService {
             String flinkJobId,
             String errorLog,
             String actorName) {
-        if ("STARROCKS_SQL".equalsIgnoreCase(job.getJobType())) {
+        if ("DB_SQL".equalsIgnoreCase(job.getJobType())) {
             String outputLabel = JobStatus.FINISHED.is(currentStatus)
                     ? ("QUERY".equalsIgnoreCase(job.getStarrocksStatementType()) ? "查询结果" : "执行结果")
                     : JobStatus.CANCELED.is(currentStatus) ? "取消原因"
@@ -349,7 +349,7 @@ public class JobAlertService {
                             + String.join("\n  • ", abbreviate(errorLog.trim(), 1200).lines().toList())
                     : "";
             return String.format(
-                    "作业名称: %s\n作业 ID: %d\n作业类型: 数据库 SQL\n%s连接 ID: %s\nSQL 类型: %s\n操作人: %s\n原状态: %s\n新状态: %s\n开始时间: %s\n结束时间: %s\n运行耗时: %s%s",
+                    "作业名称: %s\n作业 ID: %d\n作业类型: DB SQL\n%s连接 ID: %s\nSQL 类型: %s\n操作人: %s\n原状态: %s\n新状态: %s\n开始时间: %s\n结束时间: %s\n运行耗时: %s%s",
                     job.getJobName(), job.getId(),
                     job.getDataSourceConnectionId() == null ? "StarRocks " : "数据源",
                     job.getDataSourceConnectionId() == null ? Objects.toString(job.getStarrocksConnectionId(), "未知")

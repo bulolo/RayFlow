@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.6.3"
+    "version": "1.6.4"
   },
   "paths": {
     "/api/workspace/roles/{id}": {
@@ -30252,7 +30252,7 @@
             "type": "string"
           },
           "nodeType": {
-            "pattern": "FLINK|SHELL|STARROCKS_SQL",
+            "pattern": "FLINK|SHELL|DB_SQL",
             "type": "string"
           },
           "jobId": {
@@ -31030,7 +31030,7 @@
             "type": "string"
           },
           "jobType": {
-            "pattern": "JAR|SQL|SHELL|STARROCKS_SQL|FLINK_UDF",
+            "pattern": "JAR|SQL|SHELL|DB_SQL|FLINK_UDF",
             "type": "string"
           },
           "runtimeMode": {
@@ -31042,7 +31042,7 @@
             "type": "string"
           },
           "executionMode": {
-            "pattern": "standalone|k8s-session|k8s-application|remote-shell|starrocks-sql",
+            "pattern": "standalone|k8s-session|k8s-application|remote-shell|db-sql",
             "type": "string"
           },
           "clusterId": {
@@ -31211,7 +31211,7 @@
         "type": "object",
         "properties": {
           "jobType": {
-            "pattern": "SQL|SHELL|STARROCKS_SQL|FLINK_UDF",
+            "pattern": "SQL|SHELL|DB_SQL|FLINK_UDF",
             "type": "string"
           },
           "templateName": {
@@ -32427,7 +32427,7 @@
             "type": "string"
           },
           "jobType": {
-            "pattern": "SQL|JAR|SHELL|STARROCKS_SQL",
+            "pattern": "SQL|JAR|SHELL|DB_SQL",
             "type": "string"
           },
           "runtimeMode": {
@@ -33281,7 +33281,7 @@
             "type": "string"
           },
           "jobType": {
-            "pattern": "JAR|SQL|SHELL|STARROCKS_SQL|FLINK_UDF",
+            "pattern": "JAR|SQL|SHELL|DB_SQL|FLINK_UDF",
             "type": "string"
           },
           "runtimeMode": {
@@ -33293,7 +33293,7 @@
             "type": "string"
           },
           "executionMode": {
-            "pattern": "standalone|k8s-session|k8s-application|remote-shell|starrocks-sql",
+            "pattern": "standalone|k8s-session|k8s-application|remote-shell|db-sql",
             "type": "string"
           },
           "starrocksStatementType": {

@@ -184,12 +184,12 @@ class JobComparisonServiceTest {
         Job shell = job(1L, "script", "ops", "echo old", 99, "{}");
         shell.setJobType("SHELL"); shell.setShellWorkingDirectory("/old");
         Job star = job(2L, "query", "ops", "SELECT 1", 99, "{}");
-        star.setJobType("STARROCKS_SQL"); star.setStarrocksStatementType("QUERY");
+        star.setJobType("DB_SQL"); star.setStarrocksStatementType("QUERY");
         when(mapper.selectList(any())).thenReturn(List.of(shell, star));
         var sourceShell = definition("script", "ops", "echo new");
         sourceShell.setJobType("SHELL"); sourceShell.setShellWorkingDirectory("/new");
         var sourceStar = definition("query", "ops", "SELECT 2");
-        sourceStar.setJobType("STARROCKS_SQL"); sourceStar.setStarrocksStatementType("QUERY");
+        sourceStar.setJobType("DB_SQL"); sourceStar.setStarrocksStatementType("QUERY");
         sourceStar.setStarrocksResultAssertions("[{\"column\":\"count\",\"operator\":\">\",\"value\":0}]");
         var onlySource = definition("new-shell", "ops", "echo new"); onlySource.setJobType("SHELL");
         var document = JobExportDocument.builder().kind(JobTransferService.DOCUMENT_KIND)
@@ -214,7 +214,7 @@ class JobComparisonServiceTest {
         when(access.requireCurrentTenant()).thenReturn(tenant);
         WorkspacePermissionService permissions = mock(WorkspacePermissionService.class);
         when(permissions.jobTypesWithPermission("read")).thenReturn(List.of());
-        when(permissions.jobTypesWithPermission("transfer")).thenReturn(List.of("SHELL", "STARROCKS_SQL"));
+        when(permissions.jobTypesWithPermission("transfer")).thenReturn(List.of("SHELL", "DB_SQL"));
         var secret = definition("restricted-shell", "ops", "secret script"); secret.setJobType("SHELL");
         var document = JobExportDocument.builder().kind(JobTransferService.DOCUMENT_KIND)
                 .schemaVersion(JobTransferService.SCHEMA_VERSION).jobs(List.of(secret)).build();
@@ -225,8 +225,8 @@ class JobComparisonServiceTest {
 
     private static WorkspacePermissionService comparisonPermissions() {
         WorkspacePermissionService permissions = mock(WorkspacePermissionService.class);
-        when(permissions.jobTypesWithPermission("read")).thenReturn(List.of("SQL", "JAR", "SHELL", "STARROCKS_SQL"));
-        when(permissions.jobTypesWithPermission("transfer")).thenReturn(List.of("SQL", "JAR", "SHELL", "STARROCKS_SQL"));
+        when(permissions.jobTypesWithPermission("read")).thenReturn(List.of("SQL", "JAR", "SHELL", "DB_SQL"));
+        when(permissions.jobTypesWithPermission("transfer")).thenReturn(List.of("SQL", "JAR", "SHELL", "DB_SQL"));
         return permissions;
     }
 

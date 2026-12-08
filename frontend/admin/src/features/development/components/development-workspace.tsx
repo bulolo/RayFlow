@@ -479,7 +479,7 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
               if (previewHeight < 140) setPreviewHeight(224);
               await runWithOutput(handleRun);
             };
-            if (draft.jobType === 'STARROCKS_SQL' && draft.starrocksStatementType === 'COMMAND') {
+            if (draft.jobType === 'DB_SQL' && draft.starrocksStatementType === 'COMMAND') {
               setConfirmDialog({
                 title: '确认执行 StarRocks 数据变更',
                 description: '当前 SQL 会直接连接 StarRocks 并执行真实的数据变更。请确认目标连接、SQL 和影响范围后继续。',

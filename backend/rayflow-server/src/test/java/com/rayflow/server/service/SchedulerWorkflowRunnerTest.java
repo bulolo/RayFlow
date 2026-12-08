@@ -345,7 +345,7 @@ class SchedulerWorkflowRunnerTest {
         SchedulerWorkflowNode node = new SchedulerWorkflowNode();
         node.setNodeKey("validate");
         node.setJobId(20L);
-        node.setNodeType("STARROCKS_SQL");
+        node.setNodeType("DB_SQL");
         node.setMaxRetries(2);
         SchedulerNodeExecution nodeExecution = new SchedulerNodeExecution();
         nodeExecution.setId(30L);

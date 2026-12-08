@@ -52,13 +52,13 @@ const DIFFERENCE_LABEL: Record<DifferenceKind, string> = {
   FLINK_CONFIG: '高级 Flink 配置',
 };
 const DIFFERENCE_KINDS = Object.keys(DIFFERENCE_LABEL) as DifferenceKind[];
-type JobTypeFilter = 'all' | 'SQL' | 'JAR' | 'SHELL' | 'STARROCKS_SQL';
+type JobTypeFilter = 'all' | 'SQL' | 'JAR' | 'SHELL' | 'DB_SQL';
 const JOB_TYPE_FILTER_OPTIONS: Array<ColumnFilterOption<JobTypeFilter>> = [
   { key: 'all', label: '全部类型' },
   { key: 'SQL', label: 'Flink SQL' },
   { key: 'JAR', label: 'Flink JAR' },
   { key: 'SHELL', label: 'Shell' },
-  { key: 'STARROCKS_SQL', label: '数据库 SQL' },
+  { key: 'DB_SQL', label: 'DB SQL' },
 ];
 type DifferenceFilter = DifferenceKind | 'all';
 const DIFFERENCE_FILTER_OPTIONS: Array<ColumnFilterOption<DifferenceFilter>> = [
@@ -234,9 +234,9 @@ export function ProductionComparisonModal({ open, onOpenChange, syncMode = false
   const selectedJobTypes = new Set([selected?.localJobType, selected?.productionJobType].filter(Boolean));
   const detailTabs: DifferenceKind[] = [
     ...(selectedJobTypes.size > 1 ? ['JOB_TYPE' as const] : []),
-    ...(selectedJobTypes.has('SQL') || selectedJobTypes.has('STARROCKS_SQL') ? ['SQL' as const] : []),
+    ...(selectedJobTypes.has('SQL') || selectedJobTypes.has('DB_SQL') ? ['SQL' as const] : []),
     ...(selectedJobTypes.has('SHELL') ? ['SHELL' as const] : []),
-    ...(selectedJobTypes.has('SHELL') || selectedJobTypes.has('STARROCKS_SQL') ? ['JOB_CONFIG' as const] : []),
+    ...(selectedJobTypes.has('SHELL') || selectedJobTypes.has('DB_SQL') ? ['JOB_CONFIG' as const] : []),
     ...(selectedJobTypes.has('JAR') ? ['JAR' as const] : []),
     ...(selectedJobTypes.has('SQL') || selectedJobTypes.has('JAR') ? [
       'PARALLELISM', 'RUNTIME_MODE', 'EXECUTION_MODE', 'FLINK_RESOURCES', 'FLINK_CONFIG',

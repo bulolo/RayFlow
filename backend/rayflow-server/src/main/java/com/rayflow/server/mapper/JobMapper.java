@@ -16,14 +16,14 @@ public interface JobMapper extends BaseMapper<Job> {
     @Select("""
             <script>
             SELECT id, job_name, job_type, args,
-                   CASE WHEN job_type IN ('SQL', 'STARROCKS_SQL') THEN content END AS content
+                   CASE WHEN job_type IN ('SQL', 'DB_SQL') THEN content END AS content
               FROM rf_job
              WHERE tenant_id = #{tenantId}
                AND deleted = 0
                AND job_type IN
                <foreach collection="jobTypes" item="type" open="(" close=")" separator=",">#{type}</foreach>
                AND (strpos(args, concat('$', '{')) > 0
-                    OR (job_type IN ('SQL', 'STARROCKS_SQL') AND strpos(content, concat('$', '{')) > 0))
+                    OR (job_type IN ('SQL', 'DB_SQL') AND strpos(content, concat('$', '{')) > 0))
              ORDER BY job_name, id
             </script>
             """)

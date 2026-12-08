@@ -1,5 +1,6 @@
 package com.rayflow.server.model.request.scheduler;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
@@ -22,6 +23,10 @@ public class SchedulerNodeRequest {
 
     @Pattern(regexp = NODE_TYPE_PATTERN, message = "节点类型不合法")
     private String nodeType = NODE_TYPE_FLINK;
+
+    public void setNodeType(String nodeType) {
+        this.nodeType = JobTypeCompatibility.normalizeType(nodeType);
+    }
 
     private Long jobId;
 

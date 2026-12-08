@@ -1,5 +1,6 @@
 package com.rayflow.server.model.request.resource;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -9,8 +10,12 @@ import lombok.Data;
 @Data
 public class JobTemplateRequest {
 
-    @Pattern(regexp = "SQL|SHELL|STARROCKS_SQL|FLINK_UDF", message = "模板类型不合法")
+    @Pattern(regexp = "SQL|SHELL|DB_SQL|FLINK_UDF", message = "模板类型不合法")
     private String jobType;
+
+    public void setJobType(String jobType) {
+        this.jobType = JobTypeCompatibility.normalizeType(jobType);
+    }
 
     @NotBlank(message = "模板名称不能为空")
     @Size(max = 128, message = "模板名称不能超过 128 字符")

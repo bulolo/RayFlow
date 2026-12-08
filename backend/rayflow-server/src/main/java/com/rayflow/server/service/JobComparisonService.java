@@ -1,5 +1,6 @@
 package com.rayflow.server.service;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -31,7 +32,7 @@ import java.util.TreeMap;
 @RequiredArgsConstructor
 public class JobComparisonService {
     private static final int MAX_SOURCE_JOBS = 1000;
-    private static final Set<String> COMPARABLE_JOB_TYPES = Set.of("SQL", "JAR", "SHELL", "STARROCKS_SQL");
+    private static final Set<String> COMPARABLE_JOB_TYPES = Set.of("SQL", "JAR", "SHELL", "DB_SQL");
     private static final String K8S_APPLICATION = "k8s-application";
 
     private final JobMapper jobMapper;
@@ -141,7 +142,7 @@ public class JobComparisonService {
         boolean sameJobType = Objects.equals(normalizeJobType(local.getJobType()), normalizeJobType(production.getJobType()));
         if (!sameJobType) {
             differences.add("JOB_TYPE");
-        } else if (Set.of("SQL", "STARROCKS_SQL").contains(normalizeJobType(local.getJobType()))
+        } else if (Set.of("SQL", "DB_SQL").contains(normalizeJobType(local.getJobType()))
                 && !Objects.equals(normalizeSql(local.getContent()), normalizeSql(production.getContent()))) {
             differences.add("SQL");
         } else if ("JAR".equals(normalizeJobType(local.getJobType())) && !sameJarConfig(local, production)) {
@@ -151,7 +152,7 @@ public class JobComparisonService {
                 && !value(local.getContent()).replace("\r\n", "\n").equals(value(production.getContent()).replace("\r\n", "\n"))) {
             differences.add("SHELL");
         }
-        if (sameJobType && Set.of("SHELL", "STARROCKS_SQL").contains(normalizeJobType(local.getJobType()))
+        if (sameJobType && Set.of("SHELL", "DB_SQL").contains(normalizeJobType(local.getJobType()))
                 && !jobConfig(local).equals(jobConfig(production))) {
             differences.add("JOB_CONFIG");
         }
@@ -195,7 +196,7 @@ public class JobComparisonService {
     private String jobConfig(String type, String directory, String statementType, String assertions, String logic) {
         Map<String, Object> config = new LinkedHashMap<>();
         if ("SHELL".equalsIgnoreCase(type)) config.put("workingDirectory", trimToNull(directory));
-        if ("STARROCKS_SQL".equalsIgnoreCase(type)) {
+        if ("DB_SQL".equalsIgnoreCase(type)) {
             config.put("statementType", StringUtils.hasText(statementType) ? statementType.toUpperCase(Locale.ROOT) : "QUERY");
             config.put("resultAssertions", StringUtils.hasText(assertions) ? parseJsonOrText(assertions) : List.of());
             config.put("assertionLogic", StringUtils.hasText(logic) ? logic.toUpperCase(Locale.ROOT) : "AND");
@@ -392,7 +393,7 @@ public class JobComparisonService {
     }
 
     private static String normalizeJobType(String value) {
-        return trimToEmpty(value).toUpperCase(Locale.ROOT);
+        return JobTypeCompatibility.normalizeType(trimToEmpty(value).toUpperCase(Locale.ROOT));
     }
 
     private static String normalizeRuntimeMode(String value) {

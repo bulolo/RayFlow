@@ -57,7 +57,7 @@ class LocalJobRuntimeServiceTest {
         job.setId(71L);
         job.setTenantId(4L);
         job.setCreatedBy(9L);
-        job.setJobType("STARROCKS_SQL");
+        job.setJobType("DB_SQL");
         job.setContent("DELETE FROM staging_orders");
         job.setStarrocksConnectionId(18L);
         job.setStarrocksStatementType("COMMAND");
@@ -89,7 +89,7 @@ class LocalJobRuntimeServiceTest {
         job.setId(71L);
         job.setTenantId(4L);
         job.setCreatedBy(9L);
-        job.setJobType("STARROCKS_SQL");
+        job.setJobType("DB_SQL");
         job.setContent("SELECT id FROM dim_customer WHERE id IS NULL");
         job.setStarrocksConnectionId(18L);
         job.setStarrocksStatementType("QUERY");
@@ -129,7 +129,7 @@ class LocalJobRuntimeServiceTest {
     void usesNativeDatabaseConnectionAndEvaluatesAssertions() {
         Job job = new Job();
         job.setId(71L);
-        job.setJobType("STARROCKS_SQL");
+        job.setJobType("DB_SQL");
         job.setContent("SELECT 1 AS total");
         job.setDataSourceConnectionId(18L);
         job.setStarrocksStatementType("QUERY");

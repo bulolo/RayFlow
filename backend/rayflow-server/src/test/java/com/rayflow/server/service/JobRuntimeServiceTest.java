@@ -95,7 +95,7 @@ class JobRuntimeServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"SHELL", "STARROCKS_SQL"})
+    @ValueSource(strings = {"SHELL", "DB_SQL"})
     void startsOneLocalExecutionAndReturnsItsIdFromTheAsyncEntryPoint(String jobType) {
         Job job = new Job();
         job.setId(21L);

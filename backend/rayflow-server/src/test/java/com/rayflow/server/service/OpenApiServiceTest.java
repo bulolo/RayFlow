@@ -122,7 +122,7 @@ class OpenApiServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"SHELL", "STARROCKS_SQL"})
+    @ValueSource(strings = {"SHELL", "DB_SQL"})
     void exportsTypeSpecificComparisonSettings(String type) {
         var configs = mock(OpenApiConfigMapper.class);
         var keys = mock(OpenApiKeyMapper.class);

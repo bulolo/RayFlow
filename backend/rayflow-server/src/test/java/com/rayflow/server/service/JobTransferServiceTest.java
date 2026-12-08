@@ -212,7 +212,7 @@ class JobTransferServiceTest {
 
     @Test
     void starRocksExportAndImportPreserveSqlModeAssertionsAndMapTargetConnectionByName() {
-        Job source = job(4L, "dim_check", "STARROCKS_SQL", null);
+        Job source = job(4L, "dim_check", "DB_SQL", null);
         source.setClusterId(null);
         source.setStarrocksConnectionId(21L);
         source.setStarrocksStatementType("QUERY");
@@ -242,7 +242,7 @@ class JobTransferServiceTest {
 
         assertThat(imported.getImportedCount()).isEqualTo(1);
         verify(jobService).createJob(org.mockito.ArgumentMatchers.argThat(job ->
-                "STARROCKS_SQL".equals(job.getJobType())
+                "DB_SQL".equals(job.getJobType())
                         && Long.valueOf(31L).equals(job.getStarrocksConnectionId())
                         && "QUERY".equals(job.getStarrocksStatementType())
                         && "AND".equals(job.getStarrocksAssertionLogic())

@@ -112,7 +112,7 @@ export function OpenApiSettings() {
     method: 'GET',
     path: '/api/open/v1/jobs',
     name: 'Flink 作业定义',
-    description: '读取当前工作空间的 SQL、JAR、Shell 和 StarRocks SQL 作业定义及作业 ID；可使用 jobType 查询参数筛选类型。',
+    description: '读取当前工作空间的 Flink SQL、Flink JAR、Shell 和 DB SQL 作业定义及 ID。使用 jobType 筛选 DB SQL 时填写 DB_SQL。',
   }, {
     method: 'POST',
     path: '/api/open/v1/jobs/{jobId}:start',

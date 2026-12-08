@@ -50,7 +50,7 @@ StarRocks 和 Doris 可以共用 MySQL JDBC 的连接工厂。库表枚举和可
 
 第二期将数据源作为作业的结构化配置。作业选择连接和使用位置，保存数据源引用及必要的库、Schema 和表名。提交时校验工作空间、连接状态和权限，在执行环境按 Connector 所需形式注入凭据。导出只保存引用，跨环境导入提供连接映射。
 
-新建「数据库 SQL」作业时，先选数据库类型，再选择该类型的数据源。支持 MySQL、PostgreSQL、SQL Server、StarRocks 与 Doris，请使用所选数据库的 SQL 方言。MySQL、PostgreSQL、SQL Server 与 Doris 支持单条只读查询，建议绑定只有查询权限的数据库账号。StarRocks 查询和写入沿用原有规则。作业与调度节点保留原有 `STARROCKS_SQL` 标识，已有 StarRocks 连接、历史版本和结果断言无需迁移。导入时自动匹配同类型、同名的数据库连接。连接名称有变化时，可在预检中选择同类型的目标连接。
+新建「DB SQL」作业时，先选数据库类型，再选择该类型的数据源。支持 MySQL、PostgreSQL、SQL Server、StarRocks 与 Doris，请使用所选数据库的 SQL 方言。MySQL、PostgreSQL、SQL Server 与 Doris 支持单条只读查询，建议绑定只有查询权限的数据库账号。StarRocks 查询和写入沿用原有规则。`1.6.4` 将作业、模板和调度节点的正式类型统一为 `DB_SQL`。历史版本、旧导入文件及 API 的旧筛选值仍可读取，原连接和结果断言继续生效。导入时自动匹配同类型、同名的数据库连接。连接名称有变化时，可在预检中选择同类型的目标连接。
 
 MySQL、PostgreSQL、SQL Server 与 Doris 的数据源被作业或已发布版本引用时，删除请求会被拒绝。停用数据源后，作业仍可导出并在目标环境重新绑定连接。
 

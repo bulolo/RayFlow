@@ -126,14 +126,14 @@ public class SchedulerWorkflowDefinitionService {
             node.setWorkflowId(workflow.getId());
             node.setNodeKey(nodeRequest.getNodeKey().trim());
             node.setNodeType(defaultString(nodeRequest.getNodeType(), NODE_TYPE_FLINK));
-            if (com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_STARROCKS_SQL.equals(node.getNodeType())) {
+            if (com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_DB_SQL.equals(node.getNodeType())) {
                 Job job = jobService.getRequired(nodeRequest.getJobId());
-                if (!"STARROCKS_SQL".equalsIgnoreCase(job.getJobType())) {
-                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 节点只能绑定 数据库 SQL 作业");
+                if (!"DB_SQL".equalsIgnoreCase(job.getJobType())) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "DB SQL 节点只能绑定 DB SQL 作业");
                 }
                 node.setJobId(job.getId());
                 node.setJobName(job.getJobName());
-                node.setJobType("STARROCKS_SQL");
+                node.setJobType("DB_SQL");
             } else if (NODE_TYPE_SHELL.equals(node.getNodeType())) {
                 Job job = jobService.getRequired(nodeRequest.getJobId());
                 if (!NODE_TYPE_SHELL.equalsIgnoreCase(job.getJobType())) {
@@ -313,7 +313,7 @@ public class SchedulerWorkflowDefinitionService {
                 response.setJobPublishStatus(summary.job().getPublishStatus());
                 if (!NODE_TYPE_SHELL.equals(node.getNodeType())) response.setJobRuntimeMode(summary.job().getRuntimeMode());
                 if (NODE_TYPE_FLINK.equals(node.getNodeType())) response.setJobRuntimeName(summary.runtimeName());
-                if (com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_STARROCKS_SQL.equals(node.getNodeType())) {
+                if (com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_DB_SQL.equals(node.getNodeType())) {
                     response.setStarrocksConnectionName(summary.starrocksConnectionName());
                 }
                 response.setJobLatestVersion(latestVersion == null ? null : latestVersion.getVersionName());

@@ -75,7 +75,7 @@ public class SchedulerDefinitionValidator {
             }
             validateDelay(node.getStartDelaySeconds(), "启动延迟", nodeKey, errors);
             validateDelay(node.getDownstreamDelaySeconds(), "下游延迟", nodeKey, errors);
-            if (com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_STARROCKS_SQL.equals(node.getNodeType())) {
+            if (com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_DB_SQL.equals(node.getNodeType())) {
                 validateStarRocksSqlJobNode(node, nodeKey, tenantId, validateJobs, errors);
                 continue;
             }
@@ -117,18 +117,18 @@ public class SchedulerDefinitionValidator {
     private void validateStarRocksSqlJobNode(SchedulerNodeRequest node, String nodeKey, Long tenantId, boolean validateJobs, List<String> errors) {
         if (!validateJobs) return;
         if (node.getJobId() == null) {
-            errors.add("节点 " + nodeKey + " 未绑定 数据库 SQL 作业");
+            errors.add("节点 " + nodeKey + " 未绑定 DB SQL 作业");
             return;
         }
         try {
             Job job = tenantId == null
                     ? jobService.getRequired(node.getJobId())
                     : jobService.getRequiredForTenant(node.getJobId(), tenantId);
-            if (!"STARROCKS_SQL".equalsIgnoreCase(job.getJobType())) {
-                errors.add("节点 " + nodeKey + " 只能绑定 数据库 SQL 作业");
+            if (!"DB_SQL".equalsIgnoreCase(job.getJobType())) {
+                errors.add("节点 " + nodeKey + " 只能绑定 DB SQL 作业");
             }
         } catch (BusinessException e) {
-            errors.add("节点 " + nodeKey + " 绑定的 数据库 SQL 作业不存在或无权限访问");
+            errors.add("节点 " + nodeKey + " 绑定的 DB SQL 作业不存在或无权限访问");
         }
     }
 

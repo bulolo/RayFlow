@@ -189,7 +189,7 @@ export function SchedulerExecutionLogsModal({
                         {node.nodeKey ? <div className="mt-0.5 truncate font-mono text-[10px] text-slate-400">节点 ID：{definitionNodeByKey.get(node.nodeKey)?.recordId ?? '-'}</div> : null}
                         <div className="mt-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-xs font-medium text-slate-500">
                           <span>重试</span><span>{node.retryIndex ?? 0}</span>
-                          {shellNode.nodeType !== 'SHELL' && shellNode.nodeType !== 'STARROCKS_SQL' ? (
+                          {shellNode.nodeType !== 'SHELL' && shellNode.nodeType !== 'DB_SQL' ? (
                             <><span>Flink 运行时</span><span className="truncate">{runtimeName ?? '-'}</span></>
                           ) : null}
                           <span>运行时长</span><span>{formatBackendUtcDuration(node.startedAt, node.finishedAt)}</span>

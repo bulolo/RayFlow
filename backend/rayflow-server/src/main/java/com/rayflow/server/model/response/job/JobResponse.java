@@ -1,5 +1,6 @@
 package com.rayflow.server.model.response.job;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.rayflow.server.model.entity.Job;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -20,9 +21,17 @@ public class JobResponse {
     private String jobName;
     private String jobGroup;
     private String jobType;
+
+    public void setJobType(String jobType) {
+        this.jobType = JobTypeCompatibility.normalizeType(jobType);
+    }
     private String runtimeMode;
     private String submitType;
     private String executionMode;
+
+    public void setExecutionMode(String executionMode) {
+        this.executionMode = JobTypeCompatibility.normalizeExecutionMode(executionMode);
+    }
     private Long clusterId;
     private Long serverConnectionId;
     private Long starrocksConnectionId;

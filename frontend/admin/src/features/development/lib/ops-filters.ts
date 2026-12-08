@@ -2,7 +2,7 @@ import { jobTypeLabel } from '@/shared/domain/job-labels';
 
 export const opsStatusFilters = ['all', 'running', 'submitting', 'abnormal', 'created', 'suspended', 'canceled', 'finished'] as const;
 export const opsK8sStatusFilters = ['all', 'running', 'submitting', 'deploying', 'abnormal', 'finished', 'canceled', 'suspended', 'not_running', 'non_k8s'] as const;
-export const opsTypeFilters = ['all', 'SQL', 'JAR', 'STARROCKS_SQL', 'SHELL', 'FLINK_UDF'] as const;
+export const opsTypeFilters = ['all', 'SQL', 'JAR', 'DB_SQL', 'SHELL', 'FLINK_UDF'] as const;
 export const opsModeFilters = ['all', 'STREAMING', 'BATCH'] as const;
 
 export type OpsStatusFilter = (typeof opsStatusFilters)[number];

@@ -256,7 +256,7 @@ export function JobTransferModals({
                           ) : null}
                         </div>
                         <div className="mt-1 text-xs text-muted-foreground">
-                          {importSourceDocument?.jobs?.[Number(item.index ?? -1)]?.jobType === 'STARROCKS_SQL' ? '数据库连接' : '运行时'}：{item.clusterName || '未匹配'}
+                          {(importSourceDocument?.jobs?.[Number(item.index ?? -1)]?.dataSource || importSourceDocument?.jobs?.[Number(item.index ?? -1)]?.starRocks) ? '数据库连接' : '运行时'}：{item.clusterName || '未匹配'}
                         </div>
                         {(item.errors ?? []).map((message) => <div key={message} className="mt-1 text-xs text-rose-600">{message}</div>)}
                         {(item.warnings ?? []).map((message) => <div key={message} className="mt-1 text-xs text-amber-600">{message}</div>)}

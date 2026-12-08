@@ -1,5 +1,6 @@
 package com.rayflow.server.service;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
@@ -64,7 +65,7 @@ final class JobDefinitionPolicy {
 
     static void normalize(Job job) {
         job.setAlertRecipients(JobAlertRecipients.normalize(job.getAlertRecipients()));
-        String jobType = StringUtils.hasText(job.getJobType()) ? job.getJobType().trim().toUpperCase() : "SQL";
+        String jobType = StringUtils.hasText(job.getJobType()) ? JobTypeCompatibility.normalizeType(job.getJobType().trim().toUpperCase(java.util.Locale.ROOT)) : "SQL";
         if (!"FLINK_UDF".equals(jobType)) {
             job.setUdfFunctionName(null);
         }
@@ -122,7 +123,7 @@ final class JobDefinitionPolicy {
             job.setAlertRule("FAILED");
             return;
         }
-        if ("STARROCKS_SQL".equals(jobType)) {
+        if ("DB_SQL".equals(jobType)) {
             if (!StringUtils.hasText(job.getContent())) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 不能为空");
             }
@@ -130,7 +131,7 @@ final class JobDefinitionPolicy {
             job.setRuntimeMode(null);
             // The schema requires a submit_type value; identify the actual direct JDBC executor.
             job.setSubmitType("JDBC");
-            job.setExecutionMode("starrocks-sql");
+            job.setExecutionMode("db-sql");
             job.setClusterId(null);
             job.setShellWorkingDirectory(null);
             job.setServerConnectionId(null);

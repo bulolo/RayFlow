@@ -1,5 +1,6 @@
 package com.rayflow.server.service;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
@@ -28,7 +29,7 @@ import static com.rayflow.server.model.enums.SchedulerConstants.FLINK_STATUS_FAI
 import static com.rayflow.server.model.enums.SchedulerConstants.FLINK_STATUS_FINISHED;
 import static com.rayflow.server.model.enums.SchedulerConstants.FLINK_STATUS_SUSPENDED;
 import static com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_SHELL;
-import static com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_STARROCKS_SQL;
+import static com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_DB_SQL;
 import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_KILL_AND_ALARM;
 
 @Slf4j
@@ -58,7 +59,7 @@ class SchedulerNodeExecutor {
                     RemoteShellExecutionService.schedulerNodeExecutionKey(nodeExecution.getId()));
             return;
         }
-        if (NODE_TYPE_STARROCKS_SQL.equals(nodeExecution.getNodeType())) {
+        if (NODE_TYPE_DB_SQL.equals(JobTypeCompatibility.normalizeType(nodeExecution.getNodeType()))) {
             schedulerStarRocksSqlService.cancelExecution(starRocksNodeExecutionKey(nodeExecution.getId()));
             return;
         }
@@ -79,7 +80,7 @@ class SchedulerNodeExecutor {
             executeSingleShellNode(execution, node, nodeExecution, workflowVariables);
             return;
         }
-        if (NODE_TYPE_STARROCKS_SQL.equals(node.getNodeType())) {
+        if (NODE_TYPE_DB_SQL.equals(node.getNodeType())) {
             executeSingleStarRocksSqlNode(execution, node, nodeExecution, workflowVariables);
             return;
         }
@@ -157,7 +158,7 @@ class SchedulerNodeExecutor {
             nodeExecution.setStatus(EXECUTION_STATUS_RUNNING);
             String startMessage = "COMMAND".equals(statementType)
                     ? "开始执行 StarRocks 数据变更 SQL"
-                    : "开始执行数据库 SQL 查询";
+                    : "开始执行 DB SQL 查询";
             nodeExecution.setMessage(attempt == 0 ? startMessage : "开始第 " + attempt + " 次重试：" + startMessage);
             nodeExecution.setStartedAt(LocalDateTime.now());
             nodeExecutionMapper.updateById(nodeExecution);
@@ -180,7 +181,7 @@ class SchedulerNodeExecutor {
                         : new SchedulerResultAssertionEvaluator.Evaluation(true, "查询成功，未配置结果断言");
                 String countMessage = result.command()
                         ? "StarRocks 写入语句执行完成，影响 " + result.affectedRows() + " 行"
-                        : "数据库 SQL 查询完成，返回 " + (result.truncated() ? "至少 " : "") + result.rowCount() + " 行";
+                        : "DB SQL 查询完成，返回 " + (result.truncated() ? "至少 " : "") + result.rowCount() + " 行";
                 if (!result.sampleRows().isEmpty()) {
                     executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_STARROCKS_SQL_RESULT",
                             countMessage + (result.truncated() ? "（仅展示前 20 行）" : "") + "\n" + String.join("\n", result.sampleRows()));

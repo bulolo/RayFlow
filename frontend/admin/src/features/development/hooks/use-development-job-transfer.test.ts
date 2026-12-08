@@ -71,8 +71,8 @@ describe('applyImportPlacement', () => {
     const source: JobExportDocument = {
       ...document,
       jobs: [
-        { jobName: 'dim_check', jobType: 'STARROCKS_SQL', starRocks: { name: 'source-sr' } },
-        { jobName: 'query', jobType: 'STARROCKS_SQL', dataSource: { name: 'source-sr', engine: 'POSTGRESQL' } },
+        { jobName: 'dim_check', jobType: 'DB_SQL', starRocks: { name: 'source-sr' } },
+        { jobName: 'query', jobType: 'DB_SQL', dataSource: { name: 'source-sr', engine: 'POSTGRESQL' } },
       ],
     };
 

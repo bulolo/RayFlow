@@ -1,5 +1,6 @@
 package com.rayflow.server.service;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
@@ -154,7 +155,7 @@ public class LocalJobRuntimeService {
             if (jobExecutionService.isCanceled(execution.getId())) {
                 return;
             }
-            String error = (runtimeJob.getDataSourceConnectionId() == null ? "StarRocks SQL 执行失败：" : "数据库 SQL 执行失败：")
+            String error = (runtimeJob.getDataSourceConnectionId() == null ? "StarRocks SQL 执行失败：" : "DB SQL 执行失败：")
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
             if (jobExecutionService.markLocalTerminalIfActive(execution, JobStatus.FAILED.value(), error)) {
                 updateJobStatus(jobId, execution.getId(), JobStatus.FAILED.value(), error);
@@ -241,7 +242,7 @@ public class LocalJobRuntimeService {
         try {
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("submitter", runtimeJob.getDataSourceConnectionId() == null ? "STARROCKS_JDBC" : "DATABASE_JDBC");
-            payload.put("jobType", "STARROCKS_SQL");
+            payload.put("jobType", "DB_SQL");
             payload.put("starrocksConnectionId", runtimeJob.getStarrocksConnectionId());
             if (runtimeJob.getDataSourceConnectionId() != null) {
                 payload.put("dataSourceConnectionId", runtimeJob.getDataSourceConnectionId());
@@ -282,7 +283,7 @@ public class LocalJobRuntimeService {
     }
 
     boolean isStarRocksSqlExecution(JobExecution execution, Job job) {
-        return isLocalExecutionType(execution, job, "STARROCKS_SQL");
+        return isLocalExecutionType(execution, job, "DB_SQL");
     }
 
     private boolean isLocalExecutionType(JobExecution execution, Job job, String type) {
@@ -290,7 +291,7 @@ public class LocalJobRuntimeService {
             try {
                 String runtimeJobType = objectMapper.readTree(execution.getSubmitPayload()).path("jobType").asText();
                 if (StringUtils.hasText(runtimeJobType)) {
-                    return type.equalsIgnoreCase(runtimeJobType);
+                    return type.equalsIgnoreCase(JobTypeCompatibility.normalizeType(runtimeJobType));
                 }
             } catch (Exception e) {
                 log.warn("Failed to read job type from execution payload: executionId={}", execution.getId(), e);

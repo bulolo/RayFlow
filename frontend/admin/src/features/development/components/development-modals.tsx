@@ -215,7 +215,7 @@ export function DevelopmentModals({
     && newJob.description?.trim()
     && newJob.jobTags?.split(/[,，]/).some((tag) => tag.trim())
     && (newJob.jobType === 'SHELL' ? newJob.serverConnectionId && newJob.content?.trim()
-      : newJob.jobType === 'STARROCKS_SQL' ? (newJob.starrocksConnectionId || newJob.dataSourceConnectionId) && newJob.content?.trim()
+      : newJob.jobType === 'DB_SQL' ? (newJob.starrocksConnectionId || newJob.dataSourceConnectionId) && newJob.content?.trim()
         : newJob.jobType === 'FLINK_UDF' ? newJob.clusterId && newJob.mainClass?.trim() && newJob.udfFunctionName?.trim() && newJob.content?.trim()
           : newJob.clusterId));
   const canEditGroup = Boolean(editGroupName.trim());
@@ -314,16 +314,16 @@ export function DevelopmentModals({
               setSelectedTemplateCategory('');
               onNewJobChange({
                 ...newJob,
-                content: value === 'SHELL' ? '#!/usr/bin/env bash\nset -euo pipefail\n\n' : value === 'STARROCKS_SQL' ? 'SELECT 1;' : value === 'FLINK_UDF' ? 'package com.example;\n\nimport org.apache.flink.table.functions.ScalarFunction;\n\npublic class MyFunction extends ScalarFunction {\n    public String eval(String value) {\n        return value == null ? null : value.trim();\n    }\n}\n' : (newJob.jobType === 'SHELL' || newJob.jobType === 'STARROCKS_SQL' ? '' : newJob.content),
+                content: value === 'SHELL' ? '#!/usr/bin/env bash\nset -euo pipefail\n\n' : value === 'DB_SQL' ? 'SELECT 1;' : value === 'FLINK_UDF' ? 'package com.example;\n\nimport org.apache.flink.table.functions.ScalarFunction;\n\npublic class MyFunction extends ScalarFunction {\n    public String eval(String value) {\n        return value == null ? null : value.trim();\n    }\n}\n' : (newJob.jobType === 'SHELL' || newJob.jobType === 'DB_SQL' ? '' : newJob.content),
                 executionMode: value === 'SHELL' ? 'remote-shell' : (newJob.executionMode === 'remote-shell' ? 'standalone' : (newJob.executionMode ?? 'standalone')),
                 jobType: value,
                 mainClass: value === 'FLINK_UDF' ? (newJob.mainClass || 'com.example.MyFunction') : newJob.mainClass,
                 udfFunctionName: value === 'FLINK_UDF' ? (newJob.udfFunctionName || 'my_text_transform') : undefined,
                 runtimeMode: value === 'SQL' || value === 'JAR' ? (newJob.runtimeMode || 'STREAMING') : undefined,
-                starrocksStatementType: value === 'STARROCKS_SQL' ? (newJob.starrocksStatementType ?? 'QUERY') : undefined,
-                dataSourceConnectionId: value === 'STARROCKS_SQL' ? newJob.dataSourceConnectionId : undefined,
-                starrocksConnectionId: value === 'STARROCKS_SQL' ? newJob.starrocksConnectionId : undefined,
-                starrocksAssertionLogic: value === 'STARROCKS_SQL' ? (newJob.starrocksAssertionLogic ?? 'AND') : undefined,
+                starrocksStatementType: value === 'DB_SQL' ? (newJob.starrocksStatementType ?? 'QUERY') : undefined,
+                dataSourceConnectionId: value === 'DB_SQL' ? newJob.dataSourceConnectionId : undefined,
+                starrocksConnectionId: value === 'DB_SQL' ? newJob.starrocksConnectionId : undefined,
+                starrocksAssertionLogic: value === 'DB_SQL' ? (newJob.starrocksAssertionLogic ?? 'AND') : undefined,
                 submitType: value === 'SHELL' ? 'SSH' : normalizeSubmitType(value, newJob.executionMode ?? 'standalone', newJob.submitType),
                 clusterId: value === 'SQL' || value === 'JAR' || value === 'FLINK_UDF' ? newJob.clusterId : undefined,
               });
@@ -331,7 +331,7 @@ export function DevelopmentModals({
             options={[
               { label: 'Flink SQL', value: 'SQL' },
               { label: 'Flink JAR', value: 'JAR' },
-              { label: '数据库 SQL', value: 'STARROCKS_SQL' },
+              { label: 'DB SQL', value: 'DB_SQL' },
               { label: 'Shell', value: 'SHELL' },
               { label: 'Flink UDF', value: 'FLINK_UDF' },
             ]}
@@ -394,7 +394,7 @@ export function DevelopmentModals({
             options={[{ label: '选择 Flink 运行时', value: '' }, ...availableClusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') }))]}
             required
             error={newJobClusterError}
-          /> : newJob.jobType === 'STARROCKS_SQL' ? (
+          /> : newJob.jobType === 'DB_SQL' ? (
             <DatabaseSqlConnectionField job={newJob} onChange={(next) => {
               setSelectedTemplateId(null);
               setSelectedTemplateCategory('');
@@ -432,7 +432,7 @@ export function DevelopmentModals({
             options={channelOptions}
           /> : null}
           </div> : null}
-          {newJob.jobType === 'STARROCKS_SQL' ? (
+          {newJob.jobType === 'DB_SQL' ? (
             <p className="-mt-2 text-xs leading-relaxed text-muted-foreground">
               创建后会进入 SQL 编辑器。默认的 SELECT 1 可在编辑器中替换，保存后按正常流程发布作业版本。
             </p>
@@ -469,14 +469,14 @@ export function DevelopmentModals({
               </p>
             </div>
           ) : null}
-          {(newJob.jobType === 'SQL' || newJob.jobType === 'STARROCKS_SQL' && (newJob.starrocksConnectionId || newJob.dataSourceConnectionId) || newJob.jobType === 'SHELL' || newJob.jobType === 'FLINK_UDF') ? <div className="border-t border-border-subtle pt-3">
+          {(newJob.jobType === 'SQL' || newJob.jobType === 'DB_SQL' && (newJob.starrocksConnectionId || newJob.dataSourceConnectionId) || newJob.jobType === 'SHELL' || newJob.jobType === 'FLINK_UDF') ? <div className="border-t border-border-subtle pt-3">
             <div className="mb-2 flex items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                   <span>作业模板</span>
                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">可选</span>
                 </div>
-                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">{newJob.jobType === 'STARROCKS_SQL'
+                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">{newJob.jobType === 'DB_SQL'
                   ? '套用模板会填入 SQL。若模板包含 Catalog、库或表名占位符，请替换成所选数据源中可访问的对象。数据质量模板的结果断言需在作业设置中添加。'
                   : '套用模板会填入代码，请在作业中设置名称、目录和运行配置。'}</div>
               </div>
@@ -636,7 +636,7 @@ export function DevelopmentModals({
         submitLabel="停止作业"
         title={stopJobs.length > 1
           ? `批量停止作业 · ${stopJobs.length} 个`
-          : `${stopJobs[0]?.jobType === 'STARROCKS_SQL' ? '停止数据库 SQL 作业' : stopJobs[0]?.jobType === 'SHELL' ? '停止 Shell 作业' : '停止 Flink 作业'} · ${stopJobs[0]?.jobName ?? ''}`}
+          : `${stopJobs[0]?.jobType === 'DB_SQL' ? '停止 DB SQL 作业' : stopJobs[0]?.jobType === 'SHELL' ? '停止 Shell 作业' : '停止 Flink 作业'} · ${stopJobs[0]?.jobName ?? ''}`}
         onSubmit={() => onStopJobSubmit(stopReason)}
         disabled={cancelDeletePending || triggerSavepointPending}
         size="sm"
@@ -676,9 +676,9 @@ export function DevelopmentModals({
       <Modal
         open={Boolean(runJob)}
         onOpenChange={onRunJobOpenChange}
-        submitLabel={runSubmitting ? '正在启动…' : runJob?.jobType === 'STARROCKS_SQL' && runJob.starrocksStatementType === 'COMMAND' ? '确认执行变更' : '启动作业'}
+        submitLabel={runSubmitting ? '正在启动…' : runJob?.jobType === 'DB_SQL' && runJob.starrocksStatementType === 'COMMAND' ? '确认执行变更' : '启动作业'}
         submitLoading={runSubmitting}
-        title={`${runJob?.jobType === 'STARROCKS_SQL' ? '运行数据库 SQL 作业' : runJob?.jobType === 'SHELL' ? '运行 Shell 作业' : '启动 Flink 作业'} · ${runJob?.jobName ?? ''}`}
+        title={`${runJob?.jobType === 'DB_SQL' ? '运行 DB SQL 作业' : runJob?.jobType === 'SHELL' ? '运行 Shell 作业' : '启动 Flink 作业'} · ${runJob?.jobName ?? ''}`}
         onSubmit={onRunJobSubmit}
         disabled={runSavepointsLoading || (runPaimonStartupEnabled && runPaimonSourcesLoading) || runSubmitting}
         size="xl"
@@ -810,11 +810,11 @@ export function DevelopmentModals({
                 </>
               ) : !runSavepointPath && !runSavepointsLoading && runSavepoints.length > 0 ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium leading-5 text-amber-800">作业将从空状态启动，不恢复之前的计算状态。</p> : null}
             </>
-          ) : runJob?.jobType === 'STARROCKS_SQL' ? (
+          ) : runJob?.jobType === 'DB_SQL' ? (
             <div className={`rounded-lg px-3 py-2.5 text-xs leading-5 ${runJob.starrocksStatementType === 'COMMAND' ? 'border border-amber-200 bg-amber-50 text-amber-900' : 'border border-slate-200 bg-slate-50 text-slate-600'}`}>
               {runJob.starrocksStatementType === 'COMMAND'
                 ? '此发布版本会直接执行 INSERT、UPDATE 或 DELETE，确认后将真实修改数据。'
-                : '数据库 SQL 通过所选连接直接运行。运行中可使用停止操作取消。'}
+                : 'DB SQL 通过所选连接直接运行。运行中可使用停止操作取消。'}
             </div>
           ) : runJob?.jobType === 'SHELL' ? (
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-600">

@@ -40,8 +40,8 @@ public final class SchedulerConstants {
     public static final boolean NODE_EXECUTION_ENABLED_DEFAULT = true;
     public static final String NODE_TYPE_FLINK = "FLINK";
     public static final String NODE_TYPE_SHELL = "SHELL";
-    public static final String NODE_TYPE_STARROCKS_SQL = "STARROCKS_SQL";
-    public static final String NODE_TYPE_PATTERN = "FLINK|SHELL|STARROCKS_SQL";
+    public static final String NODE_TYPE_DB_SQL = "DB_SQL";
+    public static final String NODE_TYPE_PATTERN = "FLINK|SHELL|DB_SQL";
 
     public static final String EXECUTION_STATUS_SUCCESS = "SUCCESS";
     public static final String EXECUTION_STATUS_RUNNING = "RUNNING";

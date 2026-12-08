@@ -426,7 +426,7 @@ export function WorkflowDesignerView({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <span className="block text-xs font-bold text-foreground">创建任务节点</span>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">拖入 Flink SQL、Flink JAR、数据库 SQL 或 Shell 作业；发布或运行工作流前需先发布对应作业。</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">拖入 Flink SQL、Flink JAR、DB SQL 或 Shell 作业；发布或运行工作流前需先发布对应作业。</p>
                 </div>
                 <Tooltip asChild content="收起可编排作业"><button
                   type="button"
@@ -460,7 +460,7 @@ export function WorkflowDesignerView({
                     className={`group flex min-w-0 w-full flex-col gap-1 rounded-lg border border-border bg-zinc-50/50 p-3 transition-all ${isRunning ? 'cursor-not-allowed opacity-50' : 'cursor-grab shadow-sm hover:-translate-y-0.5 hover:border-primary/20 hover:bg-white hover:shadow-md active:cursor-grabbing'}`}
                   >
                     <div className="flex min-w-0 w-full items-center gap-2">
-                      <span className={`flex w-[88px] shrink-0 items-center justify-center whitespace-nowrap rounded px-1 py-1 text-[9px] font-bold leading-none ${job.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : job.type === 'JAR' ? 'border border-amber-100 bg-amber-50 text-amber-600' : job.type === 'STARROCKS_SQL' ? 'border border-sky-100 bg-sky-50 text-sky-700' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{jobTypeLabel(job.type)}</span>
+                      <span className={`flex w-[88px] shrink-0 items-center justify-center whitespace-nowrap rounded px-1 py-1 text-[9px] font-bold leading-none ${job.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : job.type === 'JAR' ? 'border border-amber-100 bg-amber-50 text-amber-600' : job.type === 'DB_SQL' ? 'border border-sky-100 bg-sky-50 text-sky-700' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{jobTypeLabel(job.type)}</span>
                       <Tooltip asChild content={job.name}><span className="flex-1 truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary">{job.name}</span></Tooltip>
                       <SchedulerRunVersionBadge
                         className="px-1.5 py-0.5"
@@ -477,7 +477,7 @@ export function WorkflowDesignerView({
                   <div className="rounded-lg border border-dashed border-border bg-slate-50/70 p-4 text-center text-xs font-medium text-muted-foreground">
                     {atomicJobs.length
                       ? '未找到匹配的作业。'
-                      : '暂无可用作业，请先到运维开发创建 Flink SQL、Flink JAR、数据库 SQL 或 Shell 作业。'}
+                      : '暂无可用作业，请先到运维开发创建 Flink SQL、Flink JAR、DB SQL 或 Shell 作业。'}
                   </div>
                 )}
               </div>
@@ -626,10 +626,10 @@ export function WorkflowDesignerView({
                       <Tooltip asChild content={node.nodeType === 'SHELL' ? `绑定作业 ID: ${node.jobId ?? '-'}` : `绑定作业 ID: ${node.jobId || '-'}`}><span className="inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-md bg-blue-50 px-1.5 text-[10px] font-bold leading-none text-blue-600 ring-1 ring-blue-100">
                         作业 ID {node.jobId || '-'}
                       </span></Tooltip>
-                      <span className={`inline-flex h-5 items-center whitespace-nowrap rounded-md px-1.5 text-[10px] font-bold leading-none ${node.type === 'SQL' || node.type === 'STARROCKS_SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type === 'SQL' ? 'Flink SQL' : node.type === 'JAR' ? 'Flink JAR' : node.type === 'STARROCKS_SQL' ? '数据库 SQL' : 'Shell'}</span>
+                      <span className={`inline-flex h-5 items-center whitespace-nowrap rounded-md px-1.5 text-[10px] font-bold leading-none ${node.type === 'SQL' || node.type === 'DB_SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type === 'SQL' ? 'Flink SQL' : node.type === 'JAR' ? 'Flink JAR' : node.type === 'DB_SQL' ? 'DB SQL' : 'Shell'}</span>
                       {node.nodeType === 'FLINK' ? <SchedulerJobModeBadge mode={node.jobRuntimeMode} /> : null}
                     </div>
-                    <Tooltip asChild content={`${node.nodeType === 'STARROCKS_SQL' ? '数据库连接' : executionTarget.label}：${executionTarget.name || '未绑定'}`}>
+                    <Tooltip asChild content={`${node.nodeType === 'DB_SQL' ? '数据库连接' : executionTarget.label}：${executionTarget.name || '未绑定'}`}>
                       <div className="inline-flex min-w-0 max-w-full self-start items-center gap-1 rounded-md bg-violet-50 px-2 py-1 text-[11px] font-semibold leading-4 text-violet-700 ring-1 ring-violet-100">
                         <span className="shrink-0">{executionTarget.label}</span>
                         <span className="max-w-[150px] truncate">{executionTarget.name || '未绑定'}</span>

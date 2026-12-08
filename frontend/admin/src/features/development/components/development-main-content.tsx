@@ -411,7 +411,7 @@ export function DevelopmentMainContent({
   const [udfDebugResult, setUdfDebugResult] = useState<unknown>(null);
   const [udfDebugError, setUdfDebugError] = useState('');
   const [udfDebugRunning, setUdfDebugRunning] = useState(false);
-  const isStarRocksSql = draft.jobType === 'STARROCKS_SQL';
+  const isStarRocksSql = draft.jobType === 'DB_SQL';
   const isSqlEditor = isSql || isStarRocksSql;
   const selectedFlinkRuntime = clusterList.find((cluster) => cluster.id === draft.clusterId);
   const selectedFlinkRuntimeName = selectedFlinkRuntime?.clusterName || `Flink Runtime #${draft.clusterId}`;
@@ -711,8 +711,8 @@ export function DevelopmentMainContent({
                         }}
                         className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left"
                       >
-                        <span className={`shrink-0 rounded px-1 py-0.5 text-[10px] ${job.jobType === 'SHELL' ? 'bg-emerald-50 text-emerald-700' : job.jobType === 'JAR' ? 'bg-amber-50 text-amber-700' : job.jobType === 'STARROCKS_SQL' ? 'bg-sky-50 text-sky-700' : 'bg-blue-50 text-blue-700'}`}>
-                          {job.jobType === 'FLINK_UDF' ? 'Flink UDF' : job.jobType === 'SHELL' ? 'Shell' : job.jobType === 'JAR' ? 'Flink JAR' : job.jobType === 'STARROCKS_SQL' ? '数据库 SQL' : 'Flink SQL'}
+                        <span className={`shrink-0 rounded px-1 py-0.5 text-[10px] ${job.jobType === 'SHELL' ? 'bg-emerald-50 text-emerald-700' : job.jobType === 'JAR' ? 'bg-amber-50 text-amber-700' : job.jobType === 'DB_SQL' ? 'bg-sky-50 text-sky-700' : 'bg-blue-50 text-blue-700'}`}>
+                          {job.jobType === 'FLINK_UDF' ? 'Flink UDF' : job.jobType === 'SHELL' ? 'Shell' : job.jobType === 'JAR' ? 'Flink JAR' : job.jobType === 'DB_SQL' ? 'DB SQL' : 'Flink SQL'}
                         </span>
                         <span className="truncate">{job.jobName ?? `作业 ${jobId}`}</span>
                         {activePreviewJobIds.includes(jobId) ? (
@@ -817,7 +817,7 @@ export function DevelopmentMainContent({
                   publishStatusDot={publishStatusDot}
                   publishTooltip={publishTooltip}
                   runDisabled={runDebugDisabled}
-                  runTooltip={isStarRocksSql ? '运行数据库 SQL 草稿' : '运行草稿'}
+                  runTooltip={isStarRocksSql ? '运行 DB SQL 草稿' : '运行草稿'}
                   runVersionDisabled={runVersionDisabled}
                   runVersionTooltip={runVersionTooltip}
                   saveDisabled={!selectedJob || saveDisabled}

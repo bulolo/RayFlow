@@ -1,5 +1,6 @@
 package com.rayflow.server.service;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.WorkspaceRolePermissionMapper;
@@ -21,10 +22,10 @@ public class WorkspacePermissionService {
 
     private static final List<String> JOB_PERMISSION_MODULES = List.of(
             "flink-job", "shell-job", "starrocks-sql-job");
-    private static final List<String> JOB_TYPES = List.of("SQL", "JAR", "SHELL", "STARROCKS_SQL", "FLINK_UDF");
+    private static final List<String> JOB_TYPES = List.of("SQL", "JAR", "SHELL", "DB_SQL", "FLINK_UDF");
     private static final Map<String, String> JOB_TYPE_MODULES = Map.of(
             "SQL", "flink-job", "JAR", "flink-job",
-            "SHELL", "shell-job", "STARROCKS_SQL", "starrocks-sql-job", "FLINK_UDF", "flink-job");
+            "SHELL", "shell-job", "DB_SQL", "starrocks-sql-job", "FLINK_UDF", "flink-job");
 
     private final WorkspaceRolePermissionMapper permissionMapper;
     private final TenantAccessService tenantAccessService;
@@ -86,7 +87,7 @@ public class WorkspacePermissionService {
     }
 
     private String jobPermissionKey(String jobType, String action) {
-        String module = JOB_TYPE_MODULES.get(jobType == null ? "" : jobType.trim().toUpperCase());
+        String module = JOB_TYPE_MODULES.get(jobType == null ? "" : JobTypeCompatibility.normalizeType(jobType.trim().toUpperCase(java.util.Locale.ROOT)));
         if (module == null) {
             throw forbidden("无法识别作业类型，拒绝当前操作");
         }

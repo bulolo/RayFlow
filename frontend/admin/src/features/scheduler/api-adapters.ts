@@ -16,7 +16,7 @@ import { formatBackendUtcDateTime } from '@/lib/date';
 export type AtomicSchedulerJob = {
   id: number;
   name: string;
-  type: 'SQL' | 'JAR' | 'SHELL' | 'STARROCKS_SQL';
+  type: 'SQL' | 'JAR' | 'SHELL' | 'DB_SQL';
   runtimeMode?: string;
   publishStatus: string;
   latestVersion: string;
@@ -110,14 +110,14 @@ export function toAtomicJob(job: JobResponse | JobSummaryResponse): AtomicSchedu
   return {
     id: job.id,
     name: job.jobName,
-    type: job.jobType === 'SHELL' ? 'SHELL' : job.jobType === 'STARROCKS_SQL' ? 'STARROCKS_SQL' : job.jobType === 'JAR' ? 'JAR' : 'SQL',
-    runtimeMode: job.jobType === 'SHELL' || job.jobType === 'STARROCKS_SQL' ? undefined : job.runtimeMode,
+    type: job.jobType === 'SHELL' ? 'SHELL' : job.jobType === 'DB_SQL' ? 'DB_SQL' : job.jobType === 'JAR' ? 'JAR' : 'SQL',
+    runtimeMode: job.jobType === 'SHELL' || job.jobType === 'DB_SQL' ? undefined : job.runtimeMode,
     publishStatus: job.publishStatus ?? '',
     latestVersion: job.latestVersionName ?? '',
     latestVersionImagePublishStatus: job.latestVersionImagePublishStatus ?? '',
     desc: job.description ?? '',
     flinkJobId: job.flinkJobId ?? '',
-    clusterId: job.jobType === 'SHELL' || job.jobType === 'STARROCKS_SQL' ? undefined : job.clusterId,
+    clusterId: job.jobType === 'SHELL' || job.jobType === 'DB_SQL' ? undefined : job.clusterId,
     serverConnectionId: job.serverConnectionId,
     starrocksConnectionId: job.starrocksConnectionId,
     dataSourceConnectionId: job.dataSourceConnectionId,
@@ -136,11 +136,11 @@ export function toNode(response: SchedulerNodeResponse): WorkflowNode {
     starrocksConnectionName?: string;
   };
   const shell = shellResponse.nodeType === 'SHELL';
-  const starRocksSql = shellResponse.nodeType === 'STARROCKS_SQL';
+  const starRocksSql = shellResponse.nodeType === 'DB_SQL';
   return {
     id: response.nodeKey ?? String(response.id ?? Date.now()),
     recordId: response.id,
-    nodeType: shell ? 'SHELL' : starRocksSql ? 'STARROCKS_SQL' : 'FLINK',
+    nodeType: shell ? 'SHELL' : starRocksSql ? 'DB_SQL' : 'FLINK',
     jobId: response.jobId,
     serverConnectionId: shellResponse.serverConnectionId,
     serverConnectionName: shellResponse.serverConnectionName,
@@ -153,7 +153,7 @@ export function toNode(response: SchedulerNodeResponse): WorkflowNode {
     jobLatestVersion: response.jobLatestVersion,
     jobLatestVersionImagePublishStatus: response.jobLatestVersionImagePublishStatus,
     jobName: response.jobName ?? '',
-    type: shell ? 'SHELL' : starRocksSql ? 'STARROCKS_SQL' : response.jobType === 'JAR' ? 'JAR' : 'SQL',
+    type: shell ? 'SHELL' : starRocksSql ? 'DB_SQL' : response.jobType === 'JAR' ? 'JAR' : 'SQL',
     status: 'IDLE',
     duration: '-',
     x: response.positionX ?? 40,

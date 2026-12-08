@@ -1,5 +1,6 @@
 package com.rayflow.server.service;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
@@ -123,7 +124,7 @@ public class OpenApiService {
         Tenant tenant = requireAuthorizedWorkspace(apiKey);
         var query = new LambdaQueryWrapper<Job>().eq(Job::getTenantId, tenant.getId())
                 .orderByAsc(Job::getJobGroup, Job::getJobName).last("LIMIT 1000");
-        if (jobType != null && !jobType.isBlank()) query.eq(Job::getJobType, jobType.trim().toUpperCase());
+        if (jobType != null && !jobType.isBlank()) query.eq(Job::getJobType, JobTypeCompatibility.normalizeType(jobType.trim().toUpperCase(java.util.Locale.ROOT)));
         List<JobExportDocument.JobDefinition> jobs = jobMapper.selectList(query).stream().map(this::definition).toList();
         return JobExportDocument.builder().kind(JobTransferService.DOCUMENT_KIND)
                 .schemaVersion(JobTransferService.SCHEMA_VERSION).sourceWorkspaceName(tenant.getTenantName())

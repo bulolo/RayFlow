@@ -1,5 +1,6 @@
 package com.rayflow.server.model.response.scheduler;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -15,6 +16,10 @@ public class SchedulerNodeResponse {
     private Long id;
     private String nodeKey;
     private String nodeType;
+
+    public void setNodeType(String nodeType) {
+        this.nodeType = JobTypeCompatibility.normalizeType(nodeType);
+    }
     private Long jobId;
     private Long serverConnectionId;
     private String serverConnectionName;
@@ -23,6 +28,10 @@ public class SchedulerNodeResponse {
     private String starrocksConnectionName;
     private String jobName;
     private String jobType;
+
+    public void setJobType(String jobType) {
+        this.jobType = JobTypeCompatibility.normalizeType(jobType);
+    }
     private String jobRuntimeMode;
     private String jobRuntimeName;
     private String jobPublishStatus;

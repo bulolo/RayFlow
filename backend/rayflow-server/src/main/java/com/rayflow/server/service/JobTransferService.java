@@ -137,7 +137,7 @@ public class JobTransferService {
                 validateSupportedFields("作业 " + (index + 1) + " 的 StarRocks 连接", definition.getStarRocks().getUnsupportedFields(), errors);
             }
             boolean shellJob = "SHELL".equalsIgnoreCase(definition.getJobType());
-            boolean starRocksSqlJob = "STARROCKS_SQL".equalsIgnoreCase(definition.getJobType());
+            boolean starRocksSqlJob = "DB_SQL".equalsIgnoreCase(definition.getJobType());
             boolean udfJob = "FLINK_UDF".equalsIgnoreCase(definition.getJobType());
             FlinkCluster cluster = shellJob || starRocksSqlJob ? null : resolveCluster(definition.getRuntime(), clusters);
             ServerConnection server = shellJob ? resolveServer(definition.getServer(), servers) : null;
@@ -146,7 +146,7 @@ public class JobTransferService {
             if (usesDataSource) {
                 validateSupportedFields("作业 " + (index + 1) + " 的数据源", definition.getDataSource().getUnsupportedFields(), errors);
                 if (!starRocksSqlJob || definition.getStarRocks() != null) {
-                    errors.add("只有数据库 SQL 作业可以绑定数据源，且只能绑定一个连接");
+                    errors.add("只有 DB SQL 作业可以绑定数据源，且只能绑定一个连接");
                 } else {
                     dataSource = resolveDataSource(definition.getDataSource());
                     if (dataSource == null) errors.add("未找到匹配的数据源: " + definition.getDataSource().getName());
@@ -286,7 +286,7 @@ public class JobTransferService {
             List<ServerConnection> servers,
             List<StarRocksConnection> starRocksConnections) {
         boolean shellJob = "SHELL".equalsIgnoreCase(job.getJobType());
-        boolean starRocksSqlJob = "STARROCKS_SQL".equalsIgnoreCase(job.getJobType());
+        boolean starRocksSqlJob = "DB_SQL".equalsIgnoreCase(job.getJobType());
         boolean udfJob = "FLINK_UDF".equalsIgnoreCase(job.getJobType());
         FlinkCluster cluster = shellJob || starRocksSqlJob ? null
                 : findById(clusters, job.getClusterId(), FlinkCluster::getId, "Flink 运行时不存在");

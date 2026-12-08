@@ -1,5 +1,6 @@
 package com.rayflow.server.model.response.job;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -80,14 +81,22 @@ public class JobExportDocument extends StrictImportNode {
         private String jobName;
         @Size(max = 128, message = "作业目录不能超过 128 字符")
         private String jobGroup;
-        @Pattern(regexp = "JAR|SQL|SHELL|STARROCKS_SQL|FLINK_UDF", message = "作业类型不合法")
+        @Pattern(regexp = "JAR|SQL|SHELL|DB_SQL|FLINK_UDF", message = "作业类型不合法")
         private String jobType;
+
+        public void setJobType(String jobType) {
+            this.jobType = JobTypeCompatibility.normalizeType(jobType);
+        }
         @Pattern(regexp = "BATCH|STREAMING", message = "运行模式不合法")
         private String runtimeMode;
         @Pattern(regexp = "REST|SQL_GATEWAY|K8S_APPLICATION|SSH|JDBC", message = "提交方式不合法")
         private String submitType;
-        @Pattern(regexp = "standalone|k8s-session|k8s-application|remote-shell|starrocks-sql", message = "执行模式不合法")
+        @Pattern(regexp = "standalone|k8s-session|k8s-application|remote-shell|db-sql", message = "执行模式不合法")
         private String executionMode;
+
+        public void setExecutionMode(String executionMode) {
+            this.executionMode = JobTypeCompatibility.normalizeExecutionMode(executionMode);
+        }
         @JsonAlias("starrocksExecutionMode")
         private String starrocksStatementType;
         private String starrocksResultAssertions;

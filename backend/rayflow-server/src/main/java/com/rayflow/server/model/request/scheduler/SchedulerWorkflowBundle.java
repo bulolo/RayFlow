@@ -1,5 +1,6 @@
 package com.rayflow.server.model.request.scheduler;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.Data;
@@ -24,7 +25,11 @@ public class SchedulerWorkflowBundle {
     public static class Binding {
         @NotBlank private String nodeKey;
         @NotBlank private String jobName;
-        @NotBlank @Pattern(regexp = "SQL|JAR|SHELL|STARROCKS_SQL") private String jobType;
+        @NotBlank @Pattern(regexp = "SQL|JAR|SHELL|DB_SQL") private String jobType;
+
+        public void setJobType(String jobType) {
+            this.jobType = JobTypeCompatibility.normalizeType(jobType);
+        }
         private String runtimeMode;
     }
     @Data

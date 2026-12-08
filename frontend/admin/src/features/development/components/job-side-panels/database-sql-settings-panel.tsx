@@ -132,7 +132,7 @@ function AssertionEditor({
   );
 }
 
-export function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: SettingsPanelProps) {
+export function DatabaseSqlSettingsPanel({ draft, groupOptions, onChange }: SettingsPanelProps) {
   const assertions = parseAssertions(draft.starrocksResultAssertions);
   const setAssertions = (next: ResultAssertion[]) => updateJob(draft, onChange, {
     starrocksResultAssertions: next.length ? JSON.stringify(next) : undefined,
@@ -141,7 +141,7 @@ export function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: Set
   return (
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
       <div className="mb-3 border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">
-        数据库 SQL 作业配置
+        DB SQL 作业配置
       </div>
       <div className="space-y-4">
         <section className="space-y-3">

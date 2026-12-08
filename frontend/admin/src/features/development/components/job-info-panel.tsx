@@ -21,19 +21,19 @@ export function JobInfoPanel({ job, clusterAddress, runtimeName }: { job: JobRes
       </div>
       <div className="mt-3 space-y-1 text-xs font-medium text-muted-foreground">
         <InfoRow label="作业 ID" value={job?.id ? String(job.id) : '-'} />
-        {job?.jobType !== 'SHELL' && job?.jobType !== 'STARROCKS_SQL' && !isUdf ? <InfoRow label="Flink Job ID" value={flinkJobIdNode} /> : null}
+        {job?.jobType !== 'SHELL' && job?.jobType !== 'DB_SQL' && !isUdf ? <InfoRow label="Flink Job ID" value={flinkJobIdNode} /> : null}
         {!isUdf && (job?.executionMode || '').toLowerCase().includes('k8s') ? (
           <InfoRow label="K8s Application" value={job?.k8sDeploymentName || '-'} />
         ) : null}
         <InfoRow label="作业名称" value={job?.jobName || '-'} />
-        <InfoRow label="作业类型" value={job?.jobType === 'SQL' ? 'Flink SQL' : job?.jobType === 'JAR' ? 'Flink JAR' : job?.jobType === 'STARROCKS_SQL' ? '数据库 SQL' : isUdf ? 'Flink UDF' : job?.jobType || '-'} />
+        <InfoRow label="作业类型" value={job?.jobType === 'SQL' ? 'Flink SQL' : job?.jobType === 'JAR' ? 'Flink JAR' : job?.jobType === 'DB_SQL' ? 'DB SQL' : isUdf ? 'Flink UDF' : job?.jobType || '-'} />
         {isUdf ? (
           <>
             <InfoRow label="SQL 函数名" value={job?.udfFunctionName || '-'} />
             <InfoRow label="Java 类全名" value={job?.mainClass || '-'} />
             <InfoRow label="Flink 运行时" value={runtimeName || (job?.clusterId ? `运行时 ${job.clusterId}` : '-')} />
           </>
-        ) : job?.jobType === 'STARROCKS_SQL' ? (
+        ) : job?.jobType === 'DB_SQL' ? (
           <>
             <InfoRow label="执行引擎" value={job.dataSourceConnectionId ? "JDBC" : "StarRocks JDBC"} />
             <InfoRow label="SQL 类型" value={job.starrocksStatementType === 'COMMAND' ? '数据变更 SQL' : '查询 SQL'} />

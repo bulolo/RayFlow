@@ -139,7 +139,7 @@ public class SchedulerWorkflowTransferService {
             var binding = bindings.get(node.getNodeKey());
             if (!keys.add(node.getNodeKey()) || binding == null ||
                     "FLINK_UDF".equals(binding.getJobType()) ||
-                    ("STARROCKS_SQL".equals(node.getNodeType()) != "STARROCKS_SQL".equals(binding.getJobType())) ||
+                    ("DB_SQL".equals(node.getNodeType()) != "DB_SQL".equals(binding.getJobType())) ||
                     ("SHELL".equals(node.getNodeType()) != "SHELL".equals(binding.getJobType())) ||
                     ("FLINK".equals(node.getNodeType()) && !Set.of("SQL", "JAR").contains(binding.getJobType()))) {
                 throw new BusinessException("节点与作业绑定不一致");

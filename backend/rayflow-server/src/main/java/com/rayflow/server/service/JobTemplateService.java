@@ -1,5 +1,6 @@
 package com.rayflow.server.service;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -165,7 +166,8 @@ public class JobTemplateService extends ServiceImpl<JobTemplateMapper, JobTempla
 
     static String normalizeJobType(String value) {
         if (value == null) return "SQL";
-        if (!"SQL".equals(value) && !"SHELL".equals(value) && !"STARROCKS_SQL".equals(value) && !"FLINK_UDF".equals(value)) {
+        value = JobTypeCompatibility.normalizeType(value);
+        if (!"SQL".equals(value) && !"SHELL".equals(value) && !"DB_SQL".equals(value) && !"FLINK_UDF".equals(value)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "模板类型不合法");
         }
         return value;

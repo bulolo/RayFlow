@@ -105,7 +105,7 @@ public interface JobExecutionMapper extends BaseMapper<JobExecution> {
                AND e.status IN ('SUBMITTING', 'RUNNING')
                AND j.status IN ('SUBMITTING', 'RUNNING')
                AND e.submit_payload IS NOT NULL
-               AND e.submit_payload::jsonb ->> 'jobType' IN ('SHELL', 'STARROCKS_SQL')
+               AND e.submit_payload::jsonb ->> 'jobType' IN ('SHELL', 'DB_SQL', 'STARROCKS_SQL')
             """)
     List<JobExecution> selectInterruptedLocalExecutions();
 

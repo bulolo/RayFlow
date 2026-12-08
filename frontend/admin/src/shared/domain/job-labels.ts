@@ -34,14 +34,14 @@ export function jobTypeLabel(type?: string, variant: 'short' | 'long' = 'short')
     ? {
         SQL: 'Flink SQL 作业',
         JAR: 'Flink JAR 作业',
-        STARROCKS_SQL: '数据库 SQL 作业',
+        DB_SQL: 'DB SQL 作业',
         SHELL: 'Shell 作业',
         FLINK_UDF: 'Flink UDF 作业',
       }
     : {
         SQL: 'Flink SQL',
         JAR: 'Flink JAR',
-        STARROCKS_SQL: '数据库 SQL',
+        DB_SQL: 'DB SQL',
         SHELL: 'Shell',
         FLINK_UDF: 'Flink UDF',
       };
@@ -72,7 +72,7 @@ export function executionModeLabel(mode?: string) {
     standalone: 'Standalone',
     'k8s-application': 'K8s Application',
     'remote-shell': '远程 Shell',
-    'starrocks-sql': '数据库 SQL',
+    'db-sql': 'DB SQL',
   };
   return mode ? labels[mode] ?? mode : '-';
 }

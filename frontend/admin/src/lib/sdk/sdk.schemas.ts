@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.6.3
+ * OpenAPI spec version: 1.6.4
  */
 /**
  * @nullable
@@ -329,7 +329,7 @@ export interface SchedulerNodeRequest {
      * @maxLength 64
      */
   nodeKey: string;
-  /** @pattern FLINK|SHELL|STARROCKS_SQL */
+  /** @pattern FLINK|SHELL|DB_SQL */
   nodeType?: string;
   jobId?: number;
   /** @minimum 0 */
@@ -722,13 +722,13 @@ export interface JobRequest {
      * @maxLength 128
      */
   jobGroup?: string;
-  /** @pattern JAR|SQL|SHELL|STARROCKS_SQL|FLINK_UDF */
+  /** @pattern JAR|SQL|SHELL|DB_SQL|FLINK_UDF */
   jobType?: string;
   /** @pattern BATCH|STREAMING */
   runtimeMode?: string;
   /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH|JDBC */
   submitType?: string;
-  /** @pattern standalone|k8s-session|k8s-application|remote-shell|starrocks-sql */
+  /** @pattern standalone|k8s-session|k8s-application|remote-shell|db-sql */
   executionMode?: string;
   clusterId?: number;
   serverConnectionId?: number;
@@ -834,7 +834,7 @@ export interface JobGroupRequest {
 }
 
 export interface JobTemplateRequest {
-  /** @pattern SQL|SHELL|STARROCKS_SQL|FLINK_UDF */
+  /** @pattern SQL|SHELL|DB_SQL|FLINK_UDF */
   jobType?: string;
   /**
      * @minLength 0
@@ -1507,7 +1507,7 @@ export interface SchedulerSqlValidationTargetResponse {
 export interface Binding {
   nodeKey: string;
   jobName: string;
-  /** @pattern SQL|JAR|SHELL|STARROCKS_SQL */
+  /** @pattern SQL|JAR|SHELL|DB_SQL */
   jobType: string;
   runtimeMode?: string;
 }
@@ -1871,13 +1871,13 @@ export interface JobDefinition {
      * @maxLength 128
      */
   jobGroup?: string;
-  /** @pattern JAR|SQL|SHELL|STARROCKS_SQL|FLINK_UDF */
+  /** @pattern JAR|SQL|SHELL|DB_SQL|FLINK_UDF */
   jobType?: string;
   /** @pattern BATCH|STREAMING */
   runtimeMode?: string;
   /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION|SSH|JDBC */
   submitType?: string;
-  /** @pattern standalone|k8s-session|k8s-application|remote-shell|starrocks-sql */
+  /** @pattern standalone|k8s-session|k8s-application|remote-shell|db-sql */
   executionMode?: string;
   starrocksStatementType?: string;
   starrocksResultAssertions?: string;

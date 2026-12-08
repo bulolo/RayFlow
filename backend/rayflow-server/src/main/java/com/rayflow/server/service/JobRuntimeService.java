@@ -73,7 +73,7 @@ public class JobRuntimeService {
             if (job == null || !Objects.equals(job.getCurrentExecutionId(), execution.getId())) {
                 continue;
             }
-            String type = "STARROCKS_SQL".equalsIgnoreCase(job.getJobType()) ? "StarRocks SQL" : "远程 Shell";
+            String type = "DB_SQL".equalsIgnoreCase(job.getJobType()) ? "StarRocks SQL" : "远程 Shell";
             String message = "后端服务重启，" + type + " 执行已中断，请重新运行";
             jobExecutionService.markFailed(execution, message);
             job.setStatus(JobStatus.FAILED.value());
@@ -449,7 +449,7 @@ public class JobRuntimeService {
     }
 
     private static boolean isLocalJob(Job job) {
-        return "SHELL".equalsIgnoreCase(job.getJobType()) || "STARROCKS_SQL".equalsIgnoreCase(job.getJobType());
+        return "SHELL".equalsIgnoreCase(job.getJobType()) || "DB_SQL".equalsIgnoreCase(job.getJobType());
     }
 
     private JobExecution startLocalJob(Job job, Job runtimeJob, Long tenantId, JobVersion version, Long operatorId) {

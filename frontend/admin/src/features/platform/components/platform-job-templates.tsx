@@ -167,7 +167,7 @@ export function PlatformJobTemplates() {
     <div className="max-w-6xl space-y-6">
       <SectionHeader
         title={formOpen ? (editing ? '编辑作业模板' : '新增作业模板') : '作业模板'}
-        description={formOpen ? '维护作业模板分类和内容。' : '按分类维护 Flink SQL、Flink UDF、StarRocks SQL 和 Shell 作业模板。'}
+        description={formOpen ? '维护作业模板分类和内容。' : '按分类维护 Flink SQL、Flink UDF、DB SQL 和 Shell 作业模板。'}
         action={
           formOpen ? (
             <Button onClick={closeForm} className="h-9 px-4 text-xs font-bold">
@@ -189,7 +189,7 @@ export function PlatformJobTemplates() {
             <SectionCard title="基础信息">
               <div className="grid gap-4 p-5 md:grid-cols-2">
                 <Field label="模板名称" value={form.templateName} required error={templateNameError} onChange={(event) => setForm((current) => ({ ...current, templateName: event.target.value }))} />
-                <SelectField label="模板类型" value={form.jobType ?? 'SQL'} required onValueChange={(value) => setForm((current) => ({ ...current, jobType: value }))} options={[{ label: 'Flink SQL', value: 'SQL' }, { label: 'Flink UDF', value: 'FLINK_UDF' }, { label: '数据库 SQL', value: 'STARROCKS_SQL' }, { label: 'Shell', value: 'SHELL' }]} />
+                <SelectField label="模板类型" value={form.jobType ?? 'SQL'} required onValueChange={(value) => setForm((current) => ({ ...current, jobType: value }))} options={[{ label: 'Flink SQL', value: 'SQL' }, { label: 'Flink UDF', value: 'FLINK_UDF' }, { label: 'DB SQL', value: 'DB_SQL' }, { label: 'Shell', value: 'SHELL' }]} />
                 <Field label="模板分类" placeholder="例如：Paimon 批式" value={form.templateCategory} required error={categoryError} onChange={(event) => setForm((current) => ({ ...current, templateCategory: event.target.value }))} />
                 <Field label="标签" placeholder="batch,paimon,quickstart" value={form.jobTags ?? ''} onChange={(event) => setForm((current) => ({ ...current, jobTags: event.target.value }))} />
                 <Field label="排序" type="number" value={String(form.sortOrder ?? 100)} onChange={(event) => setForm((current) => ({ ...current, sortOrder: Number(event.target.value) || 100 }))} />
@@ -235,8 +235,8 @@ export function PlatformJobTemplates() {
               <div>
                 <div className="text-sm font-bold text-slate-900">作业模板分类建议</div>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
-                  {form.jobType === 'STARROCKS_SQL'
-                    ? '数据库 SQL 模板可按入门查询和数据质量校验分类。适用于多种数据库的模板请添加 database-sql 标签，使用时选择支持该 SQL 方言的数据源。StarRocks 专属模板可继续通过已配置的 Paimon Catalog 访问湖表。'
+                  {form.jobType === 'DB_SQL'
+                    ? 'DB SQL 模板可按入门查询和数据质量校验分类。适用于多种数据库的模板请添加 database-sql 标签，使用时选择支持该 SQL 方言的数据源。StarRocks 专属模板可继续通过已配置的 Paimon Catalog 访问湖表。'
                     : 'Flink SQL 可按 Paimon 入湖、Kafka Source 分类。Shell 可按入门、巡检、运维分类。连接和运行配置在作业中维护。'}
                 </p>
               </div>
@@ -262,7 +262,7 @@ export function PlatformJobTemplates() {
               label="模板类型"
               value={jobType}
               onValueChange={(value) => { setJobType(value); setCategory(''); setPage(1); }}
-              options={[{ label: '全部类型', value: 'ALL' }, { label: 'Flink SQL', value: 'SQL' }, { label: 'Flink UDF', value: 'FLINK_UDF' }, { label: '数据库 SQL', value: 'STARROCKS_SQL' }, { label: 'Shell', value: 'SHELL' }]}
+              options={[{ label: '全部类型', value: 'ALL' }, { label: 'Flink SQL', value: 'SQL' }, { label: 'Flink UDF', value: 'FLINK_UDF' }, { label: 'DB SQL', value: 'DB_SQL' }, { label: 'Shell', value: 'SHELL' }]}
             />
             <SelectField
               label="分类筛选"

@@ -1,5 +1,6 @@
 package com.rayflow.server.service;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -320,7 +321,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .like(StringUtils.hasText(trimmedJobTags), Job::getJobTags, trimmedJobTags)
                 .in(statusValues.length > 0, Job::getStatus, (Object[]) statusValues)
                 .func(query -> applyK8sStatusFilter(query, k8sStatus))
-                .eq(StringUtils.hasText(jobType), Job::getJobType, jobType)
+                .eq(StringUtils.hasText(jobType), Job::getJobType, JobTypeCompatibility.normalizeType(jobType))
                 .in(permittedJobTypes != null, Job::getJobType, permittedJobTypes)
                 .eq(StringUtils.hasText(runtimeMode), Job::getRuntimeMode, runtimeMode)
                 .and(StringUtils.hasText(targets), wrapper -> {
@@ -851,10 +852,10 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             validateAlertChannel(job);
             return;
         }
-        if ("STARROCKS_SQL".equalsIgnoreCase(job.getJobType())) {
+        if ("DB_SQL".equalsIgnoreCase(job.getJobType())) {
             Long dataSourceId = job.getDataSourceConnectionId();
             if ((dataSourceId == null) == (job.getStarrocksConnectionId() == null)) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "数据库 SQL 作业必须绑定一个数据源");
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "DB SQL 作业必须绑定一个数据源");
             }
             var dataSource = dataSourceId == null ? null
                     : dataSourceConnectionService.requireSqlJobSourceForConfig(dataSourceId, job.getTenantId());
@@ -888,7 +889,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
     }
 
     private boolean isNonFlinkJob(Job job) {
-        return "SHELL".equalsIgnoreCase(job.getJobType()) || "STARROCKS_SQL".equalsIgnoreCase(job.getJobType());
+        return "SHELL".equalsIgnoreCase(job.getJobType()) || "DB_SQL".equalsIgnoreCase(job.getJobType());
     }
 
     private boolean isUdfJob(Job job) {

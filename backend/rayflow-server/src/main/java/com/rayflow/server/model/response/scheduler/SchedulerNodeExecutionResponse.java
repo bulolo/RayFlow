@@ -1,5 +1,6 @@
 package com.rayflow.server.model.response.scheduler;
 
+import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.rayflow.server.model.entity.SchedulerNodeExecution;
 import lombok.Builder;
 import lombok.Data;
@@ -31,7 +32,7 @@ public class SchedulerNodeExecutionResponse {
                 .executionId(execution.getExecutionId())
                 .workflowId(execution.getWorkflowId())
                 .nodeKey(execution.getNodeKey())
-                .nodeType(execution.getNodeType())
+                .nodeType(JobTypeCompatibility.normalizeType(execution.getNodeType()))
                 .jobId(execution.getJobId())
                 .serverConnectionId(execution.getServerConnectionId())
                 .flinkRuntimeJobId(execution.getFlinkRuntimeJobId())

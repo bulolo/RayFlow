@@ -285,7 +285,7 @@ export function FlinkSettingsPanel({
             onChange({
               ...draft,
               args: value === 'SQL' ? '' : draft.args,
-              content: value === 'SHELL' ? '#!/usr/bin/env bash\nset -euo pipefail\n\n' : value === 'JAR' ? '' : value === 'STARROCKS_SQL' ? 'SELECT 1;' : draft.content,
+              content: value === 'SHELL' ? '#!/usr/bin/env bash\nset -euo pipefail\n\n' : value === 'JAR' ? '' : value === 'DB_SQL' ? 'SELECT 1;' : draft.content,
               executionMode: value === 'SHELL' ? 'remote-shell' : (draft.executionMode ?? 'standalone'),
               jobType: value,
               runtimeMode: value === 'SQL' || value === 'JAR' ? (draft.runtimeMode || 'STREAMING') : undefined,
@@ -296,7 +296,7 @@ export function FlinkSettingsPanel({
           options={[
             { label: 'Flink SQL', value: 'SQL' },
             { label: 'Flink JAR', value: 'JAR' },
-            { label: '数据库 SQL', value: 'STARROCKS_SQL' },
+            { label: 'DB SQL', value: 'DB_SQL' },
             { label: 'Shell', value: 'SHELL' },
           ]}
         />

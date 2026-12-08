@@ -111,7 +111,7 @@ export function HistoryPanel({ job }: { job: JobResponse | null }) {
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 border-t border-border/70 px-4 py-3 text-muted-foreground sm:grid-cols-2">
-                  {job.jobType !== 'SHELL' && job.jobType !== 'STARROCKS_SQL' ? (
+                  {job.jobType !== 'SHELL' && job.jobType !== 'DB_SQL' ? (
                     <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2 sm:col-span-2">
                       <div className="text-[10px] font-bold uppercase text-muted-foreground">Flink Job ID</div>
                       <Tooltip asChild content={row.flinkJobId || '-'}><div className="mt-1 break-all font-mono text-[11px] font-semibold leading-5 text-slate-700">

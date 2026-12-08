@@ -133,7 +133,7 @@ public class JobRuntimeSnapshotBuilder {
         runtime.setStatus(source.getStatus());
         runtime.setPublishStatus(source.getPublishStatus());
         runtime.setContent(("SQL".equalsIgnoreCase(source.getJobType())
-                || "STARROCKS_SQL".equalsIgnoreCase(source.getJobType()))
+                || "DB_SQL".equalsIgnoreCase(source.getJobType()))
                 ? variableService.renderSql(source.getContent(), source.getTenantId(), variableOverrides)
                 : source.getContent());
         runtime.setShellWorkingDirectory(source.getShellWorkingDirectory());

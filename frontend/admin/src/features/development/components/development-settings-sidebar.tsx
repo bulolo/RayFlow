@@ -81,7 +81,7 @@ export function DevelopmentSettingsSidebar({
   publishStatusDot,
   publishTooltip,
 }: DevelopmentSettingsSidebarProps) {
-  const nonFlinkJob = draft.jobType === 'SHELL' || draft.jobType === 'STARROCKS_SQL';
+  const nonFlinkJob = draft.jobType === 'SHELL' || draft.jobType === 'DB_SQL';
   const udfJob = draft.jobType === 'FLINK_UDF';
   const allowedTabs: RightPanelTab[] = udfJob
     ? ['config', 'versions', 'history', 'info', 'references']

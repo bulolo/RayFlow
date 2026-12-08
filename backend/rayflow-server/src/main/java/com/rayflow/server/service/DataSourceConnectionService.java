@@ -115,7 +115,7 @@ public class DataSourceConnectionService extends ServiceImpl<DataSourceConnectio
 
     private static DataSourceConnection sqlJobSource(DataSourceConnection source) {
         requireActive(source);
-        if (source.getEngine() == DataSourceEngine.MONGODB) throw invalid("MongoDB 不支持数据库 SQL 作业");
+        if (source.getEngine() == DataSourceEngine.MONGODB) throw invalid("MongoDB 不支持 DB SQL 作业");
         return source;
     }
 

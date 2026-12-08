@@ -66,7 +66,7 @@ function pickFields(draft: JobRequest, fields: Array<keyof JobRequest>) {
 }
 
 function formatMainComparable(draft: JobRequest) {
-  if (!draft.jobType || draft.jobType === 'SQL' || draft.jobType === 'STARROCKS_SQL') {
+  if (!draft.jobType || draft.jobType === 'SQL' || draft.jobType === 'DB_SQL') {
     return draft.content ?? '';
   }
   if (draft.jobType === 'FLINK_UDF') {
@@ -217,7 +217,7 @@ export function VersionsPanel({
   const compareRightText = compareRight ? formatComparable(compareRight, compareTab) : '';
   const compareLanguageKind = (
     compareTab === 'main'
-      && [compareLeft?.jobType, compareRight?.jobType, draft.jobType].some((jobType) => (jobType ?? 'SQL') === 'SQL' || jobType === 'STARROCKS_SQL')
+      && [compareLeft?.jobType, compareRight?.jobType, draft.jobType].some((jobType) => (jobType ?? 'SQL') === 'SQL' || jobType === 'DB_SQL')
       ? 'sql'
       : 'json'
   );
@@ -399,7 +399,7 @@ export function VersionsPanel({
       open={Boolean(pendingStartVersion)}
       onOpenChange={(open) => { if (!open) setPendingStartVersion(null); }}
       title={`启动历史版本 · ${pendingStartVersion?.versionName ?? ''}`}
-      submitLabel={job?.jobType === 'STARROCKS_SQL' ? '确认运行历史版本' : '启动作业'}
+      submitLabel={job?.jobType === 'DB_SQL' ? '确认运行历史版本' : '启动作业'}
       onSubmit={() => pendingStartVersion ? submitStartVersion(pendingStartVersion, startSavepointPath) : undefined}
       disabled={startSavepointsLoading || startVersionSubmitting}
       size="narrow"
@@ -422,7 +422,7 @@ export function VersionsPanel({
           </>
         ) : (
           <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium leading-5 text-muted-foreground">
-            {job?.jobType === 'STARROCKS_SQL'
+            {job?.jobType === 'DB_SQL'
               ? '将使用该历史版本中的 SQL 和连接直接执行。若该版本为数据变更方式，会真实修改 StarRocks 数据。'
               : 'Shell 历史版本将运行该版本的脚本。'}
           </p>

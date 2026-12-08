@@ -554,9 +554,9 @@ export function JobOpsView({
                       )}
                     </td>
                     <td className="max-w-[180px] px-5 py-2 text-xs font-semibold text-slate-500">
-                      <Tooltip content={isShell ? (job.serverConnectionId ? serverNameById.get(job.serverConnectionId) || `服务器 ${job.serverConnectionId}` : '未绑定服务器') : job.jobType === 'STARROCKS_SQL' ? `数据库连接 ${job.dataSourceConnectionId ?? job.starrocksConnectionId ?? '-'}` : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>
+                      <Tooltip content={isShell ? (job.serverConnectionId ? serverNameById.get(job.serverConnectionId) || `服务器 ${job.serverConnectionId}` : '未绑定服务器') : job.jobType === 'DB_SQL' ? `数据库连接 ${job.dataSourceConnectionId ?? job.starrocksConnectionId ?? '-'}` : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>
                         <div className="truncate">
-                          {isShell ? (job.serverConnectionId ? serverNameById.get(job.serverConnectionId) || `服务器 ${job.serverConnectionId}` : '未绑定服务器') : job.jobType === 'STARROCKS_SQL' ? `连接 ${job.dataSourceConnectionId ?? job.starrocksConnectionId ?? '-'}` : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定运行时'}
+                          {isShell ? (job.serverConnectionId ? serverNameById.get(job.serverConnectionId) || `服务器 ${job.serverConnectionId}` : '未绑定服务器') : job.jobType === 'DB_SQL' ? `连接 ${job.dataSourceConnectionId ?? job.starrocksConnectionId ?? '-'}` : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定运行时'}
                         </div>
                       </Tooltip>
                     </td>

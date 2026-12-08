@@ -3,7 +3,7 @@
 import { Field, SelectField } from '@/components/ui';
 import { FlinkSettingsPanel } from './flink-settings-panel';
 import { ShellSettingsPanel } from './shell-settings-panel';
-import { StarRocksSqlSettingsPanel } from './starrocks-sql-settings-panel';
+import { DatabaseSqlSettingsPanel } from './database-sql-settings-panel';
 import { JobBasicSettingsFields, SettingsSectionTitle, type SettingsPanelProps } from './settings-panel-shared';
 
 function FlinkUdfSettingsPanel({ clusterList, draft, groupOptions, onChange }: SettingsPanelProps) {
@@ -63,6 +63,6 @@ function FlinkUdfSettingsPanel({ clusterList, draft, groupOptions, onChange }: S
 export function SettingsPanel(props: SettingsPanelProps) {
   if (props.draft.jobType === 'FLINK_UDF') return <FlinkUdfSettingsPanel {...props} />;
   if (props.draft.jobType === 'SHELL') return <ShellSettingsPanel {...props} />;
-  if (props.draft.jobType === 'STARROCKS_SQL') return <StarRocksSqlSettingsPanel {...props} />;
+  if (props.draft.jobType === 'DB_SQL') return <DatabaseSqlSettingsPanel {...props} />;
   return <FlinkSettingsPanel {...props} />;
 }

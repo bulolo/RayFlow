@@ -161,13 +161,13 @@ class SchedulerWorkflowTransferServiceTest {
     void starRocksWorkflowExportKeepsOnlyTheJobBindingAndDropsLegacySqlSnapshotFields() throws Exception {
         var source = new SchedulerWorkflow(); source.setId(2L); source.setWorkflowName("starrocks-source");
         when(workflows.getRequired(2L)).thenReturn(source);
-        var node = SchedulerNodeResponse.builder().nodeKey("sr").nodeType("STARROCKS_SQL")
-                .jobId(900L).jobName("source-check").jobType("STARROCKS_SQL")
+        var node = SchedulerNodeResponse.builder().nodeKey("sr").nodeType("DB_SQL")
+                .jobId(900L).jobName("source-check").jobType("DB_SQL")
                 .build();
         var response = SchedulerDefinitionResponse.builder().nodes(List.of(node)).edges(List.of()).variables(List.of()).build();
         when(workflows.getDefinition(2L)).thenReturn(response);
         var definition = new SchedulerDefinitionRequest();
-        var importedNode = new SchedulerNodeRequest(); importedNode.setNodeKey("sr"); importedNode.setNodeType("STARROCKS_SQL");
+        var importedNode = new SchedulerNodeRequest(); importedNode.setNodeKey("sr"); importedNode.setNodeType("DB_SQL");
         definition.setNodes(List.of(importedNode)); definition.setEdges(List.of()); definition.setVariables(List.of());
         when(definitions.toDefinitionRequest(response)).thenReturn(definition);
 
@@ -176,7 +176,7 @@ class SchedulerWorkflowTransferServiceTest {
         var exportedNode = exported.getDefinition().getNodes().get(0);
         assertNull(exportedNode.getJobId());
         assertEquals("source-check", exported.getBindings().get(0).getJobName());
-        assertEquals("STARROCKS_SQL", exported.getBindings().get(0).getJobType());
+        assertEquals("DB_SQL", exported.getBindings().get(0).getJobType());
         String json = new ObjectMapper().writeValueAsString(exported);
         assertFalse(json.contains("starRocksConnectionId"));
         assertFalse(json.contains("old_snapshot"));
