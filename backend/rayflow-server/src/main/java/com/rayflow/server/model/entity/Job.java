@@ -1,5 +1,6 @@
 package com.rayflow.server.model.entity;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.baomidou.mybatisplus.annotation.*;
 import com.rayflow.server.model.response.job.JobWorkflowReference;
 import lombok.Data;
@@ -8,7 +9,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 通用作业定义实体，统一承载 Flink 与 Shell 作业。
+ * 通用作业定义实体，统一承载 Flink、Shell 和 DB SQL 作业。
  */
 @Data
 @TableName("rf_job")
@@ -23,7 +24,7 @@ public class Job {
     /** 作业目录/分组 */
     private String jobGroup;
 
-    /** 作业类型: JAR / SQL / SHELL */
+    /** 作业类型: JAR / SQL / SHELL / DB_SQL / FLINK_UDF */
     @TableField("job_type")
     private String jobType;
 
@@ -42,19 +43,25 @@ public class Job {
     /** Shell 作业目标服务器连接 ID */
     private Long serverConnectionId;
 
-    /** StarRocks SQL 作业连接 ID */
+    /** StarRocks 专用连接 ID */
     private Long starrocksConnectionId;
 
     private Long dataSourceConnectionId;
 
-    /** StarRocks SQL 语句类型: QUERY / COMMAND */
-    private String starrocksStatementType;
+    /** DB SQL 语句类型: QUERY / COMMAND */
+    @JsonProperty("starrocksStatementType")
+    @TableField("starrocks_statement_type")
+    private String databaseSqlStatementType;
 
-    /** StarRocks SQL 结果断言 JSON */
-    private String starrocksResultAssertions;
+    /** DB SQL 结果断言 JSON */
+    @JsonProperty("starrocksResultAssertions")
+    @TableField("starrocks_result_assertions")
+    private String databaseSqlResultAssertions;
 
-    /** StarRocks SQL 断言逻辑: AND / OR */
-    private String starrocksAssertionLogic;
+    /** DB SQL 断言逻辑: AND / OR */
+    @JsonProperty("starrocksAssertionLogic")
+    @TableField("starrocks_assertion_logic")
+    private String databaseSqlAssertionLogic;
 
     /** 告警通知渠道 ID */
     private Long alertChannelId;

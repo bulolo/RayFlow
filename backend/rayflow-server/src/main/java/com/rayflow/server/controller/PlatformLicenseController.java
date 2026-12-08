@@ -21,7 +21,7 @@ import java.nio.charset.StandardCharsets;
 
 @Tag(name = "Platform License")
 @RestController
-@RequestMapping("/api/platform/license")
+@RequestMapping("/api/platform")
 @RequirePlatformAdmin
 @RequiredArgsConstructor
 public class PlatformLicenseController {
@@ -30,7 +30,7 @@ public class PlatformLicenseController {
     private final ObjectMapper objectMapper;
 
     @Operation(summary = "上传许可证文件", operationId = "uploadPlatformLicense")
-    @PostMapping(consumes = "multipart/form-data")
+    @PostMapping(path = "/license:upload", consumes = "multipart/form-data")
     public R<Void> upload(@RequestPart("file") MultipartFile file) throws Exception {
         if (file == null || file.isEmpty() || file.getSize() > 1024 * 1024) {
             throw badRequest("许可证文件不能为空且不能超过 1MB");
@@ -53,7 +53,7 @@ public class PlatformLicenseController {
     }
 
     @Operation(summary = "删除许可证", operationId = "deletePlatformLicense")
-    @DeleteMapping
+    @DeleteMapping("/license")
     public R<Void> clear() {
         editionService.clearLicenseKey();
         return R.ok();

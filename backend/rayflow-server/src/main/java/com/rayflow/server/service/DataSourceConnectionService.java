@@ -40,9 +40,12 @@ public class DataSourceConnectionService extends ServiceImpl<DataSourceConnectio
     private final JobVersionMapper jobVersionMapper;
 
     public List<DataSourceConnectionResponse> listVisible() {
-        boolean nativeRead = permissions.hasPermission("data-source:read");
-        boolean starRocksRead = permissions.hasPermission("starrocks:read");
-        if (!nativeRead && !starRocksRead) permissions.requirePermission("data-source:read");
+        List<String> permissionKeys = permissions.currentPermissions().permissionKeys();
+        boolean nativeRead = permissionKeys.contains("data-source:read");
+        boolean starRocksRead = permissionKeys.contains("starrocks:read");
+        if (!nativeRead && !starRocksRead) {
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "缺少数据源或 StarRocks 的查看权限");
+        }
         List<DataSourceConnectionResponse> rows = new ArrayList<>();
         if (nativeRead) {
             lambdaQuery().eq(DataSourceConnection::getTenantId, tenantAccess.requireCurrentTenantId())
@@ -99,34 +102,34 @@ public class DataSourceConnectionService extends ServiceImpl<DataSourceConnectio
         if (!removeById(id)) throw new BusinessException(ResultCode.NOT_FOUND);
     }
 
-    DataSourceConnection requireSqlJobSourceForConfig(Long id, Long tenantId) {
+    DataSourceConnection requireDatabaseSqlSourceForConfiguration(Long id, Long tenantId) {
         permissions.requirePermission("data-source:read");
-        return sqlJobSource(required(id, tenantId, true));
+        return requireDatabaseSqlCapableSource(required(id, tenantId, true));
     }
 
-    DataSourceConnection requireSqlJobSource(Long id, Long tenantId) {
-        return sqlJobSource(required(id, tenantId, false));
+    DataSourceConnection requireDatabaseSqlSourceForExecution(Long id, Long tenantId) {
+        return requireDatabaseSqlCapableSource(required(id, tenantId, false));
     }
 
-    DataSourceConnection requireSourceForExport(Long id, Long tenantId) {
+    DataSourceConnection requireDatabaseSqlSourceForExport(Long id, Long tenantId) {
         permissions.requirePermission("data-source:read");
         return required(id, tenantId, false);
     }
 
-    private static DataSourceConnection sqlJobSource(DataSourceConnection source) {
+    private static DataSourceConnection requireDatabaseSqlCapableSource(DataSourceConnection source) {
         requireActive(source);
         if (source.getEngine() == DataSourceEngine.MONGODB) throw invalid("MongoDB 不支持 DB SQL 作业");
         return source;
     }
 
-    DataSourceConnection resolveSqlJobSource(String name, DataSourceEngine engine) {
+    DataSourceConnection findDatabaseSqlSourceByName(String name, DataSourceEngine engine) {
         permissions.requirePermission("data-source:read");
         return lambdaQuery().eq(DataSourceConnection::getTenantId, tenantAccess.requireCurrentTenantId())
                 .eq(DataSourceConnection::getConnectionName, name).eq(DataSourceConnection::getEngine, engine)
                 .eq(DataSourceConnection::getStatus, "ACTIVE").one();
     }
 
-    Connection openSqlJobConnection(DataSourceConnection source, int socketTimeoutMillis) throws Exception {
+    Connection openDatabaseSqlConnection(DataSourceConnection source, int socketTimeoutMillis) throws Exception {
         return DataSourceInspector.jdbc(source, password(source), socketTimeoutMillis);
     }
 
@@ -147,8 +150,7 @@ public class DataSourceConnectionService extends ServiceImpl<DataSourceConnectio
     public Check checkDraft(DataSourceConnectionRequest input, Long id) {
         boolean existingStarRocks = input.getEngine() == DataSourceEngine.STARROCKS;
         String module = existingStarRocks ? "starrocks" : "data-source";
-        permissions.requirePermission(module + ":test");
-        permissions.requirePermission(module + (id == null ? ":create" : ":update"));
+        permissions.requireAllPermissions(List.of(module + ":test", module + (id == null ? ":create" : ":update")));
         if (existingStarRocks) {
             var config = configuration(input, null);
             var saved = id == null ? null : starRocks.getRequired(id);

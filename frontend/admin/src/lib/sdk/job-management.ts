@@ -486,7 +486,7 @@ export const moveJobGroup = async (jobGroupMoveRequest: JobGroupMoveRequest, opt
   return customFetch<NoResponseData | null>(getMoveJobGroupUrl(),
   {
     ...options,
-    method: 'PUT',
+    method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(jobGroupMoveRequest)
   }
@@ -792,7 +792,7 @@ export const useImportJobs = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/jobs:import/validate`
+  return `/api/jobs:validate-import`
 }
 
 /**
@@ -932,7 +932,7 @@ export const useExportJobs = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/jobs/${encodeURIComponent(String(id))}:triggerSavepoint`
+  return `/api/jobs/${encodeURIComponent(String(id))}:trigger-savepoint`
 }
 
 /**
@@ -1090,7 +1090,7 @@ export const useStartJob = <TError = ErrorType<RVoid>,
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/jobs/${encodeURIComponent(String(id))}:startAsync?${stringifiedParams}` : `/api/jobs/${encodeURIComponent(String(id))}:startAsync`
+  return stringifiedParams.length > 0 ? `/api/jobs/${encodeURIComponent(String(id))}:start-async?${stringifiedParams}` : `/api/jobs/${encodeURIComponent(String(id))}:start-async`
 }
 
 /**
@@ -1162,7 +1162,7 @@ export const useStartJobAsync = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/jobs/${encodeURIComponent(String(id))}:recoverRuntime`
+  return `/api/jobs/${encodeURIComponent(String(id))}:recover-runtime`
 }
 
 /**
@@ -1305,7 +1305,7 @@ export const usePublishJob = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/jobs/${encodeURIComponent(String(id))}:forceCancel`
+  return `/api/jobs/${encodeURIComponent(String(id))}:force-cancel`
 }
 
 /**
@@ -1669,7 +1669,7 @@ export const useStartJobVersion = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/jobs/${encodeURIComponent(String(id))}/versions/${encodeURIComponent(String(versionId))}:retryImageBuild`
+  return `/api/jobs/${encodeURIComponent(String(id))}/versions/${encodeURIComponent(String(versionId))}:retry-image-build`
 }
 
 /**

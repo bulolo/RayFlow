@@ -9,6 +9,9 @@ import java.util.Set;
 /** Stable workspace permission keys exposed to the role management API. */
 public final class WorkspacePermissionCatalog {
 
+    public static final String DB_SQL_JOB = "db-sql-job";
+    private static final String LEGACY_DB_SQL_JOB_PREFIX = "starrocks-sql-job:";
+
     public record Action(String key, String label) {
     }
 
@@ -28,7 +31,7 @@ public final class WorkspacePermissionCatalog {
             module("flink-job", "Flink 作业（SQL / JAR）", "开发运维",
                     with(CRUD, "copy", "复制作业", "run", "运行与调试", "stop", "停止与取消",
                             "publish", "发布版本与构建镜像", "savepoint", "保存点与恢复", "transfer", "导入、导出与差异对比")),
-            module("starrocks-sql-job", "DB SQL 作业", "开发运维",
+            module(DB_SQL_JOB, "DB SQL 作业", "开发运维",
                     with(CRUD, "copy", "复制作业", "run", "运行与调试", "stop", "停止与取消",
                             "publish", "发布版本", "transfer", "导入与导出作业")),
             module("shell-job", "Shell 作业", "开发运维",
@@ -97,6 +100,11 @@ public final class WorkspacePermissionCatalog {
 
     public static boolean contains(String key) {
         return KEYS.contains(key);
+    }
+
+    public static String canonicalKey(String key) {
+        return key.startsWith(LEGACY_DB_SQL_JOB_PREFIX)
+                ? DB_SQL_JOB + ":" + key.substring(LEGACY_DB_SQL_JOB_PREFIX.length()) : key;
     }
 
     public static List<String> allKeys() {

@@ -38,7 +38,7 @@ public class FlinkMonitoringController {
         return R.ok(service.save(request));
     }
 
-    @PostMapping("/test")
+    @PostMapping("/config:test")
     @Operation(operationId = "testFlinkMonitoringConfig", summary = "测试 Prometheus 连接")
     @RequireWorkspacePermission("plugin:manage")
     public R<Boolean> test(@Valid @RequestBody FlinkMonitoringConfigRequest request) { return R.ok(service.test(request)); }

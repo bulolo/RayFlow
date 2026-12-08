@@ -10,6 +10,8 @@ type WorkspacePermissions = {
   permissionKeys: string[];
 };
 
+export const WORKSPACE_JOB_MODULES = ['flink-job', 'shell-job', 'db-sql-job'];
+
 export function useWorkspacePermissions() {
   const scope = useTenantStore((state) => state.selectedTenantSlug);
   const selectionHydrated = useTenantStore((state) => state.selectionHydrated);

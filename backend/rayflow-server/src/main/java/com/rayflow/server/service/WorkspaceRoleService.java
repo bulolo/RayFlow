@@ -213,7 +213,7 @@ public class WorkspaceRoleService extends ServiceImpl<WorkspaceRoleMapper, Works
         }
         Set<String> uniqueKeys = new LinkedHashSet<>();
         for (String key : requestedKeys) {
-            String normalized = key == null ? "" : key.trim();
+            String normalized = WorkspacePermissionCatalog.canonicalKey(key == null ? "" : key.trim());
             if (!WorkspacePermissionCatalog.contains(normalized)) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未知权限项：" + normalized);
             }

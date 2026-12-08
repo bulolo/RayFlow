@@ -99,7 +99,7 @@ export function useSchedulerWorkspaceController() {
           ...job,
           runtimeName: job.clusterId ? runtimeNameById.get(job.clusterId) : undefined,
           serverConnectionName: job.serverConnectionId ? serverConnectionNameById.get(job.serverConnectionId) : undefined,
-          starrocksConnectionName: job.dataSourceConnectionId
+          databaseConnectionName: job.dataSourceConnectionId
             ? databaseConnectionNameByKey.get(`source:${job.dataSourceConnectionId}`)
             : databaseConnectionNameByKey.get(`starrocks:${job.starrocksConnectionId}`),
         })),

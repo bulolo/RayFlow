@@ -125,7 +125,7 @@ export function OpenApiSettings() {
     description: '按作业 ID 取消当前运行实例。',
   }, {
     method: 'GET',
-    path: '/api/open/v1/jobs/{jobId}:status',
+    path: '/api/open/v1/jobs/{jobId}/status',
     name: '查询 Flink 作业状态',
     description: '按作业 ID 查询当前作业状态及运行实例信息。',
   }, {
@@ -140,7 +140,7 @@ export function OpenApiSettings() {
     description: '按运行实例 ID 取消调度任务。',
   }, {
     method: 'GET',
-    path: '/api/open/v1/scheduler/executions/{executionId}:status',
+    path: '/api/open/v1/scheduler/executions/{executionId}/status',
     name: '查询调度任务状态',
     description: '按运行实例 ID 查询调度任务当前状态。',
   }] : [];

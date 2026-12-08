@@ -565,7 +565,7 @@ export const useCheckStarRocksConnection = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/starrocks/connections/${encodeURIComponent(String(id))}/query`
+  return `/api/starrocks/connections/${encodeURIComponent(String(id))}:query`
 }
 
 /**
@@ -636,7 +636,7 @@ export const useExecuteStarRocksQuery = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/starrocks/connections/${encodeURIComponent(String(id))}/ddl`
+  return `/api/starrocks/connections/${encodeURIComponent(String(id))}:execute-ddl`
 }
 
 /**

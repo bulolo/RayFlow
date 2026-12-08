@@ -229,7 +229,7 @@ export const useUpdateModelProviderConfig = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/model-provider/test`
+  return `/api/model-provider/connection:test`
 }
 
 /**

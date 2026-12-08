@@ -10,15 +10,15 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
-public final class SchedulerResultAssertionEvaluator {
+public final class DatabaseSqlResultAssertionEvaluator {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    private SchedulerResultAssertionEvaluator() {
+    private DatabaseSqlResultAssertionEvaluator() {
     }
 
     public static Evaluation evaluate(
-            SchedulerStarRocksSqlService.QuerySummary result,
+            DatabaseSqlExecutionService.QuerySummary result,
             String assertionsJson,
             String logic) {
         if (assertionsJson == null || assertionsJson.isBlank()) {
@@ -43,7 +43,7 @@ public final class SchedulerResultAssertionEvaluator {
         }
     }
 
-    private static AssertionOutcome test(SchedulerResultAssertionRequest assertion, SchedulerStarRocksSqlService.QuerySummary result) {
+    private static AssertionOutcome test(SchedulerResultAssertionRequest assertion, DatabaseSqlExecutionService.QuerySummary result) {
         if (assertion == null || assertion.getOperator() == null) throw invalid("结果断言缺少比较方式");
         Object actual;
         if ("ROW_COUNT".equals(assertion.getTarget())) {

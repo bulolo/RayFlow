@@ -308,7 +308,7 @@ export const getOpenGetJobStatusUrl = (jobId: number,) => {
 
 
 
-  return `/api/open/v1/jobs/${encodeURIComponent(String(jobId))}:status`
+  return `/api/open/v1/jobs/${encodeURIComponent(String(jobId))}/status`
 }
 
 /**
@@ -331,7 +331,7 @@ export const openGetJobStatus = async (jobId: number, options?: RequestInit): Pr
 
 export const getOpenGetJobStatusQueryKey = (jobId: number,) => {
     return [
-    `/api/open/v1/jobs/${jobId}:status`
+    `/api/open/v1/jobs/${jobId}/status`
     ] as const;
     }
 

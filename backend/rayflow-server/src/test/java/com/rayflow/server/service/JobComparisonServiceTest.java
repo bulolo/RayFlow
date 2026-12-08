@@ -184,13 +184,13 @@ class JobComparisonServiceTest {
         Job shell = job(1L, "script", "ops", "echo old", 99, "{}");
         shell.setJobType("SHELL"); shell.setShellWorkingDirectory("/old");
         Job star = job(2L, "query", "ops", "SELECT 1", 99, "{}");
-        star.setJobType("DB_SQL"); star.setStarrocksStatementType("QUERY");
+        star.setJobType("DB_SQL"); star.setDatabaseSqlStatementType("QUERY");
         when(mapper.selectList(any())).thenReturn(List.of(shell, star));
         var sourceShell = definition("script", "ops", "echo new");
         sourceShell.setJobType("SHELL"); sourceShell.setShellWorkingDirectory("/new");
         var sourceStar = definition("query", "ops", "SELECT 2");
-        sourceStar.setJobType("DB_SQL"); sourceStar.setStarrocksStatementType("QUERY");
-        sourceStar.setStarrocksResultAssertions("[{\"column\":\"count\",\"operator\":\">\",\"value\":0}]");
+        sourceStar.setJobType("DB_SQL"); sourceStar.setDatabaseSqlStatementType("QUERY");
+        sourceStar.setDatabaseSqlResultAssertions("[{\"column\":\"count\",\"operator\":\">\",\"value\":0}]");
         var onlySource = definition("new-shell", "ops", "echo new"); onlySource.setJobType("SHELL");
         var document = JobExportDocument.builder().kind(JobTransferService.DOCUMENT_KIND)
                 .schemaVersion(JobTransferService.SCHEMA_VERSION).jobs(List.of(sourceShell, sourceStar, onlySource)).build();
@@ -201,7 +201,7 @@ class JobComparisonServiceTest {
         assertThat(result.getItems().get(1).getProductionJobConfig()).contains("resultAssertions");
         assertThat(result.getItems().get(2).getStatus()).isEqualTo("PROD_ONLY");
         shell.setContent("echo new"); shell.setShellWorkingDirectory("/new");
-        star.setContent("SELECT 2"); star.setStarrocksResultAssertions(sourceStar.getStarrocksResultAssertions());
+        star.setContent("SELECT 2"); star.setDatabaseSqlResultAssertions(sourceStar.getDatabaseSqlResultAssertions());
         var same = new JobComparisonService(mapper, access, new ObjectMapper(), comparisonPermissions()).compareDocument(document);
         assertThat(same.getCounts()).containsEntry("IDENTICAL", 2L);
     }

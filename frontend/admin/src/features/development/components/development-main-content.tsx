@@ -411,8 +411,8 @@ export function DevelopmentMainContent({
   const [udfDebugResult, setUdfDebugResult] = useState<unknown>(null);
   const [udfDebugError, setUdfDebugError] = useState('');
   const [udfDebugRunning, setUdfDebugRunning] = useState(false);
-  const isStarRocksSql = draft.jobType === 'DB_SQL';
-  const isSqlEditor = isSql || isStarRocksSql;
+  const isDatabaseSql = draft.jobType === 'DB_SQL';
+  const isSqlEditor = isSql || isDatabaseSql;
   const selectedFlinkRuntime = clusterList.find((cluster) => cluster.id === draft.clusterId);
   const selectedFlinkRuntimeName = selectedFlinkRuntime?.clusterName || `Flink Runtime #${draft.clusterId}`;
   const sqlValidationTooltip = !draft.clusterId
@@ -422,7 +422,7 @@ export function DevelopmentMainContent({
       : selectedFlinkRuntime?.gatewayAddress
         ? `校验运行时：${selectedFlinkRuntimeName}。使用该运行时的 SQL Gateway 检查执行计划，不会启动 Flink 作业。`
         : `校验运行时：${selectedFlinkRuntimeName}。未配置 SQL Gateway，当前无法校验。`;
-  const showBottomPanel = previewHeight >= 36 && ((isSql && !isStarRocksSql) || isShell || previewTab === 'output');
+  const showBottomPanel = previewHeight >= 36 && (isSql || isShell || previewTab === 'output');
   const tabContextJob = tabContextMenu ? openJobs.find((job) => job.id === tabContextMenu.jobId) : undefined;
   const tabContextJobId = tabContextJob?.id;
   const tabContextJobIndex = tabContextJobId ? openJobs.findIndex((job) => job.id === tabContextJobId) : -1;
@@ -800,7 +800,7 @@ export function DevelopmentMainContent({
                   sqlSchema={sqlSchema}
                   onChange={(content: string) => onChangeDraft({ ...draft, content })}
                   onFormat={onFormatSql}
-                  onQuery={isStarRocksSql ? () => undefined : onPreview}
+                  onQuery={isDatabaseSql ? () => undefined : onPreview}
                   onPublish={() => {
                     setRightPanelTab('versions');
                     onPublish();
@@ -811,26 +811,26 @@ export function DevelopmentMainContent({
                   onValidate={onValidateSql}
                   validateTooltip={sqlValidationTooltip}
                   onCancel={onCancel}
-                  queryDisabled={isStarRocksSql || !selectedJob || previewLoading || previewRunning}
-                  showPreview={!isStarRocksSql}
+                  queryDisabled={isDatabaseSql || !selectedJob || previewLoading || previewRunning}
+                  showPreview={!isDatabaseSql}
                   publishDisabled={publishDisabled}
                   publishStatusDot={publishStatusDot}
                   publishTooltip={publishTooltip}
                   runDisabled={runDebugDisabled}
-                  runTooltip={isStarRocksSql ? '运行 DB SQL 草稿' : '运行草稿'}
+                  runTooltip={isDatabaseSql ? '运行 DB SQL 草稿' : '运行草稿'}
                   runVersionDisabled={runVersionDisabled}
                   runVersionTooltip={runVersionTooltip}
                   saveDisabled={!selectedJob || saveDisabled}
-                  showValidate={!isStarRocksSql}
-                  starRocksStatementType={draft.starrocksStatementType}
-                  starRocksSql={isStarRocksSql}
+                  showValidate={!isDatabaseSql}
+                  databaseSqlStatementType={draft.starrocksStatementType}
+                  databaseSql={isDatabaseSql}
                   showRunDebug={!k8sApplicationDraft}
-                  validateDisabled={isStarRocksSql || !selectedJob || validatingSql}
-                  validating={isStarRocksSql ? false : validatingSql}
-                  validationDiagnostic={isStarRocksSql ? undefined : sqlValidationDiagnostic}
+                  validateDisabled={isDatabaseSql || !selectedJob || validatingSql}
+                  validating={isDatabaseSql ? false : validatingSql}
+                  validationDiagnostic={isDatabaseSql ? undefined : sqlValidationDiagnostic}
                   cancelDisabled={cancelDisabled}
-                  flinkJobId={isStarRocksSql ? undefined : selectedJob?.flinkJobId}
-                  flinkUiUrl={isStarRocksSql ? undefined : flinkUiUrl}
+                  flinkJobId={isDatabaseSql ? undefined : selectedJob?.flinkJobId}
+                  flinkUiUrl={isDatabaseSql ? undefined : flinkUiUrl}
                   jobName={draft.jobName || '未命名作业'}
                   jobDescription={jobDescription || ''}
                   monitoringDisabled={Boolean(monitoringDisabledReason)}
@@ -997,7 +997,7 @@ export function DevelopmentMainContent({
                 outputText={previewOutputText}
                 activeTab={previewTab}
                 onActiveTabChange={setPreviewTab}
-                  showResultTab={isSql && !isStarRocksSql}
+                  showResultTab={isSql}
                 onClear={onClearPreview}
                 onResizeStart={onPreviewResizeStart}
                 onCollapse={onCollapsePreview}

@@ -73,7 +73,7 @@ public class JobRuntimeService {
             if (job == null || !Objects.equals(job.getCurrentExecutionId(), execution.getId())) {
                 continue;
             }
-            String type = "DB_SQL".equalsIgnoreCase(job.getJobType()) ? "StarRocks SQL" : "远程 Shell";
+            String type = "DB_SQL".equalsIgnoreCase(job.getJobType()) ? "DB SQL" : "远程 Shell";
             String message = "后端服务重启，" + type + " 执行已中断，请重新运行";
             jobExecutionService.markFailed(execution, message);
             job.setStatus(JobStatus.FAILED.value());
@@ -455,7 +455,7 @@ public class JobRuntimeService {
     private JobExecution startLocalJob(Job job, Job runtimeJob, Long tenantId, JobVersion version, Long operatorId) {
         return "SHELL".equalsIgnoreCase(runtimeJob.getJobType())
                 ? localJobRuntimeService.startShellJob(job, runtimeJob, tenantId, version, operatorId)
-                : localJobRuntimeService.startStarRocksSqlJob(job, runtimeJob, tenantId, version, operatorId);
+                : localJobRuntimeService.startDatabaseSqlJob(job, runtimeJob, tenantId, version, operatorId);
     }
 
     private static void rejectUdfExecution(Job job) {
@@ -490,8 +490,8 @@ public class JobRuntimeService {
             localJobRuntimeService.cancelShellJob(job, operatorId, reason);
             return;
         }
-        if (localJobRuntimeService.isStarRocksSqlExecution(execution, job)) {
-            localJobRuntimeService.cancelStarRocksSqlJob(job, operatorId, reason);
+        if (localJobRuntimeService.isDatabaseSqlExecution(execution, job)) {
+            localJobRuntimeService.cancelDatabaseSqlJob(job, operatorId, reason);
             return;
         }
         flinkSavepointService.captureCheckpoints(job);

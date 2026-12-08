@@ -125,7 +125,7 @@ final class JobDefinitionPolicy {
         }
         if ("DB_SQL".equals(jobType)) {
             if (!StringUtils.hasText(job.getContent())) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 不能为空");
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "DB SQL 不能为空");
             }
             job.setJobType(jobType);
             job.setRuntimeMode(null);
@@ -199,9 +199,9 @@ final class JobDefinitionPolicy {
     private static void clearStarRocksDefinition(Job job) {
         job.setStarrocksConnectionId(null);
         job.setDataSourceConnectionId(null);
-        job.setStarrocksStatementType(null);
-        job.setStarrocksResultAssertions(null);
-        job.setStarrocksAssertionLogic(null);
+        job.setDatabaseSqlStatementType(null);
+        job.setDatabaseSqlResultAssertions(null);
+        job.setDatabaseSqlAssertionLogic(null);
     }
 
     private static void normalizeK8sMemoryQuantity(Job job) {

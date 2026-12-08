@@ -93,7 +93,7 @@ public class UserController {
 
     @Operation(summary = "重置工作空间成员密码", operationId = "resetUserPassword")
     @RequireWorkspacePermission("member:password")
-    @PostMapping("/{id}/password")
+    @PostMapping("/{id}:reset-password")
     public R<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody UserPasswordResetRequest request) {
         User operator = tenantAccessService.requireCurrentUser();
         tenantUserService.resetPassword(tenantAccessService.requireCurrentTenantId(), operator, id, request.getPassword());

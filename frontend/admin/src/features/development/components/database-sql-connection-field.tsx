@@ -61,7 +61,8 @@ export function DatabaseSqlConnectionField({ job, onChange }: {
         required
         disabled={!databaseType || sources.isPending || !options.length}
         error={sources.isError ? '无法读取数据源' : undefined}
-        hint={databaseType && !sources.isPending && !options.length
+        hint={!sources.canRead ? '需要数据源或 StarRocks 的查看权限。'
+          : databaseType && !sources.isPending && !options.length
           ? '请在「资源中心 → 数据源」添加或启用此类型的连接。'
           : job.dataSourceConnectionId ? '使用此数据源执行只读查询。' : undefined}
       />

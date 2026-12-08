@@ -2,9 +2,9 @@ package com.rayflow.server.service;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.StarRocksConnection;
 import com.rayflow.server.model.enums.DataSourceEngine;
-import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,32 +24,37 @@ import java.util.Set;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class SchedulerStarRocksSqlService {
+public class DatabaseSqlExecutionService {
 
     private static final int MAX_LOGGED_ROWS = 20;
     private static final int MAX_LOGGED_CELL_LENGTH = 512;
 
     private static final int DEFAULT_QUERY_TIMEOUT_MINUTES = 5;
-    private final StarRocksConnectionService connectionService;
-    @Resource
-    private DataSourceConnectionService dataSourceConnectionService;
+    private final StarRocksConnectionService starRocksConnectionService;
+    private final DataSourceConnectionService dataSourceConnectionService;
     private final ConcurrentMap<String, Statement> runningStatements = new ConcurrentHashMap<>();
     private final Set<String> cancellationRequests = ConcurrentHashMap.newKeySet();
 
-    public QuerySummary execute(String executionKey, Long connectionId, Long tenantId, String rawSql, String statementType, int timeoutMinutes) {
-        StarRocksConnection connection = connectionService.getRequiredForTenant(connectionId, tenantId);
-        String sql = StarRocksSchedulerSql.validate(rawSql, statementType);
-        return executeJdbc(executionKey, connectionId, tenantId, sql, statementType, timeoutMinutes, false,
-                timeout -> connectionService.openJdbcConnection(connection, timeout));
+    public QuerySummary executeJob(String executionKey, Long tenantId, Job job, String sql, String statementType, int timeoutMinutes) {
+        return job.getDataSourceConnectionId() == null
+                ? executeStarRocks(executionKey, job.getStarrocksConnectionId(), tenantId, sql, statementType, timeoutMinutes)
+                : executeDataSource(executionKey, job.getDataSourceConnectionId(), tenantId, sql, statementType, timeoutMinutes);
     }
 
-    public QuerySummary executeDataSource(String executionKey, Long connectionId, Long tenantId, String rawSql,
+    QuerySummary executeStarRocks(String executionKey, Long connectionId, Long tenantId, String rawSql, String statementType, int timeoutMinutes) {
+        StarRocksConnection connection = starRocksConnectionService.getRequiredForTenant(connectionId, tenantId);
+        String sql = StarRocksJobSqlValidator.validate(rawSql, statementType);
+        return executeJdbc(executionKey, connectionId, tenantId, sql, statementType, timeoutMinutes, false,
+                timeout -> starRocksConnectionService.openJdbcConnection(connection, timeout));
+    }
+
+    QuerySummary executeDataSource(String executionKey, Long connectionId, Long tenantId, String rawSql,
                                           String statementType, int timeoutMinutes) {
-        var source = dataSourceConnectionService.requireSqlJobSource(connectionId, tenantId);
-        String sql = DatabaseReadOnlySql.validate(rawSql, statementType, source.getEngine());
+        var source = dataSourceConnectionService.requireDatabaseSqlSourceForExecution(connectionId, tenantId);
+        String sql = DatabaseReadOnlySqlValidator.validate(rawSql, statementType, source.getEngine());
         int queryTimeout = timeoutMinutes > 0 ? timeoutMinutes : DEFAULT_QUERY_TIMEOUT_MINUTES;
         return executeJdbc(executionKey, connectionId, tenantId, sql, "QUERY", queryTimeout, true, timeout -> {
-            Connection connection = dataSourceConnectionService.openSqlJobConnection(source, timeout);
+            Connection connection = dataSourceConnectionService.openDatabaseSqlConnection(source, timeout);
             try {
                 if (source.getEngine() == DataSourceEngine.POSTGRESQL || source.getEngine() == DataSourceEngine.MYSQL) {
                     connection.setReadOnly(true);
@@ -130,7 +135,7 @@ public class SchedulerStarRocksSqlService {
                 var failure = DataSourceInspector.failed(e);
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), failure.message());
             }
-            log.warn("Scheduler StarRocks SQL execution failed: connectionId={}, tenantId={}", connectionId, tenantId, e);
+            log.warn("StarRocks JDBC execution failed: connectionId={}, tenantId={}", connectionId, tenantId, e);
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 执行失败: " + e.getMessage());
         } finally {
             if (executionKey != null) {
@@ -156,7 +161,7 @@ public class SchedulerStarRocksSqlService {
                 statement.cancel();
             }
         } catch (Exception e) {
-            log.warn("Failed to cancel StarRocks SQL query: executionKey={}", executionKey, e);
+            log.warn("Failed to cancel DB SQL execution: executionKey={}", executionKey, e);
         }
     }
 

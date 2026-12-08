@@ -117,14 +117,14 @@ public class JobAlertService {
                 || !rules(alertJob).contains(normalize(currentStatus))) {
             return;
         }
-        boolean starRocksSql = "DB_SQL".equalsIgnoreCase(alertJob.getJobType());
+        boolean databaseSql = "DB_SQL".equalsIgnoreCase(alertJob.getJobType());
         boolean shell = "SHELL".equalsIgnoreCase(alertJob.getJobType());
-        String title = String.format(starRocksSql ? "[StarRocks SQL 作业] %s" : shell ? "[Shell 作业] %s" : "[Flink作业] %s",
+        String title = String.format(databaseSql ? "[DB SQL 作业] %s" : shell ? "[Shell 作业] %s" : "[Flink作业] %s",
                 eventName(currentStatus));
         String content = buildContent(alertJob, execution, previousStatus, currentStatus, flinkJobId, errorLog, actorName);
         try {
             notificationChannelService.sendAlert(alertJob.getAlertChannelId(), title, content,
-                    starRocksSql ? "STARROCKS_SQL_JOB" : shell ? "SHELL_JOB" : "FLINK_JOB",
+                    databaseSql ? NotificationRecordService.DB_SQL_JOB_SOURCE : shell ? "SHELL_JOB" : "FLINK_JOB",
                     job.getId(), alertJob.getJobName(), alertJob.getAlertRecipients());
         } catch (Exception e) {
             log.error("[JobAlertService] failed to send job alert: jobId={}, channelId={}, status={}, error={}",
@@ -233,7 +233,7 @@ public class JobAlertService {
             alertJob.setJobType(StringUtils.hasText(snapshot.getJobType()) ? snapshot.getJobType() : currentJob.getJobType());
             alertJob.setStarrocksConnectionId(snapshot.getStarrocksConnectionId());
             alertJob.setDataSourceConnectionId(snapshot.getDataSourceConnectionId());
-            alertJob.setStarrocksStatementType(snapshot.getStarrocksStatementType());
+            alertJob.setDatabaseSqlStatementType(snapshot.getDatabaseSqlStatementType());
             alertJob.setServerConnectionId(snapshotNode.has("serverConnectionId")
                     ? snapshot.getServerConnectionId() : currentJob.getServerConnectionId());
             alertJob.setClusterId(snapshotNode.has("clusterId") ? snapshot.getClusterId() : currentJob.getClusterId());
@@ -299,7 +299,7 @@ public class JobAlertService {
         copy.setAlertRecipients(currentJob.getAlertRecipients());
         copy.setStarrocksConnectionId(currentJob.getStarrocksConnectionId());
         copy.setDataSourceConnectionId(currentJob.getDataSourceConnectionId());
-        copy.setStarrocksStatementType(currentJob.getStarrocksStatementType());
+        copy.setDatabaseSqlStatementType(currentJob.getDatabaseSqlStatementType());
         copy.setServerConnectionId(currentJob.getServerConnectionId());
         return copy;
     }
@@ -341,7 +341,7 @@ public class JobAlertService {
             String actorName) {
         if ("DB_SQL".equalsIgnoreCase(job.getJobType())) {
             String outputLabel = JobStatus.FINISHED.is(currentStatus)
-                    ? ("QUERY".equalsIgnoreCase(job.getStarrocksStatementType()) ? "查询结果" : "执行结果")
+                    ? ("QUERY".equalsIgnoreCase(job.getDatabaseSqlStatementType()) ? "查询结果" : "执行结果")
                     : JobStatus.CANCELED.is(currentStatus) ? "取消原因"
                     : "错误信息";
             String output = StringUtils.hasText(errorLog)
@@ -354,7 +354,7 @@ public class JobAlertService {
                     job.getDataSourceConnectionId() == null ? "StarRocks " : "数据源",
                     job.getDataSourceConnectionId() == null ? Objects.toString(job.getStarrocksConnectionId(), "未知")
                             : job.getDataSourceConnectionId(),
-                    starRocksStatementTypeName(job.getStarrocksStatementType()), actorName,
+                    databaseSqlStatementTypeName(job.getDatabaseSqlStatementType()), actorName,
                     StringUtils.hasText(previousStatus) ? previousStatus : "未知", currentStatus,
                     formatTime(execution == null ? null : execution.getStartTime()),
                     formatTime(execution == null ? null : execution.getEndTime()),
@@ -412,7 +412,7 @@ public class JobAlertService {
         return content;
     }
 
-    private static String starRocksStatementTypeName(String mode) {
+    private static String databaseSqlStatementTypeName(String mode) {
         if ("QUERY".equalsIgnoreCase(mode)) return "查询";
         if ("COMMAND".equalsIgnoreCase(mode)) return "数据变更";
         return StringUtils.hasText(mode) ? mode : "未知";

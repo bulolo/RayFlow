@@ -35,7 +35,7 @@ public class LocalJobRuntimeService {
     private final JobRuntimeHistoryPruner historyPruner;
     private final JobAlertService jobAlertService;
     private final RemoteShellExecutionService remoteShellExecutionService;
-    private final SchedulerStarRocksSqlService starRocksSqlService;
+    private final DatabaseSqlExecutionService databaseSqlExecutionService;
     private final ObjectMapper objectMapper;
 
     @Resource(name = "shellJobTaskExecutor")
@@ -62,16 +62,16 @@ public class LocalJobRuntimeService {
         return execution;
     }
 
-    JobExecution startStarRocksSqlJob(Job job, Job runtimeJob, Long tenantId, JobVersion version, Long operatorId) {
+    JobExecution startDatabaseSqlJob(Job job, Job runtimeJob, Long tenantId, JobVersion version, Long operatorId) {
         JobExecution execution = jobExecutionService.createSubmitting(
                 job.getId(), version == null ? null : version.getId(), version == null ? null : version.getVersionName(),
                 tenantId, operatorId == null ? job.getCreatedBy() : operatorId, null);
         historyPruner.prune(job.getId(), tenantId);
-        jobExecutionService.attachSubmitPayload(execution, starRocksSqlSubmitPayload(runtimeJob, version));
+        jobExecutionService.attachSubmitPayload(execution, databaseSqlSubmitPayload(runtimeJob, version));
         prepareLocalExecution(job, execution);
 
-        Runnable task = () -> executeStarRocksSqlJob(job.getId(), tenantId, execution, runtimeJob);
-        dispatchAfterCommit(() -> dispatchStarRocksSqlExecution(job.getId(), execution, task));
+        Runnable task = () -> executeDatabaseSqlJob(job.getId(), tenantId, execution, runtimeJob);
+        dispatchAfterCommit(() -> dispatchDatabaseSqlExecution(job.getId(), execution, task));
         return execution;
     }
 
@@ -108,43 +108,39 @@ public class LocalJobRuntimeService {
         }
     }
 
-    private void dispatchStarRocksSqlExecution(Long jobId, JobExecution execution, Runnable task) {
+    private void dispatchDatabaseSqlExecution(Long jobId, JobExecution execution, Runnable task) {
         try {
             shellJobExecutor.execute(task);
         } catch (RejectedExecutionException e) {
-            String message = "StarRocks SQL 执行器繁忙，请稍后重试";
+            String message = "DB SQL 执行器繁忙，请稍后重试";
             if (jobExecutionService.markLocalTerminalIfActive(execution, JobStatus.FAILED.value(), message)) {
                 updateJobStatus(jobId, execution.getId(), JobStatus.FAILED.value(), message);
             }
-            log.warn("StarRocks SQL dispatch rejected: jobId={}, executionId={}", jobId, execution.getId());
+            log.warn("DB SQL dispatch rejected: jobId={}, executionId={}", jobId, execution.getId());
         }
     }
 
-    private void executeStarRocksSqlJob(Long jobId, Long tenantId, JobExecution execution, Job runtimeJob) {
+    private void executeDatabaseSqlJob(Long jobId, Long tenantId, JobExecution execution, Job runtimeJob) {
         try {
             if (!jobExecutionService.markLocalRunningIfSubmitting(execution)) {
                 return;
             }
             updateJobStatus(jobId, execution.getId(), JobStatus.RUNNING.value());
-            String executionKey = starRocksJobExecutionKey(execution.getId());
-            var result = runtimeJob.getDataSourceConnectionId() == null
-                    ? starRocksSqlService.execute(executionKey, runtimeJob.getStarrocksConnectionId(), tenantId,
-                            runtimeJob.getContent(), runtimeJob.getStarrocksStatementType(), 0)
-                    : starRocksSqlService.executeDataSource(executionKey, runtimeJob.getDataSourceConnectionId(), tenantId,
-                            runtimeJob.getContent(), runtimeJob.getStarrocksStatementType(), 0);
-            String details = "COMMAND".equals(runtimeJob.getStarrocksStatementType())
+            String executionKey = databaseSqlJobExecutionKey(execution.getId());
+            var result = databaseSqlExecutionService.executeJob(executionKey, tenantId, runtimeJob,
+                    runtimeJob.getContent(), runtimeJob.getDatabaseSqlStatementType(), 0);
+            String details = result.command()
                     ? "影响行数：" + result.affectedRows()
                     : "返回行数：" + result.rowCount() + "\n" + String.join("\n", result.sampleRows());
-            if ("QUERY".equals(runtimeJob.getStarrocksStatementType())
-                    && StringUtils.hasText(runtimeJob.getStarrocksResultAssertions())) {
-                var evaluation = SchedulerResultAssertionEvaluator.evaluate(
-                        result, runtimeJob.getStarrocksResultAssertions(), runtimeJob.getStarrocksAssertionLogic());
+            if (!result.command() && StringUtils.hasText(runtimeJob.getDatabaseSqlResultAssertions())) {
+                var evaluation = DatabaseSqlResultAssertionEvaluator.evaluate(
+                        result, runtimeJob.getDatabaseSqlResultAssertions(), runtimeJob.getDatabaseSqlAssertionLogic());
                 if (!evaluation.passed()) {
                     throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
-                            "StarRocks SQL 结果断言失败：" + evaluation.message() + "\n" + details);
+                            "DB SQL 结果断言失败：" + evaluation.message() + "\n" + details);
                 }
                 details = "断言通过：" + evaluation.message() + "\n" + details;
-            } else if ("QUERY".equals(runtimeJob.getStarrocksStatementType())) {
+            } else if (!result.command()) {
                 details = "SQL 执行成功，未配置结果断言\n" + details;
             }
             if (!jobExecutionService.isCanceled(execution.getId())
@@ -155,12 +151,12 @@ public class LocalJobRuntimeService {
             if (jobExecutionService.isCanceled(execution.getId())) {
                 return;
             }
-            String error = (runtimeJob.getDataSourceConnectionId() == null ? "StarRocks SQL 执行失败：" : "DB SQL 执行失败：")
+            String error = "DB SQL 执行失败："
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
             if (jobExecutionService.markLocalTerminalIfActive(execution, JobStatus.FAILED.value(), error)) {
                 updateJobStatus(jobId, execution.getId(), JobStatus.FAILED.value(), error);
             }
-            log.warn("StarRocks SQL execution failed: jobId={}, executionId={}", jobId, execution.getId(), e);
+            log.warn("DB SQL execution failed: jobId={}, executionId={}", jobId, execution.getId(), e);
         }
     }
 
@@ -238,7 +234,7 @@ public class LocalJobRuntimeService {
         }
     }
 
-    private String starRocksSqlSubmitPayload(Job runtimeJob, JobVersion version) {
+    private String databaseSqlSubmitPayload(Job runtimeJob, JobVersion version) {
         try {
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("submitter", runtimeJob.getDataSourceConnectionId() == null ? "STARROCKS_JDBC" : "DATABASE_JDBC");
@@ -247,11 +243,11 @@ public class LocalJobRuntimeService {
             if (runtimeJob.getDataSourceConnectionId() != null) {
                 payload.put("dataSourceConnectionId", runtimeJob.getDataSourceConnectionId());
             }
-            payload.put("starrocksStatementType", runtimeJob.getStarrocksStatementType());
+            payload.put("starrocksStatementType", runtimeJob.getDatabaseSqlStatementType());
             payload.put("versionName", version == null ? "草稿" : version.getVersionName());
             return objectMapper.writeValueAsString(payload);
         } catch (Exception e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 运行信息序列化失败");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "DB SQL 运行信息序列化失败");
         }
     }
 
@@ -282,7 +278,7 @@ public class LocalJobRuntimeService {
         return isLocalExecutionType(execution, job, "SHELL");
     }
 
-    boolean isStarRocksSqlExecution(JobExecution execution, Job job) {
+    boolean isDatabaseSqlExecution(JobExecution execution, Job job) {
         return isLocalExecutionType(execution, job, "DB_SQL");
     }
 
@@ -313,12 +309,12 @@ public class LocalJobRuntimeService {
         log.info("Shell job canceled: id={}, executionId={}", job.getId(), job.getCurrentExecutionId());
     }
 
-    void cancelStarRocksSqlJob(Job job, Long operatorId, String reason) {
+    void cancelDatabaseSqlJob(Job job, Long operatorId, String reason) {
         if (!JobStatus.isStartBlocked(job.getStatus())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 作业当前未在运行");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "DB SQL 作业当前未在运行");
         }
         String previousStatus = job.getStatus();
-        starRocksSqlService.cancelExecution(starRocksJobExecutionKey(job.getCurrentExecutionId()));
+        databaseSqlExecutionService.cancelExecution(databaseSqlJobExecutionKey(job.getCurrentExecutionId()));
         job.setStatus(JobStatus.CANCELED.value());
         jobExecutionService.syncCanceled(job.getCurrentExecutionId(), reason);
         runtimeState.persistTrackingState(job, true);
@@ -328,12 +324,12 @@ public class LocalJobRuntimeService {
     void cancelUnderlyingExecution(JobExecution execution, Job job) {
         if (isShellExecution(execution, job)) {
             remoteShellExecutionService.cancelExecution(RemoteShellExecutionService.jobExecutionKey(job.getCurrentExecutionId()));
-        } else if (isStarRocksSqlExecution(execution, job)) {
-            starRocksSqlService.cancelExecution(starRocksJobExecutionKey(job.getCurrentExecutionId()));
+        } else if (isDatabaseSqlExecution(execution, job)) {
+            databaseSqlExecutionService.cancelExecution(databaseSqlJobExecutionKey(job.getCurrentExecutionId()));
         }
     }
 
-    private static String starRocksJobExecutionKey(Long executionId) {
+    private static String databaseSqlJobExecutionKey(Long executionId) {
         return executionId == null ? null : "job:" + executionId;
     }
 }

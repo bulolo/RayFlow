@@ -35,7 +35,7 @@ export const getUploadPlatformLicenseUrl = () => {
 
 
 
-  return `/api/platform/license`
+  return `/api/platform/license:upload`
 }
 
 /**

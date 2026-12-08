@@ -793,9 +793,9 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             replacement.set(nextJob.getExecutionMode() == null, Job::getExecutionMode, null);
             replacement.set(nextJob.getClusterId() == null, Job::getClusterId, null);
             replacement.set(nextJob.getServerConnectionId() == null, Job::getServerConnectionId, null);
-            replacement.set(nextJob.getStarrocksStatementType() == null, Job::getStarrocksStatementType, null);
-            replacement.set(nextJob.getStarrocksResultAssertions() == null, Job::getStarrocksResultAssertions, null);
-            replacement.set(nextJob.getStarrocksAssertionLogic() == null, Job::getStarrocksAssertionLogic, null);
+            replacement.set(nextJob.getDatabaseSqlStatementType() == null, Job::getDatabaseSqlStatementType, null);
+            replacement.set(nextJob.getDatabaseSqlResultAssertions() == null, Job::getDatabaseSqlResultAssertions, null);
+            replacement.set(nextJob.getDatabaseSqlAssertionLogic() == null, Job::getDatabaseSqlAssertionLogic, null);
             replacement.set(nextJob.getContent() == null, Job::getContent, null);
             replacement.set(nextJob.getShellWorkingDirectory() == null, Job::getShellWorkingDirectory, null);
             replacement.set(nextJob.getMainClass() == null, Job::getMainClass, null);
@@ -858,25 +858,25 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "DB SQL 作业必须绑定一个数据源");
             }
             var dataSource = dataSourceId == null ? null
-                    : dataSourceConnectionService.requireSqlJobSourceForConfig(dataSourceId, job.getTenantId());
+                    : dataSourceConnectionService.requireDatabaseSqlSourceForConfiguration(dataSourceId, job.getTenantId());
             if (dataSource == null) {
                 starRocksConnectionService.getRequiredForTenant(job.getStarrocksConnectionId(), job.getTenantId());
             }
-            String statementType = StringUtils.hasText(job.getStarrocksStatementType()) ? job.getStarrocksStatementType().trim().toUpperCase() : "QUERY";
+            String statementType = StringUtils.hasText(job.getDatabaseSqlStatementType()) ? job.getDatabaseSqlStatementType().trim().toUpperCase() : "QUERY";
             if (!Set.of("QUERY", "COMMAND").contains(statementType)) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 类型不合法");
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "DB SQL 类型不合法");
             }
-            job.setStarrocksStatementType(statementType);
-            job.setStarrocksAssertionLogic("OR".equalsIgnoreCase(job.getStarrocksAssertionLogic()) ? "OR" : "AND");
+            job.setDatabaseSqlStatementType(statementType);
+            job.setDatabaseSqlAssertionLogic("OR".equalsIgnoreCase(job.getDatabaseSqlAssertionLogic()) ? "OR" : "AND");
             if (dataSourceId == null) {
-                StarRocksSchedulerSql.validate(job.getContent(), statementType);
+                StarRocksJobSqlValidator.validate(job.getContent(), statementType);
             } else {
-                DatabaseReadOnlySql.validate(job.getContent(), statementType, dataSource.getEngine());
+                DatabaseReadOnlySqlValidator.validate(job.getContent(), statementType, dataSource.getEngine());
             }
             if ("QUERY".equals(statementType)) {
-                validateStarRocksAssertions(job);
+                validateDatabaseSqlAssertions(job);
             } else {
-                job.setStarrocksResultAssertions(null);
+                job.setDatabaseSqlResultAssertions(null);
             }
             validateAlertChannel(job);
             return;
@@ -896,14 +896,14 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         return "FLINK_UDF".equalsIgnoreCase(job.getJobType());
     }
 
-    private void validateStarRocksAssertions(Job job) {
+    private void validateDatabaseSqlAssertions(Job job) {
         try {
             List<com.rayflow.server.model.request.scheduler.SchedulerResultAssertionRequest> assertions =
-                    StringUtils.hasText(job.getStarrocksResultAssertions())
-                            ? objectMapper.readValue(job.getStarrocksResultAssertions(), new com.fasterxml.jackson.core.type.TypeReference<>() {})
+                    StringUtils.hasText(job.getDatabaseSqlResultAssertions())
+                            ? objectMapper.readValue(job.getDatabaseSqlResultAssertions(), new com.fasterxml.jackson.core.type.TypeReference<>() {})
                             : List.of();
             if (assertions.isEmpty()) {
-                job.setStarrocksResultAssertions(null);
+                job.setDatabaseSqlResultAssertions(null);
                 return;
             }
             if (assertions.size() > 20) throw new IllegalArgumentException("最多配置 20 条结果断言");
@@ -916,7 +916,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 }
             }
         } catch (Exception e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 结果断言无效: " + e.getMessage());
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "DB SQL 结果断言无效: " + e.getMessage());
         }
     }
 

@@ -80,7 +80,7 @@ curl -fsS -X POST \
 
 curl -fsS \
   -H 'X-RayFlow-API-Key: rfk_xxx' \
-  'https://rayflow.example.com/api/open/v1/jobs/123:status'
+  'https://rayflow.example.com/api/open/v1/jobs/123/status'
 
 curl -fsS -X POST \
   -H 'X-RayFlow-API-Key: rfk_xxx' \
@@ -88,7 +88,7 @@ curl -fsS -X POST \
 
 curl -fsS \
   -H 'X-RayFlow-API-Key: rfk_xxx' \
-  'https://rayflow.example.com/api/open/v1/scheduler/executions/1001:status'
+  'https://rayflow.example.com/api/open/v1/scheduler/executions/1001/status'
 
 curl -fsS -X POST \
   -H 'X-RayFlow-API-Key: rfk_xxx' \

@@ -1,5 +1,6 @@
 package com.rayflow.server.model.response.scheduler;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import lombok.AllArgsConstructor;
@@ -25,7 +26,8 @@ public class SchedulerNodeResponse {
     private String serverConnectionName;
     private String shellScript;
     private String shellWorkingDirectory;
-    private String starrocksConnectionName;
+    @JsonProperty("starrocksConnectionName")
+    private String databaseConnectionName;
     private String jobName;
     private String jobType;
 

@@ -39,7 +39,7 @@ public class ImageRegistryConfigController {
     }
 
     @Operation(summary = "测试镜像仓库配置", operationId = "testImageRegistryConfig")
-    @PostMapping("/test")
+    @PostMapping("/connection:test")
     public R<Boolean> test(@Valid @RequestBody ImageRegistryConfigRequest request) {
         return R.ok(imageRegistryConfigService.testCurrentTenantConfig(request));
     }

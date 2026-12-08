@@ -37,7 +37,7 @@ class OpenJobControllerLockTest {
         mvc.perform(post("/api/open/v1/jobs/21:cancel")
                         .header("X-RayFlow-API-Key", "test-key"))
                 .andExpect(status().isOk());
-        mvc.perform(get("/api/open/v1/jobs/21:status")
+        mvc.perform(get("/api/open/v1/jobs/21/status")
                         .header("X-RayFlow-API-Key", "test-key"))
                 .andExpect(status().isOk());
 

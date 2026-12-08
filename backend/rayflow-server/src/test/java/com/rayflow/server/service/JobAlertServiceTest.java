@@ -70,6 +70,19 @@ class JobAlertServiceTest {
             new AlertTimeFormatter(new RayflowCoreProperties("Asia/Shanghai", null, null, null, null)));
 
     @Test
+    void usesDatabaseSqlSourceForJobAlerts() {
+        Job job = job();
+        job.setJobType("DB_SQL");
+        job.setAlertChannelId(12L);
+        job.setAlertRule("FAILED");
+
+        service.notifyStatusChange(job, "RUNNING", "FAILED", null, "query failed");
+
+        verify(notificationChannelService).sendAlert(eq(12L), contains("[DB SQL 作业]"),
+                contains("query failed"), eq("DB_SQL_JOB"), eq(99L), eq("orders"), any());
+    }
+
+    @Test
     void sendsToConfiguredChannelWhenRuleMatches() {
         Job job = job();
         job.setAlertChannelId(12L);

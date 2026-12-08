@@ -132,8 +132,8 @@ class OpenApiServiceTest {
         OpenApiKey key = new OpenApiKey(); key.setTenantId(2L);
         Tenant tenant = new Tenant(); tenant.setId(2L); tenant.setTenantSlug("prod"); tenant.setTenantName("生产");
         Job job = new Job(); job.setJobName("job"); job.setJobType(type); job.setContent("content");
-        job.setShellWorkingDirectory("/opt/jobs"); job.setStarrocksStatementType("QUERY");
-        job.setStarrocksResultAssertions("[]"); job.setStarrocksAssertionLogic("AND");
+        job.setShellWorkingDirectory("/opt/jobs"); job.setDatabaseSqlStatementType("QUERY");
+        job.setDatabaseSqlResultAssertions("[]"); job.setDatabaseSqlAssertionLogic("AND");
         job.setAlertRecipients("owner");
         when(configs.selectOne(any())).thenReturn(config);
         when(keys.selectOne(any())).thenReturn(key);
@@ -144,9 +144,9 @@ class OpenApiServiceTest {
         assertThat(definition.getJobType()).isEqualTo(type);
         assertThat(definition.getContent()).isEqualTo("content");
         assertThat(definition.getShellWorkingDirectory()).isEqualTo("/opt/jobs");
-        assertThat(definition.getStarrocksStatementType()).isEqualTo("QUERY");
-        assertThat(definition.getStarrocksResultAssertions()).isEqualTo("[]");
-        assertThat(definition.getStarrocksAssertionLogic()).isEqualTo("AND");
+        assertThat(definition.getDatabaseSqlStatementType()).isEqualTo("QUERY");
+        assertThat(definition.getDatabaseSqlResultAssertions()).isEqualTo("[]");
+        assertThat(definition.getDatabaseSqlAssertionLogic()).isEqualTo("AND");
         assertThat(definition.getAlertRecipients()).isEqualTo("owner");
     }
 

@@ -100,7 +100,7 @@ export function useSchedulerDesignerState({
         jobRuntimeName: job.runtimeName,
         serverConnectionId: job.serverConnectionId,
         serverConnectionName: job.serverConnectionName,
-        starrocksConnectionName: job.starrocksConnectionName,
+        databaseConnectionName: job.databaseConnectionName,
         jobPublishStatus: job.publishStatus,
         jobLatestVersion: job.latestVersion,
         jobLatestVersionImagePublishStatus: job.latestVersionImagePublishStatus,

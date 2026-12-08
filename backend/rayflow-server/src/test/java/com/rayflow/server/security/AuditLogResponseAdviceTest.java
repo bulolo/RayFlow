@@ -1,7 +1,9 @@
 package com.rayflow.server.security;
 
 import com.rayflow.common.result.R;
+import com.rayflow.server.model.response.job.JobImportValidationResponse;
 import com.rayflow.server.model.response.resource.BatchOperationResponse;
+import com.rayflow.server.model.response.resource.DataSourceInspection;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
@@ -40,5 +42,20 @@ class AuditLogResponseAdviceTest {
         advice.beforeBodyWrite(R.ok(true), null, MediaType.APPLICATION_JSON,
                 MappingJackson2HttpMessageConverter.class, new ServletServerHttpRequest(successRequest), null);
         assertNull(successRequest.getAttribute(AuditLogRequestContext.FAILURE_REASON_ATTRIBUTE));
+    }
+
+    @Test
+    void recordsConnectionAndValidationFailuresWithHttpSuccessEnvelope() {
+        MockHttpServletRequest check = new MockHttpServletRequest();
+        advice.beforeBodyWrite(R.ok(new DataSourceInspection.Check(false, "NETWORK", "连接超时", null)),
+                null, MediaType.APPLICATION_JSON, MappingJackson2HttpMessageConverter.class,
+                new ServletServerHttpRequest(check), null);
+        assertEquals("连接超时", check.getAttribute(AuditLogRequestContext.FAILURE_REASON_ATTRIBUTE));
+
+        MockHttpServletRequest validation = new MockHttpServletRequest();
+        advice.beforeBodyWrite(R.ok(JobImportValidationResponse.builder().valid(false).build()),
+                null, MediaType.APPLICATION_JSON, MappingJackson2HttpMessageConverter.class,
+                new ServletServerHttpRequest(validation), null);
+        assertEquals("作业导入校验未通过", validation.getAttribute(AuditLogRequestContext.FAILURE_REASON_ATTRIBUTE));
     }
 }

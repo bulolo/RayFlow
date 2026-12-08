@@ -594,7 +594,7 @@ export function WorkflowDesignerView({
                   ? { label: '运行时', name: node.jobRuntimeName }
                   : node.nodeType === 'SHELL'
                     ? { label: '执行配置', name: 'Shell 作业最新发布版本' }
-                    : { label: '连接', name: node.starrocksConnectionName };
+                    : { label: '连接', name: node.databaseConnectionName };
                 const runtimeBadges = nodeRuntimeBadges(node);
                 const flinkUiUrl = node.nodeType === 'FLINK' && node.status === 'RUNNING' && node.jobId && node.flinkRuntimeJobId
                   ? getFlinkUiUrl('', { id: node.jobId, flinkJobId: node.flinkRuntimeJobId, status: node.status })

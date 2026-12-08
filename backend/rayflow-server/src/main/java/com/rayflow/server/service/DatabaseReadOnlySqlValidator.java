@@ -10,7 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Guards the native JDBC query path. Database grants still govern which objects can be read. */
-final class DatabaseReadOnlySql {
+final class DatabaseReadOnlySqlValidator {
 
     private static final String COMMON_TOKENS = "(?<word>[A-Za-z_][A-Za-z_0-9$]*)"
             + "|(?<literal>'(?:''|[^'])*+'|\"(?:\"\"|[^\"])*+\")";
@@ -24,7 +24,7 @@ final class DatabaseReadOnlySql {
             "EXEC", "EXECUTE", "COPY", "DBCC", "OPENROWSET", "OPENQUERY", "OPENDATASOURCE", "WAITFOR",
             "COMMIT", "ROLLBACK", "BEGIN", "DECLARE", "BACKUP", "RESTORE", "VACUUM");
 
-    private DatabaseReadOnlySql() {
+    private DatabaseReadOnlySqlValidator() {
     }
 
     static String validate(String rawSql, String statementType, DataSourceEngine engine) {

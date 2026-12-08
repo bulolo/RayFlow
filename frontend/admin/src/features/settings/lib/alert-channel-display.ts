@@ -26,7 +26,7 @@ export const deliveryChannelTypeOptions: AlertColumnFilterOption[] = [
 export const deliverySourceTypeOptions: AlertColumnFilterOption[] = [
   { key: 'all', label: '全部' },
   { key: 'FLINK_JOB', label: 'Flink 作业' },
-  { key: 'STARROCKS_SQL_JOB', label: 'DB SQL 作业' },
+  { key: 'DB_SQL_JOB', label: 'DB SQL 作业' },
   { key: 'SCHEDULER_WORKFLOW', label: '工作流' },
   { key: 'CHANNEL_TEST', label: '渠道测试' },
 ];
@@ -56,6 +56,7 @@ export function sourceTypeLabel(type?: string) {
   const labels: Record<string, string> = {
     CHANNEL_TEST: '渠道测试',
     FLINK_JOB: 'Flink 作业',
+    DB_SQL_JOB: 'DB SQL 作业',
     STARROCKS_SQL_JOB: 'DB SQL 作业',
     SCHEDULER_WORKFLOW: '工作流',
   };

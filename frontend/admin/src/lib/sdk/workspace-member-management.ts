@@ -381,7 +381,7 @@ export const useCreateUser = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/users/${encodeURIComponent(String(id))}/password`
+  return `/api/users/${encodeURIComponent(String(id))}:reset-password`
 }
 
 /**

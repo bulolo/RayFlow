@@ -211,7 +211,7 @@ export const useExecuteFlinkSqlPreview = <TError = ErrorType<RVoid>,
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/flink/sql:preview/${encodeURIComponent(String(jobId))}?${stringifiedParams}` : `/api/flink/sql:preview/${encodeURIComponent(String(jobId))}`
+  return stringifiedParams.length > 0 ? `/api/flink/sql-previews/${encodeURIComponent(String(jobId))}?${stringifiedParams}` : `/api/flink/sql-previews/${encodeURIComponent(String(jobId))}`
 }
 
 /**
@@ -236,7 +236,7 @@ export const getFlinkSqlPreview = async (jobId: string,
 export const getGetFlinkSqlPreviewQueryKey = (jobId: string,
     params?: GetFlinkSqlPreviewParams,) => {
     return [
-    `/api/flink/sql:preview/${jobId}`, ...(params ? [params] : [])
+    `/api/flink/sql-previews/${jobId}`, ...(params ? [params] : [])
     ] as const;
     }
 
@@ -326,7 +326,7 @@ export const getStopFlinkSqlPreviewUrl = (jobId: string,
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/flink/sql:preview/${encodeURIComponent(String(jobId))}?${stringifiedParams}` : `/api/flink/sql:preview/${encodeURIComponent(String(jobId))}`
+  return stringifiedParams.length > 0 ? `/api/flink/sql-previews/${encodeURIComponent(String(jobId))}?${stringifiedParams}` : `/api/flink/sql-previews/${encodeURIComponent(String(jobId))}`
 }
 
 /**

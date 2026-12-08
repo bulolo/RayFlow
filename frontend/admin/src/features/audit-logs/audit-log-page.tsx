@@ -108,7 +108,11 @@ export function AuditLogPage() {
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{formatBackendUtcDateTime(record.createdAt)}</td>
                     <td className="max-w-40 truncate px-4 py-3 font-semibold text-slate-800"><Tooltip asChild content={record.actorName}><span className="block truncate">{record.actorName}</span></Tooltip></td>
                     <td className="max-w-64 px-4 py-3 font-medium text-slate-800"><button type="button" className="text-left hover:text-primary hover:underline" onClick={() => setSelectedRecordId(record.id ?? null)}>{record.operation}</button></td>
-                    <td className="max-w-52 px-4 py-3 text-xs text-slate-600">{record.resourceType || '-'}{record.resourceName ? <span className="ml-1 font-medium text-slate-800">· {record.resourceName}</span> : null}{record.resourceId ? <code className="ml-1 text-slate-400">#{record.resourceId}</code> : null}</td>
+                    <td className="max-w-52 px-4 py-3 text-xs text-slate-600">
+                      {record.resourceType}{record.resourceName ? <span className="font-medium text-slate-800">{record.resourceType ? ' · ' : ''}{record.resourceName}</span> : null}
+                      {record.resourceId ? <code className="text-slate-400">{record.resourceType || record.resourceName ? ' ' : ''}#{record.resourceId}</code> : null}
+                      {!record.resourceType && !record.resourceName && !record.resourceId ? '-' : null}
+                    </td>
                     <td className="px-4 py-3"><div className="flex items-center gap-2"><Badge tone="neutral">{record.httpMethod}</Badge><Tooltip asChild content={record.requestPath}><code className="block max-w-[420px] truncate text-xs text-slate-600">{record.requestPath}</code></Tooltip></div></td>
                     <td className="max-w-48 truncate px-4 py-3 text-xs text-slate-500"><Tooltip asChild content={record.userAgent || '-'}><span className="block truncate">{record.userAgent || '-'}</span></Tooltip></td>
                     <td className="px-4 py-3 font-mono text-xs text-slate-600">{record.clientIp || '-'}</td>

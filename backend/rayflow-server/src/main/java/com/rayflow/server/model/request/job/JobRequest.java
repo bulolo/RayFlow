@@ -1,5 +1,6 @@
 package com.rayflow.server.model.request.job;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.rayflow.server.model.enums.JobTypeCompatibility;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.DecimalMax;
@@ -53,9 +54,12 @@ public class JobRequest {
 
     private Long starrocksConnectionId;
     private Long dataSourceConnectionId;
-    private String starrocksStatementType;
-    private String starrocksResultAssertions;
-    private String starrocksAssertionLogic;
+    @JsonProperty("starrocksStatementType")
+    private String databaseSqlStatementType;
+    @JsonProperty("starrocksResultAssertions")
+    private String databaseSqlResultAssertions;
+    @JsonProperty("starrocksAssertionLogic")
+    private String databaseSqlAssertionLogic;
 
     private String content;
 

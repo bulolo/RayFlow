@@ -85,14 +85,14 @@ HTTP `401` 表示登录凭据、会话或开放 API 密钥未通过验证。控�
 | `DELETE` | `/jobs/{id}` | 删除作业。 |
 | `POST` | `/jobs/{id}:start` | 启动作业。 |
 | `POST` | `/jobs/{id}:cancel` | 取消作业。 |
-| `POST` | `/jobs/{id}:triggerSavepoint` | 触发 Savepoint。 |
+| `POST` | `/jobs/{id}:trigger-savepoint` | 触发 Savepoint。 |
 | `POST` | `/jobs/{id}:publish` | 发布作业版本；K8s Application 会进入镜像构建流程。 |
 | `GET` | `/jobs/{id}/versions` | 查询发布版本。 |
 | `POST` | `/jobs/{id}/versions/{versionId}:start` | 从指定发布版本启动。 |
 | `GET` | `/jobs/{id}/executions` | 查询执行历史。 |
 | `GET` | `/jobs/{id}/k8s-diagnostics` | 查询 K8s Application 诊断。 |
 | `POST` | `/jobs:export` | 导出当前工作空间作业。 |
-| `POST` | `/jobs:import/validate` | 校验导入文档。 |
+| `POST` | `/jobs:validate-import` | 校验导入文档。 |
 | `POST` | `/jobs:import` | 导入作业。 |
 | `POST` | `/flink/sql:validate` | SQL 校验。 |
 | `POST` | `/flink/sql:preview` | SQL 查询预览。 |
@@ -171,7 +171,7 @@ HTTP `401` 表示登录凭据、会话或开放 API 密钥未通过验证。控�
 | `POST` | `/flink/runtimes/{id}:check` | 检测运行时。 |
 | `GET` | `/flink/jar-resources` | 查询 JAR 资源。 |
 | `POST` | `/flink/jar-resources` | 登记已有 S3 JAR。 |
-| `POST` | `/flink/jar-resources/upload` | 上传 JAR。 |
+| `POST` | `/flink/jar-resources:upload` | 上传 JAR。 |
 
 ## Kafka、Fluss 与 Debezium
 
@@ -205,10 +205,10 @@ HTTP `401` 表示登录凭据、会话或开放 API 密钥未通过验证。控�
 | `GET` | `/open/v1/jobs` | 可用 `jobType` 过滤。 |
 | `POST` | `/open/v1/jobs/{jobId}:start` | 启动作业。 |
 | `POST` | `/open/v1/jobs/{jobId}:cancel` | 取消作业。 |
-| `GET` | `/open/v1/jobs/{jobId}:status` | 查询作业当前状态及运行实例信息。 |
+| `GET` | `/open/v1/jobs/{jobId}/status` | 查询作业当前状态及运行实例信息。 |
 | `POST` | `/open/v1/scheduler/workflows/{workflowId}:start` | 启动已发布的调度任务并返回运行实例。 |
 | `POST` | `/open/v1/scheduler/executions/{executionId}:cancel` | 取消调度运行实例。 |
-| `GET` | `/open/v1/scheduler/executions/{executionId}:status` | 查询调度运行实例状态。 |
+| `GET` | `/open/v1/scheduler/executions/{executionId}/status` | 查询调度运行实例状态。 |
 
 每把有效密钥均可调用当前工作空间的全部开放接口。密钥管理和轮换方式见[插件与开放 API](../guide/plugins-open-api)。
 

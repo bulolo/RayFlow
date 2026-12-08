@@ -397,7 +397,6 @@ export interface SchedulerNodeResponse {
   serverConnectionName?: string;
   shellScript?: string;
   shellWorkingDirectory?: string;
-  starrocksConnectionName?: string;
   jobName?: string;
   jobType?: string;
   jobRuntimeMode?: string;
@@ -414,6 +413,7 @@ export interface SchedulerNodeResponse {
   executionEnabled?: boolean;
   positionX?: number;
   positionY?: number;
+  starrocksConnectionName?: string;
 }
 
 export interface SchedulerEdgeResponse {
@@ -734,9 +734,6 @@ export interface JobRequest {
   serverConnectionId?: number;
   starrocksConnectionId?: number;
   dataSourceConnectionId?: number;
-  starrocksStatementType?: string;
-  starrocksResultAssertions?: string;
-  starrocksAssertionLogic?: string;
   content?: string;
   generateLineage?: boolean;
   /**
@@ -814,6 +811,9 @@ export interface JobRequest {
      * @maxLength 2048
      */
   alertRecipients?: string;
+  starrocksStatementType?: string;
+  starrocksResultAssertions?: string;
+  starrocksAssertionLogic?: string;
 }
 
 export interface JobNameRequest {
@@ -870,19 +870,6 @@ export interface JobTemplateRequest {
   sortOrder?: number;
   /** @pattern ACTIVE|INACTIVE */
   status?: string;
-}
-
-export interface JobGroupMoveRequest {
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  sourceGroup: string;
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  targetGroup?: string;
 }
 
 export interface ImageRegistryConfigRequest {
@@ -1347,6 +1334,20 @@ export interface UserPasswordResetRequest {
   password: string;
 }
 
+export interface Failure {
+  id?: number;
+  name?: string;
+  message?: string;
+}
+
+export interface BatchOperationResponse {
+  processed?: number;
+  succeeded?: number;
+  failed?: number;
+  failuresTruncated?: boolean;
+  failures?: Failure[];
+}
+
 export interface StarRocksDeployment {
   id?: number;
   jobId?: number;
@@ -1379,20 +1380,6 @@ export interface StarRocksDeploymentJobResponse {
   deployments?: StarRocksDeployment[];
   createdAt?: string;
   updatedAt?: string;
-}
-
-export interface Failure {
-  id?: number;
-  name?: string;
-  message?: string;
-}
-
-export interface BatchOperationResponse {
-  processed?: number;
-  succeeded?: number;
-  failed?: number;
-  failuresTruncated?: boolean;
-  failures?: Failure[];
 }
 
 export interface StarRocksSqlQueryRequest {
@@ -1431,6 +1418,90 @@ export interface StarRocksDdlRequest {
      * @maxLength 20000
      */
   sql: string;
+}
+
+export interface Binding {
+  nodeKey: string;
+  jobName: string;
+  /** @pattern SQL|JAR|SHELL|DB_SQL */
+  jobType: string;
+  runtimeMode?: string;
+}
+
+export interface ChannelReference {
+  name: string;
+  type: string;
+}
+
+export interface SchedulerWorkflowBundle {
+  /** @pattern rayflow-scheduler-workflow */
+  format: string;
+  /**
+     * @minimum 2
+     * @maximum 2
+     */
+  formatVersion: number;
+  workflow: SchedulerWorkflowRequest;
+  definition: SchedulerDefinitionRequest;
+  /**
+     * @minItems 0
+     * @maxItems 500
+     */
+  bindings: Binding[];
+  alertChannel?: ChannelReference;
+}
+
+export interface ChannelOption {
+  id?: number;
+  name?: string;
+  type?: string;
+}
+
+export interface JobOption {
+  id?: number;
+  name?: string;
+  type?: string;
+  runtimeMode?: string;
+}
+
+export interface SchedulerWorkflowImportPreview {
+  jobs?: JobOption[];
+  channels?: ChannelOption[];
+  nameConflict?: boolean;
+}
+
+export interface SchedulerSqlValidationPrepareRequest {
+  /**
+     * @minItems 0
+     * @maxItems 200
+     */
+  jobIds: number[];
+}
+
+export interface SchedulerSqlValidationTargetResponse {
+  jobId?: number;
+  jobName?: string;
+  versionName?: string;
+  status?: string;
+  message?: string;
+  clusterId?: number;
+  runtimeName?: string;
+  runtimeMode?: string;
+  sql?: string;
+}
+
+export type SchedulerWorkflowImportRequestJobMappings = {[key: string]: number};
+
+export interface SchedulerWorkflowImportRequest {
+  bundle: SchedulerWorkflowBundle;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  workflowName: string;
+  jobMappings: SchedulerWorkflowImportRequestJobMappings;
+  alertChannelId?: number;
+  omitAlertChannel?: boolean;
 }
 
 export interface SchedulerValidationResponse {
@@ -1482,90 +1553,6 @@ export interface SchedulerWorkflowCopyRequest {
      */
   workflowName: string;
   description?: string;
-}
-
-export interface SchedulerSqlValidationPrepareRequest {
-  /**
-     * @minItems 0
-     * @maxItems 200
-     */
-  jobIds: number[];
-}
-
-export interface SchedulerSqlValidationTargetResponse {
-  jobId?: number;
-  jobName?: string;
-  versionName?: string;
-  status?: string;
-  message?: string;
-  clusterId?: number;
-  runtimeName?: string;
-  runtimeMode?: string;
-  sql?: string;
-}
-
-export interface Binding {
-  nodeKey: string;
-  jobName: string;
-  /** @pattern SQL|JAR|SHELL|DB_SQL */
-  jobType: string;
-  runtimeMode?: string;
-}
-
-export interface ChannelReference {
-  name: string;
-  type: string;
-}
-
-export interface SchedulerWorkflowBundle {
-  /** @pattern rayflow-scheduler-workflow */
-  format: string;
-  /**
-     * @minimum 2
-     * @maximum 2
-     */
-  formatVersion: number;
-  workflow: SchedulerWorkflowRequest;
-  definition: SchedulerDefinitionRequest;
-  /**
-     * @minItems 0
-     * @maxItems 500
-     */
-  bindings: Binding[];
-  alertChannel?: ChannelReference;
-}
-
-export type SchedulerWorkflowImportRequestJobMappings = {[key: string]: number};
-
-export interface SchedulerWorkflowImportRequest {
-  bundle: SchedulerWorkflowBundle;
-  /**
-     * @minLength 0
-     * @maxLength 256
-     */
-  workflowName: string;
-  jobMappings: SchedulerWorkflowImportRequestJobMappings;
-  alertChannelId?: number;
-  omitAlertChannel?: boolean;
-}
-
-export interface ChannelOption {
-  id?: number;
-  name?: string;
-  type?: string;
-}
-
-export interface JobOption {
-  id?: number;
-  name?: string;
-  type?: string;
-  runtimeMode?: string;
-}
-
-export interface SchedulerWorkflowImportPreview {
-  jobs?: JobOption[];
-  channels?: ChannelOption[];
-  nameConflict?: boolean;
 }
 
 export interface CancelReasonRequest {
@@ -1709,9 +1696,6 @@ export interface JobResponse {
   serverConnectionId?: number;
   starrocksConnectionId?: number;
   dataSourceConnectionId?: number;
-  starrocksStatementType?: string;
-  starrocksResultAssertions?: string;
-  starrocksAssertionLogic?: string;
   currentExecutionId?: number;
   flinkJobId?: string;
   k8sDeploymentName?: string;
@@ -1759,6 +1743,9 @@ export interface JobResponse {
   schedulerWorkflowReferences?: JobWorkflowReference[];
   lineageSources?: string[];
   lineageTargets?: string[];
+  starrocksStatementType?: string;
+  starrocksResultAssertions?: string;
+  starrocksAssertionLogic?: string;
 }
 
 export interface OpenApiKeyRequest {
@@ -1879,9 +1866,6 @@ export interface JobDefinition {
   submitType?: string;
   /** @pattern standalone|k8s-session|k8s-application|remote-shell|db-sql */
   executionMode?: string;
-  starrocksStatementType?: string;
-  starrocksResultAssertions?: string;
-  starrocksAssertionLogic?: string;
   content?: string;
   generateLineage?: boolean;
   /**
@@ -1950,6 +1934,9 @@ export interface JobDefinition {
   dataSource?: DataSourceReference;
   dependencies?: ResourceReference[];
   alertChannel?: AlertReference;
+  starrocksStatementType?: string;
+  starrocksResultAssertions?: string;
+  starrocksAssertionLogic?: string;
 }
 
 export interface JobExportDocument {
@@ -1976,12 +1963,6 @@ export interface JobImportRequest {
   document: JobExportDocument;
 }
 
-export interface JobImportResponse {
-  importedCount?: number;
-  jobs?: JobResponse[];
-  warnings?: string[];
-}
-
 export interface Item {
   index?: number;
   jobName?: string;
@@ -1995,6 +1976,12 @@ export interface Item {
 export interface JobImportValidationResponse {
   valid?: boolean;
   items?: Item[];
+}
+
+export interface JobImportResponse {
+  importedCount?: number;
+  jobs?: JobResponse[];
+  warnings?: string[];
 }
 
 export interface JobExportRequest {
@@ -2105,6 +2092,19 @@ export interface JobGroupPathRequest {
      * @maxLength 128
      */
   jobGroup: string;
+}
+
+export interface JobGroupMoveRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  sourceGroup: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  targetGroup?: string;
 }
 
 export type FlinkSqlValidateRequestVariables = {[key: string]: string};

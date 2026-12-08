@@ -1,5 +1,6 @@
 package com.rayflow.server.model.response.audit;
 
+import com.rayflow.server.model.audit.AuditLogResourceLabels;
 import com.rayflow.server.model.entity.AuditLogRecord;
 import lombok.Builder;
 import lombok.Data;
@@ -32,7 +33,7 @@ public class AuditLogRecordResponse {
                 .actorId(record.getActorId())
                 .actorName(record.getActorName())
                 .operation(record.getOperation())
-                .resourceType(record.getResourceType())
+                .resourceType(AuditLogResourceLabels.resolve(record.getRequestPath(), record.getResourceType()))
                 .resourceId(record.getResourceId())
                 .resourceName(record.getResourceName())
                 .parameters(record.getParameters())

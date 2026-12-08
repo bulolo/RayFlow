@@ -50,7 +50,7 @@ public class OpenSchedulerController {
 
     @Operation(summary = "查询工作空间中的调度运行状态", operationId = "openGetSchedulerExecutionStatus")
     @SecurityRequirement(name = SwaggerConfig.OPEN_API_KEY_SCHEME)
-    @GetMapping("/executions/{executionId}:status")
+    @GetMapping("/executions/{executionId}/status")
     public R<SchedulerExecutionResponse> status(
             @PathVariable Long executionId,
             @Parameter(hidden = true)

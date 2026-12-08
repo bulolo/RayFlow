@@ -215,9 +215,9 @@ class JobTransferServiceTest {
         Job source = job(4L, "dim_check", "DB_SQL", null);
         source.setClusterId(null);
         source.setStarrocksConnectionId(21L);
-        source.setStarrocksStatementType("QUERY");
-        source.setStarrocksResultAssertions("[{\"target\":\"ROW_COUNT\",\"operator\":\"EQ\",\"expectedValue\":\"0\"}]");
-        source.setStarrocksAssertionLogic("AND");
+        source.setDatabaseSqlStatementType("QUERY");
+        source.setDatabaseSqlResultAssertions("[{\"target\":\"ROW_COUNT\",\"operator\":\"EQ\",\"expectedValue\":\"0\"}]");
+        source.setDatabaseSqlAssertionLogic("AND");
         source.setContent("SELECT id FROM dim_table WHERE id IS NULL");
         StarRocksConnection sourceConnection = starRocksConnection(21L, "source-starrocks");
         StarRocksConnection targetConnection = starRocksConnection(31L, "target-starrocks");
@@ -232,9 +232,9 @@ class JobTransferServiceTest {
         JobExportDocument exported = service.exportJobs(List.of(4L));
         JobExportDocument.JobDefinition definition = exported.getJobs().get(0);
         assertThat(definition.getStarRocks().getName()).isEqualTo("source-starrocks");
-        assertThat(definition.getStarrocksStatementType()).isEqualTo("QUERY");
-        assertThat(definition.getStarrocksResultAssertions()).isEqualTo(source.getStarrocksResultAssertions());
-        assertThat(definition.getStarrocksAssertionLogic()).isEqualTo("AND");
+        assertThat(definition.getDatabaseSqlStatementType()).isEqualTo("QUERY");
+        assertThat(definition.getDatabaseSqlResultAssertions()).isEqualTo(source.getDatabaseSqlResultAssertions());
+        assertThat(definition.getDatabaseSqlAssertionLogic()).isEqualTo("AND");
         assertThat(service.validateImport(exported).isValid()).isTrue();
 
         definition.getStarRocks().setName("target-starrocks");
@@ -244,9 +244,9 @@ class JobTransferServiceTest {
         verify(jobService).createJob(org.mockito.ArgumentMatchers.argThat(job ->
                 "DB_SQL".equals(job.getJobType())
                         && Long.valueOf(31L).equals(job.getStarrocksConnectionId())
-                        && "QUERY".equals(job.getStarrocksStatementType())
-                        && "AND".equals(job.getStarrocksAssertionLogic())
-                        && job.getStarrocksResultAssertions().equals(source.getStarrocksResultAssertions())
+                        && "QUERY".equals(job.getDatabaseSqlStatementType())
+                        && "AND".equals(job.getDatabaseSqlAssertionLogic())
+                        && job.getDatabaseSqlResultAssertions().equals(source.getDatabaseSqlResultAssertions())
                         && job.getContent().equals(source.getContent())));
     }
 

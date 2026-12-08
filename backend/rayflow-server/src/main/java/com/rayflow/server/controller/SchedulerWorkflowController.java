@@ -56,19 +56,21 @@ public class SchedulerWorkflowController {
 
     @Operation(summary = "导出调度工作流", operationId = "exportSchedulerWorkflow")
     @GetMapping("/workflows/{id}/export")
+    @RequireWorkspacePermission("scheduler:transfer")
     public R<SchedulerWorkflowBundle> exportWorkflow(@PathVariable Long id) {
         return R.ok(transferService.exportWorkflow(id));
     }
 
     @Operation(summary = "预览调度工作流导入", operationId = "previewSchedulerWorkflowImport")
-    @PostMapping("/workflows/import-preview")
+    @PostMapping("/workflows:preview-import")
+    @RequireWorkspacePermission("scheduler:create")
     public R<SchedulerWorkflowImportPreview> previewImport(
             @Valid @RequestBody SchedulerWorkflowBundle bundle) {
         return R.ok(transferService.preview(bundle));
     }
 
     @Operation(summary = "导入为暂停且未发布的调度工作流", operationId = "importSchedulerWorkflow")
-    @PostMapping("/workflows/import")
+    @PostMapping("/workflows:import")
     public R<SchedulerWorkflowResponse> importWorkflow(
             @Valid @RequestBody SchedulerWorkflowImportRequest request) {
         return R.ok(transferService.importWorkflow(request));
@@ -79,7 +81,7 @@ public class SchedulerWorkflowController {
     private final SchedulerWorkflowSqlValidationService schedulerWorkflowSqlValidationService;
 
     @Operation(summary = "预检工作流 Flink SQL 校验运行时", operationId = "prepareSchedulerWorkflowSqlValidation")
-    @PostMapping("/workflows/sql-validation:prepare")
+    @PostMapping("/workflows:prepare-sql-validation")
     @RequireWorkspacePermission("flink-job:run")
     public R<List<SchedulerSqlValidationTargetResponse>> prepareSqlValidation(
             @Valid @RequestBody SchedulerSqlValidationPrepareRequest request) {
@@ -129,7 +131,7 @@ public class SchedulerWorkflowController {
     }
 
     @Operation(summary = "复制调度工作流为未发布的暂停副本", operationId = "copySchedulerWorkflow")
-    @PostMapping("/workflows/{id}/copy")
+    @PostMapping("/workflows/{id}:copy")
     public R<SchedulerWorkflowResponse> copyWorkflow(@PathVariable Long id, @Valid @RequestBody SchedulerWorkflowCopyRequest request) {
         return R.ok(schedulerWorkflowService.copyWorkflow(id, request));
     }

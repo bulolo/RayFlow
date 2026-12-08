@@ -46,7 +46,7 @@ class SchedulerNodeExecutor {
     private final SchedulerNodeExecutionMapper nodeExecutionMapper;
     private final SchedulerExecutionLogService executionLogService;
     private final RemoteShellExecutionService remoteShellExecutionService;
-    private final SchedulerStarRocksSqlService schedulerStarRocksSqlService;
+    private final DatabaseSqlExecutionService databaseSqlExecutionService;
     private final VariableService variableService;
 
     void cancelNodeRuntimeJobQuietly(SchedulerNodeExecution nodeExecution) {
@@ -60,7 +60,7 @@ class SchedulerNodeExecutor {
             return;
         }
         if (NODE_TYPE_DB_SQL.equals(JobTypeCompatibility.normalizeType(nodeExecution.getNodeType()))) {
-            schedulerStarRocksSqlService.cancelExecution(starRocksNodeExecutionKey(nodeExecution.getId()));
+            databaseSqlExecutionService.cancelExecution(databaseSqlNodeExecutionKey(nodeExecution.getId()));
             return;
         }
         try {
@@ -81,7 +81,7 @@ class SchedulerNodeExecutor {
             return;
         }
         if (NODE_TYPE_DB_SQL.equals(node.getNodeType())) {
-            executeSingleStarRocksSqlNode(execution, node, nodeExecution, workflowVariables);
+            executeSingleDatabaseSqlNode(execution, node, nodeExecution, workflowVariables);
             return;
         }
         executeSingleFlinkNode(execution, node, nodeExecution, workflowVariables);
@@ -134,7 +134,7 @@ class SchedulerNodeExecutor {
                 description + "结束");
     }
 
-    private void executeSingleStarRocksSqlNode(
+    private void executeSingleDatabaseSqlNode(
             SchedulerExecution execution,
             SchedulerWorkflowNode node,
             SchedulerNodeExecution nodeExecution,
@@ -142,9 +142,9 @@ class SchedulerNodeExecutor {
         Job job = jobService.getRequiredForTenant(node.getJobId(), execution.getTenantId());
         JobVersion publishedVersion = jobVersionService.latestVersionRequired(job.getId(), execution.getTenantId());
         Job runtimeJob = jobVersionService.readSnapshot(publishedVersion, job);
-        executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_STARROCKS_SQL_VERSION",
+        executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_DB_SQL_VERSION",
                 "使用作业已发布版本 " + publishedVersion.getVersionName() + "（版本 ID " + publishedVersion.getId() + "）");
-        String statementType = runtimeJob.getStarrocksStatementType() == null ? "QUERY" : runtimeJob.getStarrocksStatementType();
+        String statementType = runtimeJob.getDatabaseSqlStatementType() == null ? "QUERY" : runtimeJob.getDatabaseSqlStatementType();
         int maxRetries = "COMMAND".equals(statementType) ? 0 : Math.max(defaultInt(node.getMaxRetries(), 0), 0);
         RuntimeException lastError = null;
         if ("COMMAND".equals(statementType) && defaultInt(node.getMaxRetries(), 0) > 0) {
@@ -163,30 +163,27 @@ class SchedulerNodeExecutor {
             nodeExecution.setStartedAt(LocalDateTime.now());
             nodeExecutionMapper.updateById(nodeExecution);
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, attempt == 0 ? "INFO" : "WARN",
-                    attempt == 0 ? "NODE_STARROCKS_SQL_STARTED" : "NODE_RETRYING", nodeExecution.getMessage());
+                    attempt == 0 ? "NODE_DB_SQL_STARTED" : "NODE_RETRYING", nodeExecution.getMessage());
             try {
-                String executionKey = starRocksNodeExecutionKey(nodeExecution.getId());
+                String executionKey = databaseSqlNodeExecutionKey(nodeExecution.getId());
                 String sql = variableService.renderText(runtimeJob.getContent(), execution.getTenantId(), workflowVariables, true);
                 int timeoutMinutes = defaultInt(node.getTimeoutMinutes(), 0);
-                SchedulerStarRocksSqlService.QuerySummary result = runtimeJob.getDataSourceConnectionId() == null
-                        ? schedulerStarRocksSqlService.execute(executionKey, runtimeJob.getStarrocksConnectionId(),
-                                execution.getTenantId(), sql, statementType, timeoutMinutes)
-                        : schedulerStarRocksSqlService.executeDataSource(executionKey, runtimeJob.getDataSourceConnectionId(),
-                                execution.getTenantId(), sql, statementType, timeoutMinutes);
+                var result = databaseSqlExecutionService.executeJob(executionKey, execution.getTenantId(),
+                        runtimeJob, sql, statementType, timeoutMinutes);
                 executionState.requireRunning(execution.getId());
-                SchedulerResultAssertionEvaluator.Evaluation evaluation = result.command()
-                        ? new SchedulerResultAssertionEvaluator.Evaluation(true, "写入成功")
-                        : org.springframework.util.StringUtils.hasText(runtimeJob.getStarrocksResultAssertions())
-                        ? SchedulerResultAssertionEvaluator.evaluate(result, runtimeJob.getStarrocksResultAssertions(), runtimeJob.getStarrocksAssertionLogic())
-                        : new SchedulerResultAssertionEvaluator.Evaluation(true, "查询成功，未配置结果断言");
+                DatabaseSqlResultAssertionEvaluator.Evaluation evaluation = result.command()
+                        ? new DatabaseSqlResultAssertionEvaluator.Evaluation(true, "写入成功")
+                        : org.springframework.util.StringUtils.hasText(runtimeJob.getDatabaseSqlResultAssertions())
+                        ? DatabaseSqlResultAssertionEvaluator.evaluate(result, runtimeJob.getDatabaseSqlResultAssertions(), runtimeJob.getDatabaseSqlAssertionLogic())
+                        : new DatabaseSqlResultAssertionEvaluator.Evaluation(true, "查询成功，未配置结果断言");
                 String countMessage = result.command()
                         ? "StarRocks 写入语句执行完成，影响 " + result.affectedRows() + " 行"
                         : "DB SQL 查询完成，返回 " + (result.truncated() ? "至少 " : "") + result.rowCount() + " 行";
                 if (!result.sampleRows().isEmpty()) {
-                    executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_STARROCKS_SQL_RESULT",
+                    executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_DB_SQL_RESULT",
                             countMessage + (result.truncated() ? "（仅展示前 20 行）" : "") + "\n" + String.join("\n", result.sampleRows()));
                 } else {
-                    executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_STARROCKS_SQL_RESULT", countMessage);
+                    executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_DB_SQL_RESULT", countMessage);
                 }
                 if (!evaluation.passed()) {
                     retryable = false;
@@ -208,7 +205,7 @@ class SchedulerNodeExecutor {
             }
             boolean willRetry = retryable && attempt < maxRetries;
             nodeExecution.setStatus(willRetry ? EXECUTION_STATUS_RETRYING : EXECUTION_STATUS_FAILED);
-            nodeExecution.setMessage(lastError == null ? "StarRocks SQL 节点运行失败" : lastError.getMessage());
+            nodeExecution.setMessage(lastError == null ? "DB SQL 节点运行失败" : lastError.getMessage());
             nodeExecution.setFinishedAt(LocalDateTime.now());
             nodeExecutionMapper.updateById(nodeExecution);
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, willRetry ? "WARN" : "ERROR",
@@ -218,10 +215,10 @@ class SchedulerNodeExecutor {
             ThreadSleeper.sleepOrThrow(retryInterval * 1000L, "调度运行被中断");
         }
         throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
-                lastError == null ? "StarRocks SQL 节点运行失败" : lastError.getMessage());
+                lastError == null ? "DB SQL 节点运行失败" : lastError.getMessage());
     }
 
-    private static String starRocksNodeExecutionKey(Long nodeExecutionId) {
+    private static String databaseSqlNodeExecutionKey(Long nodeExecutionId) {
         return nodeExecutionId == null ? null : "scheduler-node:" + nodeExecutionId;
     }
 

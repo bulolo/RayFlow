@@ -232,7 +232,7 @@ export const useSaveFlinkMonitoringConfig = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/flink-monitoring/test`
+  return `/api/flink-monitoring/config:test`
 }
 
 /**

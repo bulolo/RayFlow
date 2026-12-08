@@ -121,9 +121,9 @@ public class JobRuntimeSnapshotBuilder {
         runtime.setServerConnectionId(source.getServerConnectionId());
         runtime.setStarrocksConnectionId(source.getStarrocksConnectionId());
         runtime.setDataSourceConnectionId(source.getDataSourceConnectionId());
-        runtime.setStarrocksStatementType(source.getStarrocksStatementType());
-        runtime.setStarrocksResultAssertions(source.getStarrocksResultAssertions());
-        runtime.setStarrocksAssertionLogic(source.getStarrocksAssertionLogic());
+        runtime.setDatabaseSqlStatementType(source.getDatabaseSqlStatementType());
+        runtime.setDatabaseSqlResultAssertions(source.getDatabaseSqlResultAssertions());
+        runtime.setDatabaseSqlAssertionLogic(source.getDatabaseSqlAssertionLogic());
         runtime.setAlertChannelId(source.getAlertChannelId());
         runtime.setAlertRule(source.getAlertRule());
         runtime.setAlertRecipients(source.getAlertRecipients());

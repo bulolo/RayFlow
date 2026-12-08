@@ -340,7 +340,7 @@ export const useDeletePlatformObjectStorageObject = <TError = ErrorType<RVoid>,
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/platform/object-storage/objects:preview?${stringifiedParams}` : `/api/platform/object-storage/objects:preview`
+  return stringifiedParams.length > 0 ? `/api/platform/object-storage/objects/preview?${stringifiedParams}` : `/api/platform/object-storage/objects/preview`
 }
 
 /**
@@ -363,7 +363,7 @@ export const previewPlatformObjectStorageObject = async (params: PreviewPlatform
 
 export const getPreviewPlatformObjectStorageObjectQueryKey = (params?: PreviewPlatformObjectStorageObjectParams,) => {
     return [
-    `/api/platform/object-storage/objects:preview`, ...(params ? [params] : [])
+    `/api/platform/object-storage/objects/preview`, ...(params ? [params] : [])
     ] as const;
     }
 
@@ -447,7 +447,7 @@ export const getDownloadPlatformObjectStorageObjectUrl = (params: DownloadPlatfo
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/platform/object-storage/objects:download?${stringifiedParams}` : `/api/platform/object-storage/objects:download`
+  return stringifiedParams.length > 0 ? `/api/platform/object-storage/objects/download?${stringifiedParams}` : `/api/platform/object-storage/objects/download`
 }
 
 /**
@@ -470,7 +470,7 @@ export const downloadPlatformObjectStorageObject = async (params: DownloadPlatfo
 
 export const getDownloadPlatformObjectStorageObjectQueryKey = (params?: DownloadPlatformObjectStorageObjectParams,) => {
     return [
-    `/api/platform/object-storage/objects:download`, ...(params ? [params] : [])
+    `/api/platform/object-storage/objects/download`, ...(params ? [params] : [])
     ] as const;
     }
 

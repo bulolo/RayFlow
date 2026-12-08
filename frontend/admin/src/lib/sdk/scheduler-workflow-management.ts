@@ -953,7 +953,7 @@ export const useRollbackSchedulerWorkflowVersion = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/scheduler/workflows/${encodeURIComponent(String(id))}/copy`
+  return `/api/scheduler/workflows/${encodeURIComponent(String(id))}:copy`
 }
 
 /**
@@ -1024,7 +1024,7 @@ export const useCopySchedulerWorkflow = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/scheduler/workflows/sql-validation:prepare`
+  return `/api/scheduler/workflows:prepare-sql-validation`
 }
 
 /**
@@ -1094,7 +1094,7 @@ export const usePrepareSchedulerWorkflowSqlValidation = <TError = ErrorType<RVoi
 
 
 
-  return `/api/scheduler/workflows/import`
+  return `/api/scheduler/workflows:import`
 }
 
 /**
@@ -1164,7 +1164,7 @@ export const useImportSchedulerWorkflow = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/scheduler/workflows/import-preview`
+  return `/api/scheduler/workflows:preview-import`
 }
 
 /**

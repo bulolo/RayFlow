@@ -137,28 +137,28 @@ public class JobTransferService {
                 validateSupportedFields("作业 " + (index + 1) + " 的 StarRocks 连接", definition.getStarRocks().getUnsupportedFields(), errors);
             }
             boolean shellJob = "SHELL".equalsIgnoreCase(definition.getJobType());
-            boolean starRocksSqlJob = "DB_SQL".equalsIgnoreCase(definition.getJobType());
+            boolean databaseSqlJob = "DB_SQL".equalsIgnoreCase(definition.getJobType());
             boolean udfJob = "FLINK_UDF".equalsIgnoreCase(definition.getJobType());
-            FlinkCluster cluster = shellJob || starRocksSqlJob ? null : resolveCluster(definition.getRuntime(), clusters);
+            FlinkCluster cluster = shellJob || databaseSqlJob ? null : resolveCluster(definition.getRuntime(), clusters);
             ServerConnection server = shellJob ? resolveServer(definition.getServer(), servers) : null;
             boolean usesDataSource = definition.getDataSource() != null;
             DataSourceConnection dataSource = null;
             if (usesDataSource) {
                 validateSupportedFields("作业 " + (index + 1) + " 的数据源", definition.getDataSource().getUnsupportedFields(), errors);
-                if (!starRocksSqlJob || definition.getStarRocks() != null) {
+                if (!databaseSqlJob || definition.getStarRocks() != null) {
                     errors.add("只有 DB SQL 作业可以绑定数据源，且只能绑定一个连接");
                 } else {
                     dataSource = resolveDataSource(definition.getDataSource());
                     if (dataSource == null) errors.add("未找到匹配的数据源: " + definition.getDataSource().getName());
                 }
             }
-            StarRocksConnection starRocks = starRocksSqlJob && !usesDataSource
+            StarRocksConnection starRocks = databaseSqlJob && !usesDataSource
                     ? resolveStarRocks(definition.getStarRocks(), starRocksConnections) : null;
             if (shellJob && server == null) {
                 errors.add("未找到匹配的服务器连接: " + serverName(definition));
-            } else if (starRocksSqlJob && !usesDataSource && starRocks == null) {
+            } else if (databaseSqlJob && !usesDataSource && starRocks == null) {
                 errors.add("未找到匹配的 StarRocks 连接: " + starRocksName(definition));
-            } else if (!shellJob && !starRocksSqlJob && cluster == null) {
+            } else if (!shellJob && !databaseSqlJob && cluster == null) {
                 errors.add("未找到匹配的 Flink 运行时: " + runtimeName(definition));
             }
             if (udfJob) {
@@ -218,7 +218,7 @@ public class JobTransferService {
                     .clusterName(shellJob
                             ? server == null ? serverName(definition) : server.getConnectionName()
                             : usesDataSource ? definition.getDataSource().getName()
-                            : starRocksSqlJob ? starRocks == null ? starRocksName(definition) : starRocks.getConnectionName()
+                            : databaseSqlJob ? starRocks == null ? starRocksName(definition) : starRocks.getConnectionName()
                             : cluster == null ? runtimeName(definition) : cluster.getClusterName())
                     .errors(errors)
                     .warnings(warnings)
@@ -286,16 +286,16 @@ public class JobTransferService {
             List<ServerConnection> servers,
             List<StarRocksConnection> starRocksConnections) {
         boolean shellJob = "SHELL".equalsIgnoreCase(job.getJobType());
-        boolean starRocksSqlJob = "DB_SQL".equalsIgnoreCase(job.getJobType());
+        boolean databaseSqlJob = "DB_SQL".equalsIgnoreCase(job.getJobType());
         boolean udfJob = "FLINK_UDF".equalsIgnoreCase(job.getJobType());
-        FlinkCluster cluster = shellJob || starRocksSqlJob ? null
+        FlinkCluster cluster = shellJob || databaseSqlJob ? null
                 : findById(clusters, job.getClusterId(), FlinkCluster::getId, "Flink 运行时不存在");
         ServerConnection server = shellJob
                 ? findById(servers, job.getServerConnectionId(), ServerConnection::getId, "服务器连接不存在")
                 : null;
         DataSourceConnection dataSource = job.getDataSourceConnectionId() == null ? null
-                : dataSourceConnectionService.requireSourceForExport(job.getDataSourceConnectionId(), job.getTenantId());
-        StarRocksConnection starRocks = starRocksSqlJob && dataSource == null
+                : dataSourceConnectionService.requireDatabaseSqlSourceForExport(job.getDataSourceConnectionId(), job.getTenantId());
+        StarRocksConnection starRocks = databaseSqlJob && dataSource == null
                 ? findById(starRocksConnections, job.getStarrocksConnectionId(), StarRocksConnection::getId, "StarRocks 连接不存在")
                 : null;
         List<JobExportDocument.ResourceReference> dependencies = (udfJob ? Set.<Long>of() : parseDependencyIds(job.getDependencyRefs())).stream()
@@ -333,9 +333,9 @@ public class JobTransferService {
                 .runtimeMode(job.getRuntimeMode())
                 .submitType(job.getSubmitType())
                 .executionMode(job.getExecutionMode())
-                .starrocksStatementType(job.getStarrocksStatementType())
-                .starrocksResultAssertions(job.getStarrocksResultAssertions())
-                .starrocksAssertionLogic(job.getStarrocksAssertionLogic())
+                .databaseSqlStatementType(job.getDatabaseSqlStatementType())
+                .databaseSqlResultAssertions(job.getDatabaseSqlResultAssertions())
+                .databaseSqlAssertionLogic(job.getDatabaseSqlAssertionLogic())
                 .content(job.getContent())
                 .generateLineage(job.getGenerateLineage())
                 .shellWorkingDirectory(shellJob ? job.getShellWorkingDirectory() : null)
@@ -355,7 +355,7 @@ public class JobTransferService {
                 .jobTags(job.getJobTags())
                 .docUrl(job.getDocUrl())
                 .alertRule(job.getAlertRule()).alertRecipients(job.getAlertRecipients())
-                .runtime(shellJob || starRocksSqlJob ? null : JobExportDocument.RuntimeReference.builder()
+                .runtime(shellJob || databaseSqlJob ? null : JobExportDocument.RuntimeReference.builder()
                         .name(cluster.getClusterName())
                         .clusterType(cluster.getClusterType())
                         .deploymentMode(cluster.getDeploymentMode())
@@ -372,7 +372,7 @@ public class JobTransferService {
     }
 
     private DataSourceConnection resolveDataSource(JobExportDocument.DataSourceReference reference) {
-        return reference == null ? null : dataSourceConnectionService.resolveSqlJobSource(reference.getName(), reference.getEngine());
+        return reference == null ? null : dataSourceConnectionService.findDatabaseSqlSourceByName(reference.getName(), reference.getEngine());
     }
 
     private Job fromImportDefinition(
@@ -394,9 +394,9 @@ public class JobTransferService {
         job.setServerConnectionId(server == null ? null : server.getId());
         job.setStarrocksConnectionId(starRocks == null ? null : starRocks.getId());
         job.setDataSourceConnectionId(dataSource == null ? null : dataSource.getId());
-        job.setStarrocksStatementType(definition.getStarrocksStatementType());
-        job.setStarrocksResultAssertions(definition.getStarrocksResultAssertions());
-        job.setStarrocksAssertionLogic(definition.getStarrocksAssertionLogic());
+        job.setDatabaseSqlStatementType(definition.getDatabaseSqlStatementType());
+        job.setDatabaseSqlResultAssertions(definition.getDatabaseSqlResultAssertions());
+        job.setDatabaseSqlAssertionLogic(definition.getDatabaseSqlAssertionLogic());
         job.setContent(definition.getContent());
         job.setGenerateLineage(definition.getGenerateLineage());
         job.setShellWorkingDirectory(definition.getShellWorkingDirectory());
@@ -444,9 +444,9 @@ public class JobTransferService {
         copy.setServerConnectionId(source.getServerConnectionId());
         copy.setStarrocksConnectionId(source.getStarrocksConnectionId());
         copy.setDataSourceConnectionId(source.getDataSourceConnectionId());
-        copy.setStarrocksStatementType(source.getStarrocksStatementType());
-        copy.setStarrocksResultAssertions(source.getStarrocksResultAssertions());
-        copy.setStarrocksAssertionLogic(source.getStarrocksAssertionLogic());
+        copy.setDatabaseSqlStatementType(source.getDatabaseSqlStatementType());
+        copy.setDatabaseSqlResultAssertions(source.getDatabaseSqlResultAssertions());
+        copy.setDatabaseSqlAssertionLogic(source.getDatabaseSqlAssertionLogic());
         copy.setAlertChannelId(source.getAlertChannelId());
         copy.setAlertRule(source.getAlertRule());
         copy.setAlertRecipients(source.getAlertRecipients());
@@ -589,8 +589,8 @@ public class JobTransferService {
         if (Objects.equals(schemaVersion, 2) && document.getJobs() != null) {
             document.getJobs().stream()
                     .filter(Objects::nonNull)
-                    .filter(job -> "CHECK".equalsIgnoreCase(job.getStarrocksStatementType()))
-                    .forEach(job -> job.setStarrocksStatementType("QUERY"));
+                    .filter(job -> "CHECK".equalsIgnoreCase(job.getDatabaseSqlStatementType()))
+                    .forEach(job -> job.setDatabaseSqlStatementType("QUERY"));
         }
         if (!DOCUMENT_KIND.equals(document.getKind())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持的导入文档类型: " + document.getKind());

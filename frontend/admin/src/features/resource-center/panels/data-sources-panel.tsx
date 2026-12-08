@@ -70,8 +70,8 @@ export function DataSourcesPanel() {
   const deleteStarRocks = useDeleteStarRocksConnection();
   const checkStarRocks = useCheckStarRocksConnection();
   const allowed = (key: string) => hasWorkspacePermission(permissions.data, key);
-  const canRead = allowed('data-source:read') || allowed('starrocks:read');
-  const list = useWorkspaceDataSources(canRead);
+  const list = useWorkspaceDataSources();
+  const canRead = list.canRead;
   const rows = list.data ?? [];
   const starRocksRows = rows.filter((row) => row.engine === 'STARROCKS');
   const createTypes = dataSourceTypes.filter((engine) => allowed(`${permissionModule({ engine: engine.value })}:create`));

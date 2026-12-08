@@ -30,6 +30,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 @Service
 public class NotificationRecordService extends ServiceImpl<NotificationRecordMapper, NotificationRecord> {
 
+    static final String DB_SQL_JOB_SOURCE = "DB_SQL_JOB";
+    private static final String LEGACY_DB_SQL_JOB_SOURCE = "STARROCKS_SQL_JOB";
     private static final int DEFAULT_LIMIT = 20;
     private static final int MAX_LIMIT = 100;
 
@@ -229,7 +231,12 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
                     .like(NotificationRecord::getDeliveryError, normalizedKeyword));
         }
         query.eq(StringUtils.hasText(trimToNull(channelType)), NotificationRecord::getChannelType, trimToNull(channelType));
-        query.eq(StringUtils.hasText(trimToNull(sourceType)), NotificationRecord::getSourceType, trimToNull(sourceType));
+        String normalizedSource = trimToNull(sourceType);
+        if (DB_SQL_JOB_SOURCE.equals(normalizedSource) || LEGACY_DB_SQL_JOB_SOURCE.equals(normalizedSource)) {
+            query.in(NotificationRecord::getSourceType, DB_SQL_JOB_SOURCE, LEGACY_DB_SQL_JOB_SOURCE);
+        } else if (normalizedSource != null) {
+            query.eq(NotificationRecord::getSourceType, normalizedSource);
+        }
         query.eq(StringUtils.hasText(trimToNull(deliveryStatus)), NotificationRecord::getDeliveryStatus, trimToNull(deliveryStatus));
         if ("unread".equalsIgnoreCase(trimToNull(readStatus))) {
             query.isNull(NotificationRecord::getReadAt);

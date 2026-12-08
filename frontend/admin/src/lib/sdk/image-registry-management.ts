@@ -229,7 +229,7 @@ export const useUpdateImageRegistryConfig = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/image-registry/test`
+  return `/api/image-registry/connection:test`
 }
 
 /**

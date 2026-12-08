@@ -1,5 +1,6 @@
 package com.rayflow.server.model.response.job;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.rayflow.server.model.entity.Job;
 import lombok.AllArgsConstructor;
@@ -36,9 +37,12 @@ public class JobResponse {
     private Long serverConnectionId;
     private Long starrocksConnectionId;
     private Long dataSourceConnectionId;
-    private String starrocksStatementType;
-    private String starrocksResultAssertions;
-    private String starrocksAssertionLogic;
+    @JsonProperty("starrocksStatementType")
+    private String databaseSqlStatementType;
+    @JsonProperty("starrocksResultAssertions")
+    private String databaseSqlResultAssertions;
+    @JsonProperty("starrocksAssertionLogic")
+    private String databaseSqlAssertionLogic;
     private Long currentExecutionId;
     private String flinkJobId;
     private String k8sDeploymentName;
@@ -101,9 +105,9 @@ public class JobResponse {
                 .serverConnectionId(job.getServerConnectionId())
                 .starrocksConnectionId(job.getStarrocksConnectionId())
                 .dataSourceConnectionId(job.getDataSourceConnectionId())
-                .starrocksStatementType(job.getStarrocksStatementType())
-                .starrocksResultAssertions(job.getStarrocksResultAssertions())
-                .starrocksAssertionLogic(job.getStarrocksAssertionLogic())
+                .databaseSqlStatementType(job.getDatabaseSqlStatementType())
+                .databaseSqlResultAssertions(job.getDatabaseSqlResultAssertions())
+                .databaseSqlAssertionLogic(job.getDatabaseSqlAssertionLogic())
                 .currentExecutionId(job.getCurrentExecutionId())
                 .flinkJobId(job.getFlinkJobId())
                 .k8sDeploymentName(job.getK8sDeploymentName())

@@ -172,7 +172,7 @@ export const getPreviewWorkspaceObjectStorageObjectUrl = (params: PreviewWorkspa
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/resources/object-storage/objects:preview?${stringifiedParams}` : `/api/resources/object-storage/objects:preview`
+  return stringifiedParams.length > 0 ? `/api/resources/object-storage/objects/preview?${stringifiedParams}` : `/api/resources/object-storage/objects/preview`
 }
 
 /**
@@ -195,7 +195,7 @@ export const previewWorkspaceObjectStorageObject = async (params: PreviewWorkspa
 
 export const getPreviewWorkspaceObjectStorageObjectQueryKey = (params?: PreviewWorkspaceObjectStorageObjectParams,) => {
     return [
-    `/api/resources/object-storage/objects:preview`, ...(params ? [params] : [])
+    `/api/resources/object-storage/objects/preview`, ...(params ? [params] : [])
     ] as const;
     }
 
@@ -279,7 +279,7 @@ export const getDownloadWorkspaceObjectStorageObjectUrl = (params: DownloadWorks
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/resources/object-storage/objects:download?${stringifiedParams}` : `/api/resources/object-storage/objects:download`
+  return stringifiedParams.length > 0 ? `/api/resources/object-storage/objects/download?${stringifiedParams}` : `/api/resources/object-storage/objects/download`
 }
 
 /**
@@ -302,7 +302,7 @@ export const downloadWorkspaceObjectStorageObject = async (params: DownloadWorks
 
 export const getDownloadWorkspaceObjectStorageObjectQueryKey = (params?: DownloadWorkspaceObjectStorageObjectParams,) => {
     return [
-    `/api/resources/object-storage/objects:download`, ...(params ? [params] : [])
+    `/api/resources/object-storage/objects/download`, ...(params ? [params] : [])
     ] as const;
     }
 

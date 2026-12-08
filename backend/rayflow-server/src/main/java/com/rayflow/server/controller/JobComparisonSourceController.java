@@ -53,7 +53,7 @@ public class JobComparisonSourceController {
 
     @Operation(summary = "测试作业差异对比来源", operationId = "testFlinkJobComparisonSource")
     @RequireWorkspacePermission("flink-job:transfer")
-    @PostMapping("/test")
+    @PostMapping("/connection:test")
     public R<JobExportDocument> test() {
         return R.ok(service.test());
     }
@@ -67,7 +67,7 @@ public class JobComparisonSourceController {
 
     @Operation(summary = "同步来源 RayFlow 作业", operationId = "importFlinkJobSource")
     @RequireWorkspacePermission("flink-job:transfer")
-    @PostMapping("/import")
+    @PostMapping("/jobs:import")
     public R<JobImportResponse> importJobs(@Valid @RequestBody JobSourceNamesRequest request) {
         return R.ok(service.importJobs(request));
     }

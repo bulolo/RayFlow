@@ -207,7 +207,7 @@ public class PaimonController {
     }
 
     @Operation(summary = "通过 Flink SQL 查询 Paimon Table", operationId = "queryPaimonTableSql")
-    @PostMapping("/{id}/databases/{databaseName}/tables/{tableName}/query")
+    @PostMapping("/{id}/databases/{databaseName}/tables/{tableName}:query")
     @RequireWorkspacePermission("paimon:query")
     public R<PaimonTablePreviewResponse> queryTableSql(
             @PathVariable Long id,

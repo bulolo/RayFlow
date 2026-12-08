@@ -25,7 +25,7 @@ describe('apiClient response contract', () => {
 
     expect(blob).toBeInstanceOf(Blob);
     expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/resources/object-storage/objects:download?path=outputs%2Fexport.bin');
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/resources/object-storage/objects/download?path=outputs%2Fexport.bin');
     expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('X-Tenant-Slug')).toBe('second-workspace');
   });
 

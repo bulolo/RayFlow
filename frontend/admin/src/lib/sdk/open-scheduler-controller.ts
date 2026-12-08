@@ -198,7 +198,7 @@ export const useOpenCancelSchedulerExecution = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/open/v1/scheduler/executions/${encodeURIComponent(String(executionId))}:status`
+  return `/api/open/v1/scheduler/executions/${encodeURIComponent(String(executionId))}/status`
 }
 
 /**
@@ -221,7 +221,7 @@ export const openGetSchedulerExecutionStatus = async (executionId: number, optio
 
 export const getOpenGetSchedulerExecutionStatusQueryKey = (executionId: number,) => {
     return [
-    `/api/open/v1/scheduler/executions/${executionId}:status`
+    `/api/open/v1/scheduler/executions/${executionId}/status`
     ] as const;
     }
 

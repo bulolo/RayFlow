@@ -66,7 +66,7 @@ public class StreamParkMigrationController {
     }
 
     @Operation(summary = "预览 StreamPark 作业迁移", operationId = "previewStreamParkMigration")
-    @PostMapping("/jobs:migrate/preview")
+    @PostMapping("/jobs:preview-migration")
     @RequireWorkspacePermission("plugin:migrate")
     public R<StreamParkMigrationResultResponse> preview(@Valid @RequestBody StreamParkMigrationRequest request) {
         return R.ok(migrationService.preview(request));

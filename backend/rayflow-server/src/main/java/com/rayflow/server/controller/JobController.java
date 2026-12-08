@@ -111,7 +111,7 @@ public class JobController {
     }
 
     @Operation(summary = "移动作业目录", operationId = "moveJobGroup")
-    @PutMapping("/jobs/groups:move")
+    @PostMapping("/jobs/groups:move")
     @Transactional
     public R<Void> moveJobGroup(@Valid @RequestBody JobGroupMoveRequest request) {
         jobGroupService.moveGroup(request.getSourceGroup(), request.getTargetGroup());
@@ -216,7 +216,7 @@ public class JobController {
     }
 
     @Operation(summary = "校验导入作业", operationId = "validateJobImport")
-    @PostMapping("/jobs:import/validate")
+    @PostMapping("/jobs:validate-import")
     public R<JobImportValidationResponse> validateImport(@Valid @RequestBody JobImportRequest request) {
         requireImportPermissions(request.getDocument());
         return R.ok(jobTransferService.validateImport(request.getDocument()));
@@ -241,7 +241,7 @@ public class JobController {
     }
 
     @Operation(summary = "异步启动作业", description = "立即返回持久化 executionId；提交结果通过执行详情接口查询", operationId = "startJobAsync")
-    @PostMapping("/jobs/{id}:startAsync")
+    @PostMapping("/jobs/{id}:start-async")
     public R<JobExecutionResponse> startAsync(
             @PathVariable Long id,
             @RequestParam(name = "savepointPath", required = false) String savepointPath,
@@ -284,7 +284,7 @@ public class JobController {
     }
 
     @Operation(summary = "重试 K8s 作业版本镜像构建", operationId = "retryJobVersionImageBuild")
-    @PostMapping("/jobs/{id}/versions/{versionId}:retryImageBuild")
+    @PostMapping("/jobs/{id}/versions/{versionId}:retry-image-build")
     public R<JobVersionResponse> retryVersionImageBuild(@PathVariable Long id, @PathVariable Long versionId) {
         return R.ok(jobVersionService.retryVersionImageBuild(id, versionId));
     }
@@ -344,14 +344,14 @@ public class JobController {
     }
 
     @Operation(summary = "强制取消作业本地运行状态", operationId = "forceCancelJob")
-    @PostMapping("/jobs/{id}:forceCancel")
+    @PostMapping("/jobs/{id}:force-cancel")
     public R<Void> forceCancel(@PathVariable Long id) {
         jobRuntimeService.forceCancelJob(id);
         return R.ok();
     }
 
     @Operation(summary = "恢复并重新关联 K8s 作业实例", description = "Application 自动发现 FlinkDeployment；Session 需提供 Flink Job ID", operationId = "recoverJobRuntime")
-    @PostMapping("/jobs/{id}:recoverRuntime")
+    @PostMapping("/jobs/{id}:recover-runtime")
     public R<JobResponse> recoverRuntime(@PathVariable Long id,
                                          @Valid @RequestBody(required = false) RecoverRuntimeRequest request) {
         return R.ok(JobResponse.from(flinkJobRecoveryService.recoverRuntimeJob(id,
@@ -359,7 +359,7 @@ public class JobController {
     }
 
     @Operation(summary = "触发 Savepoint", operationId = "triggerFlinkSavepoint")
-    @PostMapping("/jobs/{id}:triggerSavepoint")
+    @PostMapping("/jobs/{id}:trigger-savepoint")
     public R<FlinkSavepointResponse> triggerSavepoint(
             @PathVariable Long id,
             @Valid @RequestBody(required = false) SavepointRequest request) {

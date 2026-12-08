@@ -113,6 +113,7 @@ public class StarRocksConnectionController {
 
     @Operation(summary = "浏览 StarRocks 对象列表", operationId = "listStarRocksObjects")
     @GetMapping("/{id}/databases/{databaseName}/objects")
+    @RequireWorkspacePermission("starrocks:read")
     public R<List<StarRocksObjectResponse>> listObjects(
             @PathVariable Long id,
             @PathVariable String databaseName,
@@ -123,6 +124,7 @@ public class StarRocksConnectionController {
 
     @Operation(summary = "浏览 StarRocks 对象 Schema", operationId = "getStarRocksObjectSchema")
     @GetMapping("/{id}/databases/{databaseName}/objects/{objectName}/schema")
+    @RequireWorkspacePermission("starrocks:read")
     public R<StarRocksObjectSchemaResponse> getObjectSchema(
             @PathVariable Long id,
             @PathVariable String databaseName,
@@ -134,6 +136,7 @@ public class StarRocksConnectionController {
 
     @Operation(summary = "浏览 StarRocks 对象定义", operationId = "getStarRocksObjectDefinition")
     @GetMapping("/{id}/databases/{databaseName}/objects/{objectName}/definition")
+    @RequireWorkspacePermission("starrocks:read")
     public R<StarRocksObjectDefinitionResponse> getObjectDefinition(
             @PathVariable Long id,
             @PathVariable String databaseName,
@@ -145,6 +148,7 @@ public class StarRocksConnectionController {
 
     @Operation(summary = "浏览 StarRocks 对象分区", operationId = "listStarRocksObjectPartitions")
     @GetMapping("/{id}/databases/{databaseName}/objects/{objectName}/partitions")
+    @RequireWorkspacePermission("starrocks:read")
     public R<StarRocksPreviewResponse> listObjectPartitions(
             @PathVariable Long id,
             @PathVariable String databaseName,
@@ -156,6 +160,7 @@ public class StarRocksConnectionController {
 
     @Operation(summary = "预览 StarRocks 对象数据", operationId = "previewStarRocksObject")
     @GetMapping("/{id}/databases/{databaseName}/objects/{objectName}/preview")
+    @RequireWorkspacePermission("starrocks:query")
     public R<StarRocksPreviewResponse> previewObject(
             @PathVariable Long id,
             @PathVariable String databaseName,
@@ -166,14 +171,14 @@ public class StarRocksConnectionController {
     }
 
     @Operation(summary = "执行 StarRocks 建表或物化视图 DDL", operationId = "executeStarRocksDdl")
-    @PostMapping("/{id}/ddl")
+    @PostMapping("/{id}:execute-ddl")
     public R<Void> executeDdl(@PathVariable Long id, @Valid @RequestBody StarRocksDdlRequest request) {
         starRocksBrowserService.executeDdl(id, request);
         return R.ok();
     }
 
     @Operation(summary = "执行 StarRocks SQL 命令", operationId = "executeStarRocksQuery")
-    @PostMapping("/{id}/query")
+    @PostMapping("/{id}:query")
     @RequireWorkspacePermission("starrocks:read")
     public R<StarRocksPreviewResponse> executeQuery(@PathVariable Long id, @Valid @RequestBody StarRocksSqlQueryRequest request) {
         workspacePermissionService.requirePermission(StarRocksSqlAccessPolicy.requiredPermission(request.getSql()));

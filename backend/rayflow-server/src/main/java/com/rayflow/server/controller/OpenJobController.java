@@ -55,7 +55,7 @@ public class OpenJobController {
 
     @Operation(summary = "查询工作空间中的作业状态", operationId = "openGetJobStatus")
     @SecurityRequirement(name = SwaggerConfig.OPEN_API_KEY_SCHEME)
-    @GetMapping("/jobs/{jobId}:status")
+    @GetMapping("/jobs/{jobId}/status")
     public R<JobResponse> status(@PathVariable Long jobId,
                                  @Parameter(hidden = true)
                                  @RequestHeader(name = "X-RayFlow-API-Key", required = false) String apiKey) {

@@ -37,7 +37,7 @@ public final class WorkspaceRoleDefaults {
         Set<String> selected = new LinkedHashSet<>();
         addModule(selected, "overview");
         addModule(selected, "flink-job");
-        addModule(selected, "starrocks-sql-job");
+        addModule(selected, WorkspacePermissionCatalog.DB_SQL_JOB);
         addModule(selected, "shell-job");
         addModule(selected, "scheduler");
         addModule(selected, "variable");

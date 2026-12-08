@@ -2,7 +2,7 @@
 
 import { Header } from './header';
 import { usePathname } from 'next/navigation';
-import { useWorkspacePermissions, canAccessAnyWorkspaceModule, canAccessWorkspaceModule } from '@/shared/auth/workspace-permissions';
+import { WORKSPACE_JOB_MODULES, useWorkspacePermissions, canAccessAnyWorkspaceModule, canAccessWorkspaceModule } from '@/shared/auth/workspace-permissions';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -14,7 +14,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const permitted = pathname === '/'
     ? canAccessWorkspaceModule(permissions.data, 'overview')
     : pathname.startsWith('/development')
-      ? canAccessAnyWorkspaceModule(permissions.data, ['flink-job', 'starrocks-sql-job', 'shell-job'])
+      ? canAccessAnyWorkspaceModule(permissions.data, WORKSPACE_JOB_MODULES)
       : pathname.startsWith('/scheduler')
         ? canAccessWorkspaceModule(permissions.data, 'scheduler')
         : pathname.startsWith('/resource-center')

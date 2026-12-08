@@ -1,6 +1,10 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.server.mapper.AuditLogConfigMapper;
 import com.rayflow.server.mapper.AuditLogRecordMapper;
 import com.rayflow.server.model.entity.AuditLogConfig;
@@ -9,10 +13,12 @@ import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.request.audit.AuditLogSettingsRequest;
 import org.junit.jupiter.api.Test;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -100,6 +106,27 @@ class AuditLogServiceTest {
         verify(recordMapper, never()).insert(any(AuditLogRecord.class));
         assertFalse(response.getEnabled());
         assertEquals(30, response.getRetentionDays());
+    }
+
+    @Test
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    void resourceTypeFilterIncludesTheNormalizedLabelsOfOlderRecords() {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), "audit"), AuditLogRecord.class);
+        when(tenantAccessService.requireCurrentTenantId()).thenReturn(7L);
+        when(recordMapper.selectPage(any(Page.class), any(Wrapper.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.pageCurrentTenantRecords(new Page<>(1, 20), "作业目录", null, null, "作业目录", null, null);
+
+        var capture = ArgumentCaptor.forClass(LambdaQueryWrapper.class);
+        verify(recordMapper).selectPage(any(Page.class), capture.capture());
+        var wrapper = capture.getValue();
+        String sql = wrapper.getSqlSegment();
+        assertTrue(sql.contains("request_path ~"));
+        assertTrue(sql.contains("ELSE resource_type END ="));
+        assertTrue(sql.contains("ELSE resource_type END LIKE"));
+        assertTrue(wrapper.getParamNameValuePairs().containsValue("^(.*/)?api/jobs/groups(:move)?/?$"));
+        assertTrue(wrapper.getParamNameValuePairs().containsValue("作业目录"));
+        assertTrue(wrapper.getParamNameValuePairs().containsValue("%作业目录%"));
     }
 
     private static Tenant tenant() {

@@ -43,7 +43,7 @@ public class FlinkSqlPreviewController {
     }
 
     @Operation(summary = "读取运行中的 SQL 调试结果", operationId = "getFlinkSqlPreview")
-    @GetMapping("/sql:preview/{jobId}")
+    @GetMapping("/sql-previews/{jobId}")
     @RequireWorkspacePermission("flink-job:run")
     public R<FlinkSqlPreviewResponse> getPreview(
             @PathVariable String jobId,
@@ -52,7 +52,7 @@ public class FlinkSqlPreviewController {
     }
 
     @Operation(summary = "停止 SQL 调试作业", operationId = "stopFlinkSqlPreview")
-    @DeleteMapping("/sql:preview/{jobId}")
+    @DeleteMapping("/sql-previews/{jobId}")
     @RequireWorkspacePermission("flink-job:run")
     public R<FlinkSqlPreviewResponse> stopPreview(
             @PathVariable String jobId,

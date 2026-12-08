@@ -63,11 +63,11 @@ class JobRuntimeServiceTest {
     private final JobRuntimeHistoryPruner jobRuntimeHistoryPruner = mock(JobRuntimeHistoryPruner.class);
     private final TenantAccessService tenantAccessService = mock(TenantAccessService.class);
     private final RemoteShellExecutionService remoteShellExecutionService = mock(RemoteShellExecutionService.class);
-    private final SchedulerStarRocksSqlService schedulerStarRocksSqlService = mock(SchedulerStarRocksSqlService.class);
+    private final DatabaseSqlExecutionService databaseSqlExecutionService = mock(DatabaseSqlExecutionService.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final LocalJobRuntimeService localJobRuntimeService = new LocalJobRuntimeService(
             jobMapper, new JobRuntimeStateStore(jobMapper, jobExecutionService), jobExecutionService, jobRuntimeHistoryPruner, jobAlertService,
-            remoteShellExecutionService, schedulerStarRocksSqlService, objectMapper);
+            remoteShellExecutionService, databaseSqlExecutionService, objectMapper);
     private final JobRuntimeService service = new JobRuntimeService(
             jobMapper,
             new JobRuntimeStateStore(jobMapper, jobExecutionService),

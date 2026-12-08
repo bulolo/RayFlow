@@ -24,6 +24,7 @@ import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { StarRocksDefinitionPanel, StarRocksRefreshHistoryPanel } from '@/features/resource-center/components/starrocks-object-detail-panels';
 import { toast } from '@/lib/toast';
+import { hasWorkspacePermission, useWorkspacePermissions } from '@/shared/auth/workspace-permissions';
 
 const STARROCKS_PREVIEW_LIMIT = 100;
 const starRocksMvStatusKey = (databaseName: string, objectName: string) => `${databaseName}.${objectName}`;
@@ -55,7 +56,7 @@ function StarRocksCompactTabButton({
 
 export function StarRocksBrowserSection({
   connection,
-  mode,
+  mode: requestedMode,
   onModeChange,
 }: {
   connection?: StarRocksConnectionResponse;
@@ -63,6 +64,11 @@ export function StarRocksBrowserSection({
   onModeChange: (mode: 'browser' | 'sql') => void;
 }) {
   const connectionId = connection?.id ?? 0;
+  const permissions = useWorkspacePermissions();
+  const canQuery = hasWorkspacePermission(permissions.data, 'starrocks:query');
+  const canExecute = hasWorkspacePermission(permissions.data, 'starrocks:execute');
+  const canUseSql = canQuery || canExecute;
+  const mode = canUseSql ? requestedMode : 'browser';
   const [selectedCatalog, setSelectedCatalog] = useState<string | null>(null);
   const [selectedDatabase, setSelectedDatabase] = useState<string | null>(null);
   const [selectedObject, setSelectedObject] = useState('');
@@ -74,7 +80,9 @@ export function StarRocksBrowserSection({
   const [remoteSearchState, setRemoteSearchState] = useState<{ keyword: string; objects: Array<{ catalogName: string; databaseName: string; objectName: string; objectType?: string | null }>; searching: boolean } | null>(null);
   const [treeWidth, setTreeWidth] = useState(352);
   const treePanelRef = useRef<HTMLDivElement>(null);
-  const [activeDetail, setActiveDetail] = useState<StarRocksDetailTab>('definition');
+  const [requestedDetail, setActiveDetail] = useState<StarRocksDetailTab>('definition');
+  const activeDetail = ((requestedDetail === 'preview' || requestedDetail === 'refreshHistory') && !canQuery
+    || requestedDetail === 'operations' && !canExecute) ? 'definition' : requestedDetail;
   const [querySql, setQuerySql] = useState('');
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [refreshHistoryLoadedKey, setRefreshHistoryLoadedKey] = useState('');
@@ -135,7 +143,7 @@ export function StarRocksBrowserSection({
   const objectRows = useMemo(() => objects.data ?? [], [objects.data]);
   useEffect(() => {
     const materializedViews = objectRows.filter((object) => object.objectType === 'MATERIALIZED_VIEW' && object.objectName);
-    if (!connectionId || !resolvedDatabase || !materializedViews.length) return;
+    if (!canQuery || !connectionId || !resolvedDatabase || !materializedViews.length) return;
     let cancelled = false;
     const requestId = ++mvStatusRequestId.current;
     const escapedDatabase = resolvedDatabase.replaceAll("'", "''");
@@ -158,7 +166,7 @@ export function StarRocksBrowserSection({
       if (!cancelled && requestId === mvStatusRequestId.current) setMvActiveStatuses(Object.fromEntries(materializedViews.map((object) => [starRocksMvStatusKey(resolvedDatabase, object.objectName!), null])));
     });
     return () => { cancelled = true; };
-  }, [connectionId, objectRows, queryMvStatuses, resolvedDatabase]);
+  }, [canQuery, connectionId, objectRows, queryMvStatuses, resolvedDatabase]);
   const selectedObjectExists = objectRows.some((object) => object.objectName === selectedObject);
   const resolvedObject = selectedObjectExists ? selectedObject : '';
   const selectedObjectInfo = useMemo(() => objectRows.find((object) => object.objectName === resolvedObject), [objectRows, resolvedObject]);
@@ -364,7 +372,7 @@ export function StarRocksBrowserSection({
   }
 
   async function handleExecuteQuery() {
-    if (!connectionId || !querySql.trim()) return;
+    if (!canUseSql || !connectionId || !querySql.trim()) return;
     try {
       await executeQuery.mutateAsync({ id: connectionId, data: { sql: querySql, limit: 1000 } });
       if (!/^\s*(select|with|show|desc|describe|explain)\b/i.test(querySql)) {
@@ -376,7 +384,7 @@ export function StarRocksBrowserSection({
   }
 
   async function executeObjectCommand(sql: string, successMessage: string): Promise<boolean> {
-    if (!connectionId) return false;
+    if (!canExecute || !connectionId) return false;
     try {
       await executeQuery.mutateAsync({ id: connectionId, data: { sql, limit: 1000 } });
       toast.success(successMessage);
@@ -389,7 +397,7 @@ export function StarRocksBrowserSection({
   }
 
   async function reloadMvActiveStatus(databaseName: string, objectName: string) {
-    if (!connectionId) return null;
+    if (!canQuery || !connectionId) return null;
     const requestId = ++mvStatusRequestId.current;
     const escapedDatabase = databaseName.replaceAll("'", "''");
     const escapedObject = objectName.replaceAll("'", "''");
@@ -418,7 +426,7 @@ export function StarRocksBrowserSection({
   }
 
   async function loadRefreshHistoryFor(catalogName: string, databaseName: string, objectName: string, force = false) {
-    if (!connectionId || !catalogName || !databaseName || !objectName) return;
+    if (!canQuery || !connectionId || !catalogName || !databaseName || !objectName) return;
     const targetKey = `${connectionId}:${catalogName}.${databaseName}.${objectName}`;
     if (!force && refreshHistoryLoadedKey === targetKey) return;
     try {
@@ -661,7 +669,7 @@ export function StarRocksBrowserSection({
                                                   <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectTypeLabel(object.objectType)}</span>
                                                   {object.objectType === 'MATERIALIZED_VIEW' ? <Tooltip asChild content={mvIsActive === true ? 'ACTIVE（启用）' : mvIsActive === false ? 'INACTIVE（停用）' : '状态未知'}><span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black ${mvIsActive === true ? 'bg-emerald-50 text-emerald-700' : mvIsActive === false ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}`}>{mvIsActive === true ? '启用' : mvIsActive === false ? '停用' : '未知'}</span></Tooltip> : null}
                                                 </button>
-                                                <div className="relative shrink-0 pr-1" data-starrocks-object-menu>
+                                                {canExecute && <div className="relative shrink-0 pr-1" data-starrocks-object-menu>
                                                   <Tooltip asChild content="更多操作"><button
                                                     type="button"
                                                     aria-label={`打开 ${objectName} 操作菜单`}
@@ -782,7 +790,7 @@ export function StarRocksBrowserSection({
                                                       </Tooltip>
                                                     </div>
                                                   ) : null}
-                                                </div>
+                                                </div>}
                                               </div>
                                             );
                                           })
@@ -820,12 +828,12 @@ export function StarRocksBrowserSection({
                 label="元数据"
                 onClick={() => onModeChange('browser')}
               />
-              <StarRocksCompactTabButton
+              {canUseSql && <StarRocksCompactTabButton
                 active={mode === 'sql'}
                 icon={<Play className="h-3.5 w-3.5" />}
                 label="SQL 命令"
                 onClick={() => onModeChange('sql')}
-              />
+              />}
             </div>
           </div>
 
@@ -837,7 +845,8 @@ export function StarRocksBrowserSection({
                 disabled={executeQuery.isPending}
                 onChangeSql={setQuerySql}
                 onSubmit={handleExecuteQuery}
-                quickCommands={buildStarRocksQuickCommands(resolvedCatalog, resolvedDatabase, resolvedObject)}
+                quickCommands={buildStarRocksQuickCommands(resolvedCatalog, resolvedDatabase, resolvedObject)
+                  .filter(({ sql }) => /^CREATE\b/i.test(sql) ? canExecute : canQuery)}
                 queried={Boolean(queryResult)}
                 rows={queryRows as Array<Record<string, unknown>>}
                 sql={querySql}
@@ -851,9 +860,9 @@ export function StarRocksBrowserSection({
                     { key: 'definition', label: '定义', icon: FileText },
                     { key: 'schema', label: 'Schema', icon: Columns3 },
                     { key: 'partitions', label: '分区', icon: Table2 },
-                    ...(isMaterializedView ? [{ key: 'refreshHistory', label: '刷新历史', icon: FileClock }] : []),
-                    { key: 'preview', label: '预览', icon: Eye },
-                    { key: 'operations', label: '操作', icon: Play },
+                    ...(isMaterializedView && canQuery ? [{ key: 'refreshHistory', label: '刷新历史', icon: FileClock }] : []),
+                    ...(canQuery ? [{ key: 'preview', label: '预览', icon: Eye }] : []),
+                    ...(canExecute ? [{ key: 'operations', label: '操作', icon: Play }] : []),
                   ].map((item) => {
                     const Icon = item.icon;
                     return (

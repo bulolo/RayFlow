@@ -443,7 +443,7 @@ export const useMigrateStreamParkJobs = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/plugins/streampark-migration/jobs:migrate/preview`
+  return `/api/plugins/streampark-migration/jobs:preview-migration`
 }
 
 /**

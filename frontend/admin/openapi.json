@@ -4776,7 +4776,7 @@
       }
     },
     "/api/jobs/groups:move": {
-      "put": {
+      "post": {
         "tags": [
           "Job Management"
         ],
@@ -8099,7 +8099,7 @@
         }
       }
     },
-    "/api/users/{id}/password": {
+    "/api/users/{id}:reset-password": {
       "post": {
         "tags": [
           "Workspace Member Management"
@@ -8814,7 +8814,7 @@
         }
       }
     },
-    "/api/starrocks/deployment-jobs/actions/sync-deployment-status": {
+    "/api/starrocks/deployment-jobs:sync-deployment-status": {
       "post": {
         "tags": [
           "StarRocks Deployment Job Management"
@@ -9189,7 +9189,7 @@
         }
       }
     },
-    "/api/starrocks/connections/{id}/query": {
+    "/api/starrocks/connections/{id}:query": {
       "post": {
         "tags": [
           "StarRocks Connection Management"
@@ -9291,7 +9291,7 @@
         }
       }
     },
-    "/api/starrocks/connections/{id}/ddl": {
+    "/api/starrocks/connections/{id}:execute-ddl": {
       "post": {
         "tags": [
           "StarRocks Connection Management"
@@ -10325,7 +10325,7 @@
         }
       }
     },
-    "/api/scheduler/workflows/{id}/copy": {
+    "/api/scheduler/workflows/{id}:copy": {
       "post": {
         "tags": [
           "Scheduler Workflow Management"
@@ -10427,7 +10427,7 @@
         }
       }
     },
-    "/api/scheduler/workflows/sql-validation:prepare": {
+    "/api/scheduler/workflows:prepare-sql-validation": {
       "post": {
         "tags": [
           "Scheduler Workflow Management"
@@ -10521,7 +10521,7 @@
         }
       }
     },
-    "/api/scheduler/workflows/import": {
+    "/api/scheduler/workflows:import": {
       "post": {
         "tags": [
           "Scheduler Workflow Management"
@@ -10612,7 +10612,7 @@
         }
       }
     },
-    "/api/scheduler/workflows/import-preview": {
+    "/api/scheduler/workflows:preview-import": {
       "post": {
         "tags": [
           "Scheduler Workflow Management"
@@ -11068,7 +11068,7 @@
         }
       }
     },
-    "/api/plugins/streampark-migration/jobs:migrate/preview": {
+    "/api/plugins/streampark-migration/jobs:preview-migration": {
       "post": {
         "tags": [
           "stream-park-migration-controller"
@@ -11495,7 +11495,7 @@
         }
       }
     },
-    "/api/platform/license": {
+    "/api/platform/license:upload": {
       "post": {
         "tags": [
           "Platform License"
@@ -11592,7 +11592,9 @@
             }
           }
         }
-      },
+      }
+    },
+    "/api/platform/license": {
       "delete": {
         "tags": [
           "Platform License"
@@ -12169,7 +12171,7 @@
         }
       }
     },
-    "/api/paimon/catalogs/{id}/databases/{databaseName}/tables/{tableName}/query": {
+    "/api/paimon/catalogs/{id}/databases/{databaseName}/tables/{tableName}:query": {
       "post": {
         "tags": [
           "Paimon Management"
@@ -13251,7 +13253,7 @@
         }
       }
     },
-    "/api/model-provider/test": {
+    "/api/model-provider/connection:test": {
       "post": {
         "tags": [
           "Model Provider Management"
@@ -14238,7 +14240,7 @@
         }
       }
     },
-    "/api/jobs:import/validate": {
+    "/api/jobs:validate-import": {
       "post": {
         "tags": [
           "Job Management"
@@ -14420,7 +14422,7 @@
         }
       }
     },
-    "/api/jobs/{id}:triggerSavepoint": {
+    "/api/jobs/{id}:trigger-savepoint": {
       "post": {
         "tags": [
           "Job Management"
@@ -14638,7 +14640,7 @@
         }
       }
     },
-    "/api/jobs/{id}:startAsync": {
+    "/api/jobs/{id}:start-async": {
       "post": {
         "tags": [
           "Job Management"
@@ -14756,7 +14758,7 @@
         }
       }
     },
-    "/api/jobs/{id}:recoverRuntime": {
+    "/api/jobs/{id}:recover-runtime": {
       "post": {
         "tags": [
           "Job Management"
@@ -14959,7 +14961,7 @@
         }
       }
     },
-    "/api/jobs/{id}:forceCancel": {
+    "/api/jobs/{id}:force-cancel": {
       "post": {
         "tags": [
           "Job Management"
@@ -15454,7 +15456,7 @@
         }
       }
     },
-    "/api/jobs/{id}/versions/{versionId}:retryImageBuild": {
+    "/api/jobs/{id}/versions/{versionId}:retry-image-build": {
       "post": {
         "tags": [
           "Job Management"
@@ -16152,7 +16154,7 @@
         }
       }
     },
-    "/api/image-registry/test": {
+    "/api/image-registry/connection:test": {
       "post": {
         "tags": [
           "Image Registry Management"
@@ -17871,7 +17873,7 @@
         }
       }
     },
-    "/api/flink/job-comparison-source/test": {
+    "/api/flink/job-comparison-source/connection:test": {
       "post": {
         "tags": [
           "flink-job-comparison-source-controller"
@@ -17952,7 +17954,7 @@
         }
       }
     },
-    "/api/flink/job-comparison-source/import": {
+    "/api/flink/job-comparison-source/jobs:import": {
       "post": {
         "tags": [
           "flink-job-comparison-source-controller"
@@ -18285,7 +18287,7 @@
         }
       }
     },
-    "/api/flink/jar-resources/upload": {
+    "/api/flink/jar-resources:upload": {
       "post": {
         "tags": [
           "Flink Jar Resource Management"
@@ -18445,7 +18447,7 @@
         }
       }
     },
-    "/api/flink-monitoring/test": {
+    "/api/flink-monitoring/config:test": {
       "post": {
         "tags": [
           "flink-monitoring-controller"
@@ -19203,7 +19205,7 @@
         }
       }
     },
-    "/api/debezium/jobs/{id}/cdc-check": {
+    "/api/debezium/jobs/{id}:check-cdc": {
       "post": {
         "tags": [
           "Debezium CDC Job Management"
@@ -19295,7 +19297,7 @@
         }
       }
     },
-    "/api/debezium/jobs/sync-deployment-status": {
+    "/api/debezium/jobs:sync-deployment-status": {
       "post": {
         "tags": [
           "Debezium CDC Job Management"
@@ -19376,7 +19378,7 @@
         }
       }
     },
-    "/api/debezium/jobs/actions/cdc-check": {
+    "/api/debezium/jobs:check-cdc": {
       "post": {
         "tags": [
           "Debezium CDC Job Management"
@@ -22241,7 +22243,7 @@
         }
       }
     },
-    "/api/resources/object-storage/objects:preview": {
+    "/api/resources/object-storage/objects/preview": {
       "get": {
         "tags": [
           "Resource Object Storage"
@@ -22332,7 +22334,7 @@
         }
       }
     },
-    "/api/resources/object-storage/objects:download": {
+    "/api/resources/object-storage/objects/download": {
       "get": {
         "tags": [
           "Resource Object Storage"
@@ -22953,7 +22955,7 @@
         }
       }
     },
-    "/api/platform/object-storage/objects:preview": {
+    "/api/platform/object-storage/objects/preview": {
       "get": {
         "tags": [
           "Platform Object Storage"
@@ -23052,7 +23054,7 @@
         }
       }
     },
-    "/api/platform/object-storage/objects:download": {
+    "/api/platform/object-storage/objects/download": {
       "get": {
         "tags": [
           "Platform Object Storage"
@@ -24472,7 +24474,7 @@
         }
       }
     },
-    "/api/open/v1/scheduler/executions/{executionId}:status": {
+    "/api/open/v1/scheduler/executions/{executionId}/status": {
       "get": {
         "tags": [
           "open-scheduler-controller"
@@ -24665,7 +24667,7 @@
         ]
       }
     },
-    "/api/open/v1/jobs/{jobId}:status": {
+    "/api/open/v1/jobs/{jobId}/status": {
       "get": {
         "tags": [
           "open-job-controller"
@@ -26770,7 +26772,7 @@
         }
       }
     },
-    "/api/flink/sql:preview/{jobId}": {
+    "/api/flink/sql-previews/{jobId}": {
       "get": {
         "tags": [
           "Flink SQL Debugging"
@@ -30628,9 +30630,6 @@
           "shellWorkingDirectory": {
             "type": "string"
           },
-          "starrocksConnectionName": {
-            "type": "string"
-          },
           "jobName": {
             "type": "string"
           },
@@ -30685,6 +30684,9 @@
           "positionY": {
             "type": "integer",
             "format": "int32"
+          },
+          "starrocksConnectionName": {
+            "type": "string"
           }
         }
       },
@@ -31293,15 +31295,6 @@
             "type": "integer",
             "format": "int64"
           },
-          "starrocksStatementType": {
-            "type": "string"
-          },
-          "starrocksResultAssertions": {
-            "type": "string"
-          },
-          "starrocksAssertionLogic": {
-            "type": "string"
-          },
           "content": {
             "type": "string"
           },
@@ -31407,6 +31400,15 @@
             "minLength": 0,
             "type": "string",
             "description": "作业告警 @ 接收人，逗号分隔的渠道用户 ID 或手机号"
+          },
+          "starrocksStatementType": {
+            "type": "string"
+          },
+          "starrocksResultAssertions": {
+            "type": "string"
+          },
+          "starrocksAssertionLogic": {
+            "type": "string"
           }
         }
       },
@@ -31485,24 +31487,6 @@
           },
           "status": {
             "pattern": "ACTIVE|INACTIVE",
-            "type": "string"
-          }
-        }
-      },
-      "JobGroupMoveRequest": {
-        "required": [
-          "sourceGroup"
-        ],
-        "type": "object",
-        "properties": {
-          "sourceGroup": {
-            "maxLength": 128,
-            "minLength": 0,
-            "type": "string"
-          },
-          "targetGroup": {
-            "maxLength": 128,
-            "minLength": 0,
             "type": "string"
           }
         }
@@ -32226,6 +32210,47 @@
           }
         }
       },
+      "BatchOperationResponse": {
+        "type": "object",
+        "properties": {
+          "processed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "succeeded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failuresTruncated": {
+            "type": "boolean"
+          },
+          "failures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Failure"
+            }
+          }
+        }
+      },
+      "Failure": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "StarRocksDeployment": {
         "type": "object",
         "properties": {
@@ -32336,47 +32361,6 @@
           }
         }
       },
-      "BatchOperationResponse": {
-        "type": "object",
-        "properties": {
-          "processed": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "succeeded": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "failed": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "failuresTruncated": {
-            "type": "boolean"
-          },
-          "failures": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Failure"
-            }
-          }
-        }
-      },
-      "Failure": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "name": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
       "StarRocksSqlQueryRequest": {
         "required": [
           "sql"
@@ -32452,6 +32436,219 @@
             "maxLength": 20000,
             "minLength": 0,
             "type": "string"
+          }
+        }
+      },
+      "Binding": {
+        "required": [
+          "jobName",
+          "jobType",
+          "nodeKey"
+        ],
+        "type": "object",
+        "properties": {
+          "nodeKey": {
+            "type": "string"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "jobType": {
+            "pattern": "SQL|JAR|SHELL|DB_SQL",
+            "type": "string"
+          },
+          "runtimeMode": {
+            "type": "string"
+          }
+        }
+      },
+      "ChannelReference": {
+        "required": [
+          "name",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "SchedulerWorkflowBundle": {
+        "required": [
+          "bindings",
+          "definition",
+          "format",
+          "formatVersion",
+          "workflow"
+        ],
+        "type": "object",
+        "properties": {
+          "format": {
+            "pattern": "rayflow-scheduler-workflow",
+            "type": "string"
+          },
+          "formatVersion": {
+            "maximum": 2,
+            "minimum": 2,
+            "type": "integer",
+            "format": "int32"
+          },
+          "workflow": {
+            "$ref": "#/components/schemas/SchedulerWorkflowRequest"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/SchedulerDefinitionRequest"
+          },
+          "bindings": {
+            "maxItems": 500,
+            "minItems": 0,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Binding"
+            }
+          },
+          "alertChannel": {
+            "$ref": "#/components/schemas/ChannelReference"
+          }
+        }
+      },
+      "ChannelOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "JobOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "runtimeMode": {
+            "type": "string"
+          }
+        }
+      },
+      "SchedulerWorkflowImportPreview": {
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobOption"
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelOption"
+            }
+          },
+          "nameConflict": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SchedulerSqlValidationPrepareRequest": {
+        "required": [
+          "jobIds"
+        ],
+        "type": "object",
+        "properties": {
+          "jobIds": {
+            "maxItems": 200,
+            "minItems": 0,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "SchedulerSqlValidationTargetResponse": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "versionName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "runtimeName": {
+            "type": "string"
+          },
+          "runtimeMode": {
+            "type": "string"
+          },
+          "sql": {
+            "type": "string"
+          }
+        }
+      },
+      "SchedulerWorkflowImportRequest": {
+        "required": [
+          "bundle",
+          "jobMappings",
+          "workflowName"
+        ],
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "$ref": "#/components/schemas/SchedulerWorkflowBundle"
+          },
+          "workflowName": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobMappings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "alertChannelId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "omitAlertChannel": {
+            "type": "boolean"
           }
         }
       },
@@ -32590,219 +32787,6 @@
           },
           "description": {
             "type": "string"
-          }
-        }
-      },
-      "SchedulerSqlValidationPrepareRequest": {
-        "required": [
-          "jobIds"
-        ],
-        "type": "object",
-        "properties": {
-          "jobIds": {
-            "maxItems": 200,
-            "minItems": 0,
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        }
-      },
-      "SchedulerSqlValidationTargetResponse": {
-        "type": "object",
-        "properties": {
-          "jobId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "jobName": {
-            "type": "string"
-          },
-          "versionName": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "clusterId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "runtimeName": {
-            "type": "string"
-          },
-          "runtimeMode": {
-            "type": "string"
-          },
-          "sql": {
-            "type": "string"
-          }
-        }
-      },
-      "Binding": {
-        "required": [
-          "jobName",
-          "jobType",
-          "nodeKey"
-        ],
-        "type": "object",
-        "properties": {
-          "nodeKey": {
-            "type": "string"
-          },
-          "jobName": {
-            "type": "string"
-          },
-          "jobType": {
-            "pattern": "SQL|JAR|SHELL|DB_SQL",
-            "type": "string"
-          },
-          "runtimeMode": {
-            "type": "string"
-          }
-        }
-      },
-      "ChannelReference": {
-        "required": [
-          "name",
-          "type"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          }
-        }
-      },
-      "SchedulerWorkflowBundle": {
-        "required": [
-          "bindings",
-          "definition",
-          "format",
-          "formatVersion",
-          "workflow"
-        ],
-        "type": "object",
-        "properties": {
-          "format": {
-            "pattern": "rayflow-scheduler-workflow",
-            "type": "string"
-          },
-          "formatVersion": {
-            "maximum": 2,
-            "minimum": 2,
-            "type": "integer",
-            "format": "int32"
-          },
-          "workflow": {
-            "$ref": "#/components/schemas/SchedulerWorkflowRequest"
-          },
-          "definition": {
-            "$ref": "#/components/schemas/SchedulerDefinitionRequest"
-          },
-          "bindings": {
-            "maxItems": 500,
-            "minItems": 0,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Binding"
-            }
-          },
-          "alertChannel": {
-            "$ref": "#/components/schemas/ChannelReference"
-          }
-        }
-      },
-      "SchedulerWorkflowImportRequest": {
-        "required": [
-          "bundle",
-          "jobMappings",
-          "workflowName"
-        ],
-        "type": "object",
-        "properties": {
-          "bundle": {
-            "$ref": "#/components/schemas/SchedulerWorkflowBundle"
-          },
-          "workflowName": {
-            "maxLength": 256,
-            "minLength": 0,
-            "type": "string"
-          },
-          "jobMappings": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          "alertChannelId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "omitAlertChannel": {
-            "type": "boolean"
-          }
-        }
-      },
-      "ChannelOption": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "name": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          }
-        }
-      },
-      "JobOption": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "name": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          },
-          "runtimeMode": {
-            "type": "string"
-          }
-        }
-      },
-      "SchedulerWorkflowImportPreview": {
-        "type": "object",
-        "properties": {
-          "jobs": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/JobOption"
-            }
-          },
-          "channels": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ChannelOption"
-            }
-          },
-          "nameConflict": {
-            "type": "boolean"
           }
         }
       },
@@ -33137,15 +33121,6 @@
             "type": "integer",
             "format": "int64"
           },
-          "starrocksStatementType": {
-            "type": "string"
-          },
-          "starrocksResultAssertions": {
-            "type": "string"
-          },
-          "starrocksAssertionLogic": {
-            "type": "string"
-          },
           "currentExecutionId": {
             "type": "integer",
             "format": "int64"
@@ -33307,6 +33282,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "starrocksStatementType": {
+            "type": "string"
+          },
+          "starrocksResultAssertions": {
+            "type": "string"
+          },
+          "starrocksAssertionLogic": {
+            "type": "string"
           }
         }
       },
@@ -33528,15 +33512,6 @@
             "pattern": "standalone|k8s-session|k8s-application|remote-shell|db-sql",
             "type": "string"
           },
-          "starrocksStatementType": {
-            "type": "string"
-          },
-          "starrocksResultAssertions": {
-            "type": "string"
-          },
-          "starrocksAssertionLogic": {
-            "type": "string"
-          },
           "content": {
             "type": "string"
           },
@@ -33647,6 +33622,15 @@
           },
           "alertChannel": {
             "$ref": "#/components/schemas/AlertReference"
+          },
+          "starrocksStatementType": {
+            "type": "string"
+          },
+          "starrocksResultAssertions": {
+            "type": "string"
+          },
+          "starrocksAssertionLogic": {
+            "type": "string"
           }
         }
       },
@@ -33756,27 +33740,6 @@
           }
         }
       },
-      "JobImportResponse": {
-        "type": "object",
-        "properties": {
-          "importedCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "jobs": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/JobResponse"
-            }
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
       "Item": {
         "type": "object",
         "properties": {
@@ -33821,6 +33784,27 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Item"
+            }
+          }
+        }
+      },
+      "JobImportResponse": {
+        "type": "object",
+        "properties": {
+          "importedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobResponse"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         }
@@ -34078,6 +34062,24 @@
         "type": "object",
         "properties": {
           "jobGroup": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "JobGroupMoveRequest": {
+        "required": [
+          "sourceGroup"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceGroup": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "targetGroup": {
             "maxLength": 128,
             "minLength": 0,
             "type": "string"

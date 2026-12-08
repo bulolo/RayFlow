@@ -39,7 +39,7 @@ public class ModelProviderConfigController {
     }
 
     @Operation(summary = "测试模型提供商配置", operationId = "testModelProviderConfig")
-    @PostMapping("/test")
+    @PostMapping("/connection:test")
     public R<Boolean> test(@Valid @RequestBody ModelProviderConfigRequest request) {
         return R.ok(modelProviderConfigService.testCurrentTenantConfig(request));
     }

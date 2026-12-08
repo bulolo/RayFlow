@@ -29,7 +29,7 @@ export type AtomicSchedulerJob = {
   starrocksConnectionId?: number;
   dataSourceConnectionId?: number;
   serverConnectionName?: string;
-  starrocksConnectionName?: string;
+  databaseConnectionName?: string;
   group: string;
   tags: string;
 };
@@ -127,33 +127,25 @@ export function toAtomicJob(job: JobResponse | JobSummaryResponse): AtomicSchedu
 }
 
 export function toNode(response: SchedulerNodeResponse): WorkflowNode {
-  const shellResponse = response as SchedulerNodeResponse & {
-    nodeType?: string;
-    serverConnectionId?: number;
-    serverConnectionName?: string;
-    shellScript?: string;
-    shellWorkingDirectory?: string;
-    starrocksConnectionName?: string;
-  };
-  const shell = shellResponse.nodeType === 'SHELL';
-  const starRocksSql = shellResponse.nodeType === 'DB_SQL';
+  const shell = response.nodeType === 'SHELL';
+  const databaseSql = response.nodeType === 'DB_SQL';
   return {
     id: response.nodeKey ?? String(response.id ?? Date.now()),
     recordId: response.id,
-    nodeType: shell ? 'SHELL' : starRocksSql ? 'DB_SQL' : 'FLINK',
+    nodeType: shell ? 'SHELL' : databaseSql ? 'DB_SQL' : 'FLINK',
     jobId: response.jobId,
-    serverConnectionId: shellResponse.serverConnectionId,
-    serverConnectionName: shellResponse.serverConnectionName,
-    starrocksConnectionName: shellResponse.starrocksConnectionName,
-    shellScript: shellResponse.shellScript,
-    shellWorkingDirectory: shellResponse.shellWorkingDirectory,
-    jobRuntimeMode: shell || starRocksSql ? undefined : response.jobRuntimeMode,
-    jobRuntimeName: shell || starRocksSql ? undefined : response.jobRuntimeName,
+    serverConnectionId: response.serverConnectionId,
+    serverConnectionName: response.serverConnectionName,
+    databaseConnectionName: response.starrocksConnectionName,
+    shellScript: response.shellScript,
+    shellWorkingDirectory: response.shellWorkingDirectory,
+    jobRuntimeMode: shell || databaseSql ? undefined : response.jobRuntimeMode,
+    jobRuntimeName: shell || databaseSql ? undefined : response.jobRuntimeName,
     jobPublishStatus: response.jobPublishStatus,
     jobLatestVersion: response.jobLatestVersion,
     jobLatestVersionImagePublishStatus: response.jobLatestVersionImagePublishStatus,
     jobName: response.jobName ?? '',
-    type: shell ? 'SHELL' : starRocksSql ? 'DB_SQL' : response.jobType === 'JAR' ? 'JAR' : 'SQL',
+    type: shell ? 'SHELL' : databaseSql ? 'DB_SQL' : response.jobType === 'JAR' ? 'JAR' : 'SQL',
     status: 'IDLE',
     duration: '-',
     x: response.positionX ?? 40,

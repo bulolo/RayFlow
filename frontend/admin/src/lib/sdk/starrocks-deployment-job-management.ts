@@ -791,7 +791,7 @@ export const useCheckStarRocksDeploymentJob = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/starrocks/deployment-jobs/actions/sync-deployment-status`
+  return `/api/starrocks/deployment-jobs:sync-deployment-status`
 }
 
 /**

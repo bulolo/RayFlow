@@ -214,9 +214,9 @@ export function buildExecutionOutputText(row?: JobExecutionResponse | null, job?
 }
 
 export function buildFallbackExecutionOutputText(errorMessage: string, job?: JobResponse | null) {
-  const isStarRocksSql = job?.jobType === 'DB_SQL';
+  const isDatabaseSql = job?.jobType === 'DB_SQL';
   const isShell = job?.jobType === 'SHELL';
-  const jobParameters = isStarRocksSql
+  const jobParameters = isDatabaseSql
     ? buildStarRocksExecutionParameters(job)
     : isShell
       ? buildShellExecutionParameters(job)
@@ -227,9 +227,9 @@ export function buildFallbackExecutionOutputText(errorMessage: string, job?: Job
         `[Flink] clusterId=${job?.clusterId ?? '-'}`,
         `[Flink] parallelism=${job?.parallelism ?? '-'}`,
       ];
-  const executionStage = isStarRocksSql ? 'DB SQL 执行失败' : isShell ? 'Shell 执行失败' : '提交阶段失败';
-  const parametersHeading = isStarRocksSql ? 'DB SQL 执行参数' : isShell ? 'Shell 执行参数' : 'Flink 提交参数';
-  const errorHeading = isStarRocksSql ? 'DB SQL 执行错误' : isShell ? 'Shell 执行错误' : 'RayFlow 提交错误';
+  const executionStage = isDatabaseSql ? 'DB SQL 执行失败' : isShell ? 'Shell 执行失败' : '提交阶段失败';
+  const parametersHeading = isDatabaseSql ? 'DB SQL 执行参数' : isShell ? 'Shell 执行参数' : 'Flink 提交参数';
+  const errorHeading = isDatabaseSql ? 'DB SQL 执行错误' : isShell ? 'Shell 执行错误' : 'RayFlow 提交错误';
   const lines = [
     '==== RayFlow 信息 ====',
     '[RayFlow] execution=-',
@@ -241,7 +241,7 @@ export function buildFallbackExecutionOutputText(errorMessage: string, job?: Job
     '[RayFlow] status=FAILED',
     '[RayFlow] version=草稿',
     '[RayFlow] versionId=-',
-    ...(isStarRocksSql || isShell ? [] : ['[RayFlow] flinkJobId=-']),
+    ...(isDatabaseSql || isShell ? [] : ['[RayFlow] flinkJobId=-']),
     `[RayFlow] startTime=${formatExecutionTime(new Date().toISOString())}`,
     '[RayFlow] endTime=-',
     '[RayFlow] duration=-',

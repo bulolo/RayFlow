@@ -4,7 +4,6 @@ import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.WorkspaceRolePermissionMapper;
-import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PlatformRole;
 import com.rayflow.server.model.response.tenant.WorkspacePermissionResponse;
@@ -20,12 +19,10 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class WorkspacePermissionService {
 
-    private static final List<String> JOB_PERMISSION_MODULES = List.of(
-            "flink-job", "shell-job", "starrocks-sql-job");
     private static final List<String> JOB_TYPES = List.of("SQL", "JAR", "SHELL", "DB_SQL", "FLINK_UDF");
     private static final Map<String, String> JOB_TYPE_MODULES = Map.of(
             "SQL", "flink-job", "JAR", "flink-job",
-            "SHELL", "shell-job", "DB_SQL", "starrocks-sql-job", "FLINK_UDF", "flink-job");
+            "SHELL", "shell-job", "DB_SQL", WorkspacePermissionCatalog.DB_SQL_JOB, "FLINK_UDF", "flink-job");
 
     private final WorkspaceRolePermissionMapper permissionMapper;
     private final TenantAccessService tenantAccessService;
@@ -62,8 +59,11 @@ public class WorkspacePermissionService {
     }
 
     public void requireAllPermissions(List<String> permissionKeys) {
+        PermissionSnapshot snapshot = snapshot();
         for (String permissionKey : permissionKeys) {
-            requirePermission(permissionKey);
+            if (!hasPermission(snapshot, permissionKey)) {
+                throw forbidden("缺少工作空间操作权限：" + permissionKey);
+            }
         }
     }
 
@@ -95,7 +95,7 @@ public class WorkspacePermissionService {
     }
 
     public void requirePermissionForAllJobTypes(String action) {
-        requireAllPermissions(JOB_PERMISSION_MODULES.stream()
+        requireAllPermissions(JOB_TYPE_MODULES.values().stream().distinct().sorted()
                 .map(module -> module + ":" + action)
                 .toList());
     }

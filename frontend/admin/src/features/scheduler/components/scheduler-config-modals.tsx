@@ -532,7 +532,7 @@ export function NodeConfigModal({
                   ...node,
                   jobId: nextJob.id,
                   jobRuntimeName: node.nodeType === 'FLINK' ? nextJob.runtimeName : undefined,
-                  starrocksConnectionName: node.nodeType === 'DB_SQL' ? nextJob.starrocksConnectionName : undefined,
+                  databaseConnectionName: node.nodeType === 'DB_SQL' ? nextJob.databaseConnectionName : undefined,
                   jobRuntimeMode: nextJob.runtimeMode,
                   jobPublishStatus: nextJob.publishStatus,
                   jobLatestVersion: nextJob.latestVersion,

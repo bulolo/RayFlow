@@ -5,10 +5,10 @@ import com.rayflow.common.result.ResultCode;
 
 import java.util.Locale;
 
-/** Validates the single SQL statement allowed for each StarRocks SQL statement type. */
-public final class StarRocksSchedulerSql {
+/** Validates DB SQL jobs that run against a StarRocks connection. */
+public final class StarRocksJobSqlValidator {
 
-    private StarRocksSchedulerSql() {
+    private StarRocksJobSqlValidator() {
     }
 
     public static String validate(String rawSql, String statementType) {

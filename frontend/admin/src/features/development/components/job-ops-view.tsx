@@ -152,7 +152,7 @@ export function JobOpsView({
     },
   });
   const serverConnections = useWorkspaceServerConnections(hasToken);
-  const sources = useWorkspaceDataSources(hasToken && (hasWorkspacePermission(workspacePermissions.data, 'data-source:read') || hasWorkspacePermission(workspacePermissions.data, 'starrocks:read')));
+  const sources = useWorkspaceDataSources(hasToken);
   const serverNameById = useMemo(() => new Map(
     (serverConnections.data ?? []).map((server) => [server.id, server.connectionName]),
   ), [serverConnections.data]);

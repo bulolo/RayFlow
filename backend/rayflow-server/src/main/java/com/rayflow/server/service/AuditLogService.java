@@ -7,6 +7,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.AuditLogConfigMapper;
 import com.rayflow.server.mapper.AuditLogRecordMapper;
+import com.rayflow.server.model.audit.AuditLogResourceLabels;
 import com.rayflow.server.model.entity.AuditLogConfig;
 import com.rayflow.server.model.entity.AuditLogRecord;
 import com.rayflow.server.model.entity.Tenant;
@@ -24,6 +25,7 @@ import org.springframework.util.StringUtils;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -118,25 +120,45 @@ public class AuditLogService {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         String normalizedOutcome = StringUtils.hasText(outcome)
                 ? trim(outcome).toUpperCase(Locale.ROOT) : null;
+        String search = trim(keyword);
         LambdaQueryWrapper<AuditLogRecord> query = new LambdaQueryWrapper<AuditLogRecord>()
                 .eq(AuditLogRecord::getTenantId, tenantId)
                 .eq(StringUtils.hasText(outcome), AuditLogRecord::getOutcome, normalizedOutcome)
                 .like(StringUtils.hasText(actor), AuditLogRecord::getActorName, trim(actor))
-                .eq(StringUtils.hasText(resourceType), AuditLogRecord::getResourceType, trim(resourceType))
                 .ge(fromUtc != null, AuditLogRecord::getCreatedAt, fromUtc)
                 .lt(toUtcExclusive != null, AuditLogRecord::getCreatedAt, toUtcExclusive)
-                .and(StringUtils.hasText(keyword), condition -> condition
-                        .like(AuditLogRecord::getActorName, trim(keyword))
-                        .or().like(AuditLogRecord::getOperation, trim(keyword))
-                        .or().like(AuditLogRecord::getResourceType, trim(keyword))
-                        .or().like(AuditLogRecord::getResourceId, trim(keyword))
-                        .or().like(AuditLogRecord::getResourceName, trim(keyword))
-                        .or().like(AuditLogRecord::getFailureReason, trim(keyword))
-                        .or().like(AuditLogRecord::getRequestPath, trim(keyword))
-                        .or().like(AuditLogRecord::getClientIp, trim(keyword)))
+                .and(StringUtils.hasText(search), condition -> {
+                    condition.like(AuditLogRecord::getActorName, search)
+                            .or().like(AuditLogRecord::getOperation, search)
+                            .or().like(AuditLogRecord::getResourceId, search)
+                            .or().like(AuditLogRecord::getResourceName, search)
+                            .or().like(AuditLogRecord::getFailureReason, search)
+                            .or().like(AuditLogRecord::getRequestPath, search)
+                            .or().like(AuditLogRecord::getClientIp, search);
+                    filterResourceType(condition.or(), search, false);
+                })
                 .orderByDesc(AuditLogRecord::getCreatedAt)
                 .orderByDesc(AuditLogRecord::getId);
+        if (StringUtils.hasText(resourceType)) {
+            filterResourceType(query, trim(resourceType), true);
+        }
         return recordMapper.selectPage(page, query).convert(AuditLogRecordSummaryResponse::from);
+    }
+
+    private static void filterResourceType(LambdaQueryWrapper<AuditLogRecord> query, String resourceType, boolean exact) {
+        // Match the same labels used by the list and detail responses, including older records.
+        var sql = new StringBuilder("CASE");
+        List<Object> arguments = new ArrayList<>();
+        for (var route : AuditLogResourceLabels.routes()) {
+            sql.append(" WHEN request_path ~ {").append(arguments.size()).append('}');
+            arguments.add("^" + route.path().pattern() + "$");
+            if (route.fallbackOnly()) sql.append(" AND NULLIF(BTRIM(resource_type), '') IS NULL");
+            sql.append(" THEN {").append(arguments.size()).append('}');
+            arguments.add(route.label());
+        }
+        sql.append(" ELSE resource_type END").append(exact ? " = {" : " LIKE {").append(arguments.size()).append('}');
+        arguments.add(exact ? resourceType : "%" + resourceType + "%");
+        query.apply(sql.toString(), arguments.toArray());
     }
 
     public AuditLogRecordResponse getCurrentTenantRecord(Long id) {

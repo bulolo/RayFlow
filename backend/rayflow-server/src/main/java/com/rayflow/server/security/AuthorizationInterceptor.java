@@ -6,6 +6,7 @@ import com.rayflow.server.service.TenantAccessService;
 import com.rayflow.server.service.EditionService;
 import com.rayflow.server.service.WorkspacePermissionService;
 import com.rayflow.server.service.JobService;
+import com.rayflow.server.util.ApiRoutePath;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
@@ -22,12 +23,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class AuthorizationInterceptor implements HandlerInterceptor {
 
-    private static final Set<String> PATH_OPERATIONS = Set.of(
-            "copy", "export", "import", "transfer", "publish", "rollback", "schedule", "debug", "retry",
-            "retryimagebuild", "startasync", "recoverruntime", "run", "start", "forcecancel", "cancel", "stop",
-            "triggersavepoint", "savepoint", "validate", "check", "test", "deploy", "uninstall", "pause",
-            "resume", "restart", "preview", "query", "ddl", "upload", "password", "role", "assign",
-            "manage", "migrate", "topic");
+    private static final Set<String> JOB_BODY_AUTHORIZED_POSTS = Set.of(
+            "/api/jobs", "/api/jobs:export", "/api/jobs:import", "/api/jobs:validate-import");
 
     private final TenantAccessService tenantAccessService;
     private final EditionService editionService;
@@ -62,7 +59,7 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
             editionService.requireFeature(licenseFeature.value());
         }
 
-        String path = normalizedPath(request);
+        String path = ApiRoutePath.requestPath(request);
         if (isPublicPlatformSettingsRead(request, path)) {
             return true;
         }
@@ -106,9 +103,7 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
         }
         if (("GET".equalsIgnoreCase(request.getMethod())
                 && ("/api/jobs".equals(path) || "/api/jobs/summaries".equals(path)))
-                || ("POST".equalsIgnoreCase(request.getMethod())
-                && ("/api/jobs".equals(path) || path.startsWith("/api/jobs:export")
-                || path.startsWith("/api/jobs:import")))) {
+                || ("POST".equalsIgnoreCase(request.getMethod()) && JOB_BODY_AUTHORIZED_POSTS.contains(path))) {
             // These handlers authorize each requested job type and filter collections themselves.
             return;
         }
@@ -119,9 +114,9 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
         if (requirement.contains(":")) {
             return requirement;
         }
-        String path = normalizedPath(request).toLowerCase();
-        String operation = operationIn(path);
-        if ("flink-runtime".equals(requirement) && path.contains("/gateway")) {
+        String route = ApiRoutePath.routePattern(request);
+        String operation = ApiRoutePath.action(route);
+        if ("flink-runtime".equals(requirement) && route.contains("/gateway")) {
             return requirement + ":gateway";
         }
         if ("flink-runtime".equals(requirement) && ("start".equals(operation) || "stop".equals(operation))) {
@@ -132,22 +127,23 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
         }
         String action = switch (operation) {
             case "copy" -> "copy";
-            case "export", "import", "transfer" -> "transfer";
-            case "publish", "retryimagebuild" -> "publish";
+            case "move" -> "update";
+            case "export", "import", "transfer", "preview-import", "validate-import" -> "transfer";
+            case "publish", "retry-image-build" -> "publish";
             case "rollback" -> "rollback";
             case "schedule" -> "schedule";
-            case "run", "start", "startasync", "debug", "retry", "recoverruntime" -> "run";
-            case "stop", "cancel", "forcecancel" -> "stop";
-            case "savepoint", "triggersavepoint" -> "savepoint";
+            case "run", "start", "start-async", "debug", "retry", "recover-runtime" -> "run";
+            case "stop", "cancel", "force-cancel" -> "stop";
+            case "savepoint", "trigger-savepoint" -> "savepoint";
             case "check", "test", "validate" -> "test";
             case "deploy", "drop" -> "deploy";
             case "uninstall", "pause", "resume", "restart", "operate" -> "operate";
             case "query", "preview" -> "query";
-            case "ddl", "execute" -> "execute";
+            case "ddl", "execute", "execute-ddl" -> "execute";
             case "session" -> "session";
             case "gateway" -> "gateway";
             case "upload" -> "upload";
-            case "password" -> "password";
+            case "password", "reset-password" -> "password";
             case "role" -> "role";
             case "assign" -> "assign";
             case "manage" -> "manage";
@@ -171,19 +167,6 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
         return requirement + ":" + action;
     }
 
-    private String operationIn(String path) {
-        int colon = path.lastIndexOf(':');
-        if (colon >= 0 && colon + 1 < path.length()) {
-            return path.substring(colon + 1).replaceAll("[^a-z].*$", "");
-        }
-        if (path.contains("/topic-config")) return "topic-config";
-        for (String segment : path.split("/")) {
-            String normalizedSegment = segment.replaceAll("[^a-z]", "");
-            if (PATH_OPERATIONS.contains(normalizedSegment)) return normalizedSegment;
-        }
-        return "";
-    }
-
     private boolean isWorkspacePermissionEndpoint(String path) {
         return "/api/workspace/permissions/current".equals(path);
     }
@@ -198,15 +181,6 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
     private boolean isPublicPlatformSettingsRead(HttpServletRequest request, String path) {
         return "GET".equalsIgnoreCase(request.getMethod())
                 && "/api/platform/settings".equals(path);
-    }
-
-    private String normalizedPath(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        String contextPath = request.getContextPath();
-        if (contextPath != null && !contextPath.isBlank() && path.startsWith(contextPath)) {
-            path = path.substring(contextPath.length());
-        }
-        return path;
     }
 
     private boolean hasAnnotation(HandlerMethod handlerMethod, Class<? extends Annotation> annotationType) {

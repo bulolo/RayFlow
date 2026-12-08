@@ -304,7 +304,7 @@ export const useDeleteFlinkJobComparisonSource = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/flink/job-comparison-source/test`
+  return `/api/flink/job-comparison-source/connection:test`
 }
 
 /**
@@ -374,7 +374,7 @@ export const useTestFlinkJobComparisonSource = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/flink/job-comparison-source/import`
+  return `/api/flink/job-comparison-source/jobs:import`
 }
 
 /**

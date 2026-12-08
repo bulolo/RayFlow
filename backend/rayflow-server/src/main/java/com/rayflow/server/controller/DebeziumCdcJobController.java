@@ -30,7 +30,7 @@ import java.util.Map;
 
 @Tag(name = "Debezium CDC Job Management")
 @RestController
-@RequestMapping("/api/debezium/jobs")
+@RequestMapping("/api/debezium")
 @RequiredArgsConstructor
 @RequireWorkspacePermission("debezium")
 public class DebeziumCdcJobController {
@@ -38,7 +38,7 @@ public class DebeziumCdcJobController {
     private final DebeziumCdcJobService debeziumCdcJobService;
 
     @Operation(summary = "获取 Debezium CDC 作业列表", operationId = "listDebeziumCdcJobs")
-    @GetMapping
+    @GetMapping("/jobs")
     public R<PageResponse<DebeziumCdcJobResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "1") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
@@ -59,27 +59,27 @@ public class DebeziumCdcJobController {
     }
 
     @Operation(summary = "获取 Debezium CDC 作业详情", operationId = "getDebeziumCdcJob")
-    @GetMapping("/{id}")
+    @GetMapping("/jobs/{id}")
     public R<DebeziumCdcJobResponse> detail(@PathVariable Long id) {
         return R.ok(debeziumCdcJobService.getResponse(id));
     }
 
     @Operation(summary = "创建 Debezium CDC 作业", operationId = "createDebeziumCdcJob")
-    @PostMapping
+    @PostMapping("/jobs")
     public R<Void> create(@Valid @RequestBody DebeziumCdcJobRequest request) {
         debeziumCdcJobService.createJob(ResourceConverter.toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "更新 Debezium CDC 作业", operationId = "updateDebeziumCdcJob")
-    @PutMapping("/{id}")
+    @PutMapping("/jobs/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody DebeziumCdcJobRequest request) {
         debeziumCdcJobService.updateJob(id, ResourceConverter.toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "部署 Debezium CDC 作业配置到 Kafka Connect", operationId = "deployDebeziumCdcJob")
-    @PostMapping("/{id}:deploy")
+    @PostMapping("/jobs/{id}:deploy")
     @RequireWorkspacePermission("debezium:deploy")
     public R<Boolean> deploy(
             @PathVariable Long id,
@@ -89,7 +89,7 @@ public class DebeziumCdcJobController {
     }
 
     @Operation(summary = "重置 Debezium CDC 作业部署 offset 和 schema history", operationId = "resetDebeziumCdcJobDeployment")
-    @PostMapping("/{id}:reset")
+    @PostMapping("/jobs/{id}:reset")
     @RequireWorkspacePermission("debezium:operate")
     public R<Map<String, Object>> reset(
             @PathVariable Long id,
@@ -99,42 +99,42 @@ public class DebeziumCdcJobController {
     }
 
     @Operation(summary = "卸载 Debezium CDC 作业部署", operationId = "uninstallDebeziumCdcJob")
-    @PostMapping("/{id}:uninstall")
+    @PostMapping("/jobs/{id}:uninstall")
     @RequireWorkspacePermission("debezium:operate")
     public R<Boolean> uninstall(@PathVariable Long id, @RequestParam Long connectorId) {
         return R.ok(debeziumCdcJobService.uninstallJob(id, connectorId));
     }
 
     @Operation(summary = "同步 Debezium CDC 作业部署状态", operationId = "syncDebeziumCdcJobDeploymentStatus")
-    @PostMapping("/{id}:sync-deployment-status")
+    @PostMapping("/jobs/{id}:sync-deployment-status")
     @RequireWorkspacePermission("debezium:read")
     public R<DebeziumCdcJobResponse> syncDeploymentStatus(@PathVariable Long id) {
         return R.ok(debeziumCdcJobService.syncDeploymentStatus(id));
     }
 
     @Operation(summary = "同步全部 Debezium CDC 作业部署状态", operationId = "syncAllDebeziumCdcJobDeploymentStatus")
-    @PostMapping("/sync-deployment-status")
+    @PostMapping("/jobs:sync-deployment-status")
     @RequireWorkspacePermission("debezium:read")
     public R<BatchOperationResponse> syncAllDeploymentStatus() {
         return R.ok(debeziumCdcJobService.syncAllDeploymentStatus());
     }
 
     @Operation(summary = "检测 Debezium CDC 作业源表 CDC 状态", operationId = "checkDebeziumCdcJobSourceTableCdc")
-    @PostMapping("/{id}/cdc-check")
+    @PostMapping("/jobs/{id}:check-cdc")
     @RequireWorkspacePermission("debezium:check")
     public R<DebeziumCdcJobResponse.CdcCheckResult> checkSourceTableCdc(@PathVariable Long id) {
         return R.ok(debeziumCdcJobService.checkSourceTableCdc(id));
     }
 
     @Operation(summary = "批量检测 Debezium CDC 作业源表 CDC 状态", operationId = "checkAllDebeziumCdcJobSourceTableCdc")
-    @PostMapping("/actions/cdc-check")
+    @PostMapping("/jobs:check-cdc")
     @RequireWorkspacePermission("debezium:check")
     public R<BatchOperationResponse> checkAllSourceTableCdc() {
         return R.ok(debeziumCdcJobService.checkAllSourceTableCdc());
     }
 
     @Operation(summary = "删除 Debezium CDC 作业", operationId = "deleteDebeziumCdcJob")
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/jobs/{id}")
     @RequireWorkspacePermission("debezium:deploy")
     public R<Void> delete(@PathVariable Long id) {
         debeziumCdcJobService.deleteJob(id);

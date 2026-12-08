@@ -569,7 +569,7 @@ export const useCheckPaimonCatalog = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/paimon/catalogs/${encodeURIComponent(String(id))}/databases/${encodeURIComponent(String(databaseName))}/tables/${encodeURIComponent(String(tableName))}/query`
+  return `/api/paimon/catalogs/${encodeURIComponent(String(id))}/databases/${encodeURIComponent(String(databaseName))}/tables/${encodeURIComponent(String(tableName))}:query`
 }
 
 /**

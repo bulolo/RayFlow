@@ -58,7 +58,7 @@ public class PlatformObjectStorageController {
     }
 
     @Operation(summary = "预览平台对象存储文件内容", operationId = "previewPlatformObjectStorageObject")
-    @GetMapping("/objects:preview")
+    @GetMapping("/objects/preview")
     public R<ObjectStorageContentResponse> previewObject(
             @RequestParam(name = "bucket", required = false) String bucket,
             @RequestParam(name = "path") String path) {
@@ -66,7 +66,7 @@ public class PlatformObjectStorageController {
     }
 
     @Operation(summary = "下载平台对象存储文件", operationId = "downloadPlatformObjectStorageObject")
-    @GetMapping("/objects:download")
+    @GetMapping("/objects/download")
     public ResponseEntity<InputStreamResource> downloadObject(
             @RequestParam(name = "bucket", required = false) String bucket,
             @RequestParam(name = "path") String path) {

@@ -365,9 +365,9 @@ public class JobVersionService {
             job.setServerConnectionId(snapshot.getServerConnectionId());
             job.setStarrocksConnectionId(snapshot.getStarrocksConnectionId());
             job.setDataSourceConnectionId(snapshot.getDataSourceConnectionId());
-            job.setStarrocksStatementType(snapshot.getStarrocksStatementType());
-            job.setStarrocksResultAssertions(snapshot.getStarrocksResultAssertions());
-            job.setStarrocksAssertionLogic(snapshot.getStarrocksAssertionLogic());
+            job.setDatabaseSqlStatementType(snapshot.getDatabaseSqlStatementType());
+            job.setDatabaseSqlResultAssertions(snapshot.getDatabaseSqlResultAssertions());
+            job.setDatabaseSqlAssertionLogic(snapshot.getDatabaseSqlAssertionLogic());
             job.setAlertChannelId(snapshot.getAlertChannelId());
             job.setAlertRule(snapshot.getAlertRule());
             job.setAlertRecipients(snapshot.getAlertRecipients());
@@ -602,9 +602,9 @@ public class JobVersionService {
                 && Objects.equals(current.getServerConnectionId(), snapshot.getServerConnectionId())
                 && Objects.equals(current.getStarrocksConnectionId(), snapshot.getStarrocksConnectionId())
                 && Objects.equals(current.getDataSourceConnectionId(), snapshot.getDataSourceConnectionId())
-                && Objects.equals(current.getStarrocksStatementType(), snapshot.getStarrocksStatementType())
-                && Objects.equals(current.getStarrocksResultAssertions(), snapshot.getStarrocksResultAssertions())
-                && Objects.equals(current.getStarrocksAssertionLogic(), snapshot.getStarrocksAssertionLogic())
+                && Objects.equals(current.getDatabaseSqlStatementType(), snapshot.getDatabaseSqlStatementType())
+                && Objects.equals(current.getDatabaseSqlResultAssertions(), snapshot.getDatabaseSqlResultAssertions())
+                && Objects.equals(current.getDatabaseSqlAssertionLogic(), snapshot.getDatabaseSqlAssertionLogic())
                 && Objects.equals(current.getAlertChannelId(), snapshot.getAlertChannelId())
                 && Objects.equals(current.getAlertRule(), snapshot.getAlertRule())
                 && Set.copyOf(JobAlertRecipients.parse(current.getAlertRecipients())).equals(Set.copyOf(JobAlertRecipients.parse(snapshot.getAlertRecipients())))

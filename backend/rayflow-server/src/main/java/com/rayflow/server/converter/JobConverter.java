@@ -21,9 +21,9 @@ public final class JobConverter {
         job.setServerConnectionId(request.getServerConnectionId());
         job.setStarrocksConnectionId(request.getStarrocksConnectionId());
         job.setDataSourceConnectionId(request.getDataSourceConnectionId());
-        job.setStarrocksStatementType(request.getStarrocksStatementType());
-        job.setStarrocksResultAssertions(request.getStarrocksResultAssertions());
-        job.setStarrocksAssertionLogic(request.getStarrocksAssertionLogic());
+        job.setDatabaseSqlStatementType(request.getDatabaseSqlStatementType());
+        job.setDatabaseSqlResultAssertions(request.getDatabaseSqlResultAssertions());
+        job.setDatabaseSqlAssertionLogic(request.getDatabaseSqlAssertionLogic());
         job.setContent(request.getContent());
         job.setGenerateLineage(request.getGenerateLineage());
         job.setShellWorkingDirectory(request.getShellWorkingDirectory());

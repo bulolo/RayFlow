@@ -56,8 +56,8 @@ public class JobComparisonService {
                         Job::getParallelism, Job::getFlinkConfig, Job::getJobManagerMemory,
                         Job::getJobManagerCpu, Job::getTaskManagerMemory, Job::getTaskManagerCpu,
                         Job::getTaskSlots, Job::getRuntimeMode, Job::getExecutionMode,
-                        Job::getShellWorkingDirectory, Job::getStarrocksStatementType,
-                        Job::getStarrocksResultAssertions, Job::getStarrocksAssertionLogic)
+                        Job::getShellWorkingDirectory, Job::getDatabaseSqlStatementType,
+                        Job::getDatabaseSqlResultAssertions, Job::getDatabaseSqlAssertionLogic)
                 .eq(Job::getTenantId, tenantId)
                 .in(Job::getJobType, permittedTypes)
                 .orderByAsc(Job::getJobGroup, Job::getJobName));
@@ -184,13 +184,13 @@ public class JobComparisonService {
     }
 
     private String jobConfig(Job job) {
-        return jobConfig(job.getJobType(), job.getShellWorkingDirectory(), job.getStarrocksStatementType(),
-                job.getStarrocksResultAssertions(), job.getStarrocksAssertionLogic());
+        return jobConfig(job.getJobType(), job.getShellWorkingDirectory(), job.getDatabaseSqlStatementType(),
+                job.getDatabaseSqlResultAssertions(), job.getDatabaseSqlAssertionLogic());
     }
 
     private String jobConfig(JobExportDocument.JobDefinition job) {
-        return jobConfig(job.getJobType(), job.getShellWorkingDirectory(), job.getStarrocksStatementType(),
-                job.getStarrocksResultAssertions(), job.getStarrocksAssertionLogic());
+        return jobConfig(job.getJobType(), job.getShellWorkingDirectory(), job.getDatabaseSqlStatementType(),
+                job.getDatabaseSqlResultAssertions(), job.getDatabaseSqlAssertionLogic());
     }
 
     private String jobConfig(String type, String directory, String statementType, String assertions, String logic) {
@@ -374,9 +374,9 @@ public class JobComparisonService {
                         .executionMode(job.getExecutionMode())
                         .content(job.getContent())
                         .shellWorkingDirectory(job.getShellWorkingDirectory())
-                        .starrocksStatementType(job.getStarrocksStatementType())
-                        .starrocksResultAssertions(job.getStarrocksResultAssertions())
-                        .starrocksAssertionLogic(job.getStarrocksAssertionLogic())
+                        .databaseSqlStatementType(job.getDatabaseSqlStatementType())
+                        .databaseSqlResultAssertions(job.getDatabaseSqlResultAssertions())
+                        .databaseSqlAssertionLogic(job.getDatabaseSqlAssertionLogic())
                         .generateLineage(job.getGenerateLineage())
                         .mainClass(job.getMainClass())
                         .args(job.getArgs())

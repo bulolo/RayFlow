@@ -32,13 +32,15 @@ public class ResourceObjectStorageController {
     }
 
     @Operation(summary = "预览当前工作空间对象存储文件内容", operationId = "previewWorkspaceObjectStorageObject")
-    @GetMapping("/objects:preview")
+    @GetMapping("/objects/preview")
+    @RequireWorkspacePermission("object-storage:read")
     public R<ObjectStorageContentResponse> previewObject(@RequestParam(name = "path") String path) {
         return R.ok(resourceObjectStorageService.previewObject(path));
     }
 
     @Operation(summary = "下载当前工作空间对象存储文件", operationId = "downloadWorkspaceObjectStorageObject")
-    @GetMapping("/objects:download")
+    @GetMapping("/objects/download")
+    @RequireWorkspacePermission("object-storage:read")
     public ResponseEntity<InputStreamResource> downloadObject(@RequestParam(name = "path") String path) {
         return resourceObjectStorageService.downloadObject(path);
     }

@@ -5,7 +5,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.rayflow.server.model.audit.AuditLogResourceLabels;
 import com.rayflow.server.security.AuditLogRequestFilter;
+import com.rayflow.server.util.ApiRoutePath;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -20,7 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Component
@@ -30,7 +31,7 @@ public class AuditLogRequestDetails {
     private static final int MAX_VALUE_LENGTH = MAX_SERIALIZED_LENGTH;
     private static final int MAX_FIELDS = 30;
     private static final int MAX_DEPTH = 5;
-    private static final Pattern ID_PATTERN = Pattern.compile("^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{27,})");
+    private static final Pattern ID_PATTERN = Pattern.compile("[0-9]+|[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
     private static final Pattern SENSITIVE_FIELD = Pattern.compile(
             "(?i).*(password|passwd|secret|credential|token|api[-_]?key|access[-_]?key|private[-_]?key|authorization|cookie|email|phone|mobile|telephone|id.?card).*"
     );
@@ -38,11 +39,24 @@ public class AuditLogRequestDetails {
             "(?i)([a-z][a-z0-9+.-]*://)[^/@\\s:]+:[^/@\\s]+@"
     );
     private static final Pattern EMAIL_ADDRESS = Pattern.compile("(?i)[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}");
+    private static final String INLINE_SECRET_KEY =
+            "password|passwd|secret|credential|token|api[-_]?key|access[-_]?key|private[-_]?key|authorization|cookie|email|phone|mobile|telephone|address|id.?card";
     private static final Pattern KEY_VALUE_SECRET = Pattern.compile(
-            "(?i)(^|[^a-z0-9])((?:password|passwd|secret|credential|token|api[-_]?key|access[-_]?key|private[-_]?key|authorization|cookie|email|phone|mobile|telephone|address|id.?card)[\\\"]?\\s*[:=]\\s*)(?:\\\"[^\\\"]*\\\"|'[^']*'|[^,;\\s}]+)"
+            "(?i)(^|[^a-z0-9])((?:" + INLINE_SECRET_KEY + ")[\\\"]?\\s*[:=]\\s*)(?:\\\"[^\\\"]*\\\"|'[^']*'|[^,;\\s}]+)"
+    );
+    private static final Pattern QUOTED_KEY_VALUE_SECRET = Pattern.compile(
+            "(?i)(['\"](?:[a-z0-9]+[._-])*(?:" + INLINE_SECRET_KEY + ")['\"]\\s*[:=]\\s*)"
+                    + "(?:'(?:''|[^'])*+'|\"(?:\"\"|[^\"])*+\")"
     );
     private static final Map<String, String> RESOURCE_LABELS = Map.ofEntries(
-            Map.entry("jobs", "Flink 作业"), Map.entry("starrocks", "StarRocks 资源"),
+            Map.entry("jobs", AuditLogResourceLabels.JOB), Map.entry("starrocks", "StarRocks 资源"),
+            Map.entry("data-sources", "数据源"), Map.entry("flink-monitoring", "Flink 监控"),
+            Map.entry("flink", "Flink 资源"), Map.entry("fluss", "Fluss 资源"),
+            Map.entry("auth", "账号认证"), Map.entry("notifications", "站内通知"),
+            Map.entry("open", "开放 API"), Map.entry("workspace", "工作空间"),
+            Map.entry("system", "系统配置"), Map.entry("object-storage", "对象存储"),
+            Map.entry("lineage", "作业血缘"), Map.entry("savepoints", "保存点"),
+            Map.entry("sql", "Flink SQL 作业"), Map.entry("sql-previews", "Flink SQL 调试"), Map.entry("clusters", "集群"),
             Map.entry("starrocks-deployment-jobs", "StarRocks 部署作业"),
             Map.entry("deployment-jobs", "部署作业"),
             Map.entry("debezium", "Debezium 资源"), Map.entry("debezium-cdc-jobs", "Debezium CDC 作业"),
@@ -125,25 +139,71 @@ public class AuditLogRequestDetails {
             }
         }
 
-        String path = request.getRequestURI().substring(request.getContextPath().length());
+        String path = ApiRoutePath.requestPath(request);
         String[] segments = path.split("/");
+        String[] route = ApiRoutePath.routePattern(request).split("/");
         String resourceType = null;
         String resourceId = null;
-        for (int i = 0; i < segments.length; i++) {
-            String label = RESOURCE_LABELS.get(segments[i].toLowerCase(Locale.ROOT));
+        for (int i = 0; i < route.length; i++) {
+            String label = RESOURCE_LABELS.get(ApiRoutePath.resourceSegment(route[i]).toLowerCase(Locale.ROOT));
             if (label == null) continue;
             resourceType = label;
+            resourceId = null;
             if (i + 1 < segments.length) {
-                Matcher matcher = ID_PATTERN.matcher(segments[i + 1]);
-                if (matcher.find()) resourceId = matcher.group(1);
+                String candidate = ApiRoutePath.resourceSegment(segments[i + 1]);
+                if (ID_PATTERN.matcher(candidate).matches()) resourceId = candidate;
             }
         }
         Map<String, String> pathVariables = pathVariables(request);
-        if (!StringUtils.hasText(resourceId)) resourceId = findIdentifier(pathVariables);
-        String resourceName = findResourceName(body, 0);
+        if (resourceType == null) {
+            resourceType = "API 资源";
+            resourceId = findIdentifier(pathVariables);
+        }
+        resourceType = AuditLogResourceLabels.resolve(path, resourceType);
+        String resourceName = null;
+        if (AuditLogResourceLabels.JOB_GROUP.equals(resourceType) && body != null) {
+            resourceName = path.endsWith(":move")
+                    ? movedGroupName(body) : objectName(body.path("jobGroup").asText(null));
+        } else if (AuditLogResourceLabels.JOB.equals(resourceType) && body != null) {
+            if (path.equals("/api/jobs:import") || path.equals("/api/jobs:validate-import")) {
+                JsonNode jobs = body.path("document").path("jobs");
+                if (jobs.isArray() && !jobs.isEmpty()) {
+                    resourceType = AuditLogResourceLabels.jobType(jobs.get(0).path("jobType").asText(null));
+                    for (JsonNode job : jobs) {
+                        if (!resourceType.equals(AuditLogResourceLabels.jobType(job.path("jobType").asText(null)))) {
+                            resourceType = AuditLogResourceLabels.JOB;
+                            break;
+                        }
+                    }
+                    resourceName = jobs.size() == 1 ? objectName(jobs.get(0).path("jobName").asText(null)) : jobs.size() + " 个作业";
+                }
+            } else {
+                resourceType = AuditLogResourceLabels.jobType(body.path("jobType").asText(null));
+                resourceName = objectName(body.path("jobName").asText(null));
+            }
+        }
+        if (resourceId == null && path.equals("/api/data-sources/draft:check")) {
+            String[] ids = parameters.get("id");
+            if (ids != null && ids.length == 1 && ids[0] != null && ids[0].matches("[0-9]{1,19}")) {
+                resourceId = ids[0];
+            }
+        }
+        if (!StringUtils.hasText(resourceName)) resourceName = findResourceName(body, 0);
         if (!StringUtils.hasText(resourceName)) resourceName = findNamedValue(pathVariables);
         if (!StringUtils.hasText(resourceName)) resourceName = findNamedParameter(parameters);
         return new Summary(parametersSummary, resourceType, resourceId, resourceName);
+    }
+
+    private static String movedGroupName(JsonNode body) {
+        String source = objectName(body.path("sourceGroup").asText(null));
+        JsonNode target = body.path("targetGroup");
+        if (source == null || !target.isTextual()) return source;
+        String destination = objectName(target.asText());
+        return limit(source + " → " + (destination == null ? "根目录" : destination), 128);
+    }
+
+    private static String objectName(String value) {
+        return StringUtils.hasText(value) ? limit(safeValue(value.trim()), 128) : null;
     }
 
     private static Map<String, String> pathVariables(HttpServletRequest request) {
@@ -280,6 +340,7 @@ public class AuditLogRequestDetails {
     static String sanitizeText(String value) {
         if (value == null) return "";
         String sanitized = EMBEDDED_CREDENTIALS.matcher(value).replaceAll("$1[凭证已脱敏]@");
+        sanitized = QUOTED_KEY_VALUE_SECRET.matcher(sanitized).replaceAll("$1[已脱敏]");
         sanitized = KEY_VALUE_SECRET.matcher(sanitized).replaceAll("$1$2[已脱敏]");
         sanitized = EMAIL_ADDRESS.matcher(sanitized).replaceAll("[邮箱已脱敏]");
         return limit(sanitized, MAX_VALUE_LENGTH);

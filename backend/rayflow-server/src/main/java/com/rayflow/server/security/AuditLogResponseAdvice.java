@@ -2,7 +2,12 @@ package com.rayflow.server.security;
 
 import com.rayflow.common.result.R;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.model.response.flink.FlinkClusterCheckResponse;
+import com.rayflow.server.model.response.flink.FlinkSqlValidateResponse;
+import com.rayflow.server.model.response.job.JobImportValidationResponse;
 import com.rayflow.server.model.response.resource.BatchOperationResponse;
+import com.rayflow.server.model.response.resource.DataSourceInspection;
+import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
@@ -47,11 +52,27 @@ public class AuditLogResponseAdvice implements ResponseBodyAdvice<Object> {
         if (result.getCode() != ResultCode.SUCCESS.getCode()) {
             return StringUtils.hasText(result.getMsg()) ? result.getMsg() : "接口返回失败";
         }
-        if (Boolean.FALSE.equals(result.getData())) {
+        Object data = result.getData();
+        if (Boolean.FALSE.equals(data)) {
             return "操作未成功（接口返回 false）";
         }
-        if (result.getData() instanceof BatchOperationResponse batch && batch.getFailed() > 0) {
+        if (data instanceof BatchOperationResponse batch && batch.getFailed() > 0) {
             return "批量操作部分失败：成功 " + batch.getSucceeded() + "，失败 " + batch.getFailed();
+        }
+        if (data instanceof DataSourceInspection.Check check && !check.reachable()) {
+            return StringUtils.hasText(check.message()) ? check.message() : "数据源连接检测失败";
+        }
+        if (data instanceof FlinkClusterCheckResponse check && !check.isClusterReachable()) {
+            return StringUtils.hasText(check.getFailureReason()) ? check.getFailureReason() : "Flink 运行时不可达";
+        }
+        if (data instanceof JobImportValidationResponse validation && !validation.isValid()) {
+            return "作业导入校验未通过";
+        }
+        if (data instanceof SchedulerValidationResponse validation && Boolean.FALSE.equals(validation.getValid())) {
+            return "工作流校验未通过";
+        }
+        if (data instanceof FlinkSqlValidateResponse validation && Boolean.FALSE.equals(validation.getValid())) {
+            return StringUtils.hasText(validation.getMessage()) ? validation.getMessage() : "Flink SQL 校验未通过";
         }
         return null;
     }

@@ -489,7 +489,7 @@ export const useCreateFlinkJarResource = <TError = ErrorType<RVoid>,
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/flink/jar-resources/upload?${stringifiedParams}` : `/api/flink/jar-resources/upload`
+  return stringifiedParams.length > 0 ? `/api/flink/jar-resources:upload?${stringifiedParams}` : `/api/flink/jar-resources:upload`
 }
 
 /**

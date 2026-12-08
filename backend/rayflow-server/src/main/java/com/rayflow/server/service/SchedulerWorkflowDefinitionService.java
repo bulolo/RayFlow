@@ -314,7 +314,7 @@ public class SchedulerWorkflowDefinitionService {
                 if (!NODE_TYPE_SHELL.equals(node.getNodeType())) response.setJobRuntimeMode(summary.job().getRuntimeMode());
                 if (NODE_TYPE_FLINK.equals(node.getNodeType())) response.setJobRuntimeName(summary.runtimeName());
                 if (com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_DB_SQL.equals(node.getNodeType())) {
-                    response.setStarrocksConnectionName(summary.starrocksConnectionName());
+                    response.setDatabaseConnectionName(summary.databaseConnectionName());
                 }
                 response.setJobLatestVersion(latestVersion == null ? null : latestVersion.getVersionName());
                 response.setJobLatestVersionImagePublishStatus(latestVersion == null ? null : latestVersion.getImagePublishStatus());
@@ -423,7 +423,7 @@ public class SchedulerWorkflowDefinitionService {
             Job job,
             JobVersion latestVersion,
             String runtimeName,
-            String starrocksConnectionName) {
+            String databaseConnectionName) {
     }
 
     private SchedulerNodeRequest toNodeRequest(SchedulerWorkflowNode node) {

@@ -30,7 +30,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Tag(name = "Flink Jar Resource Management")
 @RestController
-@RequestMapping("/api/flink/jar-resources")
+@RequestMapping("/api/flink")
 @RequiredArgsConstructor
 @RequireWorkspacePermission("jar-resource")
 public class FlinkJarResourceController {
@@ -38,7 +38,7 @@ public class FlinkJarResourceController {
     private final FlinkJarResourceService flinkJarResourceService;
 
     @Operation(summary = "获取 Flink JAR 资源列表", operationId = "listFlinkJarResources")
-    @GetMapping
+    @GetMapping("/jar-resources")
     public R<PageResponse<FlinkJarResourceResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "keyword", required = false) String keyword,
@@ -59,20 +59,20 @@ public class FlinkJarResourceController {
     }
 
     @Operation(summary = "获取 Flink JAR 资源详情", operationId = "getFlinkJarResource")
-    @GetMapping("/{id}")
+    @GetMapping("/jar-resources/{id}")
     public R<FlinkJarResourceResponse> detail(@PathVariable Long id) {
         return R.ok(FlinkJarResourceResponse.from(flinkJarResourceService.getRequired(id)));
     }
 
     @Operation(summary = "创建 Flink JAR 资源", operationId = "createFlinkJarResource")
-    @PostMapping
+    @PostMapping("/jar-resources")
     public R<Void> create(@Valid @RequestBody FlinkJarResourceRequest request) {
         flinkJarResourceService.createResource(ResourceConverter.toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "上传 Flink JAR 资源", operationId = "uploadFlinkJarResource")
-    @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/jar-resources:upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public R<FlinkJarResourceResponse> upload(
             @RequestPart("file") MultipartFile file,
             @RequestParam(name = "resourceName", required = false) String resourceName,
@@ -94,14 +94,14 @@ public class FlinkJarResourceController {
     }
 
     @Operation(summary = "更新 Flink JAR 资源", operationId = "updateFlinkJarResource")
-    @PutMapping("/{id}")
+    @PutMapping("/jar-resources/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlinkJarResourceRequest request) {
         flinkJarResourceService.updateResource(id, ResourceConverter.toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "删除 Flink JAR 资源", operationId = "deleteFlinkJarResource")
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/jar-resources/{id}")
     public R<Void> delete(@PathVariable Long id) {
         flinkJarResourceService.deleteResource(id);
         return R.ok();

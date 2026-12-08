@@ -1,5 +1,6 @@
 package com.rayflow.server.model.response.job;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.rayflow.server.model.enums.JobTypeCompatibility;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonAlias;
@@ -98,9 +99,12 @@ public class JobExportDocument extends StrictImportNode {
             this.executionMode = JobTypeCompatibility.normalizeExecutionMode(executionMode);
         }
         @JsonAlias("starrocksExecutionMode")
-        private String starrocksStatementType;
-        private String starrocksResultAssertions;
-        private String starrocksAssertionLogic;
+        @JsonProperty("starrocksStatementType")
+        private String databaseSqlStatementType;
+        @JsonProperty("starrocksResultAssertions")
+        private String databaseSqlResultAssertions;
+        @JsonProperty("starrocksAssertionLogic")
+        private String databaseSqlAssertionLogic;
         private String content;
         private Boolean generateLineage;
         @Size(max = 1024, message = "Shell 工作目录不能超过 1024 字符")

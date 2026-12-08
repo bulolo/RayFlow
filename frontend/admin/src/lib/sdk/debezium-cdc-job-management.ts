@@ -793,7 +793,7 @@ export const useDeployDebeziumCdcJob = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/debezium/jobs/${encodeURIComponent(String(id))}/cdc-check`
+  return `/api/debezium/jobs/${encodeURIComponent(String(id))}:check-cdc`
 }
 
 /**
@@ -863,7 +863,7 @@ export const useCheckDebeziumCdcJobSourceTableCdc = <TError = ErrorType<RVoid>,
 
 
 
-  return `/api/debezium/jobs/sync-deployment-status`
+  return `/api/debezium/jobs:sync-deployment-status`
 }
 
 /**
@@ -933,7 +933,7 @@ export const useSyncAllDebeziumCdcJobDeploymentStatus = <TError = ErrorType<RVoi
 
 
 
-  return `/api/debezium/jobs/actions/cdc-check`
+  return `/api/debezium/jobs:check-cdc`
 }
 
 /**
