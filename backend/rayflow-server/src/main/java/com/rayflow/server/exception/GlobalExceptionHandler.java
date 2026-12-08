@@ -4,7 +4,9 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.R;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.security.AuditLogRequestContext;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -22,6 +24,7 @@ import org.springframework.web.context.request.async.AsyncRequestNotUsableExcept
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.util.DisconnectedClientHelper;
 
 /**
  * 全局异常处理
@@ -116,11 +119,17 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public R<Void> handleException(Exception e, HttpServletRequest request) {
+    public ResponseEntity<R<Void>> handleException(Exception e, HttpServletRequest request,
+                                                   HttpServletResponse response) {
+        if (request.getDispatcherType() == DispatcherType.ASYNC
+                && response.isCommitted()
+                && DisconnectedClientHelper.isClientDisconnectedException(e)) {
+            log.debug("Client disconnected during async response: {}", e.getMessage());
+            return null;
+        }
         log.error("Unexpected exception", e);
         setAuditFailure(request, "服务器内部错误");
-        return R.fail(ResultCode.INTERNAL_ERROR.getCode(), "服务器内部错误");
+        return ResponseEntity.internalServerError().body(R.fail(ResultCode.INTERNAL_ERROR.getCode(), "服务器内部错误"));
     }
 
     private static void setAuditFailure(HttpServletRequest request, String reason) {
