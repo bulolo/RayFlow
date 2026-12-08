@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import {
   ApiError,
+  getListPaimonTablesQueryOptions,
   type PaimonCatalogResponse,
   useDeletePaimonDatabase,
   useDeletePaimonTable,
@@ -16,8 +17,8 @@ import {
   useListPaimonDatabases,
   useListPaimonTableFiles,
   useListPaimonTableSnapshots,
-  useListPaimonTables,
 } from '@/shared/api';
+import { useQueries } from '@tanstack/react-query';
 import {
   Columns3,
   Database,
@@ -29,6 +30,7 @@ import {
   Info,
   Loader2,
   RefreshCw,
+  Search,
   Table2,
   Trash2,
 } from 'lucide-react';
@@ -56,6 +58,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
   const deleteTable = useDeletePaimonTable();
   const [selectedDatabase, setSelectedDatabase] = useState('');
   const [selectedTable, setSelectedTable] = useState('');
+  const [tableSearch, setTableSearch] = useState('');
   const [pendingDelete, setPendingDelete] = useState<PendingPaimonDelete | null>(null);
   const [activeDelete, setActiveDelete] = useState<ActivePaimonDelete | null>(null);
   const [activeDetail, setActiveDetail] = useState<
@@ -77,17 +80,26 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
     },
   });
   const databaseRows = databases.data ?? [];
-  const selectedDatabaseExists = databaseRows.some((database) => database.databaseName === selectedDatabase);
-  const resolvedDatabase = selectedDatabaseExists ? selectedDatabase : '';
+  const databaseNames = databaseRows.flatMap(({ databaseName }) => databaseName ? [databaseName] : []);
+  const resolvedDatabase = databaseNames.includes(selectedDatabase) ? selectedDatabase : '';
 
-  const tables = useListPaimonTables(catalogId, resolvedDatabase, refreshParams, {
-    query: {
-      enabled: Boolean(catalogId && resolvedDatabase),
-      retry: false,
-    },
+  const tableKeyword = tableSearch.trim().toLowerCase();
+  const tableDatabaseNames = tableKeyword ? databaseNames : resolvedDatabase ? [resolvedDatabase] : [];
+  const tableQueries = useQueries({
+    queries: tableDatabaseNames.map((databaseName) => getListPaimonTablesQueryOptions(
+      catalogId, databaseName, refreshParams, { query: { enabled: Boolean(catalogId), retry: false } },
+    )),
   });
-  const tableRows = tables.data ?? [];
-  const selectedTableExists = tableRows.some((table) => table.tableName === selectedTable);
+  const tablesByDatabase = new Map(tableDatabaseNames.map((name, index) => [name, tableQueries[index]]));
+  const tables = tablesByDatabase.get(resolvedDatabase);
+  const visibleDatabases = databaseNames.flatMap((databaseName) => {
+    const listedTables = tablesByDatabase.get(databaseName)?.data ?? [];
+    const matchingTables = tableKeyword
+      ? listedTables.filter((table) => table.tableName?.toLowerCase().includes(tableKeyword))
+      : listedTables;
+    return !tableKeyword || matchingTables.length ? [{ databaseName, matchingTables }] : [];
+  });
+  const selectedTableExists = tables?.data?.some((table) => table.tableName === selectedTable);
   const resolvedTable = selectedTableExists ? selectedTable : '';
   const schema = useGetPaimonTableSchema(catalogId, resolvedDatabase, resolvedTable, refreshParams, {
     query: {
@@ -145,7 +157,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
   );
   const refetchBrowser = useEffectEvent(() => {
     void databases.refetch();
-    if (resolvedDatabase) void tables.refetch();
+    tableQueries.forEach((query) => void query.refetch());
     if (resolvedDatabase && resolvedTable && activeDetail === 'definition') void definition.refetch();
     if (resolvedDatabase && resolvedTable && activeDetail === 'schema') void schema.refetch();
     if (resolvedDatabase && resolvedTable && activeDetail === 'snapshots') void snapshots.refetch();
@@ -189,7 +201,8 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
     );
   }
 
-  const loadingTree = databases.isFetching || tables.isFetching;
+  const loadingTree = databases.isFetching || tableQueries.some((query) => query.isFetching);
+  const searchError = Boolean(tableKeyword && (databases.error || tableQueries.some((query) => query.isError)));
   const detailLoading =
     (activeDetail === 'definition' && definition.isFetching) ||
     (activeDetail === 'schema' && schema.isFetching) ||
@@ -197,7 +210,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
     (activeDetail === 'files' && files.isFetching);
   const detailError =
     databases.error ||
-    (resolvedDatabase ? tables.error : null) ||
+    tables?.error ||
     (resolvedDatabase && resolvedTable && activeDetail === 'definition' ? definition.error : null) ||
     (resolvedDatabase && resolvedTable && activeDetail === 'schema' ? schema.error : null) ||
     (resolvedDatabase && resolvedTable && activeDetail === 'snapshots' ? snapshots.error : null) ||
@@ -283,7 +296,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
           setFilesPage(1);
           clearDrilldown();
         }
-        await tables.refetch();
+        await tablesByDatabase.get(target.databaseName)?.refetch();
         toast.success(`Paimon Table「${target.tableName}」已删除`);
       } else {
         await deleteDatabase.mutateAsync({ id: catalogId, databaseName: target.databaseName });
@@ -384,7 +397,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
 
         <div className="flex min-h-0 flex-col gap-0 xl:flex-row">
           <div
-            className="relative grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] border-r border-border-subtle bg-white xl:shrink-0"
+            className="relative grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] border-r border-border-subtle bg-white xl:shrink-0"
             style={{ width: `min(100%, ${treeWidth}px)` }}
           >
             <Tooltip
@@ -407,15 +420,36 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
               </div>
               <span className="text-xs font-bold text-slate-400">{databaseRows.length} DB</span>
             </div>
+            <div className="border-b border-border-subtle px-3 py-2">
+              <label className="flex min-w-0 items-center gap-2 rounded-md border border-input px-2.5 focus-within:ring-1 focus-within:ring-primary">
+                <Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                <input
+                  type="search"
+                  aria-label="搜索当前 Catalog 的表名"
+                  placeholder="搜索表名"
+                  value={tableSearch}
+                  onChange={(event) => setTableSearch(event.target.value)}
+                  className="h-8 min-w-0 flex-1 bg-transparent text-xs outline-none"
+                />
+              </label>
+            </div>
             <div className="min-h-0 overflow-auto p-3">
               {databases.isLoading ? (
                 <div className="px-2 py-8 text-center text-xs font-semibold text-slate-400">
                   正在加载 Database...
                 </div>
-              ) : databaseRows.length ? (
+              ) : visibleDatabases.length || tableKeyword ? (
                 <div className="space-y-2">
-                  {databaseRows.map((database) => {
-                    const databaseName = database.databaseName ?? '';
+                  {tableKeyword && loadingTree ? (
+                    <div role="status" className="px-2 py-2 text-xs text-slate-500">正在搜索表名…</div>
+                  ) : null}
+                  {searchError ? (
+                    <div role="status" className="px-2 py-2 text-xs text-amber-700">部分库表加载失败，请刷新后重试。</div>
+                  ) : null}
+                  {tableKeyword && !loadingTree && !searchError && !visibleDatabases.length ? (
+                    <div role="status" className="px-2 py-3 text-xs text-slate-500">没有匹配的表</div>
+                  ) : null}
+                  {visibleDatabases.map(({ databaseName, matchingTables }) => {
                     const activeDatabase = resolvedDatabase === databaseName;
                     return (
                       <div
@@ -426,28 +460,35 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
                         )}
                       >
                         <div className={cn('flex items-center', activeDatabase && 'bg-primary/5')}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedDatabase((current) =>
-                                current === databaseName ? '' : databaseName,
-                              );
-                              setSelectedTable('');
-                              setFilesPath('');
-                              setFilesPage(1);
-                              clearDrilldown();
-                            }}
-                            className={`flex h-9 min-w-0 flex-1 items-center justify-between pl-3 pr-2 text-left text-xs font-bold transition ${
-                              activeDatabase
-                                ? 'text-primary'
-                                : 'text-slate-700 hover:bg-slate-50 hover:text-primary'
-                            }`}
-                          >
-                            <span className="truncate">{databaseName}</span>
-                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-400">
-                              {activeDatabase ? '收起' : '展开'}
+                          {tableKeyword ? (
+                            <span className="flex h-9 min-w-0 flex-1 items-center truncate px-3 text-xs font-bold text-slate-700">
+                              {databaseName}
                             </span>
-                          </button>
+                          ) : (
+                            <button
+                              type="button"
+                              aria-expanded={activeDatabase}
+                              onClick={() => {
+                                setSelectedDatabase((current) =>
+                                  current === databaseName ? '' : databaseName,
+                                );
+                                setSelectedTable('');
+                                setFilesPath('');
+                                setFilesPage(1);
+                                clearDrilldown();
+                              }}
+                              className={`flex h-9 min-w-0 flex-1 items-center justify-between pl-3 pr-2 text-left text-xs font-bold transition ${
+                                activeDatabase
+                                  ? 'text-primary'
+                                  : 'text-slate-700 hover:bg-slate-50 hover:text-primary'
+                              }`}
+                            >
+                              <span className="truncate">{databaseName}</span>
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-400">
+                                {activeDatabase ? '收起' : '展开'}
+                              </span>
+                            </button>
+                          )}
                           <Tooltip content="删除空 Database" side="right">
                             <button
                               type="button"
@@ -460,14 +501,14 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
                             </button>
                           </Tooltip>
                         </div>
-                        {activeDatabase ? (
+                        {activeDatabase || tableKeyword ? (
                           <div className="border-t border-slate-100 p-1.5">
-                            {tables.isFetching ? (
+                            {!tableKeyword && tables?.isFetching ? (
                               <div className="px-2 py-3 text-xs font-semibold text-slate-400">加载表...</div>
-                            ) : tableRows.length ? (
-                              tableRows.map((table) => {
+                            ) : matchingTables.length ? (
+                              matchingTables.map((table) => {
                                 const tableName = table.tableName ?? '';
-                                const activeTable = resolvedTable === tableName;
+                                const activeTable = activeDatabase && resolvedTable === tableName;
                                 return (
                                   <div
                                     key={`${databaseName}.${tableName}`}
@@ -479,6 +520,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
                                     <button
                                       type="button"
                                       onClick={() => {
+                                        setSelectedDatabase(databaseName);
                                         setSelectedTable(tableName);
                                         setFilesPath('');
                                         setFilesPage(1);
@@ -510,7 +552,9 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
                                 );
                               })
                             ) : (
-                              <div className="px-2 py-3 text-xs font-semibold text-slate-400">暂无表</div>
+                              <div className="px-2 py-3 text-xs font-semibold text-slate-400">
+                                暂无表
+                              </div>
                             )}
                           </div>
                         ) : null}
