@@ -26,6 +26,8 @@ DECLARE
   v_checkpoint_sql TEXT;
   v_word_count_output_uri TEXT;
   v_quickstart_sql TEXT;
+  v_http_post_sql TEXT;
+  v_http_get_sql TEXT;
   v_overwrite_sql TEXT;
   v_remove_orphan_sql TEXT;
   v_ods_sql TEXT;
@@ -330,6 +332,100 @@ FROM (
 )
 WHERE rank_no <= 3;
 $job$;
+
+  v_http_post_sql := $job$
+-- POST 请求体中的 GraphQL query 按洲代码查询已有数据。EU 表示欧洲。
+SET 'execution.runtime-mode' = 'batch';
+
+${rayflow-paimon-catalog}
+
+CREATE DATABASE IF NOT EXISTS learning;
+
+CREATE TEMPORARY TABLE countries_response (
+  code STRING,
+  name STRING,
+  continent ROW<code STRING, name STRING>
+) WITH (
+  'connector' = 'rayflow-http-batch',
+  'http.url' = 'https://countries.trevorblades.com/',
+  'http.method' = 'POST',
+  'http.request.headers' = '{"Content-Type":"application/json"}',
+  'http.request.body' = '{"query":"query EuropeanCountries($continent: String!) { countries(filter: {continent: {eq: $continent}}) { code name continent { code name } } }","variables":{"continent":"EU"}}',
+  'http.response.records.path' = '$.data.countries'
+);
+
+CREATE TABLE IF NOT EXISTS learning.http_post_europe_countries (
+  country_code STRING,
+  country_name STRING,
+  continent_code STRING,
+  continent_name STRING,
+  PRIMARY KEY (country_code) NOT ENFORCED
+) WITH ('bucket' = '1');
+
+INSERT INTO learning.http_post_europe_countries
+SELECT code, name, continent.code, continent.name FROM countries_response;
+$job$;
+
+  INSERT INTO rf_job (
+    job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
+    cluster_id, status, publish_status, content, args, flink_config, parallelism,
+    description, doc_url, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
+  )
+  SELECT
+    'learning-http-post-to-paimon', 'learning/flink', 'SQL', 'BATCH', 'REST', 'standalone',
+    v_cluster_id, 'CREATED', 'PUBLISHED', v_http_post_sql, '',
+    '{"table.exec.resource.default-parallelism":"1"}', 1,
+    '学习示例 - HTTP POST 只读查询：在请求体指定欧洲，读取国家和地区后写入 learning.http_post_europe_countries。',
+    'https://github.com/trevorblades/countries', 'learning,http,post,flink,paimon,batch', v_channel_id, 'FAILED', v_tenant_id, v_user_id
+  WHERE NOT EXISTS (
+    SELECT 1 FROM rf_job WHERE tenant_id = v_tenant_id AND job_name = 'learning-http-post-to-paimon'
+  );
+
+  v_http_get_sql := $job$
+SET 'execution.runtime-mode' = 'batch';
+
+${rayflow-paimon-catalog}
+
+CREATE DATABASE IF NOT EXISTS learning;
+
+CREATE TEMPORARY TABLE countries_response (
+  code STRING,
+  name STRING,
+  continent ROW<code STRING, name STRING>
+) WITH (
+  'connector' = 'rayflow-http-batch',
+  'http.url' = 'https://countries.trevorblades.com/',
+  'http.method' = 'GET',
+  'http.request.query' = '{"query":"query AllCountries { countries { code name continent { code name } } }"}',
+  'http.response.records.path' = '$.data.countries'
+);
+
+CREATE TABLE IF NOT EXISTS learning.http_get_countries (
+  country_code STRING,
+  country_name STRING,
+  continent_code STRING,
+  continent_name STRING,
+  PRIMARY KEY (country_code) NOT ENFORCED
+) WITH ('bucket' = '1');
+
+INSERT INTO learning.http_get_countries
+SELECT code, name, continent.code, continent.name FROM countries_response;
+$job$;
+
+  INSERT INTO rf_job (
+    job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
+    cluster_id, status, publish_status, content, args, flink_config, parallelism,
+    description, doc_url, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
+  )
+  SELECT
+    'learning-http-get-to-paimon', 'learning/flink', 'SQL', 'BATCH', 'REST', 'standalone',
+    v_cluster_id, 'CREATED', 'PUBLISHED', v_http_get_sql, '',
+    '{"table.exec.resource.default-parallelism":"1"}', 1,
+    '学习示例 - HTTP GET：通过 URL 查询参数读取国家和地区目录，写入 learning.http_get_countries。',
+    'https://github.com/trevorblades/countries', 'learning,http,get,query,flink,paimon,batch', v_channel_id, 'FAILED', v_tenant_id, v_user_id
+  WHERE NOT EXISTS (
+    SELECT 1 FROM rf_job WHERE tenant_id = v_tenant_id AND job_name = 'learning-http-get-to-paimon'
+  );
 
   v_quickstart_sql := $job$
 -- Paimon 快速上手：创建一张最小订单表并写入三条数据。
@@ -1044,6 +1140,8 @@ $job$;
   WHERE j.tenant_id = v_tenant_id
     AND j.job_name IN (
       'learning-paimon-quickstart',
+      'learning-http-post-to-paimon',
+      'learning-http-get-to-paimon',
       'learning-preview-select-values',
       'learning-preview-select-bounded',
       'learning-preview-insert-mapping',

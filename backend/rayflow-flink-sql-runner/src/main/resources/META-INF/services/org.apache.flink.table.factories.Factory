@@ -1,1 +1,2 @@
 com.rayflow.flink.sqlrunner.PreviewDynamicTableSinkFactory
+com.rayflow.flink.sqlrunner.HttpBatchTableSourceFactory
