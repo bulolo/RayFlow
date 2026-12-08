@@ -3,6 +3,8 @@ package com.rayflow.server.service;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.StarRocksConnection;
+import com.rayflow.server.model.enums.DataSourceEngine;
+import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,24 +29,62 @@ public class SchedulerStarRocksSqlService {
     private static final int MAX_LOGGED_ROWS = 20;
     private static final int MAX_LOGGED_CELL_LENGTH = 512;
 
+    private static final int DEFAULT_QUERY_TIMEOUT_MINUTES = 5;
     private final StarRocksConnectionService connectionService;
+    @Resource
+    private DataSourceConnectionService dataSourceConnectionService;
     private final ConcurrentMap<String, Statement> runningStatements = new ConcurrentHashMap<>();
     private final Set<String> cancellationRequests = ConcurrentHashMap.newKeySet();
 
     public QuerySummary execute(String executionKey, Long connectionId, Long tenantId, String rawSql, String statementType, int timeoutMinutes) {
         StarRocksConnection connection = connectionService.getRequiredForTenant(connectionId, tenantId);
         String sql = StarRocksSchedulerSql.validate(rawSql, statementType);
+        return executeJdbc(executionKey, connectionId, tenantId, sql, statementType, timeoutMinutes, false,
+                timeout -> connectionService.openJdbcConnection(connection, timeout));
+    }
+
+    public QuerySummary executeDataSource(String executionKey, Long connectionId, Long tenantId, String rawSql,
+                                          String statementType, int timeoutMinutes) {
+        var source = dataSourceConnectionService.requireSqlJobSource(connectionId, tenantId);
+        String sql = DatabaseReadOnlySql.validate(rawSql, statementType, source.getEngine());
+        int queryTimeout = timeoutMinutes > 0 ? timeoutMinutes : DEFAULT_QUERY_TIMEOUT_MINUTES;
+        return executeJdbc(executionKey, connectionId, tenantId, sql, "QUERY", queryTimeout, true, timeout -> {
+            Connection connection = dataSourceConnectionService.openSqlJobConnection(source, timeout);
+            try {
+                if (source.getEngine() == DataSourceEngine.POSTGRESQL || source.getEngine() == DataSourceEngine.MYSQL) {
+                    connection.setReadOnly(true);
+                }
+                if (source.getEngine() != DataSourceEngine.DORIS) {
+                    connection.setAutoCommit(false);
+                }
+                if (source.getEngine() == DataSourceEngine.POSTGRESQL && source.getNamespaceName() != null) {
+                    connection.setSchema(source.getNamespaceName());
+                }
+                return connection;
+            } catch (Exception failure) {
+                try {
+                    connection.close();
+                } catch (Exception suppressed) {
+                    failure.addSuppressed(suppressed);
+                }
+                throw failure;
+            }
+        });
+    }
+
+    private QuerySummary executeJdbc(String executionKey, Long connectionId, Long tenantId, String sql,
+                                     String statementType, int timeoutMinutes, boolean nativeSource, JdbcConnection opener) {
         int timeoutSeconds = timeoutMinutes <= 0 ? 0 : (int) Math.min((long) timeoutMinutes * 60, Integer.MAX_VALUE);
         int socketTimeoutMillis = timeoutSeconds <= 0
                 ? 0
                 : (int) Math.min((long) timeoutSeconds * 1_000 + 5_000, Integer.MAX_VALUE);
-        try (Connection jdbcConnection = connectionService.openJdbcConnection(connection, socketTimeoutMillis);
+        try (Connection jdbcConnection = opener.open(socketTimeoutMillis);
             Statement statement = jdbcConnection.createStatement()) {
             if (executionKey != null) {
                 synchronized (runningStatements) {
                     runningStatements.put(executionKey, statement);
                     if (cancellationRequests.remove(executionKey)) {
-                        statement.cancel();
+                        throw new IllegalStateException("SQL 已取消");
                     }
                 }
             }
@@ -80,8 +120,16 @@ public class SchedulerStarRocksSqlService {
                     }
                 }
                 return new QuerySummary(count, samples, count > MAX_LOGGED_ROWS, firstRow, false, -1);
+            } finally {
+                if (nativeSource && !jdbcConnection.getAutoCommit()) {
+                    jdbcConnection.rollback();
+                }
             }
         } catch (Exception e) {
+            if (nativeSource) {
+                var failure = DataSourceInspector.failed(e);
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), failure.message());
+            }
             log.warn("Scheduler StarRocks SQL execution failed: connectionId={}, tenantId={}", connectionId, tenantId, e);
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 执行失败: " + e.getMessage());
         } finally {
@@ -116,6 +164,11 @@ public class SchedulerStarRocksSqlService {
         return value.length() <= MAX_LOGGED_CELL_LENGTH
                 ? value
                 : value.substring(0, MAX_LOGGED_CELL_LENGTH) + "…";
+    }
+
+    @FunctionalInterface
+    private interface JdbcConnection {
+        Connection open(int socketTimeoutMillis) throws Exception;
     }
 
     public record QuerySummary(

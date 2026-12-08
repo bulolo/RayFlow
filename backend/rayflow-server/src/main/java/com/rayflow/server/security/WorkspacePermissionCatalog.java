@@ -28,7 +28,7 @@ public final class WorkspacePermissionCatalog {
             module("flink-job", "Flink 作业（SQL / JAR）", "开发运维",
                     with(CRUD, "copy", "复制作业", "run", "运行与调试", "stop", "停止与取消",
                             "publish", "发布版本与构建镜像", "savepoint", "保存点与恢复", "transfer", "导入、导出与差异对比")),
-            module("starrocks-sql-job", "StarRocks SQL 作业", "开发运维",
+            module("starrocks-sql-job", "数据库 SQL 作业", "开发运维",
                     with(CRUD, "copy", "复制作业", "run", "运行与调试", "stop", "停止与取消",
                             "publish", "发布版本", "transfer", "导入与导出作业")),
             module("shell-job", "Shell 作业", "开发运维",

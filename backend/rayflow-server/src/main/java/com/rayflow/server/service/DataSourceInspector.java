@@ -194,6 +194,10 @@ public class DataSourceInspector {
     }
 
     private static Connection jdbc(DataSourceConnection config, String password) throws Exception {
+        return jdbc(config, password, 5000);
+    }
+
+    static Connection jdbc(DataSourceConnection config, String password, int socketTimeoutMillis) throws Exception {
         requireNetworkHost(config.getAddress());
         String address = config.getAddress() + ":" + config.getPort();
         String databaseName = config.getDatabaseName();
@@ -207,21 +211,21 @@ public class DataSourceInspector {
         String url = switch (config.getEngine()) {
             case MYSQL, STARROCKS, DORIS -> {
                 properties.setProperty("connectTimeout", "5000");
-                properties.setProperty("socketTimeout", "5000");
+                properties.setProperty("socketTimeout", Integer.toString(socketTimeoutMillis));
                 properties.setProperty("sslMode", config.isTls() ? "VERIFY_IDENTITY" : "DISABLED");
                 if (!config.isTls()) properties.setProperty("allowPublicKeyRetrieval", "true");
                 yield "jdbc:mysql://" + address + "/" + database;
             }
             case POSTGRESQL -> {
                 properties.setProperty("connectTimeout", "5");
-                properties.setProperty("socketTimeout", "5");
+                properties.setProperty("socketTimeout", Long.toString((socketTimeoutMillis + 999L) / 1000));
                 properties.setProperty("sslmode", config.isTls() ? "verify-full" : "disable");
                 yield "jdbc:postgresql://" + address + "/" + database;
             }
             case SQLSERVER -> {
                 properties.setProperty("databaseName", config.getDatabaseName());
                 properties.setProperty("loginTimeout", "5");
-                properties.setProperty("socketTimeout", "5000");
+                properties.setProperty("socketTimeout", Integer.toString(socketTimeoutMillis));
                 properties.setProperty("encrypt", Boolean.toString(config.isTls()));
                 properties.setProperty("trustServerCertificate", "false");
                 yield "jdbc:sqlserver://" + address;

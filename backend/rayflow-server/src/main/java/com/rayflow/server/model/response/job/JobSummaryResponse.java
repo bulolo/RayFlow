@@ -22,6 +22,7 @@ public class JobSummaryResponse {
     private Long clusterId;
     private Long serverConnectionId;
     private Long starrocksConnectionId;
+    private Long dataSourceConnectionId;
     private String status;
     private String publishStatus;
     private String flinkJobId;
@@ -49,6 +50,7 @@ public class JobSummaryResponse {
                 .clusterId(job.getClusterId())
                 .serverConnectionId(job.getServerConnectionId())
                 .starrocksConnectionId(job.getStarrocksConnectionId())
+                .dataSourceConnectionId(job.getDataSourceConnectionId())
                 .status(job.getStatus())
                 .publishStatus(job.getPublishStatus())
                 .flinkJobId(job.getFlinkJobId())

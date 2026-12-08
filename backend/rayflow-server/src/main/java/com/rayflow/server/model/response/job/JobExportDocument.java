@@ -137,6 +137,9 @@ public class JobExportDocument extends StrictImportNode {
         @Valid
         private StarRocksReference starRocks;
         @Valid
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private DataSourceReference dataSource;
+        @Valid
         @Builder.Default
         private List<ResourceReference> dependencies = new ArrayList<>();
         @Valid
@@ -173,6 +176,18 @@ public class JobExportDocument extends StrictImportNode {
     public static class StarRocksReference extends StrictImportNode {
         @NotBlank(message = "StarRocks 连接名称不能为空")
         private String name;
+    }
+
+    @Data
+    @EqualsAndHashCode(callSuper = false)
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class DataSourceReference extends StrictImportNode {
+        @NotBlank(message = "数据源名称不能为空")
+        private String name;
+        @jakarta.validation.constraints.NotNull(message = "数据源类型不能为空")
+        private com.rayflow.server.model.enums.DataSourceEngine engine;
     }
 
     @Data

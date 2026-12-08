@@ -45,6 +45,8 @@ public class Job {
     /** StarRocks SQL 作业连接 ID */
     private Long starrocksConnectionId;
 
+    private Long dataSourceConnectionId;
+
     /** StarRocks SQL 语句类型: QUERY / COMMAND */
     private String starrocksStatementType;
 

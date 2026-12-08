@@ -157,17 +157,21 @@ class SchedulerNodeExecutor {
             nodeExecution.setStatus(EXECUTION_STATUS_RUNNING);
             String startMessage = "COMMAND".equals(statementType)
                     ? "开始执行 StarRocks 数据变更 SQL"
-                    : "开始执行 StarRocks SQL 查询";
+                    : "开始执行数据库 SQL 查询";
             nodeExecution.setMessage(attempt == 0 ? startMessage : "开始第 " + attempt + " 次重试：" + startMessage);
             nodeExecution.setStartedAt(LocalDateTime.now());
             nodeExecutionMapper.updateById(nodeExecution);
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, attempt == 0 ? "INFO" : "WARN",
                     attempt == 0 ? "NODE_STARROCKS_SQL_STARTED" : "NODE_RETRYING", nodeExecution.getMessage());
             try {
-                SchedulerStarRocksSqlService.QuerySummary result = schedulerStarRocksSqlService.execute(
-                        starRocksNodeExecutionKey(nodeExecution.getId()), runtimeJob.getStarrocksConnectionId(), execution.getTenantId(),
-                        variableService.renderText(runtimeJob.getContent(), execution.getTenantId(), workflowVariables, true),
-                        statementType, defaultInt(node.getTimeoutMinutes(), 0));
+                String executionKey = starRocksNodeExecutionKey(nodeExecution.getId());
+                String sql = variableService.renderText(runtimeJob.getContent(), execution.getTenantId(), workflowVariables, true);
+                int timeoutMinutes = defaultInt(node.getTimeoutMinutes(), 0);
+                SchedulerStarRocksSqlService.QuerySummary result = runtimeJob.getDataSourceConnectionId() == null
+                        ? schedulerStarRocksSqlService.execute(executionKey, runtimeJob.getStarrocksConnectionId(),
+                                execution.getTenantId(), sql, statementType, timeoutMinutes)
+                        : schedulerStarRocksSqlService.executeDataSource(executionKey, runtimeJob.getDataSourceConnectionId(),
+                                execution.getTenantId(), sql, statementType, timeoutMinutes);
                 executionState.requireRunning(execution.getId());
                 SchedulerResultAssertionEvaluator.Evaluation evaluation = result.command()
                         ? new SchedulerResultAssertionEvaluator.Evaluation(true, "写入成功")
@@ -176,7 +180,7 @@ class SchedulerNodeExecutor {
                         : new SchedulerResultAssertionEvaluator.Evaluation(true, "查询成功，未配置结果断言");
                 String countMessage = result.command()
                         ? "StarRocks 写入语句执行完成，影响 " + result.affectedRows() + " 行"
-                        : "StarRocks SQL 查询完成，返回 " + (result.truncated() ? "至少 " : "") + result.rowCount() + " 行";
+                        : "数据库 SQL 查询完成，返回 " + (result.truncated() ? "至少 " : "") + result.rowCount() + " 行";
                 if (!result.sampleRows().isEmpty()) {
                     executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_STARROCKS_SQL_RESULT",
                             countMessage + (result.truncated() ? "（仅展示前 20 行）" : "") + "\n" + String.join("\n", result.sampleRows()));

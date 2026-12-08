@@ -41,7 +41,7 @@ import {
   useUpdateSchedulerWorkflowDefinition,
 } from '@/shared/api';
 import { collectAllPages } from '@/shared/api/pagination';
-import { useWorkspaceServerConnections, useWorkspaceStarRocksConnections } from '@/shared/api/use-workspace-connections';
+import { useWorkspaceDataSources, useWorkspaceServerConnections } from '@/shared/api/use-workspace-connections';
 import { useWorkspaceFlinkRuntimes } from '@/shared/api/use-workspace-flink-runtimes';
 import { useTenantStore } from '@/stores/tenant-store';
 import { useUIStore } from '@/stores/ui-store';
@@ -74,7 +74,7 @@ export function useSchedulerWorkspaceController() {
   });
   const flinkRuntimesQuery = useWorkspaceFlinkRuntimes();
   const serverConnectionsQuery = useWorkspaceServerConnections();
-  const starRocksConnectionsQuery = useWorkspaceStarRocksConnections();
+  const sourcesQuery = useWorkspaceDataSources();
   const runtimeNameById = useMemo(
     () => new Map((flinkRuntimesQuery.data ?? []).map((runtime) => [runtime.id, runtime.clusterName ?? ''])),
     [flinkRuntimesQuery.data],
@@ -83,9 +83,12 @@ export function useSchedulerWorkspaceController() {
     () => new Map((serverConnectionsQuery.data ?? []).map((connection) => [connection.id, connection.connectionName ?? ''])),
     [serverConnectionsQuery.data],
   );
-  const starRocksConnectionNameById = useMemo(
-    () => new Map((starRocksConnectionsQuery.data ?? []).map((connection) => [connection.id, connection.connectionName ?? ''])),
-    [starRocksConnectionsQuery.data],
+  const databaseConnectionNameByKey = useMemo(
+    () => new Map((sourcesQuery.data ?? []).map((connection) => [
+      `${connection.engine === 'STARROCKS' ? 'starrocks' : 'source'}:${connection.id}`,
+      connection.connectionName ?? '',
+    ])),
+    [sourcesQuery.data],
   );
   const atomicJobs = useMemo(
     () =>
@@ -96,9 +99,11 @@ export function useSchedulerWorkspaceController() {
           ...job,
           runtimeName: job.clusterId ? runtimeNameById.get(job.clusterId) : undefined,
           serverConnectionName: job.serverConnectionId ? serverConnectionNameById.get(job.serverConnectionId) : undefined,
-          starrocksConnectionName: job.starrocksConnectionId ? starRocksConnectionNameById.get(job.starrocksConnectionId) : undefined,
+          starrocksConnectionName: job.dataSourceConnectionId
+            ? databaseConnectionNameByKey.get(`source:${job.dataSourceConnectionId}`)
+            : databaseConnectionNameByKey.get(`starrocks:${job.starrocksConnectionId}`),
         })),
-    [flinkJobsQuery.data, runtimeNameById, serverConnectionNameById, starRocksConnectionNameById],
+    [flinkJobsQuery.data, runtimeNameById, serverConnectionNameById, databaseConnectionNameByKey],
   );
   const atomicJobById = useMemo(() => new Map(atomicJobs.map((job) => [job.id, job])), [atomicJobs]);
   const updateDefinitionMutation = useUpdateSchedulerWorkflowDefinition();

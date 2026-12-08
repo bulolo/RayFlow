@@ -733,6 +733,7 @@ export interface JobRequest {
   clusterId?: number;
   serverConnectionId?: number;
   starrocksConnectionId?: number;
+  dataSourceConnectionId?: number;
   starrocksStatementType?: string;
   starrocksResultAssertions?: string;
   starrocksAssertionLogic?: string;
@@ -1707,6 +1708,7 @@ export interface JobResponse {
   clusterId?: number;
   serverConnectionId?: number;
   starrocksConnectionId?: number;
+  dataSourceConnectionId?: number;
   starrocksStatementType?: string;
   starrocksResultAssertions?: string;
   starrocksAssertionLogic?: string;
@@ -1816,6 +1818,23 @@ export interface KafkaTopicRequest {
 export interface AlertReference {
   name: string;
   type?: string;
+}
+
+export type DataSourceReferenceEngine = typeof DataSourceReferenceEngine[keyof typeof DataSourceReferenceEngine];
+
+
+export const DataSourceReferenceEngine = {
+  MYSQL: 'MYSQL',
+  SQLSERVER: 'SQLSERVER',
+  POSTGRESQL: 'POSTGRESQL',
+  MONGODB: 'MONGODB',
+  STARROCKS: 'STARROCKS',
+  DORIS: 'DORIS',
+} as const;
+
+export interface DataSourceReference {
+  name: string;
+  engine: DataSourceReferenceEngine;
 }
 
 export interface ResourceReference {
@@ -1928,6 +1947,7 @@ export interface JobDefinition {
   runtime?: RuntimeReference;
   server?: ServerReference;
   starRocks?: StarRocksReference;
+  dataSource?: DataSourceReference;
   dependencies?: ResourceReference[];
   alertChannel?: AlertReference;
 }
@@ -3086,6 +3106,7 @@ export interface JobSummaryResponse {
   clusterId?: number;
   serverConnectionId?: number;
   starrocksConnectionId?: number;
+  dataSourceConnectionId?: number;
   status?: string;
   publishStatus?: string;
   flinkJobId?: string;
@@ -3700,10 +3721,6 @@ size?: number;
 keyword?: string;
 };
 
-export type CheckDataSourceDraftParams = {
-id?: number;
-};
-
 export type ListMyTenantsParams = {
 isPager?: number;
 page?: number;
@@ -3909,17 +3926,6 @@ namespace?: string;
 flinkJobId?: string;
 };
 
-export type ListDataSourceObjectsParams = {
-catalog: string;
-schema?: string;
-};
-
-export type GetDataSourceObjectDetailsParams = {
-catalog: string;
-schema?: string;
-object: string;
-};
-
 export type ListAuditLogsParams = {
 /**
  * 页码，从 1 开始
@@ -3975,4 +3981,19 @@ export const ListAuditLogsOutcome = {
 
 export type DeleteKafkaTopicParams = {
 clusterId: number;
+};
+
+export type CheckDataSourceDraftParams = {
+id?: number;
+};
+
+export type ListDataSourceObjectsParams = {
+catalog: string;
+schema?: string;
+};
+
+export type GetDataSourceObjectDetailsParams = {
+catalog: string;
+schema?: string;
+object: string;
 };

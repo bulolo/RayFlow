@@ -26,7 +26,7 @@ export function JobInfoPanel({ job, clusterAddress, runtimeName }: { job: JobRes
           <InfoRow label="K8s Application" value={job?.k8sDeploymentName || '-'} />
         ) : null}
         <InfoRow label="作业名称" value={job?.jobName || '-'} />
-        <InfoRow label="作业类型" value={job?.jobType === 'SQL' ? 'Flink SQL' : job?.jobType === 'JAR' ? 'Flink JAR' : job?.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL' : isUdf ? 'Flink UDF' : job?.jobType || '-'} />
+        <InfoRow label="作业类型" value={job?.jobType === 'SQL' ? 'Flink SQL' : job?.jobType === 'JAR' ? 'Flink JAR' : job?.jobType === 'STARROCKS_SQL' ? '数据库 SQL' : isUdf ? 'Flink UDF' : job?.jobType || '-'} />
         {isUdf ? (
           <>
             <InfoRow label="SQL 函数名" value={job?.udfFunctionName || '-'} />
@@ -35,7 +35,7 @@ export function JobInfoPanel({ job, clusterAddress, runtimeName }: { job: JobRes
           </>
         ) : job?.jobType === 'STARROCKS_SQL' ? (
           <>
-            <InfoRow label="执行引擎" value="StarRocks JDBC" />
+            <InfoRow label="执行引擎" value={job.dataSourceConnectionId ? "JDBC" : "StarRocks JDBC"} />
             <InfoRow label="SQL 类型" value={job.starrocksStatementType === 'COMMAND' ? '数据变更 SQL' : '查询 SQL'} />
           </>
         ) : (

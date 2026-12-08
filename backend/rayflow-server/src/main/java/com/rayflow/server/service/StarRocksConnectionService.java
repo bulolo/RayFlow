@@ -92,6 +92,7 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
         StarRocksConnection existing = getRequired(id);
         connection.setId(existing.getId());
         connection.setTenantId(existing.getTenantId());
+        validatePasswordReuse(existing, connection.getFeAddress(), normalizePort(connection), connection.getPassword());
         if (connection.getPassword() == null || connection.getPassword().isBlank()) {
             connection.setPassword(existing.getPassword());
         } else {
@@ -106,6 +107,12 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
         connection.setCheckedAt(changed ? null : existing.getCheckedAt());
         validateConnection(connection, id);
         updateById(connection);
+    }
+
+    void validatePasswordReuse(StarRocksConnection existing, String address, int port, String password) {
+        boolean sameEndpoint = address != null && existing.getFeAddress() != null
+                && existing.getFeAddress().strip().equalsIgnoreCase(address.strip()) && normalizePort(existing) == port;
+        DataSourceConnectionService.requirePasswordForEndpointChange(sameEndpoint, existing.getPassword(), password);
     }
 
     @Transactional

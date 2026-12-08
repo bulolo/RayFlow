@@ -10,13 +10,15 @@ import {
   type JobResponse,
   type NotificationChannelResponse,
   type ServerConnectionResponse,
-  type StarRocksConnectionResponse,
+  type DataSourceConnectionResponse,
+  type DataSourceReference,
+  type JobDefinition,
   useCopyJob,
   useExportJobs,
   useImportJobs,
   useValidateJobImport,
 } from '@/shared/api';
-import { useWorkspaceServerConnections, useWorkspaceStarRocksConnections } from '@/shared/api/use-workspace-connections';
+import { useWorkspaceDataSources, useWorkspaceServerConnections } from '@/shared/api/use-workspace-connections';
 import { downloadBlob } from '@/shared/browser/download';
 import { getErrorMessage } from '@/lib/error-message';
 import { normalizeGroupPath } from '@/features/development/lib/job-groups';
@@ -46,7 +48,7 @@ export function useDevelopmentJobTransfer({
   const notificationChannels = useDevelopmentNotificationChannels(importOpen);
   const needsServerMapping = Boolean(importSourceDocument?.jobs.some((job) => job.jobType === 'SHELL'));
   const serverConnectionsQuery = useWorkspaceServerConnections(importOpen && needsServerMapping);
-  const starRocksConnectionsQuery = useWorkspaceStarRocksConnections(importOpen);
+  const dataSources = useWorkspaceDataSources(importOpen);
   const [importFileName, setImportFileName] = useState('');
   const [importDocument, setImportDocument] = useState<JobExportDocument | null>(null);
   const [importValidation, setImportValidation] = useState<JobImportValidationResponse | null>(null);
@@ -55,7 +57,7 @@ export function useDevelopmentJobTransfer({
   const [importTargetGroup, setImportTargetGroupState] = useState('');
   const [importRuntimeMappings, setImportRuntimeMappings] = useState<Record<string, number>>({});
   const [importAlertMappings, setImportAlertMappings] = useState<Record<string, number>>({});
-  const [importStarRocksMappings, setImportStarRocksMappings] = useState<Record<string, number>>({});
+  const [importDatabaseMappings, setImportDatabaseMappings] = useState<Record<string, number>>({});
   const [importServerMappings, setImportServerMappings] = useState<Record<string, number>>({});
   const importValidationRequestId = useRef(0);
   const alertChannels = notificationChannels.data ?? [];
@@ -116,7 +118,7 @@ export function useDevelopmentJobTransfer({
     setImportTargetGroupState('');
     setImportRuntimeMappings({});
     setImportAlertMappings({});
-    setImportStarRocksMappings({});
+    setImportDatabaseMappings({});
     setImportServerMappings({});
     importValidationRequestId.current += 1;
   }
@@ -127,18 +129,18 @@ export function useDevelopmentJobTransfer({
     targetGroup: string,
     runtimeMappings: Record<string, number>,
     alertMappings: Record<string, number>,
-    starRocksMappings: Record<string, number>,
+    databaseMappings: Record<string, number>,
     serverMappings: Record<string, number>,
   ) {
     const document = applyImportServerMappings(applyImportAlertMappings(
-      applyImportStarRocksMappings(
+      applyImportDatabaseMappings(
         applyImportRuntimeMappings(
           applyImportPlacement(source, mode, targetGroup),
           runtimeMappings,
           clusterList,
         ),
-        starRocksMappings,
-        starRocksConnectionsQuery.data ?? [],
+        databaseMappings,
+        dataSources.data ?? [],
       ),
       alertMappings,
       alertChannels,
@@ -164,7 +166,7 @@ export function useDevelopmentJobTransfer({
     setImportValidation(null);
     setImportRuntimeMappings({});
     setImportAlertMappings({});
-    setImportStarRocksMappings({});
+    setImportDatabaseMappings({});
     setImportServerMappings({});
     importValidationRequestId.current += 1;
     setImportFileName(file?.name ?? '');
@@ -191,7 +193,7 @@ export function useDevelopmentJobTransfer({
         importTargetGroup,
         importRuntimeMappings,
         importAlertMappings,
-        importStarRocksMappings,
+        importDatabaseMappings,
         importServerMappings,
       );
     }
@@ -207,7 +209,7 @@ export function useDevelopmentJobTransfer({
         normalized,
         importRuntimeMappings,
         importAlertMappings,
-        importStarRocksMappings,
+        importDatabaseMappings,
         importServerMappings,
       );
     }
@@ -225,7 +227,7 @@ export function useDevelopmentJobTransfer({
         importTargetGroup,
         nextMappings,
         importAlertMappings,
-        importStarRocksMappings,
+        importDatabaseMappings,
         importServerMappings,
       );
     }
@@ -243,17 +245,17 @@ export function useDevelopmentJobTransfer({
         importTargetGroup,
         importRuntimeMappings,
         nextMappings,
-        importStarRocksMappings,
+        importDatabaseMappings,
         importServerMappings,
       );
     }
   }
 
-  async function setImportStarRocksMapping(sourceConnectionName: string, connectionId?: number) {
-    const nextMappings = { ...importStarRocksMappings };
+  async function setImportDatabaseMapping(sourceConnectionName: string, connectionId?: number) {
+    const nextMappings = { ...importDatabaseMappings };
     if (connectionId) nextMappings[sourceConnectionName] = connectionId;
     else delete nextMappings[sourceConnectionName];
-    setImportStarRocksMappings(nextMappings);
+    setImportDatabaseMappings(nextMappings);
     if (importSourceDocument) {
       await validateImportDocument(
         importSourceDocument,
@@ -279,7 +281,7 @@ export function useDevelopmentJobTransfer({
         importTargetGroup,
         importRuntimeMappings,
         importAlertMappings,
-        importStarRocksMappings,
+        importDatabaseMappings,
         nextMappings,
       );
     }
@@ -287,8 +289,8 @@ export function useDevelopmentJobTransfer({
 
   const importRuntimeNames = unresolvedRuntimeNames(importSourceDocument, clusterList, importRuntimeMappings);
   const importAlertNames = unresolvedAlertNames(importSourceDocument, alertChannels, importAlertMappings);
-  const starRocksConnections = starRocksConnectionsQuery.data ?? [];
-  const importStarRocksNames = unresolvedStarRocksNames(importSourceDocument, starRocksConnections, importStarRocksMappings);
+  const databaseConnections = dataSources.data ?? [];
+  const importDatabaseReferences = unresolvedDatabaseReferences(importSourceDocument, databaseConnections, importDatabaseMappings);
   const serverConnections = serverConnectionsQuery.data ?? [];
   const importServerNames = importServerNamesFromDocument(importSourceDocument, importServerMappings);
 
@@ -322,11 +324,11 @@ export function useDevelopmentJobTransfer({
     importPending: importMutation.isPending,
     importAlertMappings,
     importServerMappings,
-    importStarRocksMappings,
-    importStarRocksNames,
+    importDatabaseMappings,
+    importDatabaseReferences,
     importServerNames,
     serverConnections,
-    starRocksConnections,
+    databaseConnections,
     importAlertNames,
     importRuntimeMappings,
     importRuntimeNames,
@@ -342,7 +344,7 @@ export function useDevelopmentJobTransfer({
     setImportGroupMode,
     setImportAlertMapping,
     setImportServerMapping,
-    setImportStarRocksMapping,
+    setImportDatabaseMapping,
     setImportRuntimeMapping,
     setImportTargetGroup,
     submitCopy,
@@ -382,17 +384,32 @@ export function applyImportServerMappings(
   };
 }
 
-function unresolvedStarRocksNames(
+function databaseImportReference(job: JobDefinition): DataSourceReference | undefined {
+  if (job.dataSource?.engine && job.dataSource.name) return job.dataSource;
+  if (job.starRocks?.name) return { engine: 'STARROCKS', name: job.starRocks.name };
+}
+
+export function databaseImportKey(reference: DataSourceReference) {
+  return `${reference.engine}:${reference.name}`;
+}
+
+function unresolvedDatabaseReferences(
   document: JobExportDocument | null,
-  connections: StarRocksConnectionResponse[],
+  connections: DataSourceConnectionResponse[],
   mappings: Record<string, number>,
 ) {
-  const names = document?.jobs
-    .map((job) => job.starRocks)
-    .filter((connection) => connection?.name && !connections.some((candidate) => candidate.connectionName === connection.name))
-    .map((connection) => connection?.name)
-    .filter((name): name is string => Boolean(name)) ?? [];
-  return Array.from(new Set([...Object.keys(mappings), ...names]));
+  const references = new Map<string, DataSourceReference>();
+  for (const job of document?.jobs ?? []) {
+    const reference = databaseImportReference(job);
+    if (!reference) continue;
+    const key = databaseImportKey(reference);
+    if (mappings[key] || !connections.some((connection) => connection.engine === reference.engine
+      && connection.connectionName === reference.name
+      && (connection.engine === 'STARROCKS' || connection.status !== 'INACTIVE'))) {
+      references.set(key, reference);
+    }
+  }
+  return [...references.values()];
 }
 
 function unresolvedRuntimeNames(
@@ -487,20 +504,24 @@ export function applyImportAlertMappings(
   };
 }
 
-export function applyImportStarRocksMappings(
+export function applyImportDatabaseMappings(
   document: JobExportDocument,
   mappings: Record<string, number>,
-  connections: StarRocksConnectionResponse[],
+  connections: DataSourceConnectionResponse[],
 ): JobExportDocument {
   if (!Object.keys(mappings).length) return document;
-  const connectionById = new Map(connections.map((connection) => [connection.id, connection]));
   return {
     ...document,
     jobs: document.jobs.map((job) => {
-      const sourceName = job.starRocks?.name;
-      const target = sourceName ? connectionById.get(mappings[sourceName]) : undefined;
+      const reference = databaseImportReference(job);
+      if (!reference) return job;
+      const id = mappings[databaseImportKey(reference)];
+      const target = connections.find((connection) => connection.engine === reference.engine && connection.id === id
+        && (connection.engine === 'STARROCKS' || connection.status !== 'INACTIVE'));
       if (!target?.connectionName) return job;
-      return { ...job, starRocks: { name: target.connectionName } };
+      return job.dataSource
+        ? { ...job, dataSource: { ...job.dataSource, name: target.connectionName } }
+        : { ...job, starRocks: { name: target.connectionName } };
     }),
   };
 }

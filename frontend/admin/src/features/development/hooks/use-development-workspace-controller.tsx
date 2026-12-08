@@ -343,7 +343,8 @@ export function useDevelopmentWorkspaceController({
           ...selectedJobQuery.data,
           ...selectedJobSummary,
           serverConnectionId: selectedJobSummary?.serverConnectionId ?? selectedJobQuery.data.serverConnectionId,
-          starrocksConnectionId: selectedJobSummary?.starrocksConnectionId ?? selectedJobQuery.data.starrocksConnectionId,
+          starrocksConnectionId: selectedJobQuery.data.starrocksConnectionId,
+          dataSourceConnectionId: selectedJobQuery.data.dataSourceConnectionId,
         }
       : null,
     [selectedJobQuery.data, selectedJobSummary],

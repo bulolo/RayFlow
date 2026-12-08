@@ -58,7 +58,7 @@ const JOB_TYPE_FILTER_OPTIONS: Array<ColumnFilterOption<JobTypeFilter>> = [
   { key: 'SQL', label: 'Flink SQL' },
   { key: 'JAR', label: 'Flink JAR' },
   { key: 'SHELL', label: 'Shell' },
-  { key: 'STARROCKS_SQL', label: 'StarRocks SQL' },
+  { key: 'STARROCKS_SQL', label: '数据库 SQL' },
 ];
 type DifferenceFilter = DifferenceKind | 'all';
 const DIFFERENCE_FILTER_OPTIONS: Array<ColumnFilterOption<DifferenceFilter>> = [

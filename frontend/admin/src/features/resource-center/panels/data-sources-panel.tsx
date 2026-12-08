@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Activity, Database, Eye, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { Button, ConfirmModal, Modal } from '@/components/ui';
@@ -12,11 +13,11 @@ import { getErrorMessage } from '@/lib/error-message';
 import { formatBackendUtcDateTime } from '@/lib/date';
 import {
   type DataSourceConnectionRequest, type DataSourceConnectionResponse, type StarRocksConnectionResponse,
-  useListDataSources, useCreateDataSource, useUpdateDataSource, useDeleteDataSource,
+  useCreateDataSource, useUpdateDataSource, useDeleteDataSource,
   useCheckDataSource,
   useCreateStarRocksConnection, useUpdateStarRocksConnection, useDeleteStarRocksConnection, useCheckStarRocksConnection,
 } from '@/shared/api';
-import { useWorkspaceStarRocksConnections } from '@/shared/api/use-workspace-connections';
+import { useWorkspaceDataSources } from '@/shared/api/use-workspace-connections';
 import { ResourcePanelSkeleton } from '../components/resource-panel-skeleton';
 import {
   DataSourceForm, DataSourceIcon, dataSourceForm, dataSourceTypes, dataSourceTypeLabel, emptyDataSourceForm,
@@ -48,6 +49,7 @@ function starRocksConnection(source: DataSourceConnectionResponse): StarRocksCon
 
 export function DataSourcesPanel() {
   const permissions = useWorkspacePermissions();
+  const queryClient = useQueryClient();
   const tenant = useTenantStore((state) => state.selectedTenantSlug);
   const router = useRouter();
   const pathname = usePathname();
@@ -70,8 +72,7 @@ export function DataSourcesPanel() {
   const checkStarRocks = useCheckStarRocksConnection();
   const allowed = (key: string) => hasWorkspacePermission(permissions.data, key);
   const canRead = allowed('data-source:read') || allowed('starrocks:read');
-  const list = useListDataSources({ query: { enabled: canRead, queryKey: ['data-sources', tenant], retry: false } });
-  const starRocksCache = useWorkspaceStarRocksConnections(false);
+  const list = useWorkspaceDataSources(canRead);
   const rows = list.data ?? [];
   const starRocksRows = rows.filter((row) => row.engine === 'STARROCKS');
   const createTypes = dataSourceTypes.filter((engine) => allowed(`${permissionModule({ engine: engine.value })}:create`));
@@ -111,7 +112,7 @@ export function DataSourcesPanel() {
 
   async function reload(starrocks: boolean) {
     await list.refetch();
-    if (starrocks) await starRocksCache.refetch();
+    if (starrocks) await queryClient.invalidateQueries({ queryKey: ['workspace-starrocks-connections', tenant] });
   }
 
   async function save() {

@@ -81,6 +81,9 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
     private final SchedulerNodeExecutionMapper schedulerNodeExecutionMapper;
     private final ObjectMapper objectMapper;
 
+    @jakarta.annotation.Resource
+    private DataSourceConnectionService dataSourceConnectionService;
+
     private static final Set<String> JOB_SORT_FIELDS = Set.of("updatedAt", "jobName", "id");
 
     public IPage<Job> pageJobSummaries(Page<Job> page, String keyword, List<String> permittedJobTypes) {
@@ -90,7 +93,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 .select(Job::getId, Job::getJobName, Job::getJobGroup,
                         Job::getJobType, Job::getRuntimeMode, Job::getSubmitType,
                         Job::getParallelism, Job::getClusterId, Job::getServerConnectionId,
-                        Job::getStarrocksConnectionId, Job::getStatus,
+                        Job::getStarrocksConnectionId, Job::getDataSourceConnectionId, Job::getStatus,
                         Job::getPublishStatus, Job::getFlinkJobId, Job::getDescription,
                         Job::getJobTags, Job::getCreatedBy, Job::getCreatedAt, Job::getUpdatedAt)
                 .eq(Job::getTenantId, tenantId)
@@ -333,6 +336,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                             case "FLINK" -> wrapper.in(Job::getClusterId, ids);
                             case "SHELL" -> wrapper.in(Job::getServerConnectionId, ids);
                             case "STARROCKS" -> wrapper.in(Job::getStarrocksConnectionId, ids);
+                            case "DATA_SOURCE" -> wrapper.in(Job::getDataSourceConnectionId, ids);
                             default -> { }
                         }
                         first[0] = false;
@@ -352,7 +356,7 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
         if (!StringUtils.hasText(targets)) return filters;
         for (String target : targets.split(",")) {
             String[] parts = target.split(":", 2);
-            if (parts.length != 2 || !Set.of("FLINK", "SHELL", "STARROCKS").contains(parts[0])) continue;
+            if (parts.length != 2 || !Set.of("FLINK", "SHELL", "STARROCKS", "DATA_SOURCE").contains(parts[0])) continue;
             try {
                 filters.computeIfAbsent(parts[0], ignored -> new LinkedHashSet<>()).add(Long.parseLong(parts[1]));
             } catch (NumberFormatException ignored) {
@@ -775,16 +779,19 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
                 : flinkClusterService.getRequiredForTenant(nextJob.getClusterId(), existing.getTenantId());
         validateAndNormalizeDefinition(nextJob, cluster);
         nextJob.setPublishStatus(jobVersionService.resolvePublishStatusAfterUpdate(existing, nextJob));
+        boolean clearStarRocks = existing.getStarrocksConnectionId() != null && nextJob.getStarrocksConnectionId() == null;
+        boolean clearDataSource = existing.getDataSourceConnectionId() != null && nextJob.getDataSourceConnectionId() == null;
+        var replacement = new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Job>()
+                .eq(Job::getId, id).eq(Job::getTenantId, tenantId)
+                .set(clearStarRocks, Job::getStarrocksConnectionId, null)
+                .set(clearDataSource, Job::getDataSourceConnectionId, null);
         if (replaceDefinition) {
-            var replacement = new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Job>()
-                    .eq(Job::getId, id).eq(Job::getTenantId, tenantId);
             replacement.set(nextJob.getJobGroup() == null, Job::getJobGroup, null);
             replacement.set(nextJob.getRuntimeMode() == null, Job::getRuntimeMode, null);
             replacement.set(nextJob.getSubmitType() == null, Job::getSubmitType, null);
             replacement.set(nextJob.getExecutionMode() == null, Job::getExecutionMode, null);
             replacement.set(nextJob.getClusterId() == null, Job::getClusterId, null);
             replacement.set(nextJob.getServerConnectionId() == null, Job::getServerConnectionId, null);
-            replacement.set(nextJob.getStarrocksConnectionId() == null, Job::getStarrocksConnectionId, null);
             replacement.set(nextJob.getStarrocksStatementType() == null, Job::getStarrocksStatementType, null);
             replacement.set(nextJob.getStarrocksResultAssertions() == null, Job::getStarrocksResultAssertions, null);
             replacement.set(nextJob.getStarrocksAssertionLogic() == null, Job::getStarrocksAssertionLogic, null);
@@ -807,10 +814,9 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             replacement.set(nextJob.getAlertRule() == null, Job::getAlertRule, null);
             replacement.set(nextJob.getDependencyRefs() == null, Job::getDependencyRefs, null);
             replacement.set(nextJob.getAlertChannelId() == null, Job::getAlertChannelId, null);
-            update(nextJob, replacement);
-        } else {
-            updateById(nextJob);
         }
+        if (replaceDefinition || clearStarRocks || clearDataSource) update(nextJob, replacement);
+        else updateById(nextJob);
         jobLineageService.refreshForSavedJob(nextJob);
     }
 
@@ -846,17 +852,26 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             return;
         }
         if ("STARROCKS_SQL".equalsIgnoreCase(job.getJobType())) {
-            if (job.getStarrocksConnectionId() == null) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 作业必须绑定 StarRocks 连接");
+            Long dataSourceId = job.getDataSourceConnectionId();
+            if ((dataSourceId == null) == (job.getStarrocksConnectionId() == null)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "数据库 SQL 作业必须绑定一个数据源");
             }
-            starRocksConnectionService.getRequiredForTenant(job.getStarrocksConnectionId(), job.getTenantId());
+            var dataSource = dataSourceId == null ? null
+                    : dataSourceConnectionService.requireSqlJobSourceForConfig(dataSourceId, job.getTenantId());
+            if (dataSource == null) {
+                starRocksConnectionService.getRequiredForTenant(job.getStarrocksConnectionId(), job.getTenantId());
+            }
             String statementType = StringUtils.hasText(job.getStarrocksStatementType()) ? job.getStarrocksStatementType().trim().toUpperCase() : "QUERY";
             if (!Set.of("QUERY", "COMMAND").contains(statementType)) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 类型不合法");
             }
             job.setStarrocksStatementType(statementType);
             job.setStarrocksAssertionLogic("OR".equalsIgnoreCase(job.getStarrocksAssertionLogic()) ? "OR" : "AND");
-            StarRocksSchedulerSql.validate(job.getContent(), statementType);
+            if (dataSourceId == null) {
+                StarRocksSchedulerSql.validate(job.getContent(), statementType);
+            } else {
+                DatabaseReadOnlySql.validate(job.getContent(), statementType, dataSource.getEngine());
+            }
             if ("QUERY".equals(statementType)) {
                 validateStarRocksAssertions(job);
             } else {

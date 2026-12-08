@@ -31057,6 +31057,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "dataSourceConnectionId": {
+            "type": "integer",
+            "format": "int64"
+          },
           "starrocksStatementType": {
             "type": "string"
           },
@@ -32897,6 +32901,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "dataSourceConnectionId": {
+            "type": "integer",
+            "format": "int64"
+          },
           "starrocksStatementType": {
             "type": "string"
           },
@@ -33229,6 +33237,29 @@
           }
         }
       },
+      "DataSourceReference": {
+        "required": [
+          "engine",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "MYSQL",
+              "SQLSERVER",
+              "POSTGRESQL",
+              "MONGODB",
+              "STARROCKS",
+              "DORIS"
+            ]
+          }
+        }
+      },
       "JobDefinition": {
         "required": [
           "jobName"
@@ -33372,6 +33403,9 @@
           },
           "starRocks": {
             "$ref": "#/components/schemas/StarRocksReference"
+          },
+          "dataSource": {
+            "$ref": "#/components/schemas/DataSourceReference"
           },
           "dependencies": {
             "type": "array",
@@ -36766,6 +36800,10 @@
             "format": "int64"
           },
           "starrocksConnectionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "dataSourceConnectionId": {
             "type": "integer",
             "format": "int64"
           },

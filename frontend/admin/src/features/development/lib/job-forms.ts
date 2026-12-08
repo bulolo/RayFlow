@@ -105,6 +105,7 @@ export function formFromJob(job: JobResponse | null, firstClusterId?: number): J
     clusterId: isFlinkJob ? job.clusterId ?? firstClusterId : undefined,
     serverConnectionId: job.serverConnectionId,
     starrocksConnectionId: job.starrocksConnectionId,
+    dataSourceConnectionId: job.dataSourceConnectionId,
     starrocksStatementType: job.starrocksStatementType ?? (job.jobType === 'STARROCKS_SQL' ? 'QUERY' : undefined),
     starrocksResultAssertions: job.starrocksResultAssertions,
     starrocksAssertionLogic: job.starrocksAssertionLogic ?? (job.jobType === 'STARROCKS_SQL' ? 'AND' : undefined),

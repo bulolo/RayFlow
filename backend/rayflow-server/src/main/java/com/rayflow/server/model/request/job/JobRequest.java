@@ -43,6 +43,7 @@ public class JobRequest {
     private Long serverConnectionId;
 
     private Long starrocksConnectionId;
+    private Long dataSourceConnectionId;
     private String starrocksStatementType;
     private String starrocksResultAssertions;
     private String starrocksAssertionLogic;

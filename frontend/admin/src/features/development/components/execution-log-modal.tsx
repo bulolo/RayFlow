@@ -34,7 +34,7 @@ function executionOverviewMeta(row: JobExecutionResponse | null, isNonFlinkJob: 
     if (isNonFlinkJob) {
       return {
         icon: XCircle,
-        title: isStarRocksSql ? 'StarRocks SQL 执行失败' : 'Shell 执行失败',
+        title: isStarRocksSql ? '数据库 SQL 执行失败' : 'Shell 执行失败',
         description: isStarRocksSql ? 'StarRocks 查询、写入或结果断言失败，请查看执行输出。' : '远程 Shell 命令执行失败，请查看终端输出和 RayFlow 信息。',
         className: 'border-rose-200 bg-rose-50 text-rose-700',
         iconClassName: 'text-rose-600',
@@ -91,7 +91,7 @@ export function ExecutionLogModal({
   const isNonFlinkJob = isShell || isStarRocksSql;
   const overviewMeta = executionOverviewMeta(row, isNonFlinkJob, isStarRocksSql);
   const OverviewIcon = overviewMeta.icon;
-  const logLabel = isStarRocksSql ? (row?.status === 'FAILED' || row?.status === 'ERROR' ? 'StarRocks SQL 错误' : 'StarRocks SQL 输出') : executionLogLabel(row, isShell ? 'SHELL' : undefined);
+  const logLabel = isStarRocksSql ? (row?.status === 'FAILED' || row?.status === 'ERROR' ? '数据库 SQL 错误' : '数据库 SQL 输出') : executionLogLabel(row, isShell ? 'SHELL' : undefined);
 
   const tabs: Array<{ key: ExecutionLogTab; label: string }> = [
     { key: 'overview', label: '概览' },
@@ -128,10 +128,10 @@ export function ExecutionLogModal({
             <div className="mt-1 font-semibold text-slate-700">{formatExecutionDuration(row?.duration)}</div>
           </div>
           <div className="min-w-0 rounded-md bg-white px-3 py-2">
-          <div className="text-[10px] font-bold uppercase text-muted-foreground">{isShell ? '目标服务器' : isStarRocksSql ? 'StarRocks 连接' : 'Flink Job ID'}</div>
+          <div className="text-[10px] font-bold uppercase text-muted-foreground">{isShell ? '目标服务器' : isStarRocksSql ? '数据库连接' : 'Flink Job ID'}</div>
             {isNonFlinkJob ? (
               <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700">
-                {isShell ? (runtimeSummary.serverConnectionId ? `服务器连接 #${runtimeSummary.serverConnectionId}` : '-') : (runtimeSummary.starrocksConnectionId ? `StarRocks 连接 #${runtimeSummary.starrocksConnectionId}` : '-')}
+                {isShell ? (runtimeSummary.serverConnectionId ? `服务器连接 #${runtimeSummary.serverConnectionId}` : '-') : (runtimeSummary.dataSourceConnectionId ? `数据源 #${runtimeSummary.dataSourceConnectionId}` : runtimeSummary.starrocksConnectionId ? `StarRocks 连接 #${runtimeSummary.starrocksConnectionId}` : '-')}
               </div>
             ) : (
               <Tooltip asChild content={row?.flinkJobId || '-'}><div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700">
@@ -202,7 +202,7 @@ export function ExecutionLogModal({
                 </div>
                 <div className="mt-2 text-base font-bold text-slate-900">{executionStageLabel(row, isStarRocksSql ? 'STARROCKS_SQL' : isShell ? 'SHELL' : undefined)}</div>
                 <div className="mt-2 text-sm font-medium leading-6 text-muted-foreground">
-                  {isShell ? '当前 Shell 作业的执行生命周期阶段。' : isStarRocksSql ? '当前 StarRocks SQL 作业的执行生命周期阶段。' : '当前执行的生命周期阶段，用来区分提交失败、Flink 运行失败、成功完成和执行中。'}
+                  {isShell ? '当前 Shell 作业的执行生命周期阶段。' : isStarRocksSql ? '当前 数据库 SQL 作业的执行生命周期阶段。' : '当前执行的生命周期阶段，用来区分提交失败、Flink 运行失败、成功完成和执行中。'}
                 </div>
               </div>
               <div className="rounded-lg border border-border bg-slate-50 p-4">

@@ -221,7 +221,7 @@ export function SqlEditor({
             <FileCode2 className="h-3.5 w-3.5 text-primary" />
           </div>
           <span className="shrink-0 rounded-md border border-primary/20 bg-gradient-to-r from-primary/5 to-indigo-50/30 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-primary">
-            {starRocksSql ? 'StarRocks SQL' : 'Flink SQL'}
+            {starRocksSql ? '数据库 SQL' : 'Flink SQL'}
           </span>
           <div className="min-w-0 flex flex-1 items-center gap-2">
             <Tooltip content={jobName} className="min-w-0 max-w-[40%] shrink">
@@ -312,7 +312,7 @@ export function SqlEditor({
                   onClick={() => setRunMenuOpen((open) => !open)}
                   disabled={showPreview ? runDisabled && queryDisabled : runDisabled}
                   aria-expanded={runMenuOpen}
-                  aria-label={starRocksSql ? '运行 StarRocks SQL 草稿' : '运行草稿'}
+                  aria-label={starRocksSql ? '运行数据库 SQL 草稿' : '运行草稿'}
                   className="flex h-7 items-center gap-0.5 px-1.5 text-emerald-600 transition hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-30"
                 >
                   <BugPlay className="h-4 w-4" />
@@ -328,7 +328,7 @@ export function SqlEditor({
                 >
                   <Play className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <span>
-                    <span className="block text-xs font-semibold">{starRocksSql ? '运行 StarRocks SQL 草稿' : '正常运行草稿'}</span>
+                    <span className="block text-xs font-semibold">{starRocksSql ? '运行数据库 SQL 草稿' : '正常运行草稿'}</span>
                     <span className="block text-[10px] text-muted-foreground">
                       {starRocksSql
                         ? starRocksStatementType === 'COMMAND'
@@ -393,7 +393,7 @@ export function SqlEditor({
           height="100%"
           basicSetup={CODE_EDITOR_BASIC_SETUP}
           extensions={editorExtensions}
-          placeholder={starRocksSql ? '-- 编写 StarRocks SQL' : '-- 编写 Flink SQL'}
+          placeholder={starRocksSql ? '-- 编写数据库 SQL' : '-- 编写 Flink SQL'}
           onChange={handleCodeMirrorChange}
         />
       </div>

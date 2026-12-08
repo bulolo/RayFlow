@@ -17,6 +17,25 @@ import static org.mockito.Mockito.when;
 class StarRocksConnectionServiceTest {
 
     @Test
+    void requiresPasswordWhenMovingAnExistingConnection() {
+        SecretCipher cipher = mock(SecretCipher.class);
+        StarRocksConnectionService service = spy(new StarRocksConnectionService(mock(TenantAccessService.class),
+                cipher, mock(JobMapper.class), mock(StarRocksDeploymentRecordMapper.class)));
+        StarRocksConnection existing = new StarRocksConnection();
+        existing.setFeAddress("existing.example.com");
+        existing.setPassword("encrypted-password");
+        doReturn(existing).when(service).getRequired(42L);
+        StarRocksConnection changes = new StarRocksConnection();
+        changes.setFeAddress("updated.example.com");
+
+        assertThatThrownBy(() -> service.updateConnection(42L, changes))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("请重新填写密码");
+        service.validatePasswordReuse(existing, "EXISTING.example.com", 9030, null);
+        service.validatePasswordReuse(existing, "updated.example.com", 9030, "updated-password");
+    }
+
+    @Test
     void refusesToDeleteConnectionWithUnconfirmedManagedDeployment() {
         JobMapper jobMapper = mock(JobMapper.class);
         StarRocksDeploymentRecordMapper deploymentRecordMapper = mock(StarRocksDeploymentRecordMapper.class);

@@ -1,8 +1,13 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { collectAllPages, listServerConnections, listStarRocksConnections } from '@/shared/api';
+import { collectAllPages, listServerConnections, listStarRocksConnections, useListDataSources } from '@/shared/api';
 import { useTenantStore } from '@/stores/tenant-store';
+
+export function useWorkspaceDataSources(enabled = true) {
+  const tenantSlug = useTenantStore((state) => state.selectedTenantSlug);
+  return useListDataSources({ query: { queryKey: ['data-sources', tenantSlug], enabled, retry: false } });
+}
 
 export function useWorkspaceServerConnections(enabled = true) {
   const tenantSlug = useTenantStore((state) => state.selectedTenantSlug);

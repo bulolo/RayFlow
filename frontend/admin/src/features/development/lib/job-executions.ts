@@ -11,6 +11,7 @@ export type ExecutionRuntimeSummary = {
   parallelism?: number | string;
   serverConnectionId?: number | string;
   starrocksConnectionId?: number | string;
+  dataSourceConnectionId?: number | string;
   starrocksStatementType?: string;
   submitter?: string;
   taskManagerCpu?: number | string;
@@ -50,7 +51,7 @@ export function formatExecutionDuration(value?: number) {
 
 export function executionStageLabel(row?: JobExecutionResponse | null, jobType?: string) {
   if (!row) return '-';
-  if (['FAILED', 'ERROR'].includes(row.status ?? '') && jobType === 'STARROCKS_SQL') return 'StarRocks SQL 执行失败';
+  if (['FAILED', 'ERROR'].includes(row.status ?? '') && jobType === 'STARROCKS_SQL') return '数据库 SQL 执行失败';
   if (['FAILED', 'ERROR'].includes(row.status ?? '') && jobType === 'SHELL') return 'Shell 执行失败';
   if (['FAILED', 'ERROR'].includes(row.status ?? '') && !row.flinkJobId) return '提交阶段失败';
   if (['FAILED', 'ERROR'].includes(row.status ?? '') && row.flinkJobId) return 'Flink 运行失败';
@@ -62,7 +63,7 @@ export function executionStageLabel(row?: JobExecutionResponse | null, jobType?:
 }
 
 export function executionErrorLabel(row?: JobExecutionResponse | null, jobType?: string) {
-  if (jobType === 'STARROCKS_SQL') return 'StarRocks SQL 错误';
+  if (jobType === 'STARROCKS_SQL') return '数据库 SQL 错误';
   if (jobType === 'SHELL') return 'Shell 执行错误';
   return row?.flinkJobId ? 'Flink 错误' : 'RayFlow 提交错误';
 }
@@ -113,6 +114,7 @@ export function parseExecutionRuntimeSummary(row?: JobExecutionResponse | null):
       jobManagerMemory: typeof payload.jobManagerMemory === 'string' ? payload.jobManagerMemory : undefined,
       parallelism: typeof payload.parallelism === 'number' || typeof payload.parallelism === 'string' ? payload.parallelism : undefined,
       serverConnectionId: typeof payload.serverConnectionId === 'number' || typeof payload.serverConnectionId === 'string' ? payload.serverConnectionId : undefined,
+      dataSourceConnectionId: typeof payload.dataSourceConnectionId === 'number' ? payload.dataSourceConnectionId : undefined,
       starrocksConnectionId: typeof payload.starrocksConnectionId === 'number' || typeof payload.starrocksConnectionId === 'string' ? payload.starrocksConnectionId : undefined,
       starrocksStatementType: typeof payload.starrocksStatementType === 'string' ? payload.starrocksStatementType : undefined,
       submitter: typeof payload.submitter === 'string' ? payload.submitter : undefined,
@@ -147,11 +149,11 @@ function buildFlinkSubmitParameters(job?: JobResponse | null) {
 }
 
 function buildStarRocksExecutionParameters(job?: JobResponse | null) {
-  if (!job) return ['[StarRocks SQL] jobContext=-'];
+  if (!job) return ['[数据库 SQL] jobContext=-'];
   return [
-    `[StarRocks SQL] executor=JDBC`,
-    `[StarRocks SQL] connectionId=${job.starrocksConnectionId ?? '-'}`,
-    `[StarRocks SQL] statementType=${normalizeText(job.starrocksStatementType)}`,
+    `[数据库 SQL] executor=JDBC`,
+    `[数据库 SQL] connectionId=${job.dataSourceConnectionId ?? job.starrocksConnectionId ?? '-'}`,
+    `[数据库 SQL] statementType=${normalizeText(job.starrocksStatementType)}`,
   ];
 }
 
@@ -184,7 +186,7 @@ export function buildRayFlowExecutionInfo(row?: JobExecutionResponse | null, job
     `[RayFlow] createdAt=${formatExecutionTime(row.createdAt)}`,
     `[RayFlow] updatedAt=${formatExecutionTime(row.updatedAt)}`,
     '',
-    job?.jobType === 'SHELL' ? '==== Shell 执行参数 ====' : job?.jobType === 'STARROCKS_SQL' ? '==== StarRocks SQL 执行参数 ====' : '==== Flink 提交参数 ====',
+    job?.jobType === 'SHELL' ? '==== Shell 执行参数 ====' : job?.jobType === 'STARROCKS_SQL' ? '==== 数据库 SQL 执行参数 ====' : '==== Flink 提交参数 ====',
   ];
   if (row.submitPayload?.trim()) {
     lines.push(row.submitPayload.trim());
@@ -204,9 +206,9 @@ export function buildExecutionOutputText(row?: JobExecutionResponse | null, job?
     '==== RayFlow 信息 ====',
     buildRayFlowExecutionInfo(row, job),
     '',
-    `==== ${job?.jobType === 'SHELL' ? 'Shell 终端输出' : job?.jobType === 'STARROCKS_SQL' ? (row.status === 'FAILED' || row.status === 'ERROR' ? 'StarRocks SQL 错误' : 'StarRocks SQL 输出') : executionLogLabel(row, job?.jobType)} ====`,
+    `==== ${job?.jobType === 'SHELL' ? 'Shell 终端输出' : job?.jobType === 'STARROCKS_SQL' ? (row.status === 'FAILED' || row.status === 'ERROR' ? '数据库 SQL 错误' : '数据库 SQL 输出') : executionLogLabel(row, job?.jobType)} ====`,
     row.errorLog?.trim() || (row.status === 'RUNNING'
-      ? job?.jobType === 'SHELL' ? 'Shell 作业正在远程服务器运行，等待命令结束。' : job?.jobType === 'STARROCKS_SQL' ? 'StarRocks SQL 正在执行，等待数据库返回结果。' : '作业正在运行，等待 Flink 返回运行日志。'
+      ? job?.jobType === 'SHELL' ? 'Shell 作业正在远程服务器运行，等待命令结束。' : job?.jobType === 'STARROCKS_SQL' ? '数据库 SQL 正在执行，等待数据库返回结果。' : '作业正在运行，等待 Flink 返回运行日志。'
       : '本次执行暂无日志。'),
   ].join('\n');
 }
@@ -225,9 +227,9 @@ export function buildFallbackExecutionOutputText(errorMessage: string, job?: Job
         `[Flink] clusterId=${job?.clusterId ?? '-'}`,
         `[Flink] parallelism=${job?.parallelism ?? '-'}`,
       ];
-  const executionStage = isStarRocksSql ? 'StarRocks SQL 执行失败' : isShell ? 'Shell 执行失败' : '提交阶段失败';
-  const parametersHeading = isStarRocksSql ? 'StarRocks SQL 执行参数' : isShell ? 'Shell 执行参数' : 'Flink 提交参数';
-  const errorHeading = isStarRocksSql ? 'StarRocks SQL 执行错误' : isShell ? 'Shell 执行错误' : 'RayFlow 提交错误';
+  const executionStage = isStarRocksSql ? '数据库 SQL 执行失败' : isShell ? 'Shell 执行失败' : '提交阶段失败';
+  const parametersHeading = isStarRocksSql ? '数据库 SQL 执行参数' : isShell ? 'Shell 执行参数' : 'Flink 提交参数';
+  const errorHeading = isStarRocksSql ? '数据库 SQL 执行错误' : isShell ? 'Shell 执行错误' : 'RayFlow 提交错误';
   const lines = [
     '==== RayFlow 信息 ====',
     '[RayFlow] execution=-',

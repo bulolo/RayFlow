@@ -117,6 +117,7 @@ export function DataSourceForm({ form, editing, types, canTest, saving, onChange
           onChange={(event) => onChange({ ...form, username: event.target.value })} />
         <Field label="密码" type="password" autoComplete="new-password" value={form.password ?? ''}
           placeholder={editing?.passwordConfigured ? '留空沿用已保存的密码' : undefined}
+          hint={editing?.passwordConfigured ? '修改连接地址或端口时需重新填写密码。' : undefined}
           onChange={(event) => onChange({ ...form, password: event.target.value })} />
         <Field label="默认数据库" required={needsDatabase} value={form.databaseName ?? ''}
           onChange={(event) => onChange({ ...form, databaseName: event.target.value })} />

@@ -7,6 +7,8 @@ import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.mapper.FlinkClusterMapper;
 import com.rayflow.server.mapper.StarRocksConnectionMapper;
+import com.rayflow.server.mapper.DataSourceConnectionMapper;
+import com.rayflow.server.model.entity.DataSourceConnection;
 import com.rayflow.server.mapper.SchedulerWorkflowEdgeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowVariableMapper;
@@ -55,6 +57,8 @@ public class SchedulerWorkflowDefinitionService {
     private final JobVersionMapper jobVersionMapper;
     private final FlinkClusterMapper flinkClusterMapper;
     private final StarRocksConnectionMapper starRocksConnectionMapper;
+    @jakarta.annotation.Resource
+    private DataSourceConnectionMapper dataSourceConnectionMapper;
     private final JobVersionService jobVersionService;
     private final ServerConnectionService serverConnectionService;
     private final SchedulerWorkflowNodeMapper nodeMapper;
@@ -125,7 +129,7 @@ public class SchedulerWorkflowDefinitionService {
             if (com.rayflow.server.model.enums.SchedulerConstants.NODE_TYPE_STARROCKS_SQL.equals(node.getNodeType())) {
                 Job job = jobService.getRequired(nodeRequest.getJobId());
                 if (!"STARROCKS_SQL".equalsIgnoreCase(job.getJobType())) {
-                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 节点只能绑定 StarRocks SQL 作业");
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 节点只能绑定 数据库 SQL 作业");
                 }
                 node.setJobId(job.getId());
                 node.setJobName(job.getJobName());
@@ -356,7 +360,7 @@ public class SchedulerWorkflowDefinitionService {
         Map<Long, Job> jobsById = jobMapper.selectList(new LambdaQueryWrapper<Job>()
                         .select(Job::getId, Job::getJobName, Job::getPublishStatus,
                                 Job::getJobType, Job::getSubmitType, Job::getExecutionMode,
-                                Job::getRuntimeMode, Job::getClusterId, Job::getStarrocksConnectionId)
+                                Job::getRuntimeMode, Job::getClusterId, Job::getStarrocksConnectionId, Job::getDataSourceConnectionId)
                         .in(Job::getId, jobIds)
                         .eq(Job::getTenantId, tenantId))
                 .stream()
@@ -393,6 +397,14 @@ public class SchedulerWorkflowDefinitionService {
                                 .eq(StarRocksConnection::getTenantId, tenantId))
                         .stream()
                         .collect(Collectors.toMap(StarRocksConnection::getId, StarRocksConnection::getConnectionName));
+        List<Long> dataSourceIds = jobsById.values().stream()
+                .map(Job::getDataSourceConnectionId).filter(Objects::nonNull).distinct().toList();
+        Map<Long, String> dataSourceNamesById = dataSourceIds.isEmpty() ? Map.of()
+                : dataSourceConnectionMapper.selectList(new LambdaQueryWrapper<DataSourceConnection>()
+                                .select(DataSourceConnection::getId, DataSourceConnection::getConnectionName)
+                                .in(DataSourceConnection::getId, dataSourceIds)
+                                .eq(DataSourceConnection::getTenantId, tenantId))
+                        .stream().collect(Collectors.toMap(DataSourceConnection::getId, DataSourceConnection::getConnectionName));
         return jobsById.values().stream()
                 .collect(Collectors.toMap(
                         Job::getId,
@@ -400,7 +412,9 @@ public class SchedulerWorkflowDefinitionService {
                                 job,
                                 latestVersionsByJobId.get(job.getId()),
                                 job.getClusterId() == null ? null : runtimeNamesById.get(job.getClusterId()),
-                                job.getStarrocksConnectionId() == null
+                                job.getDataSourceConnectionId() != null
+                                        ? dataSourceNamesById.get(job.getDataSourceConnectionId())
+                                        : job.getStarrocksConnectionId() == null
                                         ? null
                                         : starRocksConnectionNamesById.get(job.getStarrocksConnectionId()))));
     }

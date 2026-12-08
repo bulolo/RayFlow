@@ -1,6 +1,6 @@
 'use client';
 
-import { useWorkspaceServerConnections, useWorkspaceStarRocksConnections } from '@/shared/api/use-workspace-connections';
+import { useWorkspaceDataSources, useWorkspaceServerConnections } from '@/shared/api/use-workspace-connections';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, GitCompare, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
@@ -15,6 +15,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
 import { Badge, Button, Tooltip } from '@/components/ui';
 import { FloatingMenu } from '@/components/ui/floating-menu';
+import { dataSourceTypeLabel } from '@/features/resource-center/components/data-source-form';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel } from '@/shared/domain/job-labels';
 import { isK8sApplicationJob, isK8sSessionJob } from '@/features/development/lib/execution-mode';
@@ -151,7 +152,7 @@ export function JobOpsView({
     },
   });
   const serverConnections = useWorkspaceServerConnections(hasToken);
-  const starRocksConnections = useWorkspaceStarRocksConnections(hasToken);
+  const sources = useWorkspaceDataSources(hasToken && (hasWorkspacePermission(workspacePermissions.data, 'data-source:read') || hasWorkspacePermission(workspacePermissions.data, 'starrocks:read')));
   const serverNameById = useMemo(() => new Map(
     (serverConnections.data ?? []).map((server) => [server.id, server.connectionName]),
   ), [serverConnections.data]);
@@ -163,8 +164,10 @@ export function JobOpsView({
     serverNameById.forEach((name, id) => {
       if (id !== undefined && name) options.push({ key: `SHELL:${id}`, label: `服务器 · ${name}` });
     });
-    (starRocksConnections.data ?? []).forEach((connection) => {
-      if (connection.id) options.push({ key: `STARROCKS:${connection.id}`, label: `StarRocks · ${connection.connectionName ?? `连接 ${connection.id}`}` });
+    (sources.data ?? []).forEach((connection) => {
+      if (!connection.id || connection.engine === 'MONGODB') return;
+      const group = connection.engine === 'STARROCKS' ? 'STARROCKS' : 'DATA_SOURCE';
+      options.push({ key: `${group}:${connection.id}`, label: `${dataSourceTypeLabel(connection.engine)} · ${connection.connectionName}` });
     });
     (targetFilterValue === 'all' ? [] : targetFilterValue.split(',')).forEach((selectedTarget) => {
       if (!options.some((option) => option.key === selectedTarget)) {
@@ -172,7 +175,7 @@ export function JobOpsView({
       }
     });
     return options;
-  }, [clusterNameById, serverNameById, starRocksConnections.data, targetFilterValue]);
+  }, [clusterNameById, serverNameById, sources.data, targetFilterValue]);
   const comparisonInstalled = plugins.data?.some((plugin) => (
     (plugin.pluginKey === 'job-difference-comparison' || plugin.pluginKey === 'rayflow-migration') && plugin.installed
   )) ?? false;
@@ -551,9 +554,9 @@ export function JobOpsView({
                       )}
                     </td>
                     <td className="max-w-[180px] px-5 py-2 text-xs font-semibold text-slate-500">
-                      <Tooltip content={isShell ? (job.serverConnectionId ? serverNameById.get(job.serverConnectionId) || `服务器 ${job.serverConnectionId}` : '未绑定服务器') : job.jobType === 'STARROCKS_SQL' ? `StarRocks 连接 ${job.starrocksConnectionId ?? '-'}` : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>
+                      <Tooltip content={isShell ? (job.serverConnectionId ? serverNameById.get(job.serverConnectionId) || `服务器 ${job.serverConnectionId}` : '未绑定服务器') : job.jobType === 'STARROCKS_SQL' ? `数据库连接 ${job.dataSourceConnectionId ?? job.starrocksConnectionId ?? '-'}` : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>
                         <div className="truncate">
-                          {isShell ? (job.serverConnectionId ? serverNameById.get(job.serverConnectionId) || `服务器 ${job.serverConnectionId}` : '未绑定服务器') : job.jobType === 'STARROCKS_SQL' ? `连接 ${job.starrocksConnectionId ?? '-'}` : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定运行时'}
+                          {isShell ? (job.serverConnectionId ? serverNameById.get(job.serverConnectionId) || `服务器 ${job.serverConnectionId}` : '未绑定服务器') : job.jobType === 'STARROCKS_SQL' ? `连接 ${job.dataSourceConnectionId ?? job.starrocksConnectionId ?? '-'}` : job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定运行时'}
                         </div>
                       </Tooltip>
                     </td>

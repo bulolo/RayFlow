@@ -125,13 +125,12 @@ public class LocalJobRuntimeService {
                 return;
             }
             updateJobStatus(jobId, execution.getId(), JobStatus.RUNNING.value());
-            var result = starRocksSqlService.execute(
-                    starRocksJobExecutionKey(execution.getId()),
-                    runtimeJob.getStarrocksConnectionId(),
-                    tenantId,
-                    runtimeJob.getContent(),
-                    runtimeJob.getStarrocksStatementType(),
-                    0);
+            String executionKey = starRocksJobExecutionKey(execution.getId());
+            var result = runtimeJob.getDataSourceConnectionId() == null
+                    ? starRocksSqlService.execute(executionKey, runtimeJob.getStarrocksConnectionId(), tenantId,
+                            runtimeJob.getContent(), runtimeJob.getStarrocksStatementType(), 0)
+                    : starRocksSqlService.executeDataSource(executionKey, runtimeJob.getDataSourceConnectionId(), tenantId,
+                            runtimeJob.getContent(), runtimeJob.getStarrocksStatementType(), 0);
             String details = "COMMAND".equals(runtimeJob.getStarrocksStatementType())
                     ? "影响行数：" + result.affectedRows()
                     : "返回行数：" + result.rowCount() + "\n" + String.join("\n", result.sampleRows());
@@ -155,7 +154,7 @@ public class LocalJobRuntimeService {
             if (jobExecutionService.isCanceled(execution.getId())) {
                 return;
             }
-            String error = "StarRocks SQL 执行失败："
+            String error = (runtimeJob.getDataSourceConnectionId() == null ? "StarRocks SQL 执行失败：" : "数据库 SQL 执行失败：")
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
             if (jobExecutionService.markLocalTerminalIfActive(execution, JobStatus.FAILED.value(), error)) {
                 updateJobStatus(jobId, execution.getId(), JobStatus.FAILED.value(), error);
@@ -241,9 +240,12 @@ public class LocalJobRuntimeService {
     private String starRocksSqlSubmitPayload(Job runtimeJob, JobVersion version) {
         try {
             Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("submitter", "STARROCKS_JDBC");
+            payload.put("submitter", runtimeJob.getDataSourceConnectionId() == null ? "STARROCKS_JDBC" : "DATABASE_JDBC");
             payload.put("jobType", "STARROCKS_SQL");
             payload.put("starrocksConnectionId", runtimeJob.getStarrocksConnectionId());
+            if (runtimeJob.getDataSourceConnectionId() != null) {
+                payload.put("dataSourceConnectionId", runtimeJob.getDataSourceConnectionId());
+            }
             payload.put("starrocksStatementType", runtimeJob.getStarrocksStatementType());
             payload.put("versionName", version == null ? "草稿" : version.getVersionName());
             return objectMapper.writeValueAsString(payload);

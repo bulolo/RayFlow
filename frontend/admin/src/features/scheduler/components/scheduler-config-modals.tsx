@@ -370,7 +370,7 @@ export function WorkflowConfigModal({
             </div>
 
             {workflow.variables.length === 0 ? (
-              <div className="py-2 text-center text-xs italic text-muted-foreground">未定义全局参数；Flink SQL、StarRocks SQL 和 JAR 参数可通过 {'${变量名}'} 引用。</div>
+              <div className="py-2 text-center text-xs italic text-muted-foreground">未定义全局参数；Flink SQL、数据库 SQL 和 JAR 参数可通过 {'${变量名}'} 引用。</div>
             ) : (
               <div className="max-h-[120px] space-y-2 overflow-y-auto pr-1">
                 {workflow.variables.map((variable, index) => (
@@ -472,7 +472,7 @@ export function NodeConfigModal({
       title="节点运行策略配置"
       titleExtra={(
         <Tooltip asChild content={`节点标识: ${node.id}`}>
-          <Badge tone="info" className="shrink-0 text-xs font-bold">{node.nodeType === 'SHELL' ? 'Shell 作业' : node.nodeType === 'STARROCKS_SQL' ? 'StarRocks SQL 作业' : `作业 ID: ${node.jobId || '-'}`}</Badge>
+          <Badge tone="info" className="shrink-0 text-xs font-bold">{node.nodeType === 'SHELL' ? 'Shell 作业' : node.nodeType === 'STARROCKS_SQL' ? '数据库 SQL 作业' : `作业 ID: ${node.jobId || '-'}`}</Badge>
         </Tooltip>
       )}
       submitLabel={saving ? '保存中' : '保存配置'}
@@ -522,7 +522,7 @@ export function NodeConfigModal({
           </>
         ) : (
           <div>
-            <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">{node.nodeType === 'STARROCKS_SQL' ? '绑定 StarRocks SQL 作业' : '绑定 Flink SQL 或 Flink JAR 作业'}</span>
+            <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">{node.nodeType === 'STARROCKS_SQL' ? '绑定数据库 SQL 作业' : '绑定 Flink SQL 或 Flink JAR 作业'}</span>
             <Select
               value={String(node.jobId)}
               onValueChange={(value) => {
@@ -543,13 +543,13 @@ export function NodeConfigModal({
                 });
               }}
               options={jobOptions}
-              placeholder={jobsLoading ? '正在搜索作业...' : node.nodeType === 'STARROCKS_SQL' ? '请选择 StarRocks SQL 作业' : '请选择 Flink SQL 或 Flink JAR 作业'}
+              placeholder={jobsLoading ? '正在搜索作业...' : node.nodeType === 'STARROCKS_SQL' ? '请选择数据库 SQL 作业' : '请选择 Flink SQL 或 Flink JAR 作业'}
               searchValue={jobKeyword}
               onSearchChange={onJobSearchChange}
-              searchPlaceholder={node.nodeType === 'STARROCKS_SQL' ? '搜索 StarRocks SQL 作业名称、描述或 ID' : '搜索 Flink SQL 或 Flink JAR 作业名称、描述或 ID'}
+              searchPlaceholder={node.nodeType === 'STARROCKS_SQL' ? '搜索数据库 SQL 作业名称、描述或 ID' : '搜索 Flink SQL 或 Flink JAR 作业名称、描述或 ID'}
               loading={jobsLoading}
               loadingText="正在搜索原子作业..."
-              emptyText={jobKeyword.trim() ? '未找到匹配的作业' : node.nodeType === 'STARROCKS_SQL' ? '暂无 StarRocks SQL 作业，请先到运维开发创建' : '暂无 Flink SQL 或 Flink JAR 作业'}
+              emptyText={jobKeyword.trim() ? '未找到匹配的作业' : node.nodeType === 'STARROCKS_SQL' ? '暂无 数据库 SQL 作业，请先到运维开发创建' : '暂无 Flink SQL 或 Flink JAR 作业'}
             />
             {(selectedJob?.desc || node.jobDescription) ? (
               <Tooltip asChild content={selectedJob?.desc ?? node.jobDescription ?? ''}><div className="mt-1.5 line-clamp-2 break-words text-xs font-medium leading-5 text-muted-foreground">
@@ -686,7 +686,7 @@ export function CreateWorkflowModal({
         {copySourceName ? <p className="break-all text-sm text-muted-foreground">来源：{copySourceName}</p> : null}
         <Field maxLength={256} label="工作流名称" placeholder="例如：user_log_analysis_workflow" value={name} onChange={(event) => onNameChange(event.target.value)} required error={!name.trim() ? '请输入工作流名称' : undefined} />
         {!copySourceName ? <Field maxLength={512} label="标签" placeholder="多个标签用逗号分隔，例如：每日,核心链路" value={tags} onChange={(event) => onTagsChange(event.target.value)} /> : null}
-        <p className="text-xs text-muted-foreground">{copySourceName ? '复制已保存的节点、连线、变量及调度和告警配置，仍引用原作业。副本保持暂停且未发布，不复制发布版本和运行记录。' : '创建后从左侧拖入 Flink SQL、Flink JAR、StarRocks SQL 或 Shell 作业；发布或运行工作流前需先发布对应作业。'}</p>
+        <p className="text-xs text-muted-foreground">{copySourceName ? '复制已保存的节点、连线、变量及调度和告警配置，仍引用原作业。副本保持暂停且未发布，不复制发布版本和运行记录。' : '创建后从左侧拖入 Flink SQL、Flink JAR、数据库 SQL 或 Shell 作业；发布或运行工作流前需先发布对应作业。'}</p>
         <Textarea label="描述说明" placeholder="请输入此数据调度工作流的具体业务背景和上下游职责..." value={description} onChange={(event) => onDescriptionChange(event.target.value)} />
       </fieldset>
     </Modal>

@@ -8,6 +8,7 @@ import com.rayflow.server.mapper.JobMapper;
 import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.entity.JobExecution;
 import com.rayflow.server.model.enums.JobStatus;
+import com.rayflow.server.model.enums.DataSourceEngine;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -22,6 +23,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class LocalJobRuntimeServiceTest {
 
@@ -121,5 +123,45 @@ class LocalJobRuntimeServiceTest {
                 eq(JobStatus.FAILED.value()),
                 isNull(),
                 contains("实际 1"));
+    }
+
+    @Test
+    void usesNativeDatabaseConnectionAndEvaluatesAssertions() {
+        Job job = new Job();
+        job.setId(71L);
+        job.setJobType("STARROCKS_SQL");
+        job.setContent("SELECT 1 AS total");
+        job.setDataSourceConnectionId(18L);
+        job.setStarrocksStatementType("QUERY");
+        job.setStarrocksResultAssertions("[{\"target\":\"ROW_COUNT\",\"operator\":\"EQ\",\"expectedValue\":\"1\"}]");
+        JobExecution execution = new JobExecution();
+        execution.setId(83L);
+        execution.setStatus(JobStatus.SUBMITTING.value());
+        when(executionService.createSubmitting(71L, null, null, 4L, 9L, null)).thenReturn(execution);
+        when(executionService.markLocalRunningIfSubmitting(execution)).thenReturn(true);
+        when(starRocksSqlService.executeDataSource("job:83", 18L, 4L, job.getContent(), "QUERY", 0))
+                .thenReturn(new SchedulerStarRocksSqlService.QuerySummary(1, List.of("total=1"), false, null, false, 0));
+
+        service.startStarRocksSqlJob(job, job, 4L, null, 9L);
+
+        verify(starRocksSqlService).executeDataSource("job:83", 18L, 4L, job.getContent(), "QUERY", 0);
+        verify(executionService).attachSubmitPayload(eq(execution), contains("\"dataSourceConnectionId\":18"));
+        verify(executionService).markLocalTerminalIfActive(eq(execution), eq(JobStatus.FINISHED.value()), contains("断言通过"));
+    }
+
+    @Test
+    void nativeSqlJobsRejectWritesAndMultipleStatements() {
+        assertThrows(com.rayflow.common.exception.BusinessException.class,
+                () -> DatabaseReadOnlySql.validate("DELETE FROM orders", "COMMAND", DataSourceEngine.MYSQL));
+        assertThrows(com.rayflow.common.exception.BusinessException.class,
+                () -> DatabaseReadOnlySql.validate("SELECT * INTO archive FROM orders", "QUERY", DataSourceEngine.SQLSERVER));
+        assertThrows(com.rayflow.common.exception.BusinessException.class,
+                () -> DatabaseReadOnlySql.validate("SELECT 1; SELECT 2", "QUERY", DataSourceEngine.POSTGRESQL));
+        assertThrows(com.rayflow.common.exception.BusinessException.class,
+                () -> DatabaseReadOnlySql.validate("SELECT '--' DELETE FROM orders", "QUERY", DataSourceEngine.SQLSERVER));
+        DatabaseReadOnlySql.validate("-- summary\n SELECT 'DELETE; --' AS [message], [update] FROM orders;",
+                "QUERY", DataSourceEngine.SQLSERVER);
+        DatabaseReadOnlySql.validate("SELECT '" + "x".repeat(18_000) + "''value' AS message",
+                "QUERY", DataSourceEngine.POSTGRESQL);
     }
 }

@@ -2,6 +2,7 @@ package com.rayflow.server.service;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.model.entity.DataSourceConnection;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.Job;
@@ -42,6 +43,8 @@ public class JobTransferService {
     private final ServerConnectionService serverConnectionService;
     private final StarRocksConnectionService starRocksConnectionService;
     private final TenantAccessService tenantAccessService;
+    @jakarta.annotation.Resource
+    private DataSourceConnectionService dataSourceConnectionService;
 
     @Transactional
     public Job copy(Long id, JobCopyRequest request) {
@@ -138,10 +141,22 @@ public class JobTransferService {
             boolean udfJob = "FLINK_UDF".equalsIgnoreCase(definition.getJobType());
             FlinkCluster cluster = shellJob || starRocksSqlJob ? null : resolveCluster(definition.getRuntime(), clusters);
             ServerConnection server = shellJob ? resolveServer(definition.getServer(), servers) : null;
-            StarRocksConnection starRocks = starRocksSqlJob ? resolveStarRocks(definition.getStarRocks(), starRocksConnections) : null;
+            boolean usesDataSource = definition.getDataSource() != null;
+            DataSourceConnection dataSource = null;
+            if (usesDataSource) {
+                validateSupportedFields("作业 " + (index + 1) + " 的数据源", definition.getDataSource().getUnsupportedFields(), errors);
+                if (!starRocksSqlJob || definition.getStarRocks() != null) {
+                    errors.add("只有数据库 SQL 作业可以绑定数据源，且只能绑定一个连接");
+                } else {
+                    dataSource = resolveDataSource(definition.getDataSource());
+                    if (dataSource == null) errors.add("未找到匹配的数据源: " + definition.getDataSource().getName());
+                }
+            }
+            StarRocksConnection starRocks = starRocksSqlJob && !usesDataSource
+                    ? resolveStarRocks(definition.getStarRocks(), starRocksConnections) : null;
             if (shellJob && server == null) {
                 errors.add("未找到匹配的服务器连接: " + serverName(definition));
-            } else if (starRocksSqlJob && starRocks == null) {
+            } else if (starRocksSqlJob && !usesDataSource && starRocks == null) {
                 errors.add("未找到匹配的 StarRocks 连接: " + starRocksName(definition));
             } else if (!shellJob && !starRocksSqlJob && cluster == null) {
                 errors.add("未找到匹配的 Flink 运行时: " + runtimeName(definition));
@@ -186,9 +201,9 @@ public class JobTransferService {
                 warnings.add("名称已存在，导入后将重命名为 " + resolvedName);
             }
 
-            if (cluster != null || server != null || starRocks != null) {
+            if (cluster != null || server != null || starRocks != null || dataSource != null) {
                 try {
-                    Job candidate = fromImportDefinition(definition, cluster, server, starRocks, resources, channels);
+                    Job candidate = fromImportDefinition(definition, cluster, server, starRocks, dataSource, resources, channels);
                     candidate.setTenantId(tenantAccessService.requireCurrentTenantId());
                     jobService.validateAndNormalizeDefinition(candidate, cluster);
                 } catch (BusinessException exception) {
@@ -202,6 +217,7 @@ public class JobTransferService {
                     .clusterId(cluster == null ? null : cluster.getId())
                     .clusterName(shellJob
                             ? server == null ? serverName(definition) : server.getConnectionName()
+                            : usesDataSource ? definition.getDataSource().getName()
                             : starRocksSqlJob ? starRocks == null ? starRocksName(definition) : starRocks.getConnectionName()
                             : cluster == null ? runtimeName(definition) : cluster.getClusterName())
                     .errors(errors)
@@ -241,7 +257,11 @@ public class JobTransferService {
             FlinkCluster cluster = resolveCluster(definition.getRuntime(), clusters);
             ServerConnection server = resolveServer(definition.getServer(), servers);
             StarRocksConnection starRocks = resolveStarRocks(definition.getStarRocks(), starRocksConnections);
-            Job job = fromImportDefinition(definition, cluster, server, starRocks, resources, channels);
+            DataSourceConnection dataSource = resolveDataSource(definition.getDataSource());
+            if (definition.getDataSource() != null && dataSource == null) {
+                throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "导入数据源已不可用");
+            }
+            Job job = fromImportDefinition(definition, cluster, server, starRocks, dataSource, resources, channels);
             Long targetId = targetIds.get(definition.getJobName());
             if (targetId == null) {
                 job.setJobName(item.getResolvedJobName());
@@ -273,7 +293,9 @@ public class JobTransferService {
         ServerConnection server = shellJob
                 ? findById(servers, job.getServerConnectionId(), ServerConnection::getId, "服务器连接不存在")
                 : null;
-        StarRocksConnection starRocks = starRocksSqlJob
+        DataSourceConnection dataSource = job.getDataSourceConnectionId() == null ? null
+                : dataSourceConnectionService.requireSourceForExport(job.getDataSourceConnectionId(), job.getTenantId());
+        StarRocksConnection starRocks = starRocksSqlJob && dataSource == null
                 ? findById(starRocksConnections, job.getStarrocksConnectionId(), StarRocksConnection::getId, "StarRocks 连接不存在")
                 : null;
         List<JobExportDocument.ResourceReference> dependencies = (udfJob ? Set.<Long>of() : parseDependencyIds(job.getDependencyRefs())).stream()
@@ -341,10 +363,16 @@ public class JobTransferService {
                 .server(shellJob ? JobExportDocument.ServerReference.builder()
                         .name(server.getConnectionName())
                         .build() : null)
-                .starRocks(starRocksSqlJob ? JobExportDocument.StarRocksReference.builder().name(starRocks.getConnectionName()).build() : null)
+                .starRocks(starRocks == null ? null : JobExportDocument.StarRocksReference.builder().name(starRocks.getConnectionName()).build())
+                .dataSource(dataSource == null ? null : JobExportDocument.DataSourceReference.builder()
+                        .name(dataSource.getConnectionName()).engine(dataSource.getEngine()).build())
                 .dependencies(dependencies)
                 .alertChannel(alert)
                 .build();
+    }
+
+    private DataSourceConnection resolveDataSource(JobExportDocument.DataSourceReference reference) {
+        return reference == null ? null : dataSourceConnectionService.resolveSqlJobSource(reference.getName(), reference.getEngine());
     }
 
     private Job fromImportDefinition(
@@ -352,6 +380,7 @@ public class JobTransferService {
             FlinkCluster cluster,
             ServerConnection server,
             StarRocksConnection starRocks,
+            DataSourceConnection dataSource,
             List<FlinkJarResource> resources,
             List<NotificationChannel> channels) {
         Job job = new Job();
@@ -364,6 +393,7 @@ public class JobTransferService {
         job.setClusterId(cluster == null ? null : cluster.getId());
         job.setServerConnectionId(server == null ? null : server.getId());
         job.setStarrocksConnectionId(starRocks == null ? null : starRocks.getId());
+        job.setDataSourceConnectionId(dataSource == null ? null : dataSource.getId());
         job.setStarrocksStatementType(definition.getStarrocksStatementType());
         job.setStarrocksResultAssertions(definition.getStarrocksResultAssertions());
         job.setStarrocksAssertionLogic(definition.getStarrocksAssertionLogic());
@@ -413,6 +443,7 @@ public class JobTransferService {
         copy.setClusterId(source.getClusterId());
         copy.setServerConnectionId(source.getServerConnectionId());
         copy.setStarrocksConnectionId(source.getStarrocksConnectionId());
+        copy.setDataSourceConnectionId(source.getDataSourceConnectionId());
         copy.setStarrocksStatementType(source.getStarrocksStatementType());
         copy.setStarrocksResultAssertions(source.getStarrocksResultAssertions());
         copy.setStarrocksAssertionLogic(source.getStarrocksAssertionLogic());

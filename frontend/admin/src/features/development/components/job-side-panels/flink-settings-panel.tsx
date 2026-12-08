@@ -296,7 +296,7 @@ export function FlinkSettingsPanel({
           options={[
             { label: 'Flink SQL', value: 'SQL' },
             { label: 'Flink JAR', value: 'JAR' },
-            { label: 'StarRocks SQL', value: 'STARROCKS_SQL' },
+            { label: '数据库 SQL', value: 'STARROCKS_SQL' },
             { label: 'Shell', value: 'SHELL' },
           ]}
         />

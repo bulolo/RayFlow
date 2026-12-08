@@ -20,6 +20,7 @@ public final class JobConverter {
         job.setClusterId(request.getClusterId());
         job.setServerConnectionId(request.getServerConnectionId());
         job.setStarrocksConnectionId(request.getStarrocksConnectionId());
+        job.setDataSourceConnectionId(request.getDataSourceConnectionId());
         job.setStarrocksStatementType(request.getStarrocksStatementType());
         job.setStarrocksResultAssertions(request.getStarrocksResultAssertions());
         job.setStarrocksAssertionLogic(request.getStarrocksAssertionLogic());

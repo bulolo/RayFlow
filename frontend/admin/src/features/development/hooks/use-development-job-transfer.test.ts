@@ -4,7 +4,7 @@ import {
   applyImportAlertMappings,
   applyImportPlacement,
   applyImportRuntimeMappings,
-  applyImportStarRocksMappings,
+  applyImportDatabaseMappings,
 } from './use-development-job-transfer';
 
 const document: JobExportDocument = {
@@ -67,22 +67,27 @@ describe('applyImportPlacement', () => {
     expect(source.jobs.map((job) => job.alertChannel?.name)).toEqual(['test-wecom', 'test-wecom']);
   });
 
-  it('maps StarRocks jobs to the selected connection name without changing the source document', () => {
+  it('maps database jobs by engine when connection names and IDs overlap', () => {
     const source: JobExportDocument = {
       ...document,
       jobs: [
         { jobName: 'dim_check', jobType: 'STARROCKS_SQL', starRocks: { name: 'source-sr' } },
-        { jobName: 'dim_refresh', jobType: 'STARROCKS_SQL', starRocks: { name: 'source-sr' } },
+        { jobName: 'query', jobType: 'STARROCKS_SQL', dataSource: { name: 'source-sr', engine: 'POSTGRESQL' } },
       ],
     };
 
-    const result = applyImportStarRocksMappings(
+    const result = applyImportDatabaseMappings(
       source,
-      { 'source-sr': 12 },
-      [{ id: 12, connectionName: 'target-sr', feAddress: 'starrocks.internal', queryPort: 9030 }],
+      { 'STARROCKS:source-sr': 12, 'POSTGRESQL:source-sr': 12 },
+      [
+        { id: 12, connectionName: 'target-sr', engine: 'STARROCKS' },
+        { id: 12, connectionName: 'target-pg', engine: 'POSTGRESQL' },
+      ],
     );
 
-    expect(result.jobs.map((job) => job.starRocks?.name)).toEqual(['target-sr', 'target-sr']);
-    expect(source.jobs.map((job) => job.starRocks?.name)).toEqual(['source-sr', 'source-sr']);
+    expect(result.jobs[0].starRocks?.name).toBe('target-sr');
+    expect(result.jobs[1].dataSource).toEqual({ name: 'target-pg', engine: 'POSTGRESQL' });
+    expect(source.jobs[0].starRocks?.name).toBe('source-sr');
+    expect(source.jobs[1].dataSource?.name).toBe('source-sr');
   });
 });

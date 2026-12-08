@@ -272,8 +272,8 @@ export function useDevelopmentJobActions({
       toast.error('请填写 SQL 函数名、Java 类全名和 UDF 源码');
       return;
     }
-    if (newJob.jobType === 'STARROCKS_SQL' && !newJob.starrocksConnectionId) {
-      toast.error('请选择 StarRocks 连接');
+    if (newJob.jobType === 'STARROCKS_SQL' && !newJob.starrocksConnectionId && !newJob.dataSourceConnectionId) {
+      toast.error('请选择数据库连接');
       return;
     }
     if (newJob.jobType === 'SHELL' && !newJob.serverConnectionId) {
@@ -285,7 +285,7 @@ export function useDevelopmentJobActions({
       return;
     }
     if (newJob.jobType === 'STARROCKS_SQL' && !newJob.content?.trim()) {
-      toast.error('StarRocks SQL 不能为空');
+      toast.error('数据库 SQL 不能为空');
       return;
     }
     const runtimeModeWarning = newJob.jobType === 'SQL'
@@ -655,7 +655,7 @@ export function useDevelopmentJobActions({
     setConfirmDialog({
       title: '批量运行作业',
       description: `确认运行 ${runnable.length} 个已发布作业？${commandJobs.length
-        ? `其中 ${commandJobs.length} 个 StarRocks SQL 作业会直接执行数据变更：${commandJobs.map((job) => job.jobName ?? job.id).join('、')}。`
+        ? `其中 ${commandJobs.length} 个 数据库 SQL 作业会直接执行数据变更：${commandJobs.map((job) => job.jobName ?? job.id).join('、')}。`
         : '将按各作业已发布的版本启动。'}`,
       submitLabel: commandJobs.length ? '确认运行并变更数据' : '确认运行',
       onConfirm: async () => executeBatchRunJobs(runnable),
@@ -689,7 +689,7 @@ export function useDevelopmentJobActions({
   async function handleDelete(job: JobResponse) {
     if (!job.id) return;
     setConfirmDialog({
-      title: `删除${job.jobType === 'STARROCKS_SQL' ? ' StarRocks SQL' : job.jobType === 'SHELL' ? ' Shell' : ' Flink'} 作业`,
+      title: `删除${job.jobType === 'STARROCKS_SQL' ? ' 数据库 SQL' : job.jobType === 'SHELL' ? ' Shell' : ' Flink'} 作业`,
       description: `确认永久删除「${job.jobName ?? job.id}」？将清理作业版本、执行历史、Savepoint 记录、专属 K8s Application 资源及未被其他作业版本引用的镜像。共享 JAR、连接和 Savepoint 外部文件会保留；运行中、被工作流引用或镜像构建中的作业无法删除。`,
       submitLabel: '永久删除作业',
       onConfirm: async () => {
@@ -757,12 +757,12 @@ export function useDevelopmentJobActions({
     const jobId = job.id;
     if (!jobId) return;
     const description = job.jobType === 'STARROCKS_SQL'
-      ? `确认强制停止「${job.jobName ?? jobId}」？系统会请求取消当前 StarRocks SQL，并清理 RayFlow 内的运行状态和执行记录。仅在普通停止未能结束任务时使用。`
+      ? `确认强制停止「${job.jobName ?? jobId}」？系统会请求取消当前 数据库 SQL，并清理 RayFlow 内的运行状态和执行记录。仅在普通停止未能结束任务时使用。`
       : job.jobType === 'SHELL'
         ? `确认强制停止「${job.jobName ?? jobId}」？系统会请求取消远程 Shell 命令，并清理 RayFlow 内的运行状态和执行记录。仅在普通停止未能结束任务时使用。`
         : `确认强制停止「${job.jobName ?? jobId}」？此操作不会再请求远端 Flink，只会清理 RayFlow 内的运行状态和当前执行记录。仅在远端任务已不存在或无法取消时使用。`;
     setConfirmDialog({
-      title: `强制停止${job.jobType === 'STARROCKS_SQL' ? ' StarRocks SQL' : job.jobType === 'SHELL' ? ' Shell' : ' Flink'} 作业`,
+      title: `强制停止${job.jobType === 'STARROCKS_SQL' ? ' 数据库 SQL' : job.jobType === 'SHELL' ? ' Shell' : ' Flink'} 作业`,
       description,
       submitLabel: '强制停止',
       onConfirm: async () => {

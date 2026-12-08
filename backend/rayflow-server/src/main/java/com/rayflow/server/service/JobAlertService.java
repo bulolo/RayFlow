@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -231,6 +232,7 @@ public class JobAlertService {
             alertJob.setJobName(StringUtils.hasText(snapshot.getJobName()) ? snapshot.getJobName() : currentJob.getJobName());
             alertJob.setJobType(StringUtils.hasText(snapshot.getJobType()) ? snapshot.getJobType() : currentJob.getJobType());
             alertJob.setStarrocksConnectionId(snapshot.getStarrocksConnectionId());
+            alertJob.setDataSourceConnectionId(snapshot.getDataSourceConnectionId());
             alertJob.setStarrocksStatementType(snapshot.getStarrocksStatementType());
             alertJob.setServerConnectionId(snapshotNode.has("serverConnectionId")
                     ? snapshot.getServerConnectionId() : currentJob.getServerConnectionId());
@@ -296,6 +298,7 @@ public class JobAlertService {
         copy.setAlertRule(currentJob.getAlertRule());
         copy.setAlertRecipients(currentJob.getAlertRecipients());
         copy.setStarrocksConnectionId(currentJob.getStarrocksConnectionId());
+        copy.setDataSourceConnectionId(currentJob.getDataSourceConnectionId());
         copy.setStarrocksStatementType(currentJob.getStarrocksStatementType());
         copy.setServerConnectionId(currentJob.getServerConnectionId());
         return copy;
@@ -346,9 +349,11 @@ public class JobAlertService {
                             + String.join("\n  • ", abbreviate(errorLog.trim(), 1200).lines().toList())
                     : "";
             return String.format(
-                    "作业名称: %s\n作业 ID: %d\n作业类型: StarRocks SQL\nStarRocks 连接 ID: %s\nSQL 类型: %s\n操作人: %s\n原状态: %s\n新状态: %s\n开始时间: %s\n结束时间: %s\n运行耗时: %s%s",
+                    "作业名称: %s\n作业 ID: %d\n作业类型: 数据库 SQL\n%s连接 ID: %s\nSQL 类型: %s\n操作人: %s\n原状态: %s\n新状态: %s\n开始时间: %s\n结束时间: %s\n运行耗时: %s%s",
                     job.getJobName(), job.getId(),
-                    job.getStarrocksConnectionId() == null ? "未知" : job.getStarrocksConnectionId(),
+                    job.getDataSourceConnectionId() == null ? "StarRocks " : "数据源",
+                    job.getDataSourceConnectionId() == null ? Objects.toString(job.getStarrocksConnectionId(), "未知")
+                            : job.getDataSourceConnectionId(),
                     starRocksStatementTypeName(job.getStarrocksStatementType()), actorName,
                     StringUtils.hasText(previousStatus) ? previousStatus : "未知", currentStatus,
                     formatTime(execution == null ? null : execution.getStartTime()),

@@ -149,7 +149,7 @@ def main() -> None:
     args = parser.parse_args()
 
     url = os.environ.get("OPENAPI_URL")
-    snapshot = json.loads(SPEC_OUT.read_text(encoding="utf-8")) if args.check else None
+    snapshot = json.loads(SPEC_OUT.read_text(encoding="utf-8")) if args.check or SPEC_OUT.exists() else None
     if args.check and not args.spec_file and not url:
         spec = snapshot
     else:
@@ -157,6 +157,12 @@ def main() -> None:
                 else fetch_openapi(url or "http://localhost:3000/v3/api-docs"))
         unwrap_success_envelopes(spec)
         stabilize_response_order(spec)
+        # Springdoc may emit paths in a different order after a restart.
+        if snapshot:
+            paths = spec["paths"]
+            existing_paths = {key: paths[key] for key in snapshot["paths"] if key in paths}
+            existing_paths.update((key, paths[key]) for key in sorted(paths.keys() - existing_paths.keys()))
+            spec["paths"] = existing_paths
         servers = spec.get("servers")
         if servers and all(server.get("description") == "Generated server url" for server in servers):
             spec.pop("servers")

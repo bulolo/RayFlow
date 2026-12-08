@@ -27,6 +27,7 @@ export type AtomicSchedulerJob = {
   runtimeName?: string;
   serverConnectionId?: number;
   starrocksConnectionId?: number;
+  dataSourceConnectionId?: number;
   serverConnectionName?: string;
   starrocksConnectionName?: string;
   group: string;
@@ -119,6 +120,7 @@ export function toAtomicJob(job: JobResponse | JobSummaryResponse): AtomicSchedu
     clusterId: job.jobType === 'SHELL' || job.jobType === 'STARROCKS_SQL' ? undefined : job.clusterId,
     serverConnectionId: job.serverConnectionId,
     starrocksConnectionId: job.starrocksConnectionId,
+    dataSourceConnectionId: job.dataSourceConnectionId,
     group: job.jobGroup ?? '',
     tags: job.jobTags ?? '',
   };

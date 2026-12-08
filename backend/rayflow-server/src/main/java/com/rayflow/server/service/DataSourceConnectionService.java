@@ -1,11 +1,15 @@
 package com.rayflow.server.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.DataSourceConnectionMapper;
+import com.rayflow.server.mapper.JobMapper;
+import com.rayflow.server.mapper.JobVersionMapper;
 import com.rayflow.server.model.entity.DataSourceConnection;
+import com.rayflow.server.model.entity.Job;
 import com.rayflow.server.model.enums.DataSourceEngine;
 import com.rayflow.server.model.request.resource.DataSourceConnectionRequest;
 import com.rayflow.server.model.response.resource.DataSourceConnectionResponse;
@@ -14,11 +18,14 @@ import com.rayflow.server.security.SecretCipher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +36,8 @@ public class DataSourceConnectionService extends ServiceImpl<DataSourceConnectio
     private final SecretCipher cipher;
     private final StarRocksConnectionService starRocks;
     private final DataSourceInspector inspector;
+    private final JobMapper jobMapper;
+    private final JobVersionMapper jobVersionMapper;
 
     public List<DataSourceConnectionResponse> listVisible() {
         boolean nativeRead = permissions.hasPermission("data-source:read");
@@ -50,13 +59,15 @@ public class DataSourceConnectionService extends ServiceImpl<DataSourceConnectio
         persist(input, null);
     }
 
+    @Transactional
     public void update(Long id, DataSourceConnectionRequest input) {
-        persist(input, required(id));
+        persist(input, required(id, tenantAccess.requireCurrentTenantId(), true));
     }
 
     private void persist(DataSourceConnectionRequest input, DataSourceConnection previous) {
         if (input.getEngine() == DataSourceEngine.STARROCKS) throw invalid("请通过现有 StarRocks 连接接口维护此类型");
         var config = configuration(input, previous);
+        if (previous != null) validatePasswordReuse(input, previous, config);
         config.setTenantId(tenantAccess.requireCurrentTenantId());
         config.setPassword(StringUtils.hasText(input.getPassword()) ? cipher.encrypt(input.getPassword())
                 : previous == null ? null : previous.getPassword());
@@ -76,8 +87,47 @@ public class DataSourceConnectionService extends ServiceImpl<DataSourceConnectio
         }
     }
 
+    @Transactional
     public void delete(Long id) {
-        removeById(required(id).getId());
+        Long tenantId = tenantAccess.requireCurrentTenantId();
+        required(id, tenantId, true);
+        if (jobMapper.exists(new LambdaQueryWrapper<Job>()
+                .eq(Job::getTenantId, tenantId).eq(Job::getDataSourceConnectionId, id))
+                || jobVersionMapper.hasDataSourceReference(tenantId, id)) {
+            throw invalid("数据源仍被作业或发布版本引用，无法删除");
+        }
+        if (!removeById(id)) throw new BusinessException(ResultCode.NOT_FOUND);
+    }
+
+    DataSourceConnection requireSqlJobSourceForConfig(Long id, Long tenantId) {
+        permissions.requirePermission("data-source:read");
+        return sqlJobSource(required(id, tenantId, true));
+    }
+
+    DataSourceConnection requireSqlJobSource(Long id, Long tenantId) {
+        return sqlJobSource(required(id, tenantId, false));
+    }
+
+    DataSourceConnection requireSourceForExport(Long id, Long tenantId) {
+        permissions.requirePermission("data-source:read");
+        return required(id, tenantId, false);
+    }
+
+    private static DataSourceConnection sqlJobSource(DataSourceConnection source) {
+        requireActive(source);
+        if (source.getEngine() == DataSourceEngine.MONGODB) throw invalid("MongoDB 不支持数据库 SQL 作业");
+        return source;
+    }
+
+    DataSourceConnection resolveSqlJobSource(String name, DataSourceEngine engine) {
+        permissions.requirePermission("data-source:read");
+        return lambdaQuery().eq(DataSourceConnection::getTenantId, tenantAccess.requireCurrentTenantId())
+                .eq(DataSourceConnection::getConnectionName, name).eq(DataSourceConnection::getEngine, engine)
+                .eq(DataSourceConnection::getStatus, "ACTIVE").one();
+    }
+
+    Connection openSqlJobConnection(DataSourceConnection source, int socketTimeoutMillis) throws Exception {
+        return DataSourceInspector.jdbc(source, password(source), socketTimeoutMillis);
     }
 
     public Check checkSaved(Long id) {
@@ -102,11 +152,15 @@ public class DataSourceConnectionService extends ServiceImpl<DataSourceConnectio
         if (existingStarRocks) {
             var config = configuration(input, null);
             var saved = id == null ? null : starRocks.getRequired(id);
+            if (saved != null) {
+                starRocks.validatePasswordReuse(saved, config.getAddress(), config.getPort(), input.getPassword());
+            }
             String savedPassword = saved == null || saved.getPassword() == null ? null : cipher.decrypt(saved.getPassword());
             return inspector.check(config, StringUtils.hasText(input.getPassword()) ? input.getPassword() : savedPassword);
         }
         DataSourceConnection previous = id == null ? null : required(id);
         var config = configuration(input, previous);
+        if (previous != null) validatePasswordReuse(input, previous, config);
         String password = StringUtils.hasText(input.getPassword()) ? input.getPassword() : password(previous);
         return inspector.check(config, password);
     }
@@ -139,16 +193,43 @@ public class DataSourceConnectionService extends ServiceImpl<DataSourceConnectio
     }
 
     private DataSourceConnection required(Long id) {
+        return required(id, tenantAccess.requireCurrentTenantId(), false);
+    }
+
+    private DataSourceConnection required(Long id, Long tenantId, boolean lock) {
         var config = lambdaQuery().eq(DataSourceConnection::getId, id)
-                .eq(DataSourceConnection::getTenantId, tenantAccess.requireCurrentTenantId()).one();
+                .eq(DataSourceConnection::getTenantId, tenantId).last(lock, "FOR UPDATE").one();
         if (config == null) throw new BusinessException(ResultCode.NOT_FOUND);
         return config;
     }
 
     private DataSourceConnection active(Long id) {
         var config = required(id);
-        if (!"ACTIVE".equals(config.getStatus())) throw invalid("数据源已停用");
+        requireActive(config);
         return config;
+    }
+
+    private static void requireActive(DataSourceConnection source) {
+        if (!"ACTIVE".equals(source.getStatus())) throw invalid("数据源已停用");
+    }
+
+    private static void validatePasswordReuse(DataSourceConnectionRequest input, DataSourceConnection previous,
+                                              DataSourceConnection next) {
+        boolean sameEndpoint = previous.getAddress().equalsIgnoreCase(next.getAddress())
+                && Objects.equals(previous.getPort(), next.getPort());
+        if (previous.getEngine() == DataSourceEngine.MONGODB
+                && DataSourceInspector.usesMongoUri(previous.getAddress()) && DataSourceInspector.usesMongoUri(next.getAddress())) {
+            var oldUri = DataSourceInspector.parseMongoUri(previous.getAddress());
+            var newUri = DataSourceInspector.parseMongoUri(next.getAddress());
+            sameEndpoint = oldUri.isSrvProtocol() == newUri.isSrvProtocol() && oldUri.getHosts().equals(newUri.getHosts());
+        }
+        requirePasswordForEndpointChange(sameEndpoint, previous.getPassword(), input.getPassword());
+    }
+
+    static void requirePasswordForEndpointChange(boolean sameEndpoint, String storedPassword, String suppliedPassword) {
+        if (!sameEndpoint && StringUtils.hasText(storedPassword) && !StringUtils.hasText(suppliedPassword)) {
+            throw invalid("连接地址或端口已变更，请重新填写密码");
+        }
     }
 
     private static DataSourceConnection configuration(DataSourceConnectionRequest input, DataSourceConnection previous) {

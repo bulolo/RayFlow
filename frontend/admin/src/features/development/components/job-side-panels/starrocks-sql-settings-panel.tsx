@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Field, SelectField } from '@/components/ui';
-import { useWorkspaceStarRocksConnections } from '@/shared/api/use-workspace-connections';
+import { DatabaseSqlConnectionField } from '../database-sql-connection-field';
 import type { JobRequest } from '@/shared/api';
 import { JobBasicSettingsFields, SettingsSectionTitle, type SettingsPanelProps } from './settings-panel-shared';
 
@@ -134,7 +134,6 @@ function AssertionEditor({
 
 export function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: SettingsPanelProps) {
   const assertions = parseAssertions(draft.starrocksResultAssertions);
-  const connections = useWorkspaceStarRocksConnections();
   const setAssertions = (next: ResultAssertion[]) => updateJob(draft, onChange, {
     starrocksResultAssertions: next.length ? JSON.stringify(next) : undefined,
   });
@@ -142,7 +141,7 @@ export function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: Set
   return (
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
       <div className="mb-3 border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">
-        StarRocks SQL 作业配置
+        数据库 SQL 作业配置
       </div>
       <div className="space-y-4">
         <section className="space-y-3">
@@ -156,22 +155,8 @@ export function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: Set
         </section>
         <section className="space-y-3 border-t border-border-subtle pt-4">
           <SettingsSectionTitle>运行配置</SettingsSectionTitle>
-          <SelectField
-            label="StarRocks 连接"
-            value={String(draft.starrocksConnectionId ?? '')}
-            onValueChange={(value) => updateJob(draft, onChange, { starrocksConnectionId: Number(value) || undefined })}
-            options={[
-              { label: '选择 StarRocks 连接', value: '' },
-              ...(connections.data ?? []).map((connection) => ({
-                label: `${connection.connectionName} · ${connection.feAddress}:${connection.queryPort}`,
-                value: String(connection.id),
-              })),
-            ]}
-            required
-            error={!draft.starrocksConnectionId ? '请选择 StarRocks 连接' : undefined}
-            hint="请在「资源中心 → 数据源」维护 StarRocks 连接。"
-          />
-          <SelectField
+          <DatabaseSqlConnectionField job={draft} onChange={onChange} />
+          {!draft.dataSourceConnectionId ? <SelectField
             label="SQL 类型"
             value={draft.starrocksStatementType ?? 'QUERY'}
             onValueChange={(value) => updateJob(draft, onChange, { starrocksStatementType: value })}
@@ -179,8 +164,8 @@ export function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: Set
               { label: '查询 · SELECT / WITH', value: 'QUERY' },
               { label: '数据变更 · INSERT / UPDATE / DELETE', value: 'COMMAND' },
             ]}
-          />
-          {draft.starrocksStatementType === 'QUERY' ? (
+          /> : null}
+          {(draft.starrocksStatementType ?? 'QUERY') === 'QUERY' ? (
             <AssertionEditor
               assertions={assertions}
               logic={draft.starrocksAssertionLogic ?? 'AND'}
@@ -189,7 +174,7 @@ export function StarRocksSqlSettingsPanel({ draft, groupOptions, onChange }: Set
             />
           ) : null}
           <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-medium leading-5 text-emerald-800">
-            保存并发布后，任务调度节点通过作业 ID 使用该版本。修改连接、SQL 或断言后需重新发布，再在工作流中保存以切换版本。
+            任务调度使用作业的最新发布版本。修改连接、SQL 或断言后，请重新发布。
           </p>
         </section>
       </div>

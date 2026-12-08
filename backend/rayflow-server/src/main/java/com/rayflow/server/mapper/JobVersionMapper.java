@@ -37,6 +37,15 @@ public interface JobVersionMapper extends BaseMapper<JobVersion> {
             @Param("connectionId") Long connectionId);
 
     @Select("""
+            SELECT EXISTS (
+                SELECT 1 FROM rf_job_version
+                 WHERE tenant_id = #{tenantId} AND deleted = 0
+                   AND snapshot_json::jsonb ->> 'dataSourceConnectionId' = CAST(#{connectionId} AS TEXT)
+            )
+            """)
+    boolean hasDataSourceReference(@Param("tenantId") Long tenantId, @Param("connectionId") Long connectionId);
+
+    @Select("""
             SELECT COUNT(*)
               FROM rf_job_version
              WHERE job_id <> #{jobId}

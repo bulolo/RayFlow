@@ -117,7 +117,7 @@ public class SchedulerDefinitionValidator {
     private void validateStarRocksSqlJobNode(SchedulerNodeRequest node, String nodeKey, Long tenantId, boolean validateJobs, List<String> errors) {
         if (!validateJobs) return;
         if (node.getJobId() == null) {
-            errors.add("节点 " + nodeKey + " 未绑定 StarRocks SQL 作业");
+            errors.add("节点 " + nodeKey + " 未绑定 数据库 SQL 作业");
             return;
         }
         try {
@@ -125,10 +125,10 @@ public class SchedulerDefinitionValidator {
                     ? jobService.getRequired(node.getJobId())
                     : jobService.getRequiredForTenant(node.getJobId(), tenantId);
             if (!"STARROCKS_SQL".equalsIgnoreCase(job.getJobType())) {
-                errors.add("节点 " + nodeKey + " 只能绑定 StarRocks SQL 作业");
+                errors.add("节点 " + nodeKey + " 只能绑定 数据库 SQL 作业");
             }
         } catch (BusinessException e) {
-            errors.add("节点 " + nodeKey + " 绑定的 StarRocks SQL 作业不存在或无权限访问");
+            errors.add("节点 " + nodeKey + " 绑定的 数据库 SQL 作业不存在或无权限访问");
         }
     }
 
