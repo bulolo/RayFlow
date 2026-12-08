@@ -113,8 +113,10 @@ while IFS= read -r status_line; do
     # into that branch's single aggregated changes file as required by README.
     if [[ "$CURRENT_BRANCH" =~ ^([0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then
       next_patch_version="${BASH_REMATCH[1]}.$((BASH_REMATCH[2] + 1))"
+      provisional_suffix="${relative_file##*/V${CURRENT_BRANCH}.}"
       if [[ ("$relative_file" == *"/V${CURRENT_BRANCH}__"*.sql \
-        || "$relative_file" == *"/V${next_patch_version}__"*.sql) \
+        || "$relative_file" == *"/V${next_patch_version}__"*.sql \
+        || "$provisional_suffix" =~ ^[0-9]+__[a-z0-9_]+\.sql$) \
         && -f "$MIGRATION_DIR/V${CURRENT_BRANCH}__changes.sql" ]]; then
         continue
       fi
