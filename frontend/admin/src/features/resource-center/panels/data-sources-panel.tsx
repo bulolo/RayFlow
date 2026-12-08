@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Activity, Database, Eye, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { Button, ConfirmModal, Modal } from '@/components/ui';
+import { Button, ConfirmModal, Modal, Tooltip } from '@/components/ui';
 import { ColumnFilterHeader } from '@/components/data-display/table-column-controls';
 import { useWorkspacePermissions, hasWorkspacePermission } from '@/shared/auth/workspace-permissions';
 import { useTenantStore } from '@/stores/tenant-store';
@@ -19,9 +19,8 @@ import {
 } from '@/shared/api';
 import { useWorkspaceDataSources } from '@/shared/api/use-workspace-connections';
 import { ResourcePanelSkeleton } from '../components/resource-panel-skeleton';
-import {
-  DataSourceForm, DataSourceIcon, dataSourceForm, dataSourceTypes, dataSourceTypeLabel, emptyDataSourceForm,
-} from '../components/data-source-form';
+import { DataSourceIcon, dataSourceTypes, dataSourceTypeLabel } from '@/shared/ui/data-source-type';
+import { DataSourceForm, dataSourceForm, emptyDataSourceForm } from '../components/data-source-form';
 import { DataSourceBrowser } from '../components/data-source-browser';
 import { StarRocksBrowserSection } from '../components/starrocks-connections-content';
 import { StarRocksDeploymentJobsPanel } from '../components/starrocks-deployment-jobs-content';
@@ -215,7 +214,9 @@ export function DataSourcesPanel() {
                 <tr key={rowKey(row)} className="border-t border-border-subtle align-middle">
                   <td className="max-w-64 px-4 py-3">
                     <button type="button" className="max-w-full truncate font-semibold hover:text-primary" onClick={() => openDetails(row)}>{row.connectionName}</button>
-                    <div className="truncate text-xs text-muted-foreground" title={row.address}>{row.address}{row.port ? `:${row.port}` : ''}</div>
+                    <Tooltip asChild content={row.address}>
+                      <div className="truncate text-xs text-muted-foreground">{row.address}{row.port ? `:${row.port}` : ''}</div>
+                    </Tooltip>
                   </td>
                   <td className="px-4 py-3"><span className="flex items-center gap-2">
                     <DataSourceIcon engine={row.engine} />{dataSourceTypeLabel(row.engine)}
@@ -265,8 +266,8 @@ function DataSourceDetails({ selected, sources, onClose }: {
   const isStarRocks = selected.engine === 'STARROCKS';
   return (
     <Modal open onOpenChange={(open) => { if (!open) onClose(); }} showSubmit={false} cancelLabel="关闭"
-      title={selected.connectionName ?? '数据源详情'} size={isStarRocks ? 'fullscreen' : 'xl'}
-      bodyClassName={isStarRocks && !deployments ? 'flex min-h-0 flex-col p-0' : undefined}
+      title={selected.connectionName ?? '数据源详情'} size="fullscreen"
+      bodyClassName={!deployments ? 'flex min-h-0 flex-col p-0' : undefined}
       titleExtra={isStarRocks ? <Button type="button" size="sm" variant="secondary" onClick={() => setDeployments(!deployments)}>
         {deployments ? <><Database className="h-4 w-4" />库表浏览</> : '部署作业'}
       </Button> : null}>

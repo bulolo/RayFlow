@@ -29,9 +29,14 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLTimeoutException;
+import java.sql.Statement;
+import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -41,6 +46,9 @@ public class DataSourceInspector {
 
     private static final int TIMEOUT_SECONDS = 5;
     private static final int MAX_METADATA_ROWS = 1000;
+    private static final int PREVIEW_LIMIT = 100;
+    private static final int PREVIEW_VALUE_LENGTH = 512;
+    private static final int PREVIEW_DOCUMENT_LENGTH = 4000;
     private static final Set<String> MONGO_OPTIONS = Set.of("replicaset", "directconnection", "authsource");
 
     public Check check(DataSourceConnection config, String password) {
@@ -131,23 +139,156 @@ public class DataSourceInspector {
             if (config.getEngine() == DataSourceEngine.DORIS) {
                 try (var statement = connection.createStatement()) {
                     statement.setQueryTimeout(TIMEOUT_SECONDS);
-                    try (ResultSet rows = statement.executeQuery("DESC " + qualified(catalog, schema) + "." + identifier(object))) {
-                        return new ObjectDetails(read(rows, row -> new Field(row.getString(1), row.getString(2),
-                                "YES".equalsIgnoreCase(row.getString(3)))), List.of());
+                    String table = qualifiedObject(DataSourceEngine.DORIS, null, catalog, schema, object);
+                    List<Field> fields;
+                    try (ResultSet rows = statement.executeQuery("DESC " + table)) {
+                        fields = read(rows, row -> new Field(row.getString(1), row.getString(2),
+                                "YES".equalsIgnoreCase(row.getString(3))));
                     }
+                    return new ObjectDetails(fields, "internal".equals(catalog)
+                            ? dorisIndexes(statement, schema, object) : List.of());
                 }
             }
             var metadata = connection.getMetaData();
             String escape = metadata.getSearchStringEscape();
+            List<Field> fields;
             try (ResultSet rows = metadata.getColumns(catalog, escapePattern(schema, escape), escapePattern(object, escape), "%")) {
-                return new ObjectDetails(read(rows, row -> new Field(row.getString("COLUMN_NAME"), row.getString("TYPE_NAME"),
+                fields = read(rows, row -> new Field(row.getString("COLUMN_NAME"), row.getString("TYPE_NAME"),
                         switch (row.getInt("NULLABLE")) {
                             case DatabaseMetaData.columnNullable -> true;
                             case DatabaseMetaData.columnNoNulls -> false;
                             default -> null;
-                        })), List.of());
+                        }));
+            }
+            if (fields.isEmpty()) return new ObjectDetails(fields, List.of());
+            try (ResultSet rows = metadata.getIndexInfo(catalog, schema, object, false, true)) {
+                return new ObjectDetails(fields, indexNames(rows, "INDEX_NAME"));
+            } catch (SQLException unavailable) {
+                return new ObjectDetails(fields, null);
             }
         }
+    }
+
+    private static List<String> dorisIndexes(Statement statement, String schema, String object) {
+        try {
+            statement.execute("SWITCH `internal`");
+            try (ResultSet result = statement.executeQuery("SHOW INDEX FROM " + qualified(schema, object))) {
+                return indexNames(result, "Key_name");
+            }
+        } catch (SQLException unavailable) {
+            return null;
+        }
+    }
+
+    private static List<String> indexNames(ResultSet rows, String column) throws SQLException {
+        return read(rows, row -> row.getString(column)).stream().filter(Objects::nonNull).distinct().toList();
+    }
+
+    public ObjectPreview preview(DataSourceConnection config, String password, String catalog, String schema, String object)
+            throws Exception {
+        if (config.getEngine() == DataSourceEngine.MONGODB) {
+            try (MongoClient client = mongo(config, password);
+                 var cursor = client.getDatabase(catalog).getCollection(object).find().limit(PREVIEW_LIMIT)
+                         .maxTime(TIMEOUT_SECONDS, TimeUnit.SECONDS).iterator()) {
+                List<String> documents = new ArrayList<>();
+                while (cursor.hasNext()) documents.add(truncate(cursor.next().toJson(), PREVIEW_DOCUMENT_LENGTH));
+                return new ObjectPreview(List.of(), List.of(), documents, false);
+            }
+        }
+        try (Connection connection = jdbc(config, password); var statement = connection.createStatement()) {
+            DataSourceEngine engine = config.getEngine();
+            String table = qualifiedObject(engine, connection.getCatalog(), catalog, schema, object);
+            if (engine == DataSourceEngine.POSTGRESQL) {
+                connection.setReadOnly(true);
+                connection.setAutoCommit(false);
+            }
+            statement.setQueryTimeout(TIMEOUT_SECONDS);
+            String sql = engine == DataSourceEngine.SQLSERVER
+                    ? "SELECT TOP (" + PREVIEW_LIMIT + ") * FROM " + table
+                    : "SELECT * FROM " + table + " LIMIT " + PREVIEW_LIMIT;
+            try (ResultSet result = statement.executeQuery(sql)) {
+                var metadata = result.getMetaData();
+                List<String> columns = new ArrayList<>();
+                int columnCount = Math.min(metadata.getColumnCount(), PREVIEW_LIMIT);
+                boolean[] binary = new boolean[columnCount];
+                for (int column = 1; column <= columnCount; column++) {
+                    columns.add(metadata.getColumnLabel(column));
+                    binary[column - 1] = switch (metadata.getColumnType(column)) {
+                        case Types.BINARY, Types.VARBINARY, Types.LONGVARBINARY, Types.BLOB -> true;
+                        default -> false;
+                    };
+                }
+                List<Map<String, String>> rows = new ArrayList<>();
+                while (result.next() && rows.size() < PREVIEW_LIMIT) {
+                    Map<String, String> row = new LinkedHashMap<>();
+                    for (int column = 1; column <= columnCount; column++) {
+                        String value;
+                        if (binary[column - 1]) {
+                            try (var stream = result.getBinaryStream(column)) {
+                                value = stream == null ? null : "[二进制数据]";
+                            }
+                        } else {
+                            value = truncate(result.getString(column), PREVIEW_VALUE_LENGTH);
+                        }
+                        row.put(columns.get(column - 1), value);
+                    }
+                    rows.add(row);
+                }
+                return new ObjectPreview(columns, rows, List.of(), metadata.getColumnCount() > columnCount);
+            }
+        }
+    }
+
+    public ObjectDefinition definition(DataSourceConnection config, String password, String catalog, String schema, String object)
+            throws Exception {
+        DataSourceEngine engine = config.getEngine();
+        if (engine == DataSourceEngine.MONGODB) return new ObjectDefinition(null);
+        try (Connection connection = jdbc(config, password)) {
+            String table = qualifiedObject(engine, connection.getCatalog(), catalog, schema, object);
+            if (engine == DataSourceEngine.POSTGRESQL || engine == DataSourceEngine.SQLSERVER) {
+                String sql = engine == DataSourceEngine.POSTGRESQL
+                        ? "SELECT pg_catalog.pg_get_viewdef(pg_catalog.to_regclass(?), true)"
+                        : "SELECT OBJECT_DEFINITION(OBJECT_ID(?))";
+                try (var statement = connection.prepareStatement(sql)) {
+                    statement.setQueryTimeout(TIMEOUT_SECONDS);
+                    statement.setString(1, table);
+                    try (ResultSet result = statement.executeQuery()) {
+                        return new ObjectDefinition(result.next() ? result.getString(1) : null);
+                    }
+                }
+            }
+            try (var statement = connection.createStatement()) {
+                statement.setQueryTimeout(TIMEOUT_SECONDS);
+                try (ResultSet result = statement.executeQuery("SHOW CREATE TABLE " + table)) {
+                    return new ObjectDefinition(result.next() ? result.getString(2) : null);
+                } catch (SQLException tableError) {
+                    if (engine != DataSourceEngine.DORIS) throw tableError;
+                    try (ResultSet result = statement.executeQuery("SHOW CREATE VIEW " + table)) {
+                        return new ObjectDefinition(result.next() ? result.getString(2) : null);
+                    }
+                }
+            }
+        }
+    }
+
+    private static String qualifiedObject(DataSourceEngine engine, String currentCatalog, String catalog, String schema, String object) {
+        return switch (engine) {
+            case MYSQL -> qualified(catalog, object);
+            case DORIS -> qualified(catalog, schema) + "." + identifier(object);
+            case POSTGRESQL, SQLSERVER -> {
+                if (!Objects.equals(currentCatalog, catalog)) throw new IllegalArgumentException("Unexpected catalog");
+                yield engine == DataSourceEngine.POSTGRESQL
+                        ? quoteIdentifier(schema, "\"", "\"") + "." + quoteIdentifier(object, "\"", "\"")
+                        : quoteIdentifier(schema, "[", "]") + "." + quoteIdentifier(object, "[", "]");
+            }
+            default -> throw new IllegalArgumentException("Unsupported object browser engine");
+        };
+    }
+
+    private static String truncate(String value, int limit) {
+        if (value == null || value.length() <= limit) return value;
+        int end = Character.isSurrogatePair(value.charAt(limit - 1), value.charAt(limit)) ? limit - 1 : limit;
+        return value.substring(0, end) + "…";
     }
 
     static Check failed(Exception exception) {
@@ -299,10 +440,14 @@ public class DataSourceInspector {
     }
 
     private static String identifier(String name) {
+        return quoteIdentifier(name, "`", "`");
+    }
+
+    private static String quoteIdentifier(String name, String open, String close) {
         if (name == null || name.isBlank() || name.length() > 128 || name.chars().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException("Invalid identifier");
         }
-        return "`" + name.replace("`", "``") + "`";
+        return open + name.replace(close, close + close) + close;
     }
 
     private static String escapePattern(String value, String escape) {

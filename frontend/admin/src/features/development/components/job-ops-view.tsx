@@ -15,7 +15,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
 import { Badge, Button, Tooltip } from '@/components/ui';
 import { FloatingMenu } from '@/components/ui/floating-menu';
-import { dataSourceTypeLabel } from '@/features/resource-center/components/data-source-form';
+import { dataSourceTypeLabel } from '@/shared/ui/data-source-type';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel } from '@/shared/domain/job-labels';
 import { isK8sApplicationJob, isK8sSessionJob } from '@/features/development/lib/execution-mode';

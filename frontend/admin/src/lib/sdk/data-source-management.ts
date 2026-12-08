@@ -29,12 +29,16 @@ import type {
   CheckDataSourceDraftParams,
   DataSourceConnectionRequest,
   DataSourceConnectionResponse,
+  GetDataSourceObjectDefinitionParams,
   GetDataSourceObjectDetailsParams,
   ListDataSourceObjectsParams,
   Namespace,
   NoResponseData,
+  ObjectDefinition,
   ObjectDetails,
   ObjectName,
+  ObjectPreview,
+  PreviewDataSourceObjectParams,
   RVoid
 } from './sdk.schemas';
 
@@ -840,6 +844,236 @@ export function useListDataSourceNamespaces<TData = Awaited<ReturnType<typeof li
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListDataSourceNamespacesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetDataSourceObjectDefinitionUrl = (id: number,
+    params: GetDataSourceObjectDefinitionParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/data-sources/${encodeURIComponent(String(id))}/object-definition?${stringifiedParams}` : `/api/data-sources/${encodeURIComponent(String(id))}/object-definition`
+}
+
+/**
+ * @summary 读取数据库对象定义
+ */
+export const getDataSourceObjectDefinition = async (id: number,
+    params: GetDataSourceObjectDefinitionParams, options?: RequestInit): Promise<ObjectDefinition> => {
+
+  return customFetch<ObjectDefinition>(getGetDataSourceObjectDefinitionUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDataSourceObjectDefinitionQueryKey = (id: number,
+    params?: GetDataSourceObjectDefinitionParams,) => {
+    return [
+    `/api/data-sources/${id}/object-definition`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetDataSourceObjectDefinitionQueryOptions = <TData = Awaited<ReturnType<typeof getDataSourceObjectDefinition>>, TError = ErrorType<RVoid>>(id: number,
+    params: GetDataSourceObjectDefinitionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataSourceObjectDefinition>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDataSourceObjectDefinitionQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDataSourceObjectDefinition>>> = ({ signal }) => getDataSourceObjectDefinition(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDataSourceObjectDefinition>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDataSourceObjectDefinitionQueryResult = NonNullable<Awaited<ReturnType<typeof getDataSourceObjectDefinition>>>
+export type GetDataSourceObjectDefinitionQueryError = ErrorType<RVoid>
+
+
+export function useGetDataSourceObjectDefinition<TData = Awaited<ReturnType<typeof getDataSourceObjectDefinition>>, TError = ErrorType<RVoid>>(
+ id: number,
+    params: GetDataSourceObjectDefinitionParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataSourceObjectDefinition>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDataSourceObjectDefinition>>,
+          TError,
+          Awaited<ReturnType<typeof getDataSourceObjectDefinition>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDataSourceObjectDefinition<TData = Awaited<ReturnType<typeof getDataSourceObjectDefinition>>, TError = ErrorType<RVoid>>(
+ id: number,
+    params: GetDataSourceObjectDefinitionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataSourceObjectDefinition>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDataSourceObjectDefinition>>,
+          TError,
+          Awaited<ReturnType<typeof getDataSourceObjectDefinition>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDataSourceObjectDefinition<TData = Awaited<ReturnType<typeof getDataSourceObjectDefinition>>, TError = ErrorType<RVoid>>(
+ id: number,
+    params: GetDataSourceObjectDefinitionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataSourceObjectDefinition>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 读取数据库对象定义
+ */
+
+export function useGetDataSourceObjectDefinition<TData = Awaited<ReturnType<typeof getDataSourceObjectDefinition>>, TError = ErrorType<RVoid>>(
+ id: number,
+    params: GetDataSourceObjectDefinitionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataSourceObjectDefinition>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDataSourceObjectDefinitionQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getPreviewDataSourceObjectUrl = (id: number,
+    params: PreviewDataSourceObjectParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/data-sources/${encodeURIComponent(String(id))}/object-preview?${stringifiedParams}` : `/api/data-sources/${encodeURIComponent(String(id))}/object-preview`
+}
+
+/**
+ * @summary 预览表数据或集合文档
+ */
+export const previewDataSourceObject = async (id: number,
+    params: PreviewDataSourceObjectParams, options?: RequestInit): Promise<ObjectPreview> => {
+
+  return customFetch<ObjectPreview>(getPreviewDataSourceObjectUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getPreviewDataSourceObjectQueryKey = (id: number,
+    params?: PreviewDataSourceObjectParams,) => {
+    return [
+    `/api/data-sources/${id}/object-preview`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getPreviewDataSourceObjectQueryOptions = <TData = Awaited<ReturnType<typeof previewDataSourceObject>>, TError = ErrorType<RVoid>>(id: number,
+    params: PreviewDataSourceObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewDataSourceObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPreviewDataSourceObjectQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewDataSourceObject>>> = ({ signal }) => previewDataSourceObject(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewDataSourceObject>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PreviewDataSourceObjectQueryResult = NonNullable<Awaited<ReturnType<typeof previewDataSourceObject>>>
+export type PreviewDataSourceObjectQueryError = ErrorType<RVoid>
+
+
+export function usePreviewDataSourceObject<TData = Awaited<ReturnType<typeof previewDataSourceObject>>, TError = ErrorType<RVoid>>(
+ id: number,
+    params: PreviewDataSourceObjectParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewDataSourceObject>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewDataSourceObject>>,
+          TError,
+          Awaited<ReturnType<typeof previewDataSourceObject>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePreviewDataSourceObject<TData = Awaited<ReturnType<typeof previewDataSourceObject>>, TError = ErrorType<RVoid>>(
+ id: number,
+    params: PreviewDataSourceObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewDataSourceObject>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewDataSourceObject>>,
+          TError,
+          Awaited<ReturnType<typeof previewDataSourceObject>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePreviewDataSourceObject<TData = Awaited<ReturnType<typeof previewDataSourceObject>>, TError = ErrorType<RVoid>>(
+ id: number,
+    params: PreviewDataSourceObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewDataSourceObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 预览表数据或集合文档
+ */
+
+export function usePreviewDataSourceObject<TData = Awaited<ReturnType<typeof previewDataSourceObject>>, TError = ErrorType<RVoid>>(
+ id: number,
+    params: PreviewDataSourceObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewDataSourceObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPreviewDataSourceObjectQueryOptions(id,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

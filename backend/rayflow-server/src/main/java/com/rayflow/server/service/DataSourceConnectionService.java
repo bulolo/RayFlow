@@ -180,6 +180,16 @@ public class DataSourceConnectionService extends ServiceImpl<DataSourceConnectio
         return inspect(() -> inspector.details(config, password(config), catalog, schema, name));
     }
 
+    public ObjectPreview preview(Long id, String catalog, String schema, String name) {
+        var config = active(id);
+        return inspect(() -> inspector.preview(config, password(config), catalog, schema, name));
+    }
+
+    public ObjectDefinition definition(Long id, String catalog, String schema, String name) {
+        var config = active(id);
+        return inspect(() -> inspector.definition(config, password(config), catalog, schema, name));
+    }
+
     private static <T> T inspect(Inspection<T> call) {
         try {
             return call.run();

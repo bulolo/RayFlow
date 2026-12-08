@@ -3424,6 +3424,15 @@ export interface ObjectName {
   kind?: string;
 }
 
+export type ObjectPreviewRowsItem = {[key: string]: string};
+
+export interface ObjectPreview {
+  columns?: string[];
+  rows?: ObjectPreviewRowsItem[];
+  documents?: string[];
+  columnsTruncated?: boolean;
+}
+
 export interface Field {
   name?: string;
   type?: string;
@@ -3433,6 +3442,10 @@ export interface Field {
 export interface ObjectDetails {
   fields?: Field[];
   indexes?: string[];
+}
+
+export interface ObjectDefinition {
+  sql?: string;
 }
 
 export interface Namespace {
@@ -3993,6 +4006,18 @@ schema?: string;
 };
 
 export type GetDataSourceObjectDetailsParams = {
+catalog: string;
+schema?: string;
+object: string;
+};
+
+export type GetDataSourceObjectDefinitionParams = {
+catalog: string;
+schema?: string;
+object: string;
+};
+
+export type PreviewDataSourceObjectParams = {
 catalog: string;
 schema?: string;
 object: string;

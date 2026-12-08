@@ -46,7 +46,7 @@ public final class WorkspacePermissionCatalog {
                     actions("read", "查看 JAR 资源", "upload", "上传并登记 JAR", "update", "编辑 JAR 信息",
                             "delete", "删除 JAR 资源")),
             module("server", "服务器连接", "资源中心", actions(CONNECTION)),
-            module("data-source", "数据源", "资源中心", actions(CONNECTION)),
+            module("data-source", "数据源", "资源中心", with(CONNECTION, "query", "预览表数据和集合文档")),
             module("paimon", "Paimon", "资源中心",
                     actions("read", "查看 Catalog、库表与快照", "create", "添加 Catalog", "update", "编辑 Catalog",
                             "delete", "删除 Catalog", "test", "检查 Catalog", "query", "预览表数据",

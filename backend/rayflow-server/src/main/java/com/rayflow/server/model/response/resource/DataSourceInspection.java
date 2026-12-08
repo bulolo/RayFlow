@@ -2,6 +2,7 @@ package com.rayflow.server.model.response.resource;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 public final class DataSourceInspection {
 
@@ -21,5 +22,12 @@ public final class DataSourceInspection {
     }
 
     public record ObjectDetails(List<Field> fields, List<String> indexes) {
+    }
+
+    public record ObjectPreview(List<String> columns, List<Map<String, String>> rows, List<String> documents,
+                                boolean columnsTruncated) {
+    }
+
+    public record ObjectDefinition(String sql) {
     }
 }

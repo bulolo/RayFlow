@@ -85,4 +85,19 @@ public class DataSourceConnectionController {
                                     @RequestParam(required = false) String schema, @RequestParam String object) {
         return R.ok(service.details(id, catalog, schema, object));
     }
+
+    @GetMapping("/{id}/object-preview")
+    @RequireWorkspacePermission("data-source:query")
+    @Operation(summary = "预览表数据或集合文档", operationId = "previewDataSourceObject")
+    public R<ObjectPreview> preview(@PathVariable Long id, @RequestParam String catalog,
+                                    @RequestParam(required = false) String schema, @RequestParam String object) {
+        return R.ok(service.preview(id, catalog, schema, object));
+    }
+
+    @GetMapping("/{id}/object-definition")
+    @Operation(summary = "读取数据库对象定义", operationId = "getDataSourceObjectDefinition")
+    public R<ObjectDefinition> definition(@PathVariable Long id, @RequestParam String catalog,
+                                          @RequestParam(required = false) String schema, @RequestParam String object) {
+        return R.ok(service.definition(id, catalog, schema, object));
+    }
 }

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { SelectField } from '@/components/ui';
-import { DataSourceIcon, dataSourceTypes } from '@/features/resource-center/components/data-source-form';
+import { DataSourceIcon, dataSourceTypes } from '@/shared/ui/data-source-type';
 import type { JobRequest } from '@/shared/api';
 import { useWorkspaceDataSources } from '@/shared/api/use-workspace-connections';
 

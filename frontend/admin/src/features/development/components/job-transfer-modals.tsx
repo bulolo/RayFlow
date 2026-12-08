@@ -14,7 +14,7 @@ import type {
 } from '@/shared/api';
 import { Field, Modal, SelectField } from '@/components/ui';
 import { DEFAULT_JOB_GROUP, normalizeGroupPath } from '@/features/development/lib/job-groups';
-import { dataSourceTypeLabel } from '@/features/resource-center/components/data-source-form';
+import { dataSourceTypeLabel } from '@/shared/ui/data-source-type';
 import { databaseImportKey, type ImportGroupMode } from '@/features/development/hooks/use-development-job-transfer';
 import { jobNameError } from '@/features/development/lib/job-name';
 
