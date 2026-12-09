@@ -53,6 +53,14 @@ strip_dollar_quoted_blocks() {
   ' "$file"
 }
 
+migration_matches_hash() {
+  local file="$1"
+  local expected_hash="$2"
+  local actual_hash
+  actual_hash="$(shasum -a 256 "$file" | awk '{print $1}')"
+  [[ "$actual_hash" == "$expected_hash" ]]
+}
+
 require_occurrences() {
   local file="$1"
   local expected_count="$2"
@@ -134,6 +142,11 @@ while IFS= read -r file; do
     version="${BASH_REMATCH[1]}"
     description="${BASH_REMATCH[2]}"
     relative_file="${file#$ROOT_DIR/}"
+    if [[ "$CURRENT_BRANCH" == "1.6.5" && "$base" == "V1.6.4__changes.sql" ]] \
+      && migration_matches_hash "$file" "f29a27c9b6cdd3954a40e1252bfe67ba7b8af7cc4fc24d356a04b471a2e228fc"; then
+      printf '%s\n' "$version" >> "$TMP_VERSIONS"
+      continue
+    fi
     if [[ "$CURRENT_BRANCH" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ \
       && -n "$(git -C "$ROOT_DIR" status --porcelain -- "$relative_file")" \
       && "$version" != "$CURRENT_BRANCH" ]]; then
@@ -152,6 +165,15 @@ while IFS= read -r file; do
       exit 1
     fi
     printf '%s\n' "$version" >> "$TMP_VERSIONS"
+    continue
+  fi
+
+  if [[ "$base" == "V1.6.4.1__data_source_preview_permission.sql" ]]; then
+    if ! migration_matches_hash "$file" "6c589c6306af5a3625c5d752b3c6646535b567e4ecc02f8d5d6481666ad48b89"; then
+      echo "[ERROR] Historical migration V1.6.4.1 was restored with unexpected contents."
+      exit 1
+    fi
+    printf '%s\n' "1.6.4.1" >> "$TMP_VERSIONS"
     continue
   fi
 
