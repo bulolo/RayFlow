@@ -415,6 +415,7 @@ public class JobAlertService {
     private static String databaseSqlStatementTypeName(String mode) {
         if ("QUERY".equalsIgnoreCase(mode)) return "查询";
         if ("COMMAND".equalsIgnoreCase(mode)) return "数据变更";
+        if ("PROCEDURE".equalsIgnoreCase(mode)) return "存储过程调用";
         return StringUtils.hasText(mode) ? mode : "未知";
     }
 

@@ -35,6 +35,8 @@ public class StarRocksConnection {
 
     private String defaultDatabase;
 
+    private String databaseSqlAllowedOperations;
+
     private String connectionStatus;
 
     @TableField(updateStrategy = FieldStrategy.ALWAYS)

@@ -24,6 +24,7 @@ import { DataSourceForm, dataSourceForm, emptyDataSourceForm } from '../componen
 import { DataSourceBrowser } from '../components/data-source-browser';
 import { StarRocksBrowserSection } from '../components/starrocks-connections-content';
 import { StarRocksDeploymentJobsPanel } from '../components/starrocks-deployment-jobs-content';
+import { SqlServerProcedureDeploymentJobs } from '../components/sqlserver-procedure-deployment-jobs';
 import { normalizeStarRocksForm } from '../lib/resource-center-forms';
 
 function rowKey(source: DataSourceConnectionResponse) {
@@ -39,6 +40,7 @@ function starRocksRequest(form: DataSourceConnectionRequest) {
     connectionName: form.connectionName, feAddress: form.address, queryPort: form.port,
     defaultDatabase: form.databaseName, username: form.username ?? '', password: form.password,
     status: form.status, description: form.description,
+    databaseSqlAllowedOperations: form.databaseSqlAllowedOperations ?? ['QUERY'],
   });
 }
 
@@ -56,6 +58,7 @@ export function DataSourcesPanel() {
   const [keyword, setKeyword] = useState('');
   const [details, setDetails] = useState<DataSourceConnectionResponse | null>(null);
   const [deploymentJobsOpen, setDeploymentJobsOpen] = useState(false);
+  const [procedureDeploymentJobsOpen, setProcedureDeploymentJobsOpen] = useState(false);
   const [editing, setEditing] = useState<DataSourceConnectionResponse>();
   const [form, setForm] = useState<DataSourceConnectionRequest | null>(null);
   const [pendingDelete, setPendingDelete] = useState<DataSourceConnectionResponse | null>(null);
@@ -186,7 +189,10 @@ export function DataSourcesPanel() {
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {allowed('starrocks:read') ? <Button variant="ghost" type="button" onClick={() => setDeploymentJobsOpen(true)}>
-            StarRocks 部署作业
+            StarRocks 部署
+          </Button> : null}
+          {allowed('data-source:read') ? <Button variant="ghost" type="button" onClick={() => setProcedureDeploymentJobsOpen(true)}>
+            SQL Server 过程部署
           </Button> : null}
           {createTypes.length ? <Button variant="primary" type="button" onClick={() => { setEditing(undefined); setForm(emptyDataSourceForm(createTypes[0].value)); }}>
             <Plus className="h-4 w-4" />新建数据源
@@ -243,8 +249,11 @@ export function DataSourcesPanel() {
         </div>
       )}
       {selected ? <DataSourceDetails key={rowKey(selected)} selected={selected} sources={starRocksRows} onClose={closeDetails} /> : null}
-      {deploymentJobsOpen ? <Modal open onOpenChange={setDeploymentJobsOpen} title="StarRocks 部署作业" size="fullscreen" showSubmit={false} cancelLabel="关闭">
+      {deploymentJobsOpen ? <Modal open onOpenChange={setDeploymentJobsOpen} title="StarRocks 部署" size="fullscreen" showSubmit={false} cancelLabel="关闭">
         <StarRocksDeploymentJobsPanel connections={starRocksRows.map(starRocksConnection)} />
+      </Modal> : null}
+      {procedureDeploymentJobsOpen ? <Modal open onOpenChange={setProcedureDeploymentJobsOpen} title="SQL Server 过程部署" size="fullscreen" showSubmit={false} cancelLabel="关闭">
+        <SqlServerProcedureDeploymentJobs sources={rows} canCreate={allowed('data-source:create')} canUpdate={allowed('data-source:update')} canDelete={allowed('data-source:delete')} />
       </Modal> : null}
       {form ? <DataSourceForm form={form} editing={editing} types={createTypes}
         canTest={allowed(`${permissionModule(form)}:test`)} saving={saving}

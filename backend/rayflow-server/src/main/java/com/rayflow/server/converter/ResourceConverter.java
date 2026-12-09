@@ -1,5 +1,8 @@
 package com.rayflow.server.converter;
 
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
+
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.JobTemplate;
 import com.rayflow.server.model.entity.FlussCluster;
@@ -129,9 +132,21 @@ public final class ResourceConverter {
         connection.setUsername(request.getUsername());
         connection.setPassword(request.getPassword());
         connection.setDefaultDatabase(request.getDefaultDatabase());
+        connection.setDatabaseSqlAllowedOperations(request.getDatabaseSqlAllowedOperations() == null ? null
+                : normalizeDatabaseSqlOperations(request.getDatabaseSqlAllowedOperations()));
         connection.setStatus(request.getStatus());
         connection.setDescription(request.getDescription());
         return connection;
+    }
+
+    private static String normalizeDatabaseSqlOperations(java.util.List<String> requested) {
+        if (requested == null) return "QUERY";
+        java.util.Set<String> allowed = java.util.Set.of("QUERY", "COMMAND");
+        java.util.Set<String> normalized = requested.stream().filter(java.util.Objects::nonNull)
+                .map(value -> value.trim().toUpperCase(java.util.Locale.ROOT)).filter(value -> !value.isBlank())
+                .collect(java.util.stream.Collectors.toSet());
+        if (!allowed.containsAll(normalized)) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks DB SQL 操作权限配置无效");
+        return java.util.List.of("QUERY", "COMMAND").stream().filter(normalized::contains).collect(java.util.stream.Collectors.joining(","));
     }
 
     public static StarRocksDeploymentJob toEntity(StarRocksDeploymentJobRequest request) {

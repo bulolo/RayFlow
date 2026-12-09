@@ -7,6 +7,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.util.List;
+
 /**
  * StarRocks connection create/update request.
  */
@@ -34,6 +36,8 @@ public class StarRocksConnectionRequest {
 
     @Size(max = 128, message = "默认库不能超过 128 字符")
     private String defaultDatabase = "scm";
+
+    private List<String> databaseSqlAllowedOperations;
 
     @Pattern(regexp = "ACTIVE|INACTIVE", message = "启用状态不合法")
     private String status = "ACTIVE";

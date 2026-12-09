@@ -25,6 +25,8 @@ public class DataSourceConnection {
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String namespaceName;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private String databaseSqlAllowedOperations;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String username;
     @ToString.Exclude
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)

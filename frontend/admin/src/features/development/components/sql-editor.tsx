@@ -331,8 +331,10 @@ export function SqlEditor({
                     <span className="block text-xs font-semibold">{databaseSql ? '运行 DB SQL 草稿' : '正常运行草稿'}</span>
                     <span className="block text-[10px] text-muted-foreground">
                       {databaseSql
-                        ? databaseSqlStatementType === 'COMMAND'
-                          ? '直接执行数据变更 SQL，目标为右侧配置的 StarRocks 连接。'
+                        ? databaseSqlStatementType === 'PROCEDURE'
+                          ? '调用右侧配置的 SQL Server 数据源中的存储过程。'
+                          : databaseSqlStatementType === 'COMMAND'
+                          ? '直接执行数据变更 SQL，目标为右侧配置的数据库连接。'
                           : '执行数据库查询，配置结果断言后会按断言判定成功或失败。'
                         : '执行真实 Sink，写入目标表'}
                     </span>

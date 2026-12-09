@@ -860,18 +860,34 @@ public class JobService extends ServiceImpl<JobMapper, Job> {
             var dataSource = dataSourceId == null ? null
                     : dataSourceConnectionService.requireDatabaseSqlSourceForConfiguration(dataSourceId, job.getTenantId());
             if (dataSource == null) {
-                starRocksConnectionService.getRequiredForTenant(job.getStarrocksConnectionId(), job.getTenantId());
+                var starRocks = starRocksConnectionService.getRequiredForTenant(job.getStarrocksConnectionId(), job.getTenantId());
+                if (!DataSourceConnectionService.allowedSqlOperation(starRocks.getDatabaseSqlAllowedOperations(),
+                        StringUtils.hasText(job.getDatabaseSqlStatementType()) ? job.getDatabaseSqlStatementType().trim().toUpperCase() : "QUERY")) {
+                    throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "绑定的数据源未允许执行该 SQL 类型");
+                }
             }
             String statementType = StringUtils.hasText(job.getDatabaseSqlStatementType()) ? job.getDatabaseSqlStatementType().trim().toUpperCase() : "QUERY";
-            if (!Set.of("QUERY", "COMMAND").contains(statementType)) {
+            if (!Set.of("QUERY", "COMMAND", "PROCEDURE").contains(statementType)) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "DB SQL 类型不合法");
             }
             job.setDatabaseSqlStatementType(statementType);
             job.setDatabaseSqlAssertionLogic("OR".equalsIgnoreCase(job.getDatabaseSqlAssertionLogic()) ? "OR" : "AND");
-            if (dataSourceId == null) {
+            if ("PROCEDURE".equals(statementType)) {
+                if (dataSource == null || dataSource.getEngine() != com.rayflow.server.model.enums.DataSourceEngine.SQLSERVER) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "存储过程调用仅支持绑定 SQL Server 数据源");
+                }
+                if (!DataSourceConnectionService.allowedSqlOperation(dataSource, statementType)) {
+                    throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "绑定的数据源未允许调用存储过程");
+                }
+                SqlServerProcedureCallValidator.validateAndGetCall(job.getContent());
+            } else if (dataSourceId == null) {
                 StarRocksJobSqlValidator.validate(job.getContent(), statementType);
             } else {
-                DatabaseReadOnlySqlValidator.validate(job.getContent(), statementType, dataSource.getEngine());
+                if (!DataSourceConnectionService.allowedSqlOperation(dataSource, statementType)) {
+                    throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "绑定的数据源未允许执行 " + statementType + " 操作");
+                }
+                if ("QUERY".equals(statementType)) DatabaseReadOnlySqlValidator.validate(job.getContent(), statementType, dataSource.getEngine());
+                else if ("COMMAND".equals(statementType)) DatabaseCommandSqlValidator.validate(job.getContent());
             }
             if ("QUERY".equals(statementType)) {
                 validateDatabaseSqlAssertions(job);

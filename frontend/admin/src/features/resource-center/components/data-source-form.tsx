@@ -14,6 +14,7 @@ export function emptyDataSourceForm(engine: DataSourceEngine): DataSourceConnect
     connectionName: '',
     port: dataSourceTypes.find((type) => type.value === engine)?.port,
     databaseName: engine === 'STARROCKS' ? 'scm' : undefined,
+    databaseSqlAllowedOperations: ['QUERY'],
     status: 'ACTIVE',
     tls: false,
   };
@@ -30,6 +31,7 @@ export function dataSourceForm(row: DataSourceConnectionResponse): DataSourceCon
     username: row.username ?? '',
     status: row.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
     tls: row.tls ?? false,
+    databaseSqlAllowedOperations: row.databaseSqlAllowedOperations ?? ['QUERY'],
     description: row.description ?? '',
   };
 }
@@ -50,6 +52,9 @@ export function DataSourceForm({ form, editing, types, canTest, saving, onChange
   const result = checked?.form === form ? checked : undefined;
   const mongo = form.engine === 'MONGODB';
   const starrocks = form.engine === 'STARROCKS';
+  const allowedOperations = form.databaseSqlAllowedOperations ?? ['QUERY'];
+  const supportedOperations = form.engine === 'SQLSERVER' ? ['QUERY', 'COMMAND', 'PROCEDURE']
+    : mongo ? [] : ['QUERY', 'COMMAND'];
   const useMongoUri = mongo && /^mongodb(?:\+srv)?:\/\//.test(form.address);
   const needsDatabase = form.engine === 'SQLSERVER' || form.engine === 'POSTGRESQL';
   const doris = form.engine === 'DORIS';
@@ -107,6 +112,20 @@ export function DataSourceForm({ form, editing, types, canTest, saving, onChange
         <SelectField label="启用状态" value={form.status ?? 'ACTIVE'}
           options={[{ label: '启用', value: 'ACTIVE' }, { label: '停用', value: 'INACTIVE' }]}
           onValueChange={(value) => onChange({ ...form, status: value === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE' })} />
+        {!mongo ? <div className="sm:col-span-2 rounded-lg border border-border-subtle bg-slate-50 p-3">
+          <div className="text-xs font-bold text-slate-700">DB SQL 操作权限</div>
+          <p className="mt-1 text-[11px] leading-5 text-muted-foreground">新数据源默认只允许查询。这里决定 DB SQL 作业可以选择的 SQL 类型；取消勾选会立即阻止已发布作业继续执行该类型。数据库账号本身仍需具备相应权限{starrocks ? '；StarRocks 还会继续检查原有角色权限' : ''}。</p>
+          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+            {supportedOperations.map((operation) => <label key={operation} className="flex items-center gap-2 text-xs font-medium text-slate-700">
+              <input type="checkbox" checked={allowedOperations.includes(operation)}
+                onChange={(event) => onChange({ ...form, databaseSqlAllowedOperations: event.target.checked
+                  ? Array.from(new Set([...allowedOperations, operation]))
+                  : allowedOperations.filter((value) => value !== operation) })} />
+              {operation === 'QUERY' ? 'QUERY · 只读查询' : operation === 'COMMAND' ? 'COMMAND · INSERT / UPDATE / DELETE / MERGE' : 'PROCEDURE · SQL Server EXEC'}
+            </label>)}
+          </div>
+          {!allowedOperations.length ? <p className="mt-2 text-[11px] font-medium text-amber-800">当前未允许任何 SQL 类型，绑定此连接的 DB SQL 作业将无法运行。</p> : null}
+        </div> : null}
         {!starrocks ? <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
           <input type="checkbox" checked={form.tls || form.address.startsWith('mongodb+srv://')}
             disabled={form.address.startsWith('mongodb+srv://')}

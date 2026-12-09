@@ -81,6 +81,7 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
     }
 
     public void createConnection(StarRocksConnection connection) {
+        if (connection.getDatabaseSqlAllowedOperations() == null) connection.setDatabaseSqlAllowedOperations("QUERY");
         validateConnection(connection, null);
         connection.setPassword(secretCipher.encrypt(connection.getPassword()));
         connection.setTenantId(tenantAccessService.requireCurrentTenantId());
@@ -92,6 +93,9 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
         StarRocksConnection existing = getRequired(id);
         connection.setId(existing.getId());
         connection.setTenantId(existing.getTenantId());
+        if (connection.getDatabaseSqlAllowedOperations() == null) {
+            connection.setDatabaseSqlAllowedOperations(existing.getDatabaseSqlAllowedOperations());
+        }
         validatePasswordReuse(existing, connection.getFeAddress(), normalizePort(connection), connection.getPassword());
         if (connection.getPassword() == null || connection.getPassword().isBlank()) {
             connection.setPassword(existing.getPassword());

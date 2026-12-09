@@ -36,7 +36,7 @@ export function JobInfoPanel({ job, clusterAddress, runtimeName }: { job: JobRes
         ) : job?.jobType === 'DB_SQL' ? (
           <>
             <InfoRow label="执行引擎" value={job.dataSourceConnectionId ? "JDBC" : "StarRocks JDBC"} />
-            <InfoRow label="SQL 类型" value={job.starrocksStatementType === 'COMMAND' ? '数据变更 SQL' : '查询 SQL'} />
+            <InfoRow label="SQL 类型" value={job.starrocksStatementType === 'PROCEDURE' ? '存储过程调用' : job.starrocksStatementType === 'COMMAND' ? '数据变更 SQL' : '查询 SQL'} />
           </>
         ) : (
           <>

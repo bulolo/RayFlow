@@ -491,6 +491,15 @@ export function DevelopmentWorkspace(props: Parameters<typeof useDevelopmentWork
               });
               return;
             }
+            if (draft.jobType === 'DB_SQL' && draft.starrocksStatementType === 'PROCEDURE') {
+              setConfirmDialog({
+                title: '确认调用 SQL Server 存储过程',
+                description: '此调用会执行存储过程中的数据库操作。请确认目标 SQL Server 数据源、过程名称和当前数据范围后继续。',
+                submitLabel: '确认调用',
+                onConfirm: async () => { setConfirmDialog(null); await runDraft(); },
+              });
+              return;
+            }
             await runDraft();
           }}
           onRunJob={handleRunJob}

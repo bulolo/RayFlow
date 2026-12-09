@@ -436,6 +436,7 @@ export function normalizeStarRocksForm(form: StarRocksConnectionRequest): StarRo
     // Legacy setup data used connection-health values in the enablement field.
     status: form.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
     username: form.username.trim(),
+    databaseSqlAllowedOperations: form.databaseSqlAllowedOperations ?? ['QUERY'],
   };
 }
 

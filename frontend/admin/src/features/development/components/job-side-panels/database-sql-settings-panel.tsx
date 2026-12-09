@@ -3,6 +3,7 @@
 import { Button, Field, SelectField } from '@/components/ui';
 import { DatabaseSqlConnectionField } from '../database-sql-connection-field';
 import type { JobRequest } from '@/shared/api';
+import { useWorkspaceDataSources } from '@/shared/api/use-workspace-connections';
 import { JobBasicSettingsFields, SettingsSectionTitle, type SettingsPanelProps } from './settings-panel-shared';
 
 type ResultAssertion = {
@@ -133,6 +134,11 @@ function AssertionEditor({
 }
 
 export function DatabaseSqlSettingsPanel({ draft, groupOptions, onChange }: SettingsPanelProps) {
+  const dataSources = useWorkspaceDataSources();
+  const selectedSource = dataSources.data?.find((source) => draft.dataSourceConnectionId != null
+    ? source.id === draft.dataSourceConnectionId && source.engine !== 'STARROCKS'
+    : source.id === draft.starrocksConnectionId && source.engine === 'STARROCKS');
+  const allowedOperations = selectedSource?.databaseSqlAllowedOperations ?? [];
   const assertions = parseAssertions(draft.starrocksResultAssertions);
   const setAssertions = (next: ResultAssertion[]) => updateJob(draft, onChange, {
     starrocksResultAssertions: next.length ? JSON.stringify(next) : undefined,
@@ -156,15 +162,23 @@ export function DatabaseSqlSettingsPanel({ draft, groupOptions, onChange }: Sett
         <section className="space-y-3 border-t border-border-subtle pt-4">
           <SettingsSectionTitle>运行配置</SettingsSectionTitle>
           <DatabaseSqlConnectionField job={draft} onChange={onChange} />
-          {!draft.dataSourceConnectionId ? <SelectField
+          {!draft.dataSourceConnectionId && !draft.starrocksConnectionId ? <p className="text-xs text-muted-foreground">先选择数据库连接，再设置 SQL 类型。</p> : null}
+          {allowedOperations.length > 0 ? <SelectField
             label="SQL 类型"
             value={draft.starrocksStatementType ?? 'QUERY'}
             onValueChange={(value) => updateJob(draft, onChange, { starrocksStatementType: value })}
             options={[
-              { label: '查询 · SELECT / WITH', value: 'QUERY' },
-              { label: '数据变更 · INSERT / UPDATE / DELETE', value: 'COMMAND' },
+              ...(allowedOperations.includes('QUERY') ? [{ label: '查询 · SELECT / WITH', value: 'QUERY' }] : []),
+              ...(allowedOperations.includes('COMMAND') ? [{ label: '数据变更 · INSERT / UPDATE / DELETE / MERGE', value: 'COMMAND' }] : []),
+              ...(allowedOperations.includes('PROCEDURE') ? [{ label: '调用存储过程 · EXEC', value: 'PROCEDURE' }] : []),
             ]}
           /> : null}
+          {dataSources.isPending ? <p className="text-xs text-muted-foreground">正在读取所选数据源的 SQL 操作权限…</p> : null}
+          {!dataSources.isPending && !selectedSource && (draft.dataSourceConnectionId != null || draft.starrocksConnectionId != null) ? <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900">找不到当前绑定的数据源或没有查看权限，无法读取其 SQL 操作权限。</p> : null}
+          {!dataSources.isPending && selectedSource && !allowedOperations.length ? <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900">当前连接未允许任何 DB SQL 类型，请在数据源配置中启用需要的操作。</p> : null}
+          {allowedOperations.length > 0 && !allowedOperations.includes(draft.starrocksStatementType ?? 'QUERY') ? <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium leading-5 text-rose-800">
+            当前作业 SQL 类型未被绑定数据源允许。请调整数据源的 DB SQL 操作权限，或改为已允许的 SQL 类型。
+          </p> : null}
           {(draft.starrocksStatementType ?? 'QUERY') === 'QUERY' ? (
             <AssertionEditor
               assertions={assertions}
@@ -173,6 +187,9 @@ export function DatabaseSqlSettingsPanel({ draft, groupOptions, onChange }: Sett
               onLogicChange={(logic) => updateJob(draft, onChange, { starrocksAssertionLogic: logic })}
             />
           ) : null}
+          {(draft.starrocksStatementType ?? 'QUERY') === 'PROCEDURE' ? <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium leading-5 text-amber-900">
+            仅适用于已在数据源配置中允许 PROCEDURE 的 SQL Server 连接。只允许执行一条不带参数的调用，例如 EXEC [dbo].[usp_SyncSkuStockMonthly];。执行会产生数据库写入，请确认目标数据源和过程权限。
+          </p> : null}
           <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-medium leading-5 text-emerald-800">
             任务调度使用作业的最新发布版本。修改连接、SQL 或断言后，请重新发布。
           </p>

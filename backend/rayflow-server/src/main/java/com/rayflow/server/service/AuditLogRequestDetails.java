@@ -57,7 +57,7 @@ public class AuditLogRequestDetails {
             Map.entry("system", "系统配置"), Map.entry("object-storage", "对象存储"),
             Map.entry("lineage", "作业血缘"), Map.entry("savepoints", "保存点"),
             Map.entry("sql", "Flink SQL 作业"), Map.entry("sql-previews", "Flink SQL 调试"), Map.entry("clusters", "集群"),
-            Map.entry("starrocks-deployment-jobs", "StarRocks 部署作业"),
+            Map.entry("starrocks-deployment-jobs", "StarRocks 部署"),
             Map.entry("deployment-jobs", "部署作业"),
             Map.entry("debezium", "Debezium 资源"), Map.entry("debezium-cdc-jobs", "Debezium CDC 作业"),
             Map.entry("cdc-jobs", "Debezium CDC 作业"),

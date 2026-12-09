@@ -218,8 +218,34 @@ export interface StarRocksConnectionRequest {
      * @maxLength 128
      */
   defaultDatabase?: string;
+  databaseSqlAllowedOperations?: string[];
   /** @pattern ACTIVE|INACTIVE */
   status?: string;
+  description?: string;
+}
+
+export interface SqlServerProcedureDeploymentJobRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  jobName: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  groupName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 64000
+     */
+  sqlContent: string;
+  /** @pattern ACTIVE|INACTIVE */
+  status?: string;
+  /**
+     * @minLength 0
+     * @maxLength 2000
+     */
   description?: string;
 }
 
@@ -1259,6 +1285,7 @@ export interface DataSourceConnectionRequest {
      * @maxLength 128
      */
   namespaceName?: string;
+  databaseSqlAllowedOperations?: string[];
   /**
      * @minLength 0
      * @maxLength 128
@@ -1418,6 +1445,18 @@ export interface StarRocksDdlRequest {
      * @maxLength 20000
      */
   sql: string;
+}
+
+export interface DeployRequest {
+  dataSourceIds?: number[];
+}
+
+export interface Deployment {
+  dataSourceId?: number;
+  dataSourceName?: string;
+  deploymentStatus?: string;
+  lastError?: string;
+  deployedAt?: string;
 }
 
 export interface Binding {
@@ -2402,6 +2441,7 @@ export interface StarRocksConnectionResponse {
   connectionStatus?: string;
   status?: string;
   description?: string;
+  databaseSqlAllowedOperations?: string[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -2452,6 +2492,20 @@ export interface StarRocksCatalogResponse {
   catalogName?: string;
   catalogType?: string;
   comment?: string;
+}
+
+export interface SqlServerProcedureDeploymentJobResponse {
+  id?: number;
+  jobName?: string;
+  groupName?: string;
+  sqlContent?: string;
+  procedureSchema?: string;
+  procedureName?: string;
+  status?: string;
+  description?: string;
+  deployments?: Deployment[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface ServerConnectionResponse {
@@ -3417,6 +3471,7 @@ export interface DataSourceConnectionResponse {
   description?: string;
   connectionStatus?: string;
   checkedAt?: string;
+  databaseSqlAllowedOperations?: string[];
 }
 
 export interface ObjectName {
@@ -4021,4 +4076,8 @@ export type PreviewDataSourceObjectParams = {
 catalog: string;
 schema?: string;
 object: string;
+};
+
+export type ListSqlServerProcedureDeploymentJobsParams = {
+keyword?: string;
 };

@@ -2,7 +2,40 @@
 
 `SKUSTOCKSURPLUS_MONTH` 采用 **DB SQL 作业 + 任务调度**。RayFlow 后端通过 JDBC 连接现有 Windows SQL Server，由 SQL Server 执行已部署的 `usp_SyncSkuStockMonthly`。
 
-当前 RayFlow 的 SQL Server DB SQL 作业只支持单条只读查询。迁移前需要在现有作业类型下增加「调用存储过程」模式。调度界面已经支持预览和保存月末 Cron。
+## 当前落地状态
+
+| 能力 | 状态 | 说明 |
+| --- | --- | --- |
+| 月末 Cron 快捷项 | 已完成，`1.6.5` 分支 | 工作流调度设置中选择「每月末 23:59」，填入 `0 59 23 L * ?`，表示每月最后一天 23:59:00。前端可预览并保存，日期字段支持 `L`。 |
+| SQL Server 数据源 | 已支持 | 可在资源中心创建 SQL Server 数据源并测试连接。生产网络和执行权限仍需在部署环境核验。 |
+| 数据源 SQL 操作权限 | 已实现，代码检查通过 | 权限策略在数据源配置；默认只允许 QUERY，可按需开放 COMMAND；SQL Server 可开放无参数 PROCEDURE。实际 SQL Server 权限拒绝仍需测试库验收。 |
+| SQL Server 过程部署 | 已实现，测试库验收待做 | 可保存当前定义、部署到多个 SQL Server 数据源、按目标卸载，并记录部署状态；不保存定义版本或历史。修改定义后，已部署目标标为待更新。 |
+| DB SQL 调用存储过程 | 已实现，测试库验收待做 | SQL Server 支持单条无参数 `EXEC` / `EXECUTE`，作业保存和运行时都校验数据源的 PROCEDURE 权限。 |
+| 工作流切换 | 未执行 | DolphinScheduler 现有流程继续负责生产调度；待存储过程模式通过测试库验收后再评估切换。 |
+
+原作业触发于月末 `23:59:59`。快捷项默认在 `23:59:00` 触发，若要完全保持原秒级时刻，可在 Cron 输入框填写六段表达式 `59 59 23 L * ?`。原七段表达式 `59 59 23 L * ? *` 也可使用。工作流时区设为 `Asia/Shanghai`；预览按浏览器本地时区显示，实际调度按工作流时区计算。
+
+## 存储过程是什么，代码在哪里
+
+存储过程是一个有名字、保存在 SQL Server 数据库里的 SQL 程序。它不是独立运行的 Windows 程序，也不自动对应磁盘上的 `.sql` 文件。这个场景中，过程名是 `usp_SyncSkuStockMonthly`，数据库是 `SCPRD_REPL`，实际 Schema 需要先查询确认。
+
+此前核对的 DolphinScheduler 工作流里有 SQL 节点，内容以 `CREATE OR ALTER PROCEDURE ... BEGIN ... END` 开头。这一段是**定义或更新过程的代码**。DolphinScheduler 会保存该节点的 SQL 文本；节点执行后，SQL Server 才会把过程定义保存为数据库对象。另一个写着 `EXEC usp_SyncSkuStockMonthly;` 的节点只是**调用过程**，真正的循环建表和插入逻辑在过程定义里。
+
+查看 SQL Server 当前保存的定义，可以在连接 `SCPRD_REPL` 的 SSMS 或 Azure Data Studio 查询窗口执行下面的只读 SQL。执行账号需要有查看定义的权限。
+
+```sql
+SELECT s.name AS schema_name,
+       p.name AS procedure_name,
+       m.definition
+FROM sys.procedures AS p
+JOIN sys.schemas AS s ON s.schema_id = p.schema_id
+JOIN sys.sql_modules AS m ON m.object_id = p.object_id
+WHERE p.name = N'usp_SyncSkuStockMonthly';
+```
+
+当前可编辑的代码在 DolphinScheduler 工作流中定义过程的 SQL 节点，也可以在 SSMS 或 Azure Data Studio 查询窗口运行完整的 `CREATE OR ALTER PROCEDURE [schema].[usp_SyncSkuStockMonthly] ...` 脚本。只改 DolphinScheduler 节点不会立即更新数据库对象，必须执行 DDL 才会生效。
+
+在「资源中心 → 数据源」打开「SQL Server 过程部署」，新建部署并保存过程 SQL。执行部署时可选择一个或多个 SQL Server 数据源，RayFlow 将定义分别部署到各数据源的数据库并记录状态。定义修改后，已部署目标会标为“待更新”；选择目标重新部署后恢复为“已部署”。也可以按目标卸载数据库中的过程；卸载不删除 RayFlow 部署定义，所有目标卸载后才可删除部署。过程名或 Schema 有变更时，需先卸载旧过程。平台不保留过程定义版本或历史记录。日常调度由绑定 SQL Server 数据源的 DB SQL 作业调用过程。
 
 ## 线上作业核对
 
@@ -16,7 +49,9 @@
 
 原 Cron 为 `59 59 23 L * ? *`，时区 `Asia/Shanghai`，每月最后一天 23:59:59 触发。最近三次定时运行的调用耗时约 **25 秒、408 秒、413 秒**。例如 11 月任务的计划时间为 `2026-11-30 23:59:59`，实际调用在 `12-01 00:00:01` 开始。实际运行时间跨月，后续如加入月份入参，应以明确的业务月份处理补跑。
 
-## 上线后的操作方式
+## 目标迁移操作
+
+以下步骤描述平台已实现的操作路径。先在隔离 SQL Server 测试库验收完整闭环，再评估生产切换；本指南不表示已获准切换生产。
 
 ### 1. 配置 SQL Server 数据源
 
@@ -37,9 +72,13 @@ WHERE name = N'usp_SyncSkuStockMonthly';
 
 在「资源中心 → 数据源」新建 SQL Server 连接，例如 `WMS 月末库存同步`，填写 Windows SQL Server 地址、端口、库名和专用账号，完成连接测试。先用测试库，正式切换时再绑定生产连接。日常执行账号授予指定过程的 `EXECUTE` 权限，过程内部对象访问由数据库维护者核对。
 
-### 2. 新建并发布 DB SQL 作业
+### 2. 创建并部署 SQL Server 过程（功能已实现，待测试库验收）
 
-在「开发视图 → 作业」新建 **DB SQL** 作业 `wms-sku-stock-monthly`。数据库类型选 **SQL Server**，绑定上一步的数据源，执行模式选 **调用存储过程**，SQL 编辑器填写下面这一行并发布。示例中的 `dbo` 要换成实际 Schema。
+打开「资源中心 → 数据源 → SQL Server 过程部署」，新建部署，录入 DolphinScheduler 中 `CREATE OR ALTER PROCEDURE` 节点里的完整定义。保存后选择一个或多个目标 SQL Server 数据源并部署；每个数据源独立显示部署状态和错误。目标需允许 COMMAND 操作。验收时还需确认：修改定义会标记目标待更新；卸载只删除所选数据库的过程，不删除 RayFlow 部署定义；全部卸载后才能删除部署。首次部署先使用测试库，并核对数据库中的过程定义。
+
+### 3. 新建并发布 DB SQL 存储过程作业（功能已实现，待测试库验收）
+
+先在 SQL Server 数据源配置中允许 `PROCEDURE` 操作（新数据源默认只允许 `QUERY`）。然后在「开发视图 → 作业」新建 **DB SQL** 作业 `wms-sku-stock-monthly`，绑定已部署过程的数据源，SQL 类型选 **调用存储过程**，SQL 编辑器填写下面这一行并发布。示例中的 `dbo` 要换成实际 Schema。当前实现限定为单条无参数调用；手动运行和工作流调度执行时都会检查数据源权限。
 
 ```sql
 EXEC [dbo].[usp_SyncSkuStockMonthly];
@@ -47,10 +86,10 @@ EXEC [dbo].[usp_SyncSkuStockMonthly];
 
 过程定义由数据库维护者通过单独的 DDL 批次发布，可沿用现有定义。运行日志记录过程调用和耗时，业务完整性通过逐仓查询核对。现有 `SET NOCOUNT ON` 下，实际插入行数需要由存储过程或验收查询另行提供。 [CREATE PROCEDURE 批次规则](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-procedure-transact-sql)
 
-### 3. 配置任务调度和切换
+### 4. 配置任务调度和切换
 
 1. 新建工作流 `SKUSTOCKSURPLUS_MONTH`，添加一个引用已发布作业的 **DB SQL** 节点。节点超时先设 **25 分钟**，自动重试设 **0**，工作流选择**禁止并发**并配置失败告警。新流程先保持暂停，在测试库手动运行。
-2. 保留原调度时刻，使用六段 Cron `59 59 23 L * ?` 和时区 `Asia/Shanghai`。日期字段里的 `L` 代表每月最后一天，可直接在调度设置预览和保存。预览使用浏览器本地时区，实际触发时间以服务端按工作流时区计算的下次运行时间为准。 [后端 Cron 服务](../../backend/rayflow-server/src/main/java/com/rayflow/server/service/SchedulerCronService.java) · [前端调度设置](../../frontend/admin/src/features/scheduler/components/scheduler-config-modals.tsx)
+2. 月末 Cron 的预览和保存已落地。快捷项「每月末 23:59」生成 `0 59 23 L * ?`。如需维持原 `23:59:59` 触发时间，填 `59 59 23 L * ?`，并设置时区 `Asia/Shanghai`。 [后端 Cron 服务](../../backend/rayflow-server/src/main/java/com/rayflow/server/service/SchedulerCronService.java) · [前端调度设置](../../frontend/admin/src/features/scheduler/components/scheduler-config-modals.tsx)
 3. 切换时，确认旧流程没有在跑，再暂停 DolphinScheduler 的调度并启用 RayFlow。两边避免同时触发。需要回切时先停止 RayFlow 继续调度，核对当月已提交结果，再决定是否需要补跑。
 
 ## 月末数据和补跑验收
@@ -75,17 +114,17 @@ WHERE src.ADDDATE >= '20261130' AND src.ADDDATE < '20261201'
 
 如果需要可靠补跑历史月份，另行改造过程，显式接收业务月份，用月末当天的半开时间范围筛选，按目标现有主键 `SERIALKEY` 补缺。切换前确认同一仓内 `SERIALKEY` 跨月份保持唯一，以及业务需要的是补缺还是更新已有记录。调度禁止并发只约束当前工作流。如果过程仍可被其他客户端调用，应在 SQL Server 侧对同一同步过程串行化，例如用 `sp_getapplock`，并明确每仓提交还是全批回滚。 [SQL Server 应用锁](https://learn.microsoft.com/en-us/sql/relational-databases/system-stored-procedures/sp-getapplock-transact-sql)
 
-## 平台开发和验收范围
+## 验收状态和剩余事项
 
-1. 扩展现有 **DB SQL** 作业，SQL Server 类型显示「只读查询」和「调用存储过程」。将执行模式、数据源和目标过程保存在发布版本中，手动运行与调度复用同一执行入口。普通查询继续走现有的只读校验。 [DB SQL 执行入口](../../backend/rayflow-server/src/main/java/com/rayflow/server/service/DatabaseSqlExecutionService.java) · [只读 SQL 校验](../../backend/rayflow-server/src/main/java/com/rayflow/server/service/DatabaseReadOnlySqlValidator.java)
-2. 首版接受一条带 Schema、无参数的 `EXEC` 或 `EXECUTE`。后端解析过程名，核对该数据源允许调用的过程，并使用 JDBC `CallableStatement` 执行。过程调用与只读查询使用独立的授权，SQL Server 专用账号只授予获准过程的 `EXECUTE` 权限。未来有参数需求时由 JDBC 绑定类型化值。 [JDBC 存储过程调用](https://learn.microsoft.com/en-us/sql/connect/jdbc/using-statements-with-stored-procedures) · [JDBC 输入参数](https://learn.microsoft.com/en-us/sql/connect/jdbc/using-a-stored-procedure-with-input-parameters)
-3. 本过程先保持 SQL Server 默认自动提交行为，过程内的事务仍由过程控制。平台消费 JDBC 返回的结果和更新计数后检查过程返回码，SQL 异常或非零返回码判为失败。遇到 `SET NOCOUNT ON` 时，日志将不可获取的行数标为未知。复用现有取消和超时，验证断连及取消后的提交状态，默认关闭自动重试。 [JDBC 返回码](https://learn.microsoft.com/en-us/sql/connect/jdbc/using-a-stored-procedure-with-a-return-status) · [CallableStatement 结果读取顺序](https://learn.microsoft.com/en-us/sql/connect/jdbc/reference/sqlservercallablestatement-class)
-4. 在测试库验收手动调用、工作流调用、越权拒绝、SQL 错误告警、超时和月末触发。通过后再按上面的切换流程接管生产。
+1. 月末 Cron 前端预览、快捷选择和保存：`scheduler-config-modals.test.tsx` 的 14 项测试通过；后端 `SchedulerCronServiceTest` 通过。
+2. SQL Server 过程部署、卸载和 DB SQL 调用：已实现，代码已编译。卸载按目标执行 `DROP PROCEDURE IF EXISTS`；部署/卸载要求数据源允许 `COMMAND`，DB SQL 调用要求允许 `PROCEDURE`。
+3. 隔离 SQL Server 测试库验收仍待完成：创建/更新过程、逐目标部署状态、编辑后待更新、卸载、名称或 Schema 变更保护、手动和工作流调用、权限拒绝、SQL 错误、超时与取消后的提交状态。
+4. 生产切换前需从实际部署 RayFlow 后端的网络验证 SQL Server 可达性、TLS 证书和专用账号权限，并核对部署与调用身份。本次没有对生产 SQL Server 执行写操作。
 
 ### 兼容性验收
 
-- Cron 只扩展前端对日期字段 `L` 的识别、预览和保存。后端继续使用现有 Cron 计算逻辑。用现有五段、六段、七段表达式以及常用的每日、每周、固定日期调度做回归，确认保存结果和下次运行时间一致。另测大小月、平闰年二月及 `Asia/Shanghai` 下的月底边界。
-- 存储过程模式只在 SQL Server 数据源中显式选择后生效。已有 SQL Server DB SQL 作业继续走只读查询，其他数据库和 StarRocks 已有查询、命令执行逻辑保持原样。发布和导入旧作业时沿用原执行模式。
-- 两项能力独立验证。普通调度可以继续引用已有作业，存储过程作业也能用普通 Cron 或手动运行。
+- 月末 Cron 快捷选择及日期字段 `L` 的预览、保存已通过前端测试；后端继续使用现有 Cron 计算逻辑。已覆盖大小月、平闰年二月、当前分钟内即将触发的月底边界，以及常见原有 Cron 表达式回归。
+- DB SQL 作业的 `QUERY / COMMAND / PROCEDURE` 类型权限统一由数据源配置控制，默认只允许 `QUERY`。SQL Server 支持 `PROCEDURE`；其他关系型数据库和 StarRocks 只提供适用的查询、数据变更选项；MongoDB 不提供 DB SQL 操作。StarRocks 保留现有角色权限作为额外校验。迁移会为已有 StarRocks 连接保留此前的查询和命令能力，新建连接默认只读。
+- 月末 Cron 与存储过程调用是独立能力。现有普通工作流调度可以使用月末 Cron；存储过程作业代码已实现；手动运行和工作流调用仍需在隔离测试库分别验收。
 
-本次调研读取了调度配置和历史记录，并测试 DolphinScheduler Worker 到 SQL Server 的 TCP 连通性。RayFlow 后端连通性、测试库写入和生产切换留待实施验收。
+本次调研读取了调度配置和历史记录，并测试 DolphinScheduler Worker 到 SQL Server 的 TCP 连通性。本地 `1.6.5` 开发库已清理旧定义版本列和版本历史表，并更新 Flyway 校验值；SQL Server 测试库写入和生产切换仍需实施验收。

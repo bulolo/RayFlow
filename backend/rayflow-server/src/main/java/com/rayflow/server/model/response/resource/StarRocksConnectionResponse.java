@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @Builder
@@ -19,6 +20,7 @@ public class StarRocksConnectionResponse {
     private String connectionStatus;
     private String status;
     private String description;
+    private List<String> databaseSqlAllowedOperations;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -33,6 +35,8 @@ public class StarRocksConnectionResponse {
                 .connectionStatus(connection.getConnectionStatus())
                 .status(connection.getStatus())
                 .description(connection.getDescription())
+                .databaseSqlAllowedOperations(connection.getDatabaseSqlAllowedOperations() == null || connection.getDatabaseSqlAllowedOperations().isBlank()
+                        ? List.of() : List.of(connection.getDatabaseSqlAllowedOperations().split(",")))
                 .createdAt(connection.getCreatedAt())
                 .updatedAt(connection.getUpdatedAt())
                 .build();

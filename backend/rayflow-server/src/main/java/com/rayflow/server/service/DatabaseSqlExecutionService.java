@@ -43,6 +43,9 @@ public class DatabaseSqlExecutionService {
 
     QuerySummary executeStarRocks(String executionKey, Long connectionId, Long tenantId, String rawSql, String statementType, int timeoutMinutes) {
         StarRocksConnection connection = starRocksConnectionService.getRequiredForTenant(connectionId, tenantId);
+        if (!DataSourceConnectionService.allowedSqlOperation(connection.getDatabaseSqlAllowedOperations(), statementType)) {
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "绑定的数据源未允许执行 " + statementType + " 操作");
+        }
         String sql = StarRocksJobSqlValidator.validate(rawSql, statementType);
         return executeJdbc(executionKey, connectionId, tenantId, sql, statementType, timeoutMinutes, false,
                 timeout -> starRocksConnectionService.openJdbcConnection(connection, timeout));
@@ -51,15 +54,28 @@ public class DatabaseSqlExecutionService {
     QuerySummary executeDataSource(String executionKey, Long connectionId, Long tenantId, String rawSql,
                                           String statementType, int timeoutMinutes) {
         var source = dataSourceConnectionService.requireDatabaseSqlSourceForExecution(connectionId, tenantId);
-        String sql = DatabaseReadOnlySqlValidator.validate(rawSql, statementType, source.getEngine());
+        if (!DataSourceConnectionService.allowedSqlOperation(source, statementType)) {
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "绑定的数据源未允许执行 " + statementType + " 操作");
+        }
+        if ("PROCEDURE".equals(statementType)) {
+            if (source.getEngine() != DataSourceEngine.SQLSERVER) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "存储过程调用仅支持 SQL Server 数据源");
+            }
+            String callName = SqlServerProcedureCallValidator.validateAndGetCall(rawSql);
+            return executeProcedure(executionKey, connectionId, tenantId, source, callName, timeoutMinutes);
+        }
+        String sql = "COMMAND".equals(statementType)
+                ? DatabaseCommandSqlValidator.validate(rawSql)
+                : DatabaseReadOnlySqlValidator.validate(rawSql, statementType, source.getEngine());
         int queryTimeout = timeoutMinutes > 0 ? timeoutMinutes : DEFAULT_QUERY_TIMEOUT_MINUTES;
         return executeJdbc(executionKey, connectionId, tenantId, sql, "QUERY", queryTimeout, true, timeout -> {
             Connection connection = dataSourceConnectionService.openDatabaseSqlConnection(source, timeout);
             try {
-                if (source.getEngine() == DataSourceEngine.POSTGRESQL || source.getEngine() == DataSourceEngine.MYSQL) {
+                if ("QUERY".equals(statementType)
+                        && (source.getEngine() == DataSourceEngine.POSTGRESQL || source.getEngine() == DataSourceEngine.MYSQL)) {
                     connection.setReadOnly(true);
                 }
-                if (source.getEngine() != DataSourceEngine.DORIS) {
+                if ("QUERY".equals(statementType) && source.getEngine() != DataSourceEngine.DORIS) {
                     connection.setAutoCommit(false);
                 }
                 if (source.getEngine() == DataSourceEngine.POSTGRESQL && source.getNamespaceName() != null) {
@@ -75,6 +91,46 @@ public class DatabaseSqlExecutionService {
                 throw failure;
             }
         });
+    }
+
+    private QuerySummary executeProcedure(String executionKey, Long connectionId, Long tenantId,
+                                         com.rayflow.server.model.entity.DataSourceConnection source,
+                                         String callName, int timeoutMinutes) {
+        int timeoutSeconds = timeoutMinutes > 0 ? timeoutMinutes : DEFAULT_QUERY_TIMEOUT_MINUTES;
+        int socketTimeoutMillis = (int) Math.min((long) timeoutSeconds * 1_000 + 5_000, Integer.MAX_VALUE);
+        String callSql = "{call " + callName + "}";
+        try (Connection connection = dataSourceConnectionService.openDatabaseSqlConnection(source, socketTimeoutMillis);
+             java.sql.CallableStatement statement = connection.prepareCall(callSql)) {
+            if (executionKey != null) {
+                synchronized (runningStatements) {
+                    runningStatements.put(executionKey, statement);
+                    if (cancellationRequests.remove(executionKey)) throw new IllegalStateException("SQL 已取消");
+                }
+            }
+            statement.setQueryTimeout(timeoutSeconds);
+            boolean hasResults = statement.execute();
+            while (true) {
+                if (hasResults) {
+                    try (ResultSet ignored = statement.getResultSet()) {
+                        while (ignored != null && ignored.next()) { /* consume procedure output */ }
+                    }
+                } else if (statement.getUpdateCount() == -1) {
+                    break;
+                }
+                hasResults = statement.getMoreResults();
+            }
+            return new QuerySummary(0, List.of(), false, null, true, statement.getLargeUpdateCount());
+        } catch (Exception failure) {
+            var detail = DataSourceInspector.failed(failure);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL Server 存储过程执行失败：" + detail.message());
+        } finally {
+            if (executionKey != null) {
+                synchronized (runningStatements) {
+                    runningStatements.remove(executionKey);
+                    cancellationRequests.remove(executionKey);
+                }
+            }
+        }
     }
 
     private QuerySummary executeJdbc(String executionKey, Long connectionId, Long tenantId, String sql,

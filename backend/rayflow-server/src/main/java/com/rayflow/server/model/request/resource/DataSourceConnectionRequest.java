@@ -5,6 +5,7 @@ import com.rayflow.server.model.enums.DataSourceEngine;
 import jakarta.validation.constraints.*;
 import lombok.Data;
 import lombok.ToString;
+import java.util.List;
 
 @Data
 public class DataSourceConnectionRequest {
@@ -20,6 +21,7 @@ public class DataSourceConnectionRequest {
     private String databaseName;
     @Size(max = 128)
     private String namespaceName;
+    private List<String> databaseSqlAllowedOperations;
     @Size(max = 128)
     private String username;
     @ToString.Exclude

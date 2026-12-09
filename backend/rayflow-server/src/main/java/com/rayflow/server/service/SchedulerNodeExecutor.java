@@ -145,19 +145,20 @@ class SchedulerNodeExecutor {
         executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_DB_SQL_VERSION",
                 "使用作业已发布版本 " + publishedVersion.getVersionName() + "（版本 ID " + publishedVersion.getId() + "）");
         String statementType = runtimeJob.getDatabaseSqlStatementType() == null ? "QUERY" : runtimeJob.getDatabaseSqlStatementType();
-        int maxRetries = "COMMAND".equals(statementType) ? 0 : Math.max(defaultInt(node.getMaxRetries(), 0), 0);
+        boolean sideEffecting = "COMMAND".equals(statementType) || "PROCEDURE".equals(statementType);
+        int maxRetries = sideEffecting ? 0 : Math.max(defaultInt(node.getMaxRetries(), 0), 0);
         RuntimeException lastError = null;
-        if ("COMMAND".equals(statementType) && defaultInt(node.getMaxRetries(), 0) > 0) {
+        if (sideEffecting && defaultInt(node.getMaxRetries(), 0) > 0) {
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_RETRY_DISABLED",
-                    "StarRocks 数据变更命令不自动重试，以免数据库已提交但客户端超时后重复写入");
+                    "DB SQL 数据变更或存储过程调用不自动重试，以免数据库已提交但客户端超时后重复执行");
         }
         for (int attempt = 0; attempt <= maxRetries; attempt++) {
             executionState.requireRunning(execution.getId());
             boolean retryable = true;
             nodeExecution.setRetryIndex(attempt);
             nodeExecution.setStatus(EXECUTION_STATUS_RUNNING);
-            String startMessage = "COMMAND".equals(statementType)
-                    ? "开始执行 StarRocks 数据变更 SQL"
+            String startMessage = "PROCEDURE".equals(statementType) ? "开始调用 SQL Server 存储过程"
+                    : "COMMAND".equals(statementType) ? "开始执行 DB SQL 数据变更"
                     : "开始执行 DB SQL 查询";
             nodeExecution.setMessage(attempt == 0 ? startMessage : "开始第 " + attempt + " 次重试：" + startMessage);
             nodeExecution.setStartedAt(LocalDateTime.now());
@@ -177,7 +178,8 @@ class SchedulerNodeExecutor {
                         ? DatabaseSqlResultAssertionEvaluator.evaluate(result, runtimeJob.getDatabaseSqlResultAssertions(), runtimeJob.getDatabaseSqlAssertionLogic())
                         : new DatabaseSqlResultAssertionEvaluator.Evaluation(true, "查询成功，未配置结果断言");
                 String countMessage = result.command()
-                        ? "StarRocks 写入语句执行完成，影响 " + result.affectedRows() + " 行"
+                        ? "PROCEDURE".equals(statementType) ? "SQL Server 存储过程调用完成"
+                        : "DB SQL 数据变更执行完成，影响 " + result.affectedRows() + " 行"
                         : "DB SQL 查询完成，返回 " + (result.truncated() ? "至少 " : "") + result.rowCount() + " 行";
                 if (!result.sampleRows().isEmpty()) {
                     executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_DB_SQL_RESULT",

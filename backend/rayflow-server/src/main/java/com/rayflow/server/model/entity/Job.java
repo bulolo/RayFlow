@@ -48,7 +48,7 @@ public class Job {
 
     private Long dataSourceConnectionId;
 
-    /** DB SQL 语句类型: QUERY / COMMAND */
+    /** DB SQL 语句类型: QUERY / COMMAND / PROCEDURE */
     @JsonProperty("starrocksStatementType")
     @TableField("starrocks_statement_type")
     private String databaseSqlStatementType;

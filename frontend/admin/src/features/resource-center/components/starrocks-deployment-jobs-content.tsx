@@ -142,7 +142,7 @@ export function StarRocksDeploymentJobsPanel({
   function openDeploy(job: StarRocksDeploymentJob) {
     const targets = deployableStarRocksConnections(job, connections);
     if (!targets.length) {
-      toast.error(`StarRocks 部署作业「${job.jobName ?? ''}」已部署到全部连接，请先卸载目标连接后再重新部署`);
+      toast.error(`StarRocks 部署「${job.jobName ?? ''}」已部署到全部连接，请先卸载目标连接后再重新部署`);
       return;
     }
     setPendingDeployJob(job);
@@ -158,12 +158,12 @@ export function StarRocksDeploymentJobsPanel({
   async function handleCreate() {
     try {
       await createJob.mutateAsync(form);
-      toast.success(`StarRocks 部署作业「${form.jobName}」已添加`);
+      toast.success(`StarRocks 部署「${form.jobName}」已添加`);
       setCreateOpen(false);
       resetForm();
       await refetchJobsAndGroups();
     } catch (error) {
-      toast.error(getErrorMessage(error, '添加 StarRocks 部署作业失败'));
+      toast.error(getErrorMessage(error, '添加 StarRocks 部署失败'));
     }
   }
 
@@ -171,12 +171,12 @@ export function StarRocksDeploymentJobsPanel({
     if (!editingJob?.id) return;
     try {
       await updateJob.mutateAsync({ id: editingJob.id, data: form });
-      toast.success(`StarRocks 部署作业「${form.jobName}」已更新`);
+      toast.success(`StarRocks 部署「${form.jobName}」已更新`);
       setEditingJob(null);
       resetForm();
       await refetchJobsAndGroups();
     } catch (error) {
-      toast.error(getErrorMessage(error, '更新 StarRocks 部署作业失败'));
+      toast.error(getErrorMessage(error, '更新 StarRocks 部署失败'));
     }
   }
 
@@ -184,7 +184,7 @@ export function StarRocksDeploymentJobsPanel({
     if (!pendingDeleteJob?.id) return;
     try {
       await deleteJob.mutateAsync(pendingDeleteJob.id);
-      toast.success(`StarRocks 部署作业「${pendingDeleteJob.jobName ?? ''}」已删除`);
+      toast.success(`StarRocks 部署「${pendingDeleteJob.jobName ?? ''}」已删除`);
       setPendingDeleteJob(null);
       if (rows.length === 1 && page > 1) {
         setPage(page - 1);
@@ -193,7 +193,7 @@ export function StarRocksDeploymentJobsPanel({
         await refetchJobsAndGroups();
       }
     } catch (error) {
-      toast.error(getErrorMessage(error, '删除 StarRocks 部署作业失败'));
+      toast.error(getErrorMessage(error, '删除 StarRocks 部署失败'));
     }
   }
 
@@ -203,18 +203,18 @@ export function StarRocksDeploymentJobsPanel({
     if (!jobId || !connectionId) return;
     const connection = deployableStarRocksConnections(pendingDeployJob, connections).find((item) => item.id === connectionId);
     if (!connection) {
-      toast.error('该 StarRocks 部署作业已部署到所选连接，请先卸载后再重新部署');
+      toast.error('该 StarRocks 部署已部署到所选连接，请先卸载后再重新部署');
       return;
     }
     try {
       const ok = await deployJob.mutateAsync({ jobId, connectionId });
       await onJobsRefetch();
       if (ok) {
-        toast.success(`StarRocks 部署作业「${pendingDeployJob?.jobName ?? ''}」已部署到 ${connection.connectionName ?? 'StarRocks'}`);
+        toast.success(`StarRocks 部署「${pendingDeployJob?.jobName ?? ''}」已部署到 ${connection.connectionName ?? 'StarRocks'}`);
         setPendingDeployJob(null);
         return;
       }
-      toast.error(`StarRocks 部署作业「${pendingDeployJob?.jobName ?? ''}」部署失败`);
+      toast.error(`StarRocks 部署「${pendingDeployJob?.jobName ?? ''}」部署失败`);
     } catch (error) {
       await onJobsRefetch();
       toast.error(getErrorMessage(error, '部署 StarRocks 作业失败'));
@@ -226,7 +226,7 @@ export function StarRocksDeploymentJobsPanel({
     try {
       await syncJob.mutateAsync(job.id);
       await onJobsRefetch();
-      toast.success(`StarRocks 部署作业「${job.jobName ?? ''}」部署状态已同步`);
+      toast.success(`StarRocks 部署「${job.jobName ?? ''}」部署状态已同步`);
     } catch (error) {
       await onJobsRefetch();
       toast.error(getErrorMessage(error, '同步 StarRocks 部署状态失败'));
@@ -240,7 +240,7 @@ export function StarRocksDeploymentJobsPanel({
       if (result.failed) {
         toast.warning(`StarRocks 状态同步完成：成功 ${result.succeeded ?? 0}，失败 ${result.failed}`);
       } else {
-        toast.success(`全部 StarRocks 部署作业状态已同步，共 ${result.succeeded ?? 0} 个`);
+        toast.success(`全部 StarRocks 部署状态已同步，共 ${result.succeeded ?? 0} 个`);
       }
     } catch (error) {
       await onJobsRefetch();
@@ -256,11 +256,11 @@ export function StarRocksDeploymentJobsPanel({
       const ok = await dropJob.mutateAsync({ jobId, connectionId });
       await onJobsRefetch();
       if (ok) {
-        toast.success(`StarRocks 部署作业「${pendingDropJob?.jobName ?? ''}」已卸载`);
+        toast.success(`StarRocks 部署「${pendingDropJob?.jobName ?? ''}」已卸载`);
         setPendingDropJob(null);
         return;
       }
-      toast.error(`StarRocks 部署作业「${pendingDropJob?.jobName ?? ''}」卸载失败`);
+      toast.error(`StarRocks 部署「${pendingDropJob?.jobName ?? ''}」卸载失败`);
     } catch (error) {
       await onJobsRefetch();
       toast.error(getErrorMessage(error, '卸载 StarRocks 部署失败'));
@@ -320,7 +320,7 @@ export function StarRocksDeploymentJobsPanel({
             <span className="text-right">操作</span>
           </div>
           {jobsLoading ? (
-            <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">正在加载 StarRocks 部署作业...</div>
+            <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">正在加载 StarRocks 部署...</div>
           ) : rows.length ? rows.map((row) => {
             const deployments = contextConnectionId ? starRocksDeploymentsForConnection(row, contextConnectionId) : (row.deployments ?? []);
             const hasDeployableConnection = deployableStarRocksConnections(row, connections).length > 0;
@@ -397,7 +397,7 @@ export function StarRocksDeploymentJobsPanel({
             );
           }) : (
             <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">
-              {rows.length === 0 ? '暂无 StarRocks 部署作业。' : '没有匹配的部署作业'}
+              {rows.length === 0 ? '暂无 StarRocks 部署。' : '没有匹配的部署作业'}
             </div>
           )}
         </div>
@@ -416,12 +416,12 @@ export function StarRocksDeploymentJobsPanel({
         start={total === 0 ? 0 : (currentPage - 1) * pageSize + 1}
         total={total}
       />
-      <StarRocksDeploymentJobModal disabled={saving} form={form} onFormChange={setForm} onOpenChange={setCreateOpen} onSubmit={handleCreate} open={createOpen} submitLabel="添加" title="添加 StarRocks 部署作业" />
+      <StarRocksDeploymentJobModal disabled={saving} form={form} onFormChange={setForm} onOpenChange={setCreateOpen} onSubmit={handleCreate} open={createOpen} submitLabel="添加" title="添加 StarRocks 部署" />
       <StarRocksDeploymentJobModal disabled={saving} form={form} onFormChange={setForm} onOpenChange={(open) => { if (!open) setEditingJob(null); }} onSubmit={handleUpdate} open={Boolean(editingJob)} submitLabel="保存" title={`编辑 ${editingJob?.jobName ?? ''}`} />
       <StarRocksDeployModal connections={deployableStarRocksConnections(pendingDeployJob, connections)} disabled={saving} job={pendingDeployJob} onClose={() => setPendingDeployJob(null)} onConnectionChange={setSelectedConnectionId} onSubmit={handleDeploy} selectedConnectionId={selectedConnectionId} />
       <StarRocksDropModal deployments={contextConnectionId ? activeStarRocksDeploymentsForConnection(pendingDropJob, contextConnectionId) : activeStarRocksDeployments(pendingDropJob)} disabled={saving} job={pendingDropJob} onClose={() => setPendingDropJob(null)} onConnectionChange={setSelectedConnectionId} onSubmit={handleDrop} selectedConnectionId={selectedConnectionId} />
       <StarRocksDeploymentDetailsModal job={viewingJob} onClose={() => setViewingJob(null)} />
-      <ConfirmModal confirmLabel="删除" description={`删除后将移除 StarRocks 部署作业「${pendingDeleteJob?.jobName ?? ''}」。`} onClose={() => setPendingDeleteJob(null)} onConfirm={handleDelete} open={Boolean(pendingDeleteJob)} title="删除 StarRocks 部署作业" tone="danger" />
+      <ConfirmModal confirmLabel="删除" description={`删除后将移除 StarRocks 部署「${pendingDeleteJob?.jobName ?? ''}」。`} onClose={() => setPendingDeleteJob(null)} onConfirm={handleDelete} open={Boolean(pendingDeleteJob)} title="删除 StarRocks 部署" tone="danger" />
     </div>
   );
 }
@@ -626,7 +626,7 @@ function StarRocksDeploymentDetailsModal({ job, onClose }: { job: StarRocksDeplo
       title={`部署详情${job?.jobName ? `：${job.jobName}` : ''}`}
     >
       {!deployments.length ? (
-        <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">该 StarRocks 部署作业还没有部署记录。</div>
+        <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">该 StarRocks 部署还没有部署记录。</div>
       ) : (
         <div className="grid gap-3">
           {deployments.map((deployment) => (

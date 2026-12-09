@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -131,6 +132,15 @@ public class DataSourceConnectionService extends ServiceImpl<DataSourceConnectio
 
     Connection openDatabaseSqlConnection(DataSourceConnection source, int socketTimeoutMillis) throws Exception {
         return DataSourceInspector.jdbc(source, password(source), socketTimeoutMillis);
+    }
+
+    static boolean allowedSqlOperation(DataSourceConnection source, String operation) {
+        return allowedSqlOperation(source.getDatabaseSqlAllowedOperations(), operation);
+    }
+
+    static boolean allowedSqlOperation(String configured, String operation) {
+        if (!StringUtils.hasText(configured)) return false;
+        return java.util.Arrays.stream(configured.split(",")).anyMatch(value -> value.trim().equalsIgnoreCase(operation));
     }
 
     public Check checkSaved(Long id) {
@@ -272,11 +282,28 @@ public class DataSourceConnectionService extends ServiceImpl<DataSourceConnectio
         config.setPort(usesUri ? null : input.getPort() == null ? engine.defaultPort() : input.getPort());
         config.setDatabaseName(engine == DataSourceEngine.STARROCKS && database == null ? "scm" : database);
         config.setNamespaceName(namespace);
+        config.setDatabaseSqlAllowedOperations(normalizeSqlOperations(input.getDatabaseSqlAllowedOperations(), previous, engine));
         config.setUsername(username);
         config.setTls(input.isTls() || address.startsWith("mongodb+srv://"));
         config.setStatus(input.getStatus() == null ? "ACTIVE" : input.getStatus());
         config.setDescription(trimmed(input.getDescription()));
         return config;
+    }
+
+    private static String normalizeSqlOperations(List<String> requested, DataSourceConnection previous, DataSourceEngine engine) {
+        List<String> values = requested;
+        if (values == null && previous != null && StringUtils.hasText(previous.getDatabaseSqlAllowedOperations())) {
+            values = List.of(previous.getDatabaseSqlAllowedOperations().split(","));
+        }
+        if (values == null) values = previous == null ? List.of("QUERY") : List.of();
+        Set<String> allowedForEngine = engine == DataSourceEngine.SQLSERVER ? Set.of("QUERY", "COMMAND", "PROCEDURE")
+                : engine == DataSourceEngine.MONGODB ? Set.of("QUERY") : Set.of("QUERY", "COMMAND");
+        Set<String> normalized = values.stream().filter(StringUtils::hasText).map(value -> value.trim().toUpperCase(java.util.Locale.ROOT))
+                .collect(java.util.stream.Collectors.toSet());
+        if (!allowedForEngine.containsAll(normalized)) {
+            throw invalid("数据源 SQL 操作权限配置无效");
+        }
+        return List.of("QUERY", "COMMAND", "PROCEDURE").stream().filter(normalized::contains).collect(java.util.stream.Collectors.joining(","));
     }
 
     private static boolean endpointChanged(DataSourceConnection previous, DataSourceConnection next) {

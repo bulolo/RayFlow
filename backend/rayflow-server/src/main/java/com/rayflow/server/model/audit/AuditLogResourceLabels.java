@@ -15,6 +15,7 @@ public final class AuditLogResourceLabels {
 
     private static final List<Route> ROUTES = List.of(
             new Route(Pattern.compile("(.*/)?api/jobs/groups(:move)?/?"), JOB_GROUP, false),
+            new Route(Pattern.compile("(.*/)?api/sqlserver/procedure-deployment-jobs((/|:).*|/?)"), "SQL Server 过程部署", false),
             new Route(Pattern.compile("(.*/)?api/data-sources(/.*)?"), "数据源", false),
             new Route(Pattern.compile("(.*/)?api/flink-monitoring(/.*)?"), "Flink 监控", false),
             new Route(Pattern.compile("(.*/)?api/starrocks/connections(/[0-9]+((:|/)[a-z-]+)?)?/?"), "StarRocks 连接", false),

@@ -651,11 +651,11 @@ export function useDevelopmentJobActions({
       toast.info('没有可运行的已发布作业');
       return;
     }
-    const commandJobs = runnable.filter((job) => job.jobType === 'DB_SQL' && job.starrocksStatementType === 'COMMAND');
+    const commandJobs = runnable.filter((job) => job.jobType === 'DB_SQL' && ['COMMAND', 'PROCEDURE'].includes(job.starrocksStatementType ?? ''));
     setConfirmDialog({
       title: '批量运行作业',
       description: `确认运行 ${runnable.length} 个已发布作业？${commandJobs.length
-        ? `其中 ${commandJobs.length} 个 DB SQL 作业会直接执行数据变更：${commandJobs.map((job) => job.jobName ?? job.id).join('、')}。`
+        ? `其中 ${commandJobs.length} 个 DB SQL 作业会执行数据变更或调用存储过程：${commandJobs.map((job) => job.jobName ?? job.id).join('、')}。`
         : '将按各作业已发布的版本启动。'}`,
       submitLabel: commandJobs.length ? '确认运行并变更数据' : '确认运行',
       onConfirm: async () => executeBatchRunJobs(runnable),

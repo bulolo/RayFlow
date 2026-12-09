@@ -676,7 +676,7 @@ export function DevelopmentModals({
       <Modal
         open={Boolean(runJob)}
         onOpenChange={onRunJobOpenChange}
-        submitLabel={runSubmitting ? '正在启动…' : runJob?.jobType === 'DB_SQL' && runJob.starrocksStatementType === 'COMMAND' ? '确认执行变更' : '启动作业'}
+        submitLabel={runSubmitting ? '正在启动…' : runJob?.jobType === 'DB_SQL' && runJob.starrocksStatementType === 'PROCEDURE' ? '确认调用过程' : runJob?.jobType === 'DB_SQL' && runJob.starrocksStatementType === 'COMMAND' ? '确认执行变更' : '启动作业'}
         submitLoading={runSubmitting}
         title={`${runJob?.jobType === 'DB_SQL' ? '运行 DB SQL 作业' : runJob?.jobType === 'SHELL' ? '运行 Shell 作业' : '启动 Flink 作业'} · ${runJob?.jobName ?? ''}`}
         onSubmit={onRunJobSubmit}
@@ -811,8 +811,10 @@ export function DevelopmentModals({
               ) : !runSavepointPath && !runSavepointsLoading && runSavepoints.length > 0 ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium leading-5 text-amber-800">作业将从空状态启动，不恢复之前的计算状态。</p> : null}
             </>
           ) : runJob?.jobType === 'DB_SQL' ? (
-            <div className={`rounded-lg px-3 py-2.5 text-xs leading-5 ${runJob.starrocksStatementType === 'COMMAND' ? 'border border-amber-200 bg-amber-50 text-amber-900' : 'border border-slate-200 bg-slate-50 text-slate-600'}`}>
-              {runJob.starrocksStatementType === 'COMMAND'
+            <div className={`rounded-lg px-3 py-2.5 text-xs leading-5 ${['COMMAND', 'PROCEDURE'].includes(runJob.starrocksStatementType ?? '') ? 'border border-amber-200 bg-amber-50 text-amber-900' : 'border border-slate-200 bg-slate-50 text-slate-600'}`}>
+              {runJob.starrocksStatementType === 'PROCEDURE'
+                ? '此发布版本会直接调用 SQL Server 存储过程，可能写入或修改数据，请核对目标数据源及已部署版本。'
+                : runJob.starrocksStatementType === 'COMMAND'
                 ? '此发布版本会直接执行 INSERT、UPDATE 或 DELETE，确认后将真实修改数据。'
                 : 'DB SQL 通过所选连接直接运行。运行中可使用停止操作取消。'}
             </div>

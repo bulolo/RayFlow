@@ -38,6 +38,7 @@ export * from './platform-tenant-management';
 export * from './resource-object-storage';
 export * from './scheduler-workflow-management';
 export * from './server-connection-management';
+export * from './sql-server-procedure-deployment-jobs';
 export * from './starrocks-connection-management';
 export * from './starrocks-deployment-job-management';
 export * from './stream-park-migration-controller';
