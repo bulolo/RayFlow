@@ -18,6 +18,7 @@ const CRON_PRESETS = [
   { cron: '0 0 1 * * ?', label: '每天 01:00', period: '每天 01:00' },
   { cron: '0 0 9 ? * MON-FRI', label: '工作日 09:00', period: '工作日 09:00' },
   { cron: '0 0 4 1 * ?', label: '每月 1 日 04:00', period: '每月1号 04:00' },
+  { cron: '0 59 23 L * ?', label: '每月末 23:59', period: '每月末 23:59' },
 ];
 
 function parseCronField(field: string, min: number, max: number, aliases?: Record<string, number>) {
@@ -80,7 +81,8 @@ function nextCronRunTimes(cron: string, count = 5) {
   const seconds = parseCronField(secondField, 0, 59);
   const minutes = parseCronField(minuteField, 0, 59);
   const hours = parseCronField(hourField, 0, 23);
-  const days = parseCronField(dayField, 1, 31);
+  const lastDayOfMonth = dayField === 'L';
+  const days = lastDayOfMonth ? null : parseCronField(dayField, 1, 31);
   const months = parseCronField(monthField, 1, 12, {
     APR: 4, AUG: 8, DEC: 12, FEB: 2, JAN: 1, JUL: 7, JUN: 6, MAR: 3, MAY: 5, NOV: 11, OCT: 10, SEP: 9,
   });
@@ -88,7 +90,7 @@ function nextCronRunTimes(cron: string, count = 5) {
     FRI: 5, MON: 1, SAT: 6, SUN: 0, THU: 4, TUE: 2, WED: 3,
   });
 
-  if (!seconds || !minutes || !hours || !days || !months || !weeks) {
+  if (!seconds || !minutes || !hours || (!lastDayOfMonth && !days) || !months || !weeks) {
     return { error: 'Cron 表达式格式暂不支持', times: [] as Date[] };
   }
 
@@ -97,13 +99,17 @@ function nextCronRunTimes(cron: string, count = 5) {
   const now = new Date();
   const cursor = new Date(now);
   cursor.setSeconds(0, 0);
-  cursor.setMinutes(cursor.getMinutes() + 1);
+  if (!lastDayOfMonth) cursor.setMinutes(cursor.getMinutes() + 1);
 
   const maxMinutes = 60 * 24 * 366 * 3;
   for (let index = 0; index < maxMinutes && result.length < count; index += 1) {
     const quartzDay = cursor.getDay() === 0 ? 7 : cursor.getDay();
     const weekMatch = weeks.has(cursor.getDay()) || weeks.has(quartzDay);
-    if (months.has(cursor.getMonth() + 1) && days.has(cursor.getDate()) && weekMatch && hours.has(cursor.getHours()) && minutes.has(cursor.getMinutes())) {
+    if (months.has(cursor.getMonth() + 1) && weekMatch && hours.has(cursor.getHours()) && minutes.has(cursor.getMinutes()) && (
+      lastDayOfMonth
+        ? cursor.getDate() === new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate()
+        : days?.has(cursor.getDate())
+    )) {
       for (const second of sortedSeconds) {
         const candidate = new Date(cursor);
         candidate.setSeconds(second, 0);
